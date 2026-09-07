@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: Localize_ko-KR
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: ko-KR
+  m_SharedData: {fileID: 11400000, guid: 51943f5da6923f744879da25458cbb32, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1459039055872
+    m_Localized: "\uD0A4 \uC124\uC815"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965122
+    m_Localized: "\uC624\uB978\uCABD"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965121
+    m_Localized: "\uC67C\uCABD"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965120
+    m_Localized: "\uC544\uB798"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369834827776
+    m_Localized: "\uC704"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1459043250180
+    m_Localized: "\uB2EB\uAE30"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 20960627470336
+    m_Localized: "\uB85C\uADF8\uC778"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965123
+    m_Localized: "\uC774\uB3D9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965124
+    m_Localized: "\uACF5\uACA9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965125
+    m_Localized: "\uC810\uD504"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965126
+    m_Localized: "\uC9C8\uC8FC"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965127
+    m_Localized: "\uC0C1\uD638\uC791\uC6A9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5742220363771904
+    m_Localized: "\uD14C\uC2A4\uD2B8 \uD14D\uC2A4\uD2B8 001"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

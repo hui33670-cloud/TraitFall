@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: Localize Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Localize
+  m_TableCollectionNameGuidString: 51943f5da6923f744879da25458cbb32
+  m_Entries:
+  - m_Id: 1459039055872
+    m_Key: key_settings_title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1459043250180
+    m_Key: close_button
+    m_Metadata:
+      m_Items: []
+  - m_Id: 20960627470336
+    m_Key: text_login
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369834827776
+    m_Key: key_binding_up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965120
+    m_Key: key_binding_down
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965121
+    m_Key: key_binding_left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965122
+    m_Key: key_binding_right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965123
+    m_Key: key_binding_header_move
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965124
+    m_Key: key_binding_header_attack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965125
+    m_Key: key_binding_header_jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965126
+    m_Key: key_binding_header_sprint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329369880965127
+    m_Key: key_binding_header_interact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5742220363771904
+    m_Key: key_test_001
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 6947830967624794352
+  references:
+    version: 2
+    RefIds:
+    - rid: 6947830967624794352
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1787382360967

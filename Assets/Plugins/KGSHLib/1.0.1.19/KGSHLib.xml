@@ -1,0 +1,1119 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>KGSHLib</name>
+    </assembly>
+    <members>
+        <member name="T:KGSHLib.AudioSourceInfo">
+            <summary>
+            BGM/효과음 AudioSource 참조를 담는 헬퍼 컴포넌트입니다.
+            </summary>
+            <remarks>
+            사용법:
+            인스펙터에서 BGM 소스와 효과음 채널을 직접 넣을 때 씁니다.
+            <code>
+            var info = GetComponent&lt;AudioSourceInfo&gt;();
+            info.Bgm_Audio.Play();
+            </code>
+            <see cref="T:KGSHLib.GameSoundMng`1"/> 는 이 컴포넌트를 읽지 않고 자체적으로 Bgm_Audio / Effect_* 를 만듭니다.
+            두 시스템을 섞어 쓰지 마세요.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.AudioSourceInfo.Bgm_Audio">
+            <summary>BGM 전용 AudioSource입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.AudioSourceInfo.EffectList">
+            <summary>효과음 채널 목록입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.AudioSourceInfo.OnDestroy">
+            <summary>파괴 시 참조만 끊습니다. AudioSource 오브젝트는 지우지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.AudioSourceInfo.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.CamShake">
+            <summary>
+            로컬 위치를 흔드는 카메라 셰이크 컴포넌트입니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 카메라(또는 흔들 오브젝트)에 붙입니다.
+            2. <c>GetComponent&lt;CamShake&gt;().Shake(0.3f, 0.2f)</c> 를 호출합니다.
+            <code>
+            camShake.Shake(0.4f, 0.25f);
+            </code>
+            이미 흔들리는 중에 다시 Shake하면 그때의 localPosition이 새 기준점이 됩니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.CamShake.StartPosV3">
+            <summary>흔들기 전 로컬 위치입니다. 끝나면 여기로 돌아갑니다.</summary>
+        </member>
+        <member name="F:KGSHLib.CamShake.bStart">
+            <summary>셰이크가 진행 중이면 true입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.CamShake.nAmount">
+            <summary>흔들림 세기입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.CamShake.nDuration">
+            <summary>지속 시간(초)입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.CamShake.ShakeTimeCtlr">
+            <summary>셰이크 지속 시간에 쓰는 타이머입니다. 비어 있으면 자동으로 만듭니다.</summary>
+        </member>
+        <member name="M:KGSHLib.CamShake.Start">
+            <summary>시작 위치를 기억하고 타이머를 준비합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.CamShake.Update">
+            <summary>셰이크 중이면 랜덤 오프셋을 적용하고, 시간이 끝나면 원위치로 돌립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.CamShake.Shake(System.Single,System.Single)">
+            <summary>세기와 지속 시간(초)으로 셰이크를 시작합니다.</summary>
+            <param name="nAmount">흔들림 세기.</param>
+            <param name="nDuration">지속 시간(초).</param>
+        </member>
+        <member name="M:KGSHLib.CamShake.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.ClassName">
+            <summary>
+            Unity 오브젝트 이름 문자열에서 클래스 이름을 추출합니다.
+            </summary>
+            <remarks>
+            사용법:
+            <code>
+            string key = ClassName.FromUnityName(state.ToString());
+            // "IdleState (IdleState)" → "IdleState"
+            </code>
+            Unity의 <c>Object.ToString()</c> 형식에 의존합니다. 가능하면 <c>state.GetType().Name</c> 이 더 안전합니다.
+            예: <c>HGSStage_1 (HGSStage_1)</c> → <c>HGSStage_1</c>
+            </remarks>
+        </member>
+        <member name="M:KGSHLib.ClassName.FromUnityName(System.String)">
+            <summary>Unity ToString 값에서 괄호 안 클래스 이름을 꺼냅니다.</summary>
+            <param name="name">보통 <c>component.ToString()</c> 결과.</param>
+            <returns>클래스 이름. null이면 빈 문자열.</returns>
+        </member>
+        <member name="T:KGSHLib.ConnectivityCtrl">
+            <summary>
+            주기적으로 HTTP 요청을 보내 네트워크 연결 여부를 확인합니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 오브젝트에 이 컴포넌트를 붙입니다.
+            2. <see cref="F:KGSHLib.ConnectivityCtrl.ConnectChanged"/> 에 콜백을 넣고 <see cref="M:KGSHLib.ConnectivityCtrl.StartWebConnect"/> 를 호출합니다.
+            <code>
+            var net = GetComponent&lt;ConnectivityCtrl&gt;();
+            net.ConnectChanged = (ok, msg, changed) =&gt;
+            {
+                if (changed) Debug.Log(ok ? "online" : msg);
+            };
+            net.StartWebConnect();
+            </code>
+            타임아웃이 나면 요청을 Abort 합니다. <see cref="F:KGSHLib.ConnectivityCtrl.bDisposeCheck"/> 를 true로 두면 루프가 끝납니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.fConnDelay">
+            <summary>검사 사이 대기 시간(초)입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.fTimeoutTime">
+            <summary>한 요청의 제한 시간(초)입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.bLastConnect">
+            <summary>가장 최근 연결 여부입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.bBeforeConnect">
+            <summary>직전 연결 여부입니다. LastConnect setter가 갱신합니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.bDisposeCheck">
+            <summary>true면 검사 루프를 종료합니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.sConnectionDomain">
+            <summary>연결 확인에 쓰는 HTTP 주소입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.ConnectChanged">
+            <summary>연결 여부, 메시지, 상태 변경 여부가 넘어옵니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.tryWebConnectIE">
+            <summary>주기 검사 코루틴입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.webConnectionTimeoutIE">
+            <summary>타임아웃 감시 코루틴입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.ConnectivityCtrl.activeRequest">
+            <summary>지금 진행 중인 요청입니다. 중지 시 Abort 합니다.</summary>
+        </member>
+        <member name="P:KGSHLib.ConnectivityCtrl.LastConnect">
+            <summary>연결되면 true, 이전 값은 <see cref="F:KGSHLib.ConnectivityCtrl.bBeforeConnect"/> 에 남깁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.StateChanged">
+            <summary>연결 상태가 직전과 달라졌으면 true입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.OnDisable">
+            <summary>비활성화되면 검사 루프를 멈춥니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.StartWebConnect">
+            <summary>연결 검사 코루틴을 시작합니다. 이미 돌고 있으면 다시 시작하지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.StopWebConnect">
+            <summary>연결 검사 코루틴을 멈추고 진행 중인 요청을 취소합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.tryWebConnect">
+            <summary>주기적으로 HTTP GET을 보내 연결을 확인합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.WebConnectionTimeout(UnityEngine.Networking.UnityWebRequest,UnityEngine.Networking.UnityWebRequestAsyncOperation,System.Single)">
+            <summary>제한 시간 안에 끝나지 않으면 요청을 Abort 합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.RefreshConnectState(System.Boolean,System.String)">
+            <summary>연결 결과를 저장하고 <see cref="F:KGSHLib.ConnectivityCtrl.ConnectChanged"/> 를 호출합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.CheckConnectState">
+            <summary><see cref="P:UnityEngine.Application.internetReachability"/> 만으로 연결 여부를 갱신합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.ConnectivityCtrl.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.Fps">
+            <summary>
+            OnGUI로 현재/최저 FPS를 그리는 디버그 컴포넌트입니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 빈 오브젝트에 붙이거나 상속만 해도 화면에 표시됩니다.
+            <code>
+            public class UserFps : Fps { }
+            </code>
+            첫 프레임처럼 deltaTime이 0이면 나눗셈을 하지 않습니다.
+            최저 FPS는 1초마다 리셋됩니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.Fps.deltaTime">
+            <summary>부드럽게 평균 낸 프레임 시간입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Fps.style">
+            <summary>OnGUI 라벨 스타일입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Fps.rect">
+            <summary>왼쪽 위 표시 영역입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Fps.msec">
+            <summary>한 프레임에 걸린 밀리초입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Fps.fps">
+            <summary>현재 FPS입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Fps.worstFps">
+            <summary>최근 1초 동안의 최저 FPS입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Fps.text">
+            <summary>화면에 그릴 문자열입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Fps.Awake">
+            <summary>표시 영역과 스타일을 준비하고 최저 FPS 리셋 코루틴을 시작합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Fps.WorstReset">
+            <summary>1초마다 최저 FPS 기록을 크게 되돌려 다시 측정합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Fps.Update">
+            <summary>프레임 시간을 부드럽게 평균 냅니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Fps.OnGUI">
+            <summary>현재 ms, FPS, 최저 FPS를 그립니다. deltaTime이 0이면 그리지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Fps.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.GameSoundMng`1">
+            <summary>
+            BGM/효과음 재생 매니저 베이스입니다. 인스펙터 클립 이름으로 재생합니다.
+            </summary>
+            <typeparam name="T">이 매니저를 상속하는 MonoBehaviour 타입.</typeparam>
+            <remarks>
+            사용법:
+            1. 파생 클래스를 씬에 하나 둡니다.
+            2. GameSoundList에 AudioClip을 넣습니다. 재생 키는 클립의 <c>name</c> 입니다.
+            3. BGM/SFX 볼륨과 마스터 볼륨을 따로 둡니다. 실제 출력은 <c>마스터 × 채널</c> 입니다.
+            <code>
+            public class MySound : GameSoundMng&lt;MySound&gt; { }
+            void Start()
+            {
+                MySound.I.SetVolume(0.8f, true);
+                MySound.I.SetMasterVolume(0.5f);
+                MySound.I.Play("BGM_Main", true, true);
+            }
+            </code>
+            마스터를 바꿔도 BGM/SFX 슬라이더 값은 유지되고, 재생 중인 채널 비율만 다시 맞춥니다.
+            BGM의 <c>Stop</c>/<c>Pause</c> 는 기본으로 볼륨을 내린 뒤 끊고, <c>Resume</c> 은 이어서 다시 키웁니다.
+            효과음은 항상 즉시 끊기거나 켜집니다. BGM을 즉시 끊으려면 시간을 0으로 넘깁니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.GameSoundList">
+            <summary>재생할 클립 목록입니다. 클립의 <c>name</c> 이 재생 키가 됩니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.GameSoundObjectList">
+            <summary>클립 이름 → AudioClip 맵입니다. Registration이 채웁니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.AudioManager">
+            <summary>AudioSource 를 붙일 부모 오브젝트입니다. 비어 있으면 이 오브젝트를 씁니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.nAudioChannels">
+            <summary>효과음 채널 개수입니다. 0이면 8개를 만듭니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.Bgm_Audio">
+            <summary>BGM 전용 채널입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.EffectList">
+            <summary>효과음 채널 목록입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.DefaultMasterVolume">
+            <summary>마스터 기본값. 처음 실행 시 귀가 아프지 않게 여유를 둡니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.DefaultBgmVolume">
+            <summary>BGM 기본값. 루프 음악이 효과음을 덮지 않게 조금 낮춥니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.DefaultSfxVolume">
+            <summary>효과음 기본값. 피드백은 또렷하되 최대치는 피합니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.DefaultFadeSeconds">
+            <summary>BGM Stop/Pause/Resume 기본 페이드 시간(초). 효과음에는 쓰지 않습니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1.fadeSeconds">
+            <summary>BGM Stop/Pause/Resume 기본 페이드 시간(초). 0이면 즉시. 효과음은 이 값과 관계없이 즉시입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1._initialized">
+            <summary>채널과 클립 맵을 한 번 만들었으면 true입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1._masterVolume">
+            <summary>마스터 슬라이더 값입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1._bgmVolume">
+            <summary>BGM 슬라이더 값입니다. 마스터를 곱하기 전입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1._sfxVolume">
+            <summary>효과음 슬라이더 값입니다. 마스터를 곱하기 전입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1._fadeCoroutine">
+            <summary>진행 중인 BGM 페이드 코루틴입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.GameSoundMng`1._isFading">
+            <summary>페이드 중이면 볼륨을 덮어쓰지 않습니다.</summary>
+        </member>
+        <member name="P:KGSHLib.GameSoundMng`1.EffectiveBgmVolume">
+            <summary>마스터 × BGM 슬라이더. AudioSource에 실제로 넣는 값입니다.</summary>
+        </member>
+        <member name="P:KGSHLib.GameSoundMng`1.EffectiveSfxVolume">
+            <summary>마스터 × SFX 슬라이더. AudioSource에 실제로 넣는 값입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Initialize">
+            <summary>클립 맵과 AudioSource 채널을 한 번만 준비합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.IsEffectChannel(UnityEngine.AudioSource)">
+            <summary>Effect_ 로 시작하는 채널만 효과음으로 취급합니다. 크로스페이드용 소스 등은 제외합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Play(System.String,System.Boolean,System.Boolean)">
+            <summary>클립 이름으로 재생합니다. 재생 직전에 저장된 볼륨을 다시 넣습니다.</summary>
+            <param name="_sPlaySound">AudioClip.name</param>
+            <param name="_bLoopChk">루프 여부</param>
+            <param name="_bBGM">true면 BGM 채널, false면 효과음 채널</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Stop(System.Boolean)">
+            <summary>BGM 또는 모든 효과음을 멈춥니다. Pause와 달리 재생 위치를 버립니다. BGM만 서서히 줄인 뒤 정지합니다.</summary>
+            <param name="_bBGM">true면 BGM만, false면 효과음 전부(즉시).</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Stop(System.Boolean,System.Single)">
+            <summary>BGM 또는 모든 효과음을 멈춥니다. 효과음과 <paramref name="fadeSeconds"/> 0은 즉시 정지합니다.</summary>
+            <param name="_bBGM">true면 BGM만, false면 효과음 전부(즉시).</param>
+            <param name="fadeSeconds">BGM 볼륨을 내리는 시간(초). 효과음에는 쓰지 않습니다.</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Pause(System.Boolean)">
+            <summary>BGM 또는 재생 중인 효과음을 일시정지합니다. Resume으로 이어서 재생합니다. BGM만 서서히 줄인 뒤 멈춥니다.</summary>
+            <param name="_bBGM">true면 BGM만, false면 효과음 전부(즉시).</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Pause(System.Boolean,System.Single)">
+            <summary>BGM 또는 재생 중인 효과음을 일시정지합니다. 효과음과 <paramref name="fadeSeconds"/> 0은 즉시 멈춥니다.</summary>
+            <param name="_bBGM">true면 BGM만, false면 효과음 전부(즉시).</param>
+            <param name="fadeSeconds">BGM 볼륨을 내리는 시간(초). 효과음에는 쓰지 않습니다.</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Resume(System.Boolean)">
+            <summary>일시정지한 BGM 또는 효과음을 이어서 재생합니다. BGM만 서서히 다시 키웁니다.</summary>
+            <param name="_bBGM">true면 BGM만, false면 효과음 전부(즉시).</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Resume(System.Boolean,System.Single)">
+            <summary>일시정지한 BGM 또는 효과음을 이어서 재생합니다. 효과음과 <paramref name="fadeSeconds"/> 0은 즉시 켭니다.</summary>
+            <param name="_bBGM">true면 BGM만, false면 효과음 전부(즉시).</param>
+            <param name="fadeSeconds">BGM 볼륨을 올리는 시간(초). 효과음에는 쓰지 않습니다.</param>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.SetVolume(System.Single,System.Boolean)">
+            <summary>BGM 또는 효과음 슬라이더를 저장하고, 실제 출력(마스터 × 채널)을 다시 넣습니다. 범위는 0~1입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.SetMasterVolume(System.Single)">
+            <summary>마스터 볼륨을 저장하고 BGM/SFX 실제 출력을 비율대로 다시 맞춥니다. 채널 슬라이더 값은 바꾸지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.GetMasterVolume">
+            <summary>마스터 슬라이더 값(0~1)입니다. 실제 출력은 <see cref="P:KGSHLib.GameSoundMng`1.EffectiveBgmVolume"/> / <see cref="P:KGSHLib.GameSoundMng`1.EffectiveSfxVolume"/> 입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.GetStoredBgmVolume">
+            <summary>BGM 슬라이더 값입니다. 마스터가 곱해지기 전 값입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.GetStoredSfxVolume">
+            <summary>SFX 슬라이더 값입니다. 마스터가 곱해지기 전 값입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.ApplyBgmVolume">
+            <summary>실제 BGM 출력(마스터 × BGM)을 BGM 채널에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.ApplySfxVolume">
+            <summary>실제 SFX 출력(마스터 × SFX)을 모든 효과음 채널에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.StopFade">
+            <summary>진행 중인 페이드를 끊습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.StopImmediate(System.Boolean)">
+            <summary>페이드 없이 BGM 또는 효과음을 즉시 정지합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.PauseImmediate(System.Boolean)">
+            <summary>페이드 없이 BGM 또는 효과음을 즉시 일시정지합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.ResumeImmediate(System.Boolean)">
+            <summary>페이드 없이 BGM 또는 효과음을 즉시 재개합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.CollectSources(System.Boolean,System.Boolean,System.Collections.Generic.List{UnityEngine.AudioSource})">
+            <summary>페이드 대상 채널을 results에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.SetSourcesVolume(System.Collections.Generic.List{UnityEngine.AudioSource},System.Single)">
+            <summary>목록의 모든 채널 볼륨을 같은 값으로 맞춥니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.FadeSourcesTo(System.Boolean,System.Single,System.Single,System.Boolean)">
+            <summary>채널 볼륨을 목표값까지 보간합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.FadeOutThenStop(System.Boolean,System.Single)">
+            <summary>볼륨을 내린 뒤 정지합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.FadeOutThenPause(System.Boolean,System.Single)">
+            <summary>볼륨을 내린 뒤 일시정지합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.ResumeThenFadeIn(System.Boolean,System.Single)">
+            <summary>재개한 뒤 볼륨을 다시 올립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.GetBgmAudioSource">
+            <summary>BGM AudioSource입니다. 파생 클래스의 Pause/페이드에서 사용합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.GetEffectAudioSources">
+            <summary>효과음 채널 목록입니다. Effect_ 채널만 포함합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.Registration">
+            <summary>GameSoundList를 이름 딕셔너리로 다시 만듭니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.WhatherChekcing(System.Collections.Generic.Dictionary{System.String,UnityEngine.AudioClip}@,System.String)">
+            <summary>클립 맵에 해당 이름이 있으면 true입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.OnDestroy">
+            <summary>싱글톤 캐시를 비우고 다음 Play에서 다시 초기화되게 합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.GameSoundMng`1.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.LibInfo">
+            <summary>
+            KGSHLib 어셈블리 버전입니다. 숫자는 AssemblyInfo 만 올립니다.
+            </summary>
+            <remarks>
+            사용법:
+            <code>
+            string version = LibInfo.Version.ToString(); // "1.0.1.0"
+            </code>
+            상수를 또 두지 않습니다. <c>AssemblyVersion</c> 을 그대로 읽습니다.
+            </remarks>
+        </member>
+        <member name="P:KGSHLib.LibInfo.Version">
+            <summary>이 DLL의 <c>AssemblyVersion</c> 입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.MultState">
+            <summary>
+            여러 <see cref="T:KGSHLib.StateRoot"/> 를 동시에 켜 둘 수 있는 상태 머신입니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 인스펙터 StateList에 상태를 넣습니다.
+            2. <see cref="M:KGSHLib.MultState.AddState(System.String,System.Boolean,System.Object[])"/> 로 켜고 <see cref="M:KGSHLib.MultState.SubState(System.String)"/> 로 끕니다.
+            3. <see cref="M:KGSHLib.MultState.ChangeState(System.String,System.Boolean,System.Object[])"/> 는 기존 상태를 모두 끈 뒤 하나만 켭니다.
+            <code>
+            multiplex.ChangeState("HudState");
+            multiplex.AddState("PopupState");
+            multiplex.SubState("PopupState");
+            </code>
+            한 번에 하나만 켜려면 <see cref="T:KGSHLib.SingleState"/> 를 쓰세요.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.MultState.EmptyParams">
+            <summary>인자 없이 켤 때 Enter에 넘기는 빈 배열입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.MultState.CurrentList">
+            <summary>지금 켜져 있는 상태들입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.MultState.StateList">
+            <summary>인스펙터에 등록하는 상태 목록입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.MultState.cStateList">
+            <summary>클래스 이름 → 상태 매핑입니다. 비어 있으면 <see cref="M:KGSHLib.MultState.EnsureStateMap"/> 이 채웁니다.</summary>
+        </member>
+        <member name="F:KGSHLib.MultState.bSameChking">
+            <summary>예약 필드입니다. 현재 로직에서 읽지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.Awake">
+            <summary>StateList(없으면 같은 오브젝트의 StateRoot)로 맵을 채웁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.Update">
+            <summary>켜져 있는 모든 상태의 Execute를 돌립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.ChangeState(System.String,System.Boolean,System.Object[])">
+            <summary>실행 중인 상태를 모두 끈 뒤 지정 상태만 켭니다.</summary>
+            <param name="_sAddStateName">켤 상태 클래스 이름.</param>
+            <param name="_bSameState">이미 켜져 있어도 다시 Enter 할지.</param>
+            <param name="_oParams">Enter 인자.</param>
+        </member>
+        <member name="M:KGSHLib.MultState.ChangeState(System.Int32,System.Boolean,System.Object[])">
+            <summary>StateList 인덱스의 상태로 교체합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.AddState(System.String,System.Boolean,System.Object[])">
+            <summary>상태를 추가로 켭니다. 이미 켜져 있으면 <paramref name="_bSameState"/> 가 false일 때 무시합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.SubState(System.String)">
+            <summary>지정 상태만 끕니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.AllSubState">
+            <summary>켜져 있는 상태를 모두 끕니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.GetCurrentState">
+            <summary>지금 켜져 있는 상태 목록을 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.GetClassName(System.String)">
+            <summary>Unity Object.ToString() 값에서 클래스 이름만 잘라냅니다. 가능하면 <c>GetType().Name</c> 이 더 안전합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.EnsureStateMap">
+            <summary>맵이 비어 있으면 StateList로 채웁니다. StateList도 비면 같은 오브젝트의 StateRoot를 모읍니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.OnDestroy">
+            <summary>파괴 시 켜져 있는 상태를 모두 끕니다.</summary>
+        </member>
+        <member name="M:KGSHLib.MultState.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.SecurityMng`1">
+            <summary>
+            AES(CBC, PKCS7) 문자열 암·복호화 매니저 베이스입니다.
+            </summary>
+            <typeparam name="T">이 매니저를 상속하는 MonoBehaviour 타입.</typeparam>
+            <remarks>
+            사용법:
+            1. 씬에 파생 컴포넌트를 하나 둡니다.
+            2. <see cref="M:KGSHLib.SecurityMng`1.Initialize(System.String,System.String)"/> 로 키와 IV를 넣습니다. IV는 보통 16글자입니다.
+            3. <see cref="M:KGSHLib.SecurityMng`1.Encrypt(System.String)"/> / <see cref="M:KGSHLib.SecurityMng`1.Decrypt(System.String)"/> 로 문자열을 변환합니다.
+            <code>
+            public class MySecurity : SecurityMng&lt;MySecurity&gt; { }
+            void Start()
+            {
+                MySecurity.I.Initialize("32-byte-or-longer-secret-key!!", "16-byte-iv-here");
+                string cipher = MySecurity.I.Encrypt("hello");
+                string plain = MySecurity.I.Decrypt(cipher);
+            }
+            </code>
+            키가 없거나 복호화에 실패하면 입력 문자열을 그대로 반환합니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.SecurityMng`1.bySecretKey">
+            <summary>비밀키 바이트입니다. Initialize에서 넣습니다.</summary>
+        </member>
+        <member name="F:KGSHLib.SecurityMng`1.byIVKey">
+            <summary>초기화 벡터 바이트입니다. 보통 16바이트로 맞춥니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.Initialize(System.String,System.String)">
+            <summary>비밀키와 IV를 UTF-8 바이트로 저장합니다. 실제 사용 시 키는 32바이트, IV는 16바이트로 맞춤니다.</summary>
+            <param name="sSecretKey">비밀키 문자열.</param>
+            <param name="sIVKey">초기화 벡터. 보통 16글자.</param>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.SetSecretKey(System.String)">
+            <summary>비밀키를 저장합니다. 비어 있으면 false입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.SetIV(System.String)">
+            <summary>IV를 저장합니다. 비어 있으면 false입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.Encrypt(System.String)">
+            <summary>평문을 Base64 암호문으로 바꿉니다. 키가 없으면 원문을 그대로 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.Decrypt(System.String)">
+            <summary>Base64 암호문을 평문으로 되돌립니다. 실패하면 입력 문자열을 그대로 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SecurityMng`1.FitLength(System.Byte[],System.Int32)">
+            <summary>키/IV를 지정 길이로 맞춥니다. 짧으면 0으로 패딩하고 길면 자릅니다.</summary>
+        </member>
+        <member name="T:KGSHLib.SingleState">
+            <summary>
+            여러 <see cref="T:KGSHLib.StateRoot"/> 를 이름 또는 인덱스로 하나씩 전환하는 상태 머신입니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 매니저와 상태 컴포넌트를 같은 오브젝트에 붙입니다.
+            2. 인스펙터 StateList에 상태를 넣습니다. 비어 있으면 같은 오브젝트의 <see cref="T:KGSHLib.StateRoot"/> 를 모읍니다.
+            3. <c>Awake</c> 에서 맵을 채웁니다. <c>ChangeState("IdleState")</c> 로 전환합니다.
+            4. <c>ChangeState</c> 는 히스토리에 쌓입니다. 중간에서 호출하면 현재 뒤를 지우고 쌓습니다.
+            5. 같은 상태로 <c>ChangeState</c> 하면 기본은 아무 일도 없습니다. <c>ChangeState("IdleState", true)</c> 이면 Exit 후 Enter 하며 히스토리는 안 쌓습니다.
+            6. <c>Back</c> / <c>Forward</c> 는 쌓지 않고 히스토리 칸만 옮깁니다.
+            <code>
+            public class StageMng : SingleState
+            {
+                void Start() { ChangeState("IdleState"); }
+            }
+            </code>
+            <c>I</c> 가 필요하면 <see cref="T:KGSHLib.SingleState`1"/> 를 상속하세요.
+            여러 상태를 동시에 켜려면 <see cref="T:KGSHLib.MultState"/> 를 쓰세요.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.SingleState.EmptyParams">
+            <summary>인자 없이 전환할 때 Enter에 넘기는 빈 배열입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.SingleState.historyLimit">
+            <summary>히스토리 최대 칸 수입니다. 넘치면 가장 오래된 칸을 버립니다.</summary>
+        </member>
+        <member name="F:KGSHLib.SingleState.history">
+            <summary>방문 기록입니다. ChangeState로만 쌓입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.SingleState.historyIndex">
+            <summary>히스토리에서 지금 칸의 인덱스입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.SingleState.StateList">
+            <summary>인스펙터에 등록하는 상태 목록입니다. 맵이 비면 여기서 자동 등록합니다.</summary>
+        </member>
+        <member name="F:KGSHLib.SingleState.cStateList">
+            <summary>클래스 이름 → 상태 매핑입니다. 파생 클래스가 채우지 않으면 <see cref="M:KGSHLib.SingleState.EnsureStateMap"/> 이 채웁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.Awake">
+            <summary>StateList(없으면 같은 오브젝트의 StateRoot)로 맵을 채웁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.Update">
+            <summary>현재 상태의 <see cref="M:KGSHLib.StateRoot.Execute"/> 를 돌립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetCurrentState(System.String)">
+            <summary>이름으로 등록된 상태를 찾습니다. 현재 실행 중인 상태가 아닙니다.</summary>
+            <param name="sStateName">클래스 이름(예: IdleState).</param>
+            <returns>있으면 해당 상태, 없으면 null.</returns>
+        </member>
+        <member name="M:KGSHLib.SingleState.ChangeState(System.String,System.Boolean,System.Object[])">
+            <summary>이름에 해당하는 상태로 전환합니다.</summary>
+            <param name="sStateName">등록된 상태 클래스 이름.</param>
+            <param name="reenter">이미 그 상태여도 Exit 후 Enter 할지. 기본은 false(아무 일도 없음).</param>
+            <param name="oParams"><see cref="M:KGSHLib.StateRoot.Enter(System.Object[])"/> 에 넘길 인자.</param>
+        </member>
+        <member name="M:KGSHLib.SingleState.ChangeState(System.Int32,System.Boolean,System.Object[])">
+            <summary>목록 인덱스의 상태로 전환합니다.</summary>
+            <param name="nStateNum">StateList 인덱스.</param>
+            <param name="reenter">이미 그 상태여도 Exit 후 Enter 할지. 기본은 false(아무 일도 없음).</param>
+            <param name="oParams"><see cref="M:KGSHLib.StateRoot.Enter(System.Object[])"/> 에 넘길 인자.</param>
+        </member>
+        <member name="M:KGSHLib.SingleState.Back(System.Object[])">
+            <summary>히스토리에서 한 칸 전으로 갑니다. 리스트에 쌓지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.Forward(System.Object[])">
+            <summary>히스토리에서 한 칸 다음으로 갑니다. 리스트에 쌓지 않습니다.</summary>
+        </member>
+        <member name="P:KGSHLib.SingleState.CanBack">
+            <summary>한 칸 전으로 갈 수 있으면 true입니다.</summary>
+        </member>
+        <member name="P:KGSHLib.SingleState.CanForward">
+            <summary>한 칸 다음으로 갈 수 있으면 true입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetCurrentState">
+            <summary>지금 실행 중인 상태를 반환합니다. 없으면 null입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetBackState">
+            <summary>히스토리에서 한 칸 전을 반환합니다. 없으면 null입니다. 이동하지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetBackState(System.Int32)">
+            <summary>히스토리에서 <paramref name="count"/> 칸 전을 반환합니다. 없거나 1보다 작으면 null입니다. 이동하지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetForwardState">
+            <summary>히스토리에서 한 칸 다음을 반환합니다. 없으면 null입니다. 이동하지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetForwardState(System.Int32)">
+            <summary>히스토리에서 <paramref name="count"/> 칸 다음을 반환합니다. 없거나 1보다 작으면 null입니다. 이동하지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.GetClassName(System.String)">
+            <summary>Unity Object.ToString() 값에서 클래스 이름만 잘라냅니다. 가능하면 <c>state.GetType().Name</c> 이 더 안전합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.EnsureStateMap">
+            <summary>맵이 비어 있으면 StateList로 채웁니다. StateList도 비면 같은 오브젝트의 StateRoot를 모읍니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.EnsureHistory">
+            <summary>히스토리 리스트가 없으면 만듭니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.HistoryAt(System.Int32)">
+            <summary>지금 칸에서 offset만큼 떨어진 히스토리 상태를 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.ChangeTo(KGSHLib.StateRoot,System.Object[],System.Boolean)">
+            <summary>다음 상태로 바꿉니다. 같으면 reenter가 true일 때만 Exit 후 Enter 하고 히스토리는 안 쌓습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.MoveHistory(System.Int32,System.Object[])">
+            <summary>히스토리 칸만 옮깁니다. 리스트에 쌓지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.Leave(KGSHLib.StateRoot,KGSHLib.StateRoot)">
+            <summary>이전 상태를 기록하고 Exit 합니다. 히스토리 갱신 뒤에 Enter 하세요.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.TrimHistory">
+            <summary>히스토리가 한도를 넘으면 가장 오래된 칸을 버립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.SingleState`1">
+            <summary>
+            <see cref="T:KGSHLib.SingleState"/> 에 정적 <see cref="P:KGSHLib.SingleState`1.I"/> 를 붙인 베이스입니다.
+            </summary>
+            <typeparam name="T">이 매니저를 상속하는 타입.</typeparam>
+            <remarks>
+            사용법:
+            <code>
+            public class StageMng : SingleState&lt;StageMng&gt;
+            {
+                void Start() { ChangeState("IdleState"); }
+            }
+            void Other() { StageMng.I.ChangeState("PlayState"); }
+            </code>
+            싱글톤이 아니면 비제네릭 <see cref="T:KGSHLib.SingleState"/> 를 쓰세요.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.SingleState`1.m_Instance">
+            <summary>캐시된 인스턴스입니다. 없으면 <see cref="P:KGSHLib.SingleState`1.I"/> 가 씬에서 찾습니다.</summary>
+        </member>
+        <member name="P:KGSHLib.SingleState`1.I">
+            <summary>씬에서 찾은 싱글톤 인스턴스입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState`1.OnDestroy">
+            <summary>이 인스턴스가 싱글톤이면 캐시를 비웁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.SingleState`1.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.Singleton`1">
+            <summary>
+            씬에 하나 있는 매니저를 정적 <see cref="P:KGSHLib.Singleton`1.I"/> 로 접근하는 베이스입니다.
+            </summary>
+            <typeparam name="T">이 싱글톤을 상속하는 MonoBehaviour 타입.</typeparam>
+            <remarks>
+            사용법:
+            1. 빈 오브젝트에 파생 컴포넌트를 붙입니다.
+            2. 다른 스크립트에서 <c>MyApp.I</c> 로 접근합니다.
+            <code>
+            public class MyApp : Singleton&lt;MyApp&gt; { }
+            void Start() { MyApp.I.DoWork(); }
+            </code>
+            오브젝트가 파괴되면 캐시는 해제됩니다. 그 뒤 다시 <c>I</c> 를 쓰면 씬에서 새로 찾습니다.
+            파생 클래스에서 OnDestroy를 쓰면 <c>base.OnDestroy()</c> 를 호출하세요.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.Singleton`1.m_Instance">
+            <summary>캐시된 인스턴스입니다. 없으면 <see cref="P:KGSHLib.Singleton`1.I"/> 가 씬에서 찾습니다.</summary>
+        </member>
+        <member name="P:KGSHLib.Singleton`1.I">
+            <summary>씬에서 찾은 싱글톤 인스턴스입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Singleton`1.OnDestroy">
+            <summary>이 인스턴스가 싱글톤이면 캐시를 비웁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Singleton`1.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.StateRoot">
+            <summary>
+            상태 머신 한 단계의 베이스입니다. <see cref="T:KGSHLib.SingleState"/> / <see cref="T:KGSHLib.MultState"/> 가 이 컴포넌트를 전환합니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 같은 GameObject에 파생 상태를 붙입니다.
+            2. 매니저의 StateList에 넣습니다. 비어 있으면 같은 오브젝트의 상태를 자동 등록합니다.
+            3. 매니저가 <see cref="M:KGSHLib.StateRoot.Enter(System.Object[])"/> / <see cref="M:KGSHLib.StateRoot.Execute"/> / <see cref="M:KGSHLib.StateRoot.Exit"/> 를 호출합니다.
+            <code>
+            public class IdleState : StateRoot
+            {
+                public override void Enter(params object[] oParams) { }
+                public override void Execute() { }
+                public override void Exit() { }
+            }
+            </code>
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.StateRoot.PreState">
+            <summary>바로 이전에 머물렀던 상태입니다. 매니저가 전환할 때 채웁니다.</summary>
+        </member>
+        <member name="M:KGSHLib.StateRoot.Enter(System.Object[])">
+            <summary>이 상태로 들어올 때 한 번 호출됩니다.</summary>
+            <param name="oParams">전환 시 넘긴 인자입니다. null이 아니라 빈 배열일 수 있습니다.</param>
+        </member>
+        <member name="M:KGSHLib.StateRoot.Execute">
+            <summary>현재 상태인 동안 매 프레임 호출됩니다.</summary>
+        </member>
+        <member name="M:KGSHLib.StateRoot.Exit">
+            <summary>다른 상태로 바뀌기 직전에 호출됩니다.</summary>
+        </member>
+        <member name="M:KGSHLib.StateRoot.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.stHeader">
+            <summary>
+            TCP/UDP 패킷 앞에 붙는 바이너리 헤더입니다. Pack=4, 각 필드는 4바이트입니다.
+            </summary>
+            <remarks>
+            사용법:
+            <code>
+            var header = new stHeader(1, packetId, payload.Length, checksum);
+            byte[] bytes = tcp.Serialize(header);
+            stHeader loaded = tcp.Deserialize&lt;stHeader&gt;(ref bytes);
+            </code>
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.stHeader.iType">
+            <summary>패킷 종류입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.stHeader.iID">
+            <summary>패킷 식별자입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.stHeader.iLength">
+            <summary>페이로드 길이입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.stHeader.iCheckSum">
+            <summary>체크섬입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.stHeader.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>네 필드를 한 번에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.stHeader.SetHeader(System.Int32,System.Int32)">
+            <summary>ID와 길이만 갱신합니다.</summary>
+        </member>
+        <member name="T:KGSHLib.TCP">
+            <summary>
+            TCP 클라이언트 베이스입니다. 연결·수신 스레드·송신과 패킷 직렬화를 제공합니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 파생 클래스에서 <see cref="M:KGSHLib.TCP.QueueProcessing"/> 을 구현해 수신 큐를 처리합니다.
+            2. <see cref="M:KGSHLib.TCP.ConnectTCPServer(System.String,System.Int32)"/> 로 연결합니다.
+            3. <see cref="M:KGSHLib.TCP.SendTCPPacket(System.Byte[])"/> 으로 보냅니다.
+            <code>
+            public class GameTcp : TCP
+            {
+                public override void QueueProcessing()
+                {
+                    lock (RecvBufferLock)
+                    {
+                        if (RecvBuffer.Count == 0) return;
+                        byte[] packet = RecvBuffer.Dequeue();
+                    }
+                }
+            }
+            void Start() { ConnectTCPServer("127.0.0.1", 7777); }
+            </code>
+            파생 클래스에서 Start를 오버라이드하면 <c>base.Start()</c> 를 호출해야 큐 코루틴이 돕니다.
+            Connect는 메인 스레드에서 블로킹됩니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.TCP.IsConnect">
+            <summary>소켓이 연결되어 있으면 true입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.TCPSocket">
+            <summary>연결된 TCP 클라이언트입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.ReceiveThread">
+            <summary>수신 스레드입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.RecvBytes">
+            <summary>수신 스레드가 재사용하는 읽기 버퍼입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.RecvBuffer">
+            <summary>메인 스레드에서 처리할 패킷 큐입니다. RecvBufferLock으로 보호하세요.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.LoadHeader">
+            <summary>예약 필드입니다. 라이브러리가 직접 채우지 않습니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.RecvBufferLock">
+            <summary>수신 큐 잠금 객체입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TCP.m_RecvWrite">
+            <summary>예약 필드입니다. 현재 로직에서 사용하지 않습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.Start">
+            <summary>수신 큐와 코루틴을 준비합니다. 오버라이드 시 base.Start()를 호출하세요.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.Init">
+            <summary>수신 큐와 코루틴을 준비합니다. Start에서 호출됩니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.ConnectTCPServer(System.String,System.Int32)">
+            <summary>지정 IP/포트로 TCP 연결을 열고 수신 스레드를 시작합니다. 메인 스레드에서 블로킹됩니다.</summary>
+            <param name="sIP">서버 IP.</param>
+            <param name="nPort">서버 포트.</param>
+        </member>
+        <member name="M:KGSHLib.TCP.QueueDataCheck">
+            <summary>매 프레임 수신 큐를 처리합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.ListenForData">
+            <summary>백그라운드에서 소켓을 읽고 큐에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.QueueProcessing">
+            <summary>메인 스레드에서 수신 큐를 꺼내 처리합니다. 파생 클래스에서 구현합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.SendTCPPacket(System.Byte[])">
+            <summary>연결된 소켓으로 바이트를 보냅니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.Serialize``1(``0)">
+            <summary>블리터블 struct를 바이트 배열로 만듭니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.Deserialize``1(System.Byte[]@)">
+            <summary>바이트 배열을 struct로 되돌립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.OnApplicationQuit">
+            <summary>앱 종료 시 소켓을 닫습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.OnDestroy">
+            <summary>씬 언로드 시 수신 스레드와 소켓을 정리합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.CloseSocket">
+            <summary>수신 스레드를 멈추고 소켓을 닫습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TCP.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.TimeCtrl">
+            <summary>
+            deltaTime을 쌓아 지정 초가 지났는지 확인하는 타이머입니다.
+            </summary>
+            <remarks>
+            사용법:
+            <code>
+            TimeCtrl timer = new TimeCtrl { fLimitTime = 1.5f };
+            void Update()
+            {
+                if (timer.TimeCheck())
+                    Fire();
+            }
+            </code>
+            <see cref="M:KGSHLib.TimeCtrl.TimeCheck(System.Single,System.Boolean)"/> 가 true를 반환하면 한 주기가 끝난 것입니다.
+            bOnlyOne이 true면 이후에는 <see cref="M:KGSHLib.TimeCtrl.ReStartTimeCheck"/> 전까지 다시 true가 되지 않습니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.TimeCtrl.fLimitTime">
+            <summary>인자 없는 <see cref="M:KGSHLib.TimeCtrl.TimeCheck(System.Boolean)"/> 가 쓰는 기본 대기 시간(초)입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TimeCtrl.bTimeCheck">
+            <summary>false면 TimeCheck가 더 이상 true를 반환하지 않습니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TimeCtrl.dAddTime">
+            <summary>이번 주기에 쌓인 시간(초)입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TimeCtrl.nCount">
+            <summary>이번 주기에서 Update가 돈 횟수입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.TimeCtrl.nMax">
+            <summary>한 주기 동안 Update가 돈 최대 횟수입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TimeCtrl.TimeCheck(System.Single,System.Boolean)">
+            <summary>누적 시간이 <paramref name="fTime"/> 이상이면 true입니다.</summary>
+            <param name="fTime">대기 시간(초).</param>
+            <param name="bOnlyOne">true면 한 번만 true를 반환합니다.</param>
+        </member>
+        <member name="M:KGSHLib.TimeCtrl.TimeCheck(System.Boolean)">
+            <summary><see cref="F:KGSHLib.TimeCtrl.fLimitTime"/> 으로 주기를 확인합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TimeCtrl.ReStartTimeCheck">
+            <summary>타이머를 처음부터 다시 돕니다.</summary>
+        </member>
+        <member name="M:KGSHLib.TimeCtrl.#ctor">
+            <summary>직렬화/기본 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.UDP">
+            <summary>
+            UDP 소켓 베이스입니다. 로컬 바인드·수신 스레드·송신과 패킷 직렬화를 제공합니다.
+            </summary>
+            <remarks>
+            사용법:
+            1. 파생 클래스에서 <see cref="M:KGSHLib.UDP.QueueProcessing"/> 을 구현합니다.
+            2. <see cref="M:KGSHLib.UDP.ConnectUDPServer(System.String,System.Int32)"/> 로 서버 주소를 열고 로컬 포트에 바인딩합니다.
+            3. <see cref="M:KGSHLib.UDP.SendUDPPacket(System.Byte[])"/> 으로 보냅니다.
+            <code>
+            public class GameUdp : UDP
+            {
+                public override void QueueProcessing()
+                {
+                    lock (RecvBufferLock)
+                    {
+                        if (RecvBuffer.Count == 0) return;
+                        byte[] packet = RecvBuffer.Dequeue();
+                    }
+                }
+            }
+            </code>
+            파생 클래스에서 Start를 오버라이드하면 <c>base.Start()</c> 를 호출하세요.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.UDP.IsConnect">
+            <summary>소켓이 열려 있으면 true입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.UDPSocket">
+            <summary>바인딩된 UDP 소켓입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.ReceiveThread">
+            <summary>수신 스레드입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.RecvBytes">
+            <summary>수신 스레드가 재사용하는 읽기 버퍼입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.RecvBuffer">
+            <summary>메인 스레드에서 처리할 패킷 큐입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.RecvBufferLock">
+            <summary>수신 큐 잠금 객체입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.ServerIpEndPoint">
+            <summary>서버 엔드포인트입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.SendIpEndPoint">
+            <summary>송신 대상 엔드포인트입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.RemoteEndPoint">
+            <summary>마지막 수신 상대 주소입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.StartReqSendCount">
+            <summary>예약 필드입니다. 핸드셰이크 카운트용으로 남겨 두었습니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.bOnlyOneSendCheck">
+            <summary>예약 필드입니다. 한 번만 보낼지 표시합니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.udpStartAck_Count">
+            <summary>예약 필드입니다. ACK 수신 횟수입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.UDP.udpStartAckComplete">
+            <summary>예약 필드입니다. ACK 완료 여부입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.Start">
+            <summary>수신 큐와 코루틴을 준비합니다. 오버라이드 시 base.Start()를 호출하세요.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.ConnectUDPServer(System.String,System.Int32)">
+            <summary>지정 IP/포트로 UDP를 열고 수신 스레드를 시작합니다. 로컬은 임의 포트에 바인딩합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.QueueDataCheck">
+            <summary>매 프레임 수신 큐를 처리합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.UDPListenForData">
+            <summary>백그라운드에서 UDP를 읽고 큐에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.QueueProcessing">
+            <summary>메인 스레드에서 수신 큐를 꺼내 처리합니다. 파생 클래스에서 구현합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.SendUDPPacket(System.Byte[])">
+            <summary>서버 엔드포인트로 바이트를 보냅니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.Serialize``1(``0)">
+            <summary>블리터블 struct를 바이트 배열로 만듭니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.Deserialize``1(System.Byte[]@)">
+            <summary>바이트 배열을 struct로 되돌립니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.OnApplicationQuit">
+            <summary>앱 종료 시 소켓을 닫습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.OnDestroy">
+            <summary>씬 언로드 시 수신 스레드와 소켓을 정리합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.CloseSocket">
+            <summary>수신 스레드를 멈추고 소켓을 닫습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.UDP.#ctor">
+            <summary>Unity/직렬화용 생성자입니다.</summary>
+        </member>
+        <member name="T:KGSHLib.Zip">
+            <summary>
+            LZF 압축/해제 유틸리티입니다. 네트워크 페이로드를 줄일 때 사용합니다.
+            </summary>
+            <remarks>
+            사용법:
+            <code>
+            byte[] zipped = Zip.Compress("hello");
+            string text = Zip.ZipWebDecompress(zipped);
+            byte[] raw = Zip.ZipTcpDecompress(zipped.Length, 0, zipped);
+            </code>
+            MonoBehaviour이지만 모든 API는 static입니다. 오브젝트에 붙일 필요는 없습니다.
+            손상된 데이터는 배열을 무한 키우지 않고 원본을 반환합니다.
+            </remarks>
+        </member>
+        <member name="F:KGSHLib.Zip.HLOG">
+            <summary>LZF 해시 비트 수입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.HSIZE">
+            <summary>해시 테이블 크기입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.MAX_LIT">
+            <summary>리터럴 블록 최대 길이입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.MAX_OFF">
+            <summary>참조 오프셋 최대값입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.MAX_REF">
+            <summary>참조 길이 최대값입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.MaxDecompressAttempts">
+            <summary>풀기 버퍼를 키우는 최대 횟수입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.MaxDecompressBytes">
+            <summary>풀기 버퍼 상한(바이트)입니다.</summary>
+        </member>
+        <member name="F:KGSHLib.Zip.Count">
+            <summary>예약 필드입니다. 압축 성공 횟수 카운터입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.FRST(System.Byte[],System.UInt32)">
+            <summary>LZF 해시 초기값입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.NEXT(System.UInt32,System.Byte[],System.UInt32)">
+            <summary>다음 바이트로 해시를 갱신합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.IDX(System.UInt32)">
+            <summary>해시 테이블 인덱스를 계산합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.Compress(System.String)">
+            <summary>문자열을 UTF-8로 압축합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.Compress(System.Byte[])">
+            <summary>바이트 배열을 LZF로 압축합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.ZIP(System.Byte[],System.Int32@)">
+            <summary>압축하고 실제 기록 크기를 <paramref name="zipsize"/> 에 넣습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.Decompress(System.Byte[])">
+            <summary>LZF 압축 데이터를 풉니다. 손상된 데이터면 원본을 그대로 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.lzf_compress(System.Byte[],System.Byte[]@)">
+            <summary>내부 LZF 압축입니다. 출력 버퍼가 작으면 0을 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.lzf_decompress(System.Byte[],System.Int32,System.Byte[]@)">
+            <summary>지정 길이만큼 LZF를 풉니다. 버퍼가 작거나 데이터가 손상되면 0입니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.lzf_decompress(System.Byte[],System.Byte[]@)">
+            <summary>입력 전체 길이로 LZF를 풉니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.ByteToString(System.Byte[])">
+            <summary>UTF-8 바이트를 문자열로 바꿉니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.StringToByte(System.String)">
+            <summary>문자열을 UTF-8 바이트로 바꿉니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.ZipWebDecompress(System.Byte[])">
+            <summary>압축 데이터를 풀어 문자열로 반환합니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.ZipTcpDecompress(System.Int32,System.Int32,System.Byte[])">
+            <summary>TCP로 받은 압축 페이로드를 지정 크기로 풉니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.#ctor">
+            <summary>Unity/직렬화용 생성자입니다. 압축 API는 static이라 인스턴스가 필요 없습니다.</summary>
+        </member>
+        <member name="M:KGSHLib.Zip.#cctor">
+            <summary>정적 초기화입니다. 지금은 할 일이 없습니다.</summary>
+        </member>
+    </members>
+</doc>

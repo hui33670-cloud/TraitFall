@@ -1,0 +1,13 @@
+Key,Id,English(en),Korean (South Korea)(ko-KR)
+"key_settings_title",1459039055872,"Key Settings","키 설정"
+"close_button",1459043250180,"Close","닫기"
+"text_login",20960627470336,"Login","로그인"
+"key_binding_up",329369834827776,"Up","위"
+"key_binding_down",329369880965120,"Down","아래"
+"key_binding_left",329369880965121,"Left","왼쪽"
+"key_binding_right",329369880965122,"Right","오른쪽"
+"key_binding_header_move",329369880965123,"Move","이동"
+"key_binding_header_attack",329369880965124,"Attack","공격"
+"key_binding_header_jump",329369880965125,"Jump","점프"
+"key_binding_header_sprint",329369880965126,"Sprint","질주"
+"key_binding_header_interact",329369880965127,"Interact","상호작용"

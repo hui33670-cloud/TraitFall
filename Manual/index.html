@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>한국게임과학고등학교 라이브러리 — KGSHLib</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="mark">K</span>KGSHLib Docs</a>
+  <div class="links">
+    <a class="is-current" href="index.html">API</a>
+    <a href="changes.html">변경 내역</a>
+  </div>
+</header>
+<div class="wrap">
+<nav>
+  <h1>Reference</h1>
+  <div class="sub">한국게임과학고등학교<br>HwangC</div>
+  <div class="group">시작</div>
+  <a href="#top">개요</a>
+  <a href="#map">구조도</a>
+  <a href="#rules">규칙</a>
+  <a href="#libinfo">LibInfo</a>
+  <a href="#singleton">Singleton</a>
+  <div class="group">상태</div>
+  <a href="#stateroot">StateRoot</a>
+  <a href="#singlestate">SingleState</a>
+  <a href="#multstate">MultState</a>
+  <div class="group">오디오 · 보안</div>
+  <a href="#gamesound">GameSoundMng</a>
+  <a href="#audioinfo">AudioSourceInfo</a>
+  <a href="#security">SecurityMng</a>
+  <div class="group">유틸</div>
+  <a href="#camshake">CamShake</a>
+  <a href="#fps">Fps</a>
+  <a href="#timectrl">TimeCtrl</a>
+  <a href="#zip">Zip</a>
+  <div class="group">네트워크</div>
+  <a href="#connectivity">ConnectivityCtrl</a>
+  <a href="#tcp">TCP</a>
+  <a href="#udp">UDP</a>
+  <a href="#stheader">stHeader</a>
+</nav>
+<main>
+<header class="hero" id="top">
+  <p class="kicker">Korea Game Science High School</p>
+  <h1>한국게임과학고등학교 라이브러리</h1>
+  <p class="meta">Unity 프레임워크 API · 만든이 <strong>HwangC</strong></p>
+  <div class="pills">
+    <span class="pill">KGSHLib</span>
+    <span class="pill">문서 1.0.1.19</span>
+    <span class="pill">로컬 HTML</span>
+  </div>
+  <p>Finder에서 <code>Manual/index.html</code> 을 더블클릭하면 됩니다. 서버는 필요 없습니다. 이번에 바뀐 내용은 <a href="changes.html">변경 내역</a>에서 봅니다.</p>
+  <p>라이브러리를 고친 뒤에는 Rider <strong>Build</strong> (<code>Cmd+F9</code>) 입니다. Play가 아닙니다. 씬 실행은 Unity Editor에서 합니다.</p>
+</header>
+
+<section id="map">
+  <p class="kicker">UML</p>
+  <h2>전체 구조</h2>
+  <p>상속과 사용 관계입니다. 화살표 실선은 상속, 점선은 “이 타입을 쓴다”입니다.</p>
+  <div class="fig">
+    <svg viewBox="0 0 760 420" width="100%" role="img" aria-label="KGSHLib 상속 구조">
+      <defs>
+        <marker id="tri" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+        </marker>
+        <marker id="tri-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#334155" stroke-width="1.4"/>
+        </marker>
+      </defs>
+      <rect x="280" y="16" width="200" height="40" rx="6" fill="#0f172a"/>
+      <text x="380" y="42" text-anchor="middle" fill="#fff" font-size="14" font-family="ui-monospace, Menlo, sans-serif">MonoBehaviour</text>
+
+      <line x1="200" y1="56" x2="200" y2="88" stroke="#334155" marker-end="url(#tri)"/>
+      <line x1="380" y1="56" x2="380" y2="88" stroke="#334155" marker-end="url(#tri)"/>
+      <line x1="560" y1="56" x2="560" y2="88" stroke="#334155" marker-end="url(#tri)"/>
+      <line x1="200" y1="56" x2="560" y2="56" stroke="#334155"/>
+
+      <rect x="110" y="90" width="180" height="40" rx="6" fill="#1d4ed8"/>
+      <text x="200" y="116" text-anchor="middle" fill="#fff" font-size="13" font-family="ui-monospace, Menlo, sans-serif">Singleton&lt;T&gt;</text>
+      <rect x="290" y="90" width="180" height="40" rx="6" fill="#1d4ed8"/>
+      <text x="380" y="116" text-anchor="middle" fill="#fff" font-size="13" font-family="ui-monospace, Menlo, sans-serif">SingleState</text>
+      <rect x="470" y="90" width="180" height="40" rx="6" fill="#1d4ed8"/>
+      <text x="560" y="116" text-anchor="middle" fill="#fff" font-size="13" font-family="ui-monospace, Menlo, sans-serif">MultState</text>
+
+      <line x1="160" y1="130" x2="160" y2="168" stroke="#334155" marker-end="url(#tri)"/>
+      <line x1="240" y1="130" x2="240" y2="168" stroke="#334155" marker-end="url(#tri)"/>
+      <line x1="380" y1="130" x2="380" y2="168" stroke="#334155" marker-end="url(#tri)"/>
+
+      <rect x="70" y="170" width="180" height="36" rx="6" fill="#fff" stroke="#1d4ed8"/>
+      <text x="160" y="193" text-anchor="middle" fill="#1e3a8a" font-size="12" font-family="ui-monospace, Menlo, sans-serif">GameSoundMng&lt;T&gt;</text>
+      <rect x="150" y="218" width="180" height="36" rx="6" fill="#fff" stroke="#1d4ed8"/>
+      <text x="240" y="241" text-anchor="middle" fill="#1e3a8a" font-size="12" font-family="ui-monospace, Menlo, sans-serif">SecurityMng&lt;T&gt;</text>
+      <rect x="290" y="170" width="180" height="36" rx="6" fill="#fff" stroke="#1d4ed8"/>
+      <text x="380" y="193" text-anchor="middle" fill="#1e3a8a" font-size="12" font-family="ui-monospace, Menlo, sans-serif">SingleState&lt;T&gt; · I</text>
+
+      <rect x="70" y="300" width="200" height="40" rx="6" fill="#0f172a"/>
+      <text x="170" y="326" text-anchor="middle" fill="#fff" font-size="13" font-family="ui-monospace, Menlo, sans-serif">StateRoot</text>
+      <line x1="380" y1="210" x2="270" y2="300" stroke="#64748b" stroke-dasharray="5 4" marker-end="url(#tri-open)"/>
+      <line x1="560" y1="130" x2="270" y2="300" stroke="#64748b" stroke-dasharray="5 4" marker-end="url(#tri-open)"/>
+      <text x="430" y="280" fill="#64748b" font-size="12">사용 (Enter / Execute / Exit)</text>
+
+      <rect x="430" y="340" width="140" height="32" rx="6" fill="#fff" stroke="#94a3b8"/>
+      <text x="500" y="361" text-anchor="middle" fill="#334155" font-size="12">TCP / UDP</text>
+      <rect x="590" y="340" width="130" height="32" rx="6" fill="#fff" stroke="#94a3b8"/>
+      <text x="655" y="361" text-anchor="middle" fill="#334155" font-size="12">CamShake · Fps</text>
+    </svg>
+    <p class="fig-cap">파란 칸은 라이브러리 베이스입니다. 게임 코드는 이 칸을 상속합니다.</p>
+  </div>
+  <table>
+    <tr><th>관계</th><th>의미</th></tr>
+    <tr><td>실선 화살표</td><td>상속. 예: <code>HSoundMng : GameSoundMng&lt;HSoundMng&gt;</code></td></tr>
+    <tr><td>점선 화살표</td><td>상태를 가지고 전환한다. <code>SingleState</code> 가 <code>StateRoot</code> 를 켠다.</td></tr>
+    <tr><td><code>I</code></td><td>씬에서 하나. <code>Singleton</code> 과 <code>SingleState&lt;T&gt;</code> 에 있다.</td></tr>
+  </table>
+</section>
+
+<section id="rules">
+  <p class="kicker">Guide</p>
+  <h2>라이브러리 규칙</h2>
+  <ol>
+    <li><strong>한글 주석</strong> — 공개 API에 한국어 <code>/// &lt;summary&gt;</code> 를 답니다.</li>
+    <li><strong>BasicSampleUnity에 복사</strong> — Rider Build 한 번에 DLL과 문서를 넣습니다. 수동 복사하지 않습니다.</li>
+    <li><strong>문서</strong> — API를 추가하거나 바꾸면 <code>index.html</code> 을 고치고, 바뀐 내용은 <a href="changes.html">changes.html</a> 맨 위에 적습니다. 빌드가 각 프로젝트 <code>Manual/</code> 에 복사합니다.</li>
+  </ol>
+  <p class="scene">원문: 라이브러리 폴더의 <code>RULES.md</code></p>
+</section>
+
+<section id="libinfo">
+  <p class="kicker">KGSHLib · static</p>
+  <h2>LibInfo</h2>
+  <p>이 DLL의 어셈블리 버전입니다. 숫자는 <code>version.txt</code> 만 올립니다.</p>
+  <h3>쓰기</h3>
+<pre>string version = LibInfo.Version.ToString(); // "1.0.1.x"</pre>
+</section>
+
+<section id="singleton">
+  <p class="kicker">KGSHLib · class</p>
+  <h2>Singleton&lt;T&gt;</h2>
+  <p>씬에 하나 있는 매니저를 정적 <code>I</code> 로 접근하는 베이스입니다.</p>
+  <div class="uml-row">
+    <div class="uml">
+      <div class="name"><small>&lt;&lt;class&gt;&gt;</small>Singleton&lt;T&gt;</div>
+      <div class="part"># m_Instance : T<br>+ I : T {get}</div>
+      <div class="part"># OnDestroy()</div>
+    </div>
+  </div>
+  <h3>순서</h3>
+  <ol>
+    <li>빈 오브젝트에 파생 컴포넌트를 붙입니다.</li>
+    <li>다른 스크립트에서 <code>MyApp.I</code> 로 접근합니다.</li>
+  </ol>
+<pre>public class MyApp : Singleton&lt;MyApp&gt;
+{
+    protected MyApp() { }
+    public void DoWork() { }
+}
+
+void Start()
+{
+    MyApp.I.DoWork();
+}</pre>
+  <p class="warn">파생에서 OnDestroy를 쓰면 <code>base.OnDestroy()</code> 를 호출하세요.</p>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/Singleton.unity</code></p>
+</section>
+
+<section id="stateroot">
+  <p class="kicker">KGSHLib · abstract</p>
+  <h2>StateRoot</h2>
+  <p>상태 머신 한 단계의 베이스입니다. <code>SingleState</code> / <code>MultState</code> 가 이 컴포넌트를 전환합니다.</p>
+  <div class="flow">
+    <div class="box">Enter 한 번</div>
+    <div class="arr">→</div>
+    <div class="box on">Execute 매 프레임</div>
+    <div class="arr">→</div>
+    <div class="box">Exit 떠나기 직전</div>
+  </div>
+  <div class="uml-row">
+    <div class="uml">
+      <div class="name"><small>&lt;&lt;abstract&gt;&gt;</small>StateRoot</div>
+      <div class="part">+ PreState : StateRoot</div>
+      <div class="part">+ Enter(oParams)<br>+ Execute()<br>+ Exit()</div>
+    </div>
+  </div>
+<pre>public class IdleState : StateRoot
+{
+    public override void Enter(params object[] oParams) { }
+    public override void Execute() { }
+    public override void Exit() { }
+}</pre>
+  <p><code>PreState</code> 는 바로 이전에 머물렀던 상태입니다. 매니저가 전환할 때 채웁니다.</p>
+</section>
+
+<section id="singlestate">
+  <p class="kicker">KGSHLib · abstract</p>
+  <h2>SingleState / SingleState&lt;T&gt;</h2>
+  <p>여러 <code>StateRoot</code> 를 이름 또는 인덱스로 하나씩 전환합니다. <code>I</code> 가 필요하면 <code>SingleState&lt;T&gt;</code> 를 상속하세요.</p>
+  <div class="uml-row">
+    <div class="uml">
+      <div class="name"><small>&lt;&lt;abstract&gt;&gt;</small>SingleState</div>
+      <div class="part">+ historyLimit : int<br>+ history : List<br>+ historyIndex : int<br>+ StateList : List</div>
+      <div class="part">+ ChangeState(name, reenter)<br>+ Back() / Forward()<br>+ GetCurrentState()</div>
+    </div>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 720 170" width="100%" role="img" aria-label="SingleState 히스토리">
+      <text x="12" y="22" fill="#64748b" font-size="12">history</text>
+      <rect x="12" y="36" width="100" height="44" rx="6" fill="#fff" stroke="#94a3b8"/>
+      <text x="62" y="63" text-anchor="middle" font-size="13">Idle</text>
+      <rect x="128" y="36" width="100" height="44" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+      <text x="178" y="63" text-anchor="middle" font-size="13" fill="#1e40af">Play</text>
+      <rect x="244" y="36" width="100" height="44" rx="6" fill="#fff" stroke="#94a3b8"/>
+      <text x="294" y="63" text-anchor="middle" font-size="13">Result</text>
+      <text x="178" y="104" text-anchor="middle" fill="#2563eb" font-size="12">historyIndex = 지금</text>
+      <text x="12" y="136" fill="#334155" font-size="13">ChangeState → 뒤에 쌓음 · Back / Forward → 칸만 이동 · reenter → 쌓지 않음</text>
+    </svg>
+    <p class="fig-cap">중간에서 ChangeState 하면 현재 뒤(앞으로 가기 칸)는 지워집니다.</p>
+  </div>
+  <h3>순서</h3>
+  <ol>
+    <li>매니저와 상태 컴포넌트를 붙입니다. 상태는 서로 다른 오브젝트여도 됩니다.</li>
+    <li>인스펙터 <code>StateList</code> 에 넣습니다. 비어 있으면 같은 오브젝트의 <code>StateRoot</code> 를 모읍니다.</li>
+    <li><code>ChangeState("IdleState")</code> 로 전환합니다.</li>
+  </ol>
+<pre>public class StageMng : SingleState&lt;StageMng&gt;
+{
+    protected StageMng() { }
+    void Start() { ChangeState("IdleState"); }
+}
+
+void Other()
+{
+    StageMng.I.ChangeState("PlayState");
+    StageMng.I.Back();
+    StageMng.I.Forward();
+    StageMng.I.ChangeState("IdleState", true); // 같은 상태 재진입
+}</pre>
+  <table>
+    <tr><th>API</th><th>의미</th></tr>
+    <tr><td><code>ChangeState(name)</code></td><td>그 상태로 전환. 히스토리에 쌓음</td></tr>
+    <tr><td><code>ChangeState(name, true)</code></td><td>이미 그 상태여도 Exit 후 Enter. 히스토리는 안 쌓음</td></tr>
+    <tr><td><code>Back</code> / <code>Forward</code></td><td>히스토리 칸만 옮김</td></tr>
+    <tr><td><code>GetCurrentState()</code></td><td>지금 실행 중인 상태</td></tr>
+    <tr><td><code>GetCurrentState("IdleState")</code></td><td>이름으로 찾기. 현재 상태가 아님</td></tr>
+  </table>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/SingleState.unity</code>, <code>SingleState_Box</code>, <code>SingleState_Guard</code>, <code>SingleState_Light</code>, <code>SingleState_UI</code></p>
+</section>
+
+<section id="multstate">
+  <p class="kicker">KGSHLib · class</p>
+  <h2>MultState</h2>
+  <p>여러 <code>StateRoot</code> 를 동시에 켜 둘 수 있습니다. 한 번에 하나만 켜려면 <code>SingleState</code> 를 쓰세요.</p>
+  <div class="flow">
+    <div class="box on">HudState</div>
+    <div class="box on">PopupState</div>
+    <div class="arr">← 둘 다 Execute</div>
+  </div>
+<pre>multiplex.ChangeState("HudState");
+multiplex.AddState("PopupState");
+multiplex.SubState("PopupState");
+multiplex.AllSubState();</pre>
+  <p><code>ChangeState</code> 는 기존 상태를 모두 끈 뒤 하나만 켭니다. <code>AddState</code> 는 추가로 켭니다.</p>
+</section>
+
+<section id="gamesound">
+  <p class="kicker">KGSHLib · abstract</p>
+  <h2>GameSoundMng&lt;T&gt;</h2>
+  <p>BGM/효과음 재생 매니저 베이스입니다. 인스펙터 클립의 <code>name</code> 이 재생 키입니다.</p>
+  <div class="fig">
+    <svg viewBox="0 0 640 90" width="100%" role="img" aria-label="볼륨 공식">
+      <rect x="8" y="22" width="140" height="40" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+      <text x="78" y="48" text-anchor="middle" font-size="13">마스터</text>
+      <text x="168" y="48" font-size="18" fill="#64748b">×</text>
+      <rect x="188" y="22" width="150" height="40" rx="8" fill="#fff" stroke="#94a3b8"/>
+      <text x="263" y="48" text-anchor="middle" font-size="13">BGM 또는 SFX</text>
+      <text x="358" y="48" font-size="18" fill="#64748b">=</text>
+      <rect x="380" y="22" width="150" height="40" rx="8" fill="#0f172a"/>
+      <text x="455" y="48" text-anchor="middle" font-size="13" fill="#fff">실제 출력</text>
+    </svg>
+    <p class="fig-cap">마스터를 내려도 슬라이더 숫자는 그대로입니다. 들리는 크기만 줄어듭니다.</p>
+  </div>
+  <h3>순서</h3>
+  <ol>
+    <li>파생 클래스를 씬에 하나 둡니다.</li>
+    <li><code>GameSoundList</code> 에 AudioClip을 넣습니다.</li>
+    <li><code>Play</code> / <code>Stop</code> / <code>Pause</code> / <code>Resume</code> 으로 제어합니다.</li>
+  </ol>
+<pre>public class MySound : GameSoundMng&lt;MySound&gt;
+{
+    protected MySound() { }
+}
+
+void Start()
+{
+    MySound.I.SetMasterVolume(0.8f);
+    MySound.I.SetVolume(0.7f, true);   // BGM 슬라이더
+    MySound.I.SetVolume(0.85f, false); // SFX 슬라이더
+    MySound.I.Play("BGM_Main", true, true);
+    MySound.I.Stop(true);              // BGM 페이드 후 정지
+    MySound.I.Stop(true, 0f);          // BGM 즉시 정지
+    MySound.I.Stop(false);             // 효과음 즉시
+}</pre>
+  <p>실제 출력은 <code>마스터 × 채널 슬라이더</code> 입니다. BGM의 Stop/Pause/Resume만 페이드합니다. 효과음은 항상 즉시입니다.</p>
+  <p class="warn">파생에서 OnDestroy를 쓰면 <code>base.OnDestroy()</code> 를 호출하세요. <code>AudioSourceInfo</code> 와 섞어 쓰지 마세요.</p>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/GameSoundMng.unity</code></p>
+</section>
+
+<section id="security">
+  <p class="kicker">KGSHLib · abstract</p>
+  <h2>SecurityMng&lt;T&gt;</h2>
+  <p>AES(CBC, PKCS7) 문자열 암·복호화 매니저 베이스입니다.</p>
+<pre>public class MySecurity : SecurityMng&lt;MySecurity&gt;
+{
+    protected MySecurity() { }
+}
+
+void Start()
+{
+    MySecurity.I.Initialize("32-byte-or-longer-secret-key!!", "16-byte-iv-here");
+    string cipher = MySecurity.I.Encrypt("hello");
+    string plain = MySecurity.I.Decrypt(cipher);
+}</pre>
+  <p>키가 없거나 복호화에 실패하면 입력 문자열을 그대로 반환합니다. IV는 보통 16글자입니다.</p>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/SecurityMng.unity</code></p>
+</section>
+
+<section id="camshake">
+  <p class="kicker">KGSHLib · MonoBehaviour</p>
+  <h2>CamShake</h2>
+  <p>로컬 위치를 흔드는 카메라 셰이크입니다.</p>
+<pre>GetComponent&lt;CamShake&gt;().Shake(0.4f, 0.25f);</pre>
+  <p>이미 흔들리는 중에 다시 호출하면 그때의 localPosition이 새 기준점이 됩니다.</p>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/CamShake.unity</code></p>
+</section>
+
+<section id="fps">
+  <p class="kicker">KGSHLib · MonoBehaviour</p>
+  <h2>Fps</h2>
+  <p>OnGUI로 현재/최저 FPS를 그립니다. 빈 오브젝트에 붙이거나 상속만 해도 표시됩니다.</p>
+<pre>public class UserFps : Fps { }</pre>
+  <p>최저 FPS는 1초마다 리셋됩니다.</p>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/Fps.unity</code></p>
+</section>
+
+<section id="timectrl">
+  <p class="kicker">KGSHLib · class</p>
+  <h2>TimeCtrl</h2>
+  <p>deltaTime을 쌓아 지정 초가 지났는지 확인하는 타이머입니다.</p>
+<pre>TimeCtrl timer = new TimeCtrl { fLimitTime = 1.5f };
+
+void Update()
+{
+    if (timer.TimeCheck())
+        Fire();
+}</pre>
+  <p><code>TimeCheck(seconds, true)</code> 가 true를 반환한 뒤로는 <code>ReStartTimeCheck()</code> 전까지 다시 true가 되지 않습니다.</p>
+</section>
+
+<section id="zip">
+  <p class="kicker">KGSHLib · static API</p>
+  <h2>Zip</h2>
+  <p>LZF 압축/해제입니다. 모든 API는 static입니다. 오브젝트에 붙일 필요는 없습니다.</p>
+<pre>byte[] zipped = Zip.Compress("hello");
+string text = Zip.ZipWebDecompress(zipped);
+byte[] raw = Zip.ZipTcpDecompress(zipped.Length, 0, zipped);</pre>
+  <p>손상된 데이터는 버퍼를 무한 키우지 않고 원본을 반환합니다.</p>
+  <p class="scene">예제 씬: <code>Assets/Scenes/Example/Zip.unity</code></p>
+</section>
+
+<section id="connectivity">
+  <p class="kicker">KGSHLib · MonoBehaviour</p>
+  <h2>ConnectivityCtrl</h2>
+  <p>주기적으로 HTTP 요청을 보내 네트워크 연결 여부를 확인합니다.</p>
+<pre>var net = GetComponent&lt;ConnectivityCtrl&gt;();
+net.ConnectChanged = (ok, msg, changed) =&gt;
+{
+    if (changed)
+        Debug.Log(ok ? "online" : msg);
+};
+net.StartWebConnect();</pre>
+  <p><code>bDisposeCheck</code> 를 true로 두면 루프가 끝납니다. 비활성화되면 검사를 멈춥니다.</p>
+</section>
+
+<section id="tcp">
+  <p class="kicker">KGSHLib · abstract</p>
+  <h2>TCP</h2>
+  <p>TCP 클라이언트 베이스입니다. 파생에서 <code>QueueProcessing</code> 을 구현합니다.</p>
+<pre>public class GameTcp : TCP
+{
+    public override void QueueProcessing()
+    {
+        lock (RecvBufferLock)
+        {
+            if (RecvBuffer.Count == 0) return;
+            byte[] packet = RecvBuffer.Dequeue();
+        }
+    }
+}
+
+void Start()
+{
+    ConnectTCPServer("127.0.0.1", 7777);
+    SendTCPPacket(data);
+}</pre>
+  <p class="warn">파생에서 Start를 오버라이드하면 <code>base.Start()</code> 를 호출해야 큐 코루틴이 돕니다. Connect는 메인 스레드에서 블로킹됩니다.</p>
+</section>
+
+<section id="udp">
+  <p class="kicker">KGSHLib · abstract</p>
+  <h2>UDP</h2>
+  <p>UDP 소켓 베이스입니다. 로컬은 임의 포트에 바인딩합니다.</p>
+<pre>public class GameUdp : UDP
+{
+    public override void QueueProcessing()
+    {
+        lock (RecvBufferLock)
+        {
+            if (RecvBuffer.Count == 0) return;
+            byte[] packet = RecvBuffer.Dequeue();
+        }
+    }
+}
+
+void Start()
+{
+    ConnectUDPServer("127.0.0.1", 7777);
+    SendUDPPacket(data);
+}</pre>
+  <p class="warn">파생에서 Start를 오버라이드하면 <code>base.Start()</code> 를 호출하세요.</p>
+</section>
+
+<section id="stheader">
+  <p class="kicker">KGSHLib · struct</p>
+  <h2>stHeader</h2>
+  <p>TCP/UDP 패킷 앞에 붙는 바이너리 헤더입니다. Pack=4, 각 필드는 4바이트입니다.</p>
+<pre>var header = new stHeader(1, packetId, payload.Length, checksum);
+byte[] bytes = tcp.Serialize(header);
+stHeader loaded = tcp.Deserialize&lt;stHeader&gt;(ref bytes);
+loaded.SetHeader(packetId, payload.Length);</pre>
+</section>
+
+<section id="audioinfo">
+  <p class="kicker">KGSHLib · MonoBehaviour</p>
+  <h2>AudioSourceInfo</h2>
+  <p>BGM/효과음 AudioSource 참조를 담는 헬퍼입니다. 인스펙터에서 직접 넣을 때 씁니다.</p>
+<pre>var info = GetComponent&lt;AudioSourceInfo&gt;();
+info.Bgm_Audio.Play();</pre>
+  <p class="warn"><code>GameSoundMng</code> 는 이 컴포넌트를 읽지 않고 자체적으로 <code>Bgm_Audio</code> / <code>Effect_*</code> 를 만듭니다. 두 시스템을 섞어 쓰지 마세요.</p>
+</section>
+</main>
+</div>
+<script src="docs.js"></script>
+</body>
+</html>

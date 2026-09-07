@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>변경 내역 — 한국게임과학고등학교 라이브러리</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="mark">K</span>KGSHLib Docs</a>
+  <div class="links">
+    <a href="index.html">API</a>
+    <a class="is-current" href="changes.html">변경 내역</a>
+  </div>
+</header>
+<div class="wrap">
+<nav>
+  <h1>Changelog</h1>
+  <div class="sub">한국게임과학고등학교<br>HwangC</div>
+  <div class="group">페이지</div>
+  <a href="index.html">API 사용법</a>
+  <a href="changes.html">변경 내역</a>
+  <div class="group">기록</div>
+  <a href="#latest">이번 빌드</a>
+  <a href="#v-docs">로컬 HTML 문서</a>
+  <a href="#v-obf">난독화</a>
+  <a href="#v-state">SingleState</a>
+  <a href="#v-comment">한글 주석</a>
+</nav>
+<main>
+<header class="hero">
+  <p class="kicker">Release notes</p>
+  <h1>변경 내역</h1>
+  <p class="meta">API를 추가하거나 바꿀 때 이 페이지 맨 위에 적습니다. 만든이 HwangC</p>
+  <div class="pills">
+    <span class="pill">마지막 빌드 1.0.1.19</span>
+  </div>
+</header>
+
+<section id="v-uml">
+  <p class="kicker">Docs</p>
+  <h2>구조도 · UML 표</h2>
+  <ul>
+    <li>API 페이지에 상속 구조도, 클래스 상자, 상태 흐름을 넣었습니다.</li>
+    <li>서버 없이 열리도록 SVG와 HTML 표로 그렸습니다.</li>
+  </ul>
+</section>
+
+<section id="latest">
+  <p class="kicker">Current</p>
+  <h2>이번 빌드에서 볼 것</h2>
+  <p>아래는 문서에 적어 둔 변경입니다. 빌드할 때마다 DLL 버전 숫자가 올라가고, 이 폴더가 BasicSampleUnity와 예제 프로젝트로 복사됩니다.</p>
+</section>
+
+<section id="v-docs">
+  <p class="kicker">Docs</p>
+  <h2>로컬 HTML 문서</h2>
+  <ul>
+    <li>공개 API 사용법과 짧은 예제를 <code>Manual/index.html</code> 에 모았습니다.</li>
+    <li>바뀐 내용은 이 페이지(<code>changes.html</code>)에 따로 적습니다.</li>
+    <li>Rider Build 하면 <code>BasicSampleUnity/Manual/</code> 와 예제 프로젝트 <code>Manual/</code> 에도 복사됩니다.</li>
+    <li>제목: 한국게임과학고등학교 라이브러리. 만든이 HwangC.</li>
+  </ul>
+</section>
+
+<section id="v-obf">
+  <p class="kicker">Build</p>
+  <h2>난독화</h2>
+  <ul>
+    <li>Unity에는 PDB를 넣지 않습니다.</li>
+    <li>공개 API 이름은 유지하고 내부 이름만 바꿉니다.</li>
+    <li>문자열 숨김은 끕니다. Unity가 <code>System.Private.CoreLib</code> 를 못 읽기 때문입니다.</li>
+  </ul>
+</section>
+
+<section id="v-state">
+  <p class="kicker">API</p>
+  <h2>SingleState 정리</h2>
+  <ul>
+    <li>첫 상태/다음 상태 전환을 한 경로로 합쳤습니다.</li>
+    <li>등록 키는 <code>GetType().Name</code> 입니다.</li>
+    <li><code>ChangeState(name, true)</code> 로 같은 상태를 다시 Enter 할 수 있습니다. 히스토리는 안 쌓습니다.</li>
+  </ul>
+</section>
+
+<section id="v-comment">
+  <p class="kicker">Docs</p>
+  <h2>한글 주석</h2>
+  <ul>
+    <li>공개 API와 내부 헬퍼에 한국어 <code>/// &lt;summary&gt;</code> 를 달았습니다.</li>
+    <li>Unity 툴팁은 DLL 옆 <code>KGSHLib.xml</code> 이 있어야 보입니다.</li>
+  </ul>
+</section>
+</main>
+</div>
+<script src="docs.js"></script>
+</body>
+</html>

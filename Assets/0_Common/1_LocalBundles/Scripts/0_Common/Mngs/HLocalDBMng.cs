@@ -1,0 +1,56 @@
+using KGSHLib;
+
+/// <summary>
+/// 로컬 저장 브릿지. 게임 코드는 이 클래스(HLocalDBMng.I)만 알면 되고,
+/// 실제 저장 구현(ILocalStorage)은 내부에서 교체 가능하다.
+/// <para>사용 예시:</para>
+/// <code>
+/// // 플레이어 저장 / 로드
+/// HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
+/// var info = HLocalDBMng.I.LoadJson&lt;HPlayerInfo&gt;(LocalDbCategory.Player, LocalDbRowKey.Main);
+///
+/// // 설정 저장
+/// HLocalDBMng.I.SaveJson(LocalDbCategory.Settings, "audio", audioSettings);
+///
+/// // 삭제
+/// HLocalDBMng.I.DeleteJson(LocalDbCategory.Settings, "audio");
+/// </code>
+/// <para>List/Dictionary 저장 시 래퍼 클래스 필요 — JsonUtility 제한 참고.</para>
+/// </summary>
+public class HLocalDBMng : Singleton<HLocalDBMng>
+{
+    readonly ILocalStorage _storage = new HSQLiteLocalStorage();
+
+    protected HLocalDBMng() { }
+
+    protected override void OnDestroy()
+    {
+        base.OnDestroy();
+        _storage.Close();
+    }
+
+    /// <summary>
+    /// DB 연결 및 JsonStore 테이블 생성.
+    /// </summary>
+    public void Initialize() => _storage.Initialize();
+
+    /// <summary>
+    /// JSON 객체 저장 (UPSERT).
+    /// </summary>
+    public void SaveJson<T>(string category, string rowKey, T data) => _storage.SaveJson(category, rowKey, data);
+
+    /// <summary>
+    /// JSON 객체 로드. 없으면 null.
+    /// </summary>
+    public T LoadJson<T>(string category, string rowKey) => _storage.LoadJson<T>(category, rowKey);
+
+    /// <summary>
+    /// 저장된 JSON 행 삭제.
+    /// </summary>
+    public void DeleteJson(string category, string rowKey) => _storage.DeleteJson(category, rowKey);
+
+    /// <summary>
+    /// 학생 확장용 — 임의 SQL 실행.
+    /// </summary>
+    public int Execute(string sql, params object[] args) => _storage.Execute(sql, args);
+}
