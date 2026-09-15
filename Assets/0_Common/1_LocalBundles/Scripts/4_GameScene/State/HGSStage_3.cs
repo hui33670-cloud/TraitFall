@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using kgsh.debug.log;
 using System.Collections.Generic;
 using UnityEngine;
@@ -10,7 +10,7 @@ public class HGSStage_3 : StateRoot
     {
         //한번만 호출
         //Debug.Log("[HGSStage_3 Enter]");
-        DebugMng.I.D("[HGSStage_3 Enter]");
+        DebugMng.I?.D("[HGSStage_3 Enter]");
     }
 
     public override void Execute()
