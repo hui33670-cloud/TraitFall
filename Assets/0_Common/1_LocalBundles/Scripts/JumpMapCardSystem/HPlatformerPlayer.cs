@@ -322,6 +322,37 @@ public class HPlatformerPlayer : HRoot
         Debug.Log($"<color=cyan>[안전 리스폰]</color> 플레이어가 안전 지점으로 복귀했습니다. 위치: {targetRespawnPos} (연속낙하: {_consecutiveFallCount})");
     }
 
+    /// <summary>
+    /// 스테이지 재도전 시 플레이어를 최초 스폰 위치로 완전히 초기화합니다.
+    /// </summary>
+    public void ResetToInitialSpawn()
+    {
+        if (_characterController != null)
+            _characterController.enabled = false;
+
+        transform.position = spawnPosition + Vector3.up * 0.2f;
+        _velocity = Vector3.zero;
+        _coyoteTimer = 0f;
+        _jumpBufferTimer = 0f;
+        _groundedDurationOnCurrentPlatform = 0f;
+        _respawnImmunityTimer = respawnSafetyDuration;
+        _lastSolidCheckpointPosition = spawnPosition;
+        _lastStandingPlatform = null;
+        _consecutiveFallCount = 0;
+        _isDashing = false;
+        _canDoubleJump = false;
+
+        if (_characterController != null)
+            _characterController.enabled = true;
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.SnapToTarget();
+        }
+
+        Debug.Log($"<color=green>[플레이어 초기화]</color> 시작 지점({spawnPosition})으로 복귀 완료");
+    }
+
     // [카드 스킬 효과 발동 메서드] ========================================
 
     /// <summary>

@@ -1,9 +1,10 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// 쿼터뷰(Isometric / Quarter-view) 카메라 컨트롤러.
 /// 대각선 45도 시점에서 플레이어를 부드럽게 추적하며,
-/// 카메라 뷰 기준의 이동 평면 벡터(FlatForward, FlatRight)를 제공합니다.
+/// 카드 드래프트 시 맵 전체를 자유롭게 둘러볼 수 있는 자유 관전 모드(FreeMapView)를 제공합니다.
 /// </summary>
 public class HQuarterViewCamera : MonoBehaviour
 {
@@ -25,7 +26,17 @@ public class HQuarterViewCamera : MonoBehaviour
     [Header("[추적 스무딩]")]
     public float followSpeed = 0.15f;
 
+    [Header("[자유 맵 둘러보기 모드]")]
+    public bool isFreeMapViewMode = false;
+    public float freeMoveSpeed = 18.0f;
+    public float freeZoomSpeed = 10.0f;
+    public float freeRotateSpeed = 2.5f;
+
     private Vector3 _currentVelocity = Vector3.zero;
+    private Vector3 _freeFocusPoint;
+    private float _savedDistance;
+    private float _savedPitch;
+    private float _savedYaw;
 
     /// <summary>카메라 시점의 수평(XZ 평면) 전방 벡터</summary>
     public Vector3 FlatForward { get; private set; } = Vector3.forward;
@@ -53,6 +64,12 @@ public class HQuarterViewCamera : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (isFreeMapViewMode)
+        {
+            HandleFreeMapViewUpdate();
+            return;
+        }
+
         if (targetTransform == null) return;
 
         UpdateCameraVectors();
@@ -79,6 +96,78 @@ public class HQuarterViewCamera : MonoBehaviour
 
         Vector3 focusPoint = targetTransform.position + Vector3.up * heightOffset;
         transform.position = focusPoint - (transform.forward * distance);
+    }
+
+    public void EnterFreeMapViewMode()
+    {
+        isFreeMapViewMode = true;
+        _savedDistance = distance;
+        _savedPitch = pitchAngle;
+        _savedYaw = yawAngle;
+
+        if (targetTransform != null)
+            _freeFocusPoint = targetTransform.position + Vector3.up * heightOffset;
+        else
+            _freeFocusPoint = new Vector3(10f, 2f, 12f);
+    }
+
+    public void ExitFreeMapViewMode()
+    {
+        isFreeMapViewMode = false;
+        distance = _savedDistance;
+        pitchAngle = _savedPitch;
+        yawAngle = _savedYaw;
+        SnapToTarget();
+    }
+
+    private void HandleFreeMapViewUpdate()
+    {
+        UpdateCameraVectors();
+
+        // 1. 키보드 이동 입력 (W, A, S, D / 방향키, Q, E로 높이 조절)
+        var kb = Keyboard.current;
+        if (kb != null)
+        {
+            float h = 0f;
+            float v = 0f;
+            float elevation = 0f;
+
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v += 1f;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v -= 1f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) h += 1f;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) h -= 1f;
+            if (kb.eKey.isPressed || kb.pageUpKey.isPressed) elevation += 1f;
+            if (kb.qKey.isPressed || kb.pageDownKey.isPressed) elevation -= 1f;
+
+            float speed = freeMoveSpeed * (kb.leftShiftKey.isPressed ? 2.2f : 1.0f);
+            Vector3 moveDelta = (FlatForward * v + FlatRight * h + Vector3.up * elevation) * (speed * Time.unscaledDeltaTime);
+            _freeFocusPoint += moveDelta;
+        }
+
+        // 2. 마우스 입력 (우클릭 드래그로 회전, 휠 스크롤로 줌)
+        var mouse = Mouse.current;
+        if (mouse != null)
+        {
+            if (mouse.rightButton.isPressed)
+            {
+                Vector2 delta = mouse.delta.ReadValue();
+                yawAngle += delta.x * freeRotateSpeed * 0.1f;
+                pitchAngle = Mathf.Clamp(pitchAngle - delta.y * freeRotateSpeed * 0.1f, 10f, 85f);
+            }
+
+            float scroll = mouse.scroll.ReadValue().y;
+            if (Mathf.Abs(scroll) > 0.01f)
+            {
+                distance = Mathf.Clamp(distance - Mathf.Sign(scroll) * freeZoomSpeed * 0.5f, 5f, 65f);
+            }
+        }
+
+        // 3. 카메라 트랜스폼 반영
+        Quaternion targetRotation = Quaternion.Euler(pitchAngle, yawAngle, 0f);
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.unscaledDeltaTime * 15f);
+
+        Vector3 desiredPosition = _freeFocusPoint - (transform.forward * distance);
+        transform.position = Vector3.Lerp(transform.position, desiredPosition, Time.unscaledDeltaTime * 12f);
     }
 
     private void UpdateCameraVectors()

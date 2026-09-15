@@ -85,6 +85,8 @@ public class UICardInventoryHUD : MonoBehaviour
             if (fontAsset != null) guideText.font = fontAsset;
             guideText.text = guideDefaultText;
         }
+
+        CreateRetryButtons();
     }
 
     /// <summary>
@@ -125,6 +127,13 @@ public class UICardInventoryHUD : MonoBehaviour
             ToggleTargetingMode(2);
         else if (kb.escapeKey.wasPressedThisFrame)
             CancelTargetingMode();
+        else if (kb.rKey.wasPressedThisFrame)
+        {
+            if (GameScene.I != null)
+            {
+                GameScene.I.RestartStage(keepCards: true);
+            }
+        }
     }
 
     private void UpdateCooldowns()
@@ -522,5 +531,105 @@ public class UICardInventoryHUD : MonoBehaviour
         {
             slot.useButton.interactable = !isOnCooldown && !isExhausted;
         }
+    }
+
+    /// <summary>
+    /// 모든 카드 슬롯의 사용 횟수와 쿨다운을 완전히 복구합니다.
+    /// </summary>
+    public void ResetAllCardUses()
+    {
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var slot = _slots[i];
+            if (slot == null || slot.cardData == null) continue;
+
+            slot.remainingUses = slot.cardData.maxUses;
+            slot.cooldownTimer = 0f;
+            UpdateSlotVisual(i);
+        }
+        CancelTargetingMode();
+    }
+
+    /// <summary>
+    /// 화면 우상단에 직관적인 '다시 도전(R)' 및 '카드 다시 뽑기' 버튼 그룹을 생성합니다.
+    /// </summary>
+    private void CreateRetryButtons()
+    {
+        Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+        if (canvasTrans.Find("RetryButtonGroup") != null) return;
+
+        GameObject groupObj = new GameObject("RetryButtonGroup", typeof(RectTransform));
+        groupObj.transform.SetParent(canvasTrans, false);
+
+        var groupRect = groupObj.GetComponent<RectTransform>();
+        groupRect.anchorMin = new Vector2(1f, 1f);
+        groupRect.anchorMax = new Vector2(1f, 1f);
+        groupRect.pivot = new Vector2(1f, 1f);
+        groupRect.anchoredPosition = new Vector2(-25f, -25f);
+        groupRect.sizeDelta = new Vector2(350f, 46f);
+
+        var layout = groupObj.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 10f;
+        layout.childAlignment = TextAnchor.MiddleRight;
+        layout.childControlWidth = false;
+        layout.childControlHeight = false;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+
+        // 1. 카드 다시 뽑기 버튼
+        CreateSingleTopButton(groupObj.transform, "Btn_RedraftCards", "<b><color=#ECC94B>🃏</color> 카드 다시 뽑기</b>",
+            new Color(0.18f, 0.22f, 0.30f, 0.90f), 150f, 42f, () =>
+            {
+                if (GameScene.I != null)
+                {
+                    GameScene.I.RestartStage(keepCards: false);
+                }
+            });
+
+        // 2. 다시 도전 (R) 버튼
+        CreateSingleTopButton(groupObj.transform, "Btn_RetryStage", "<b><color=#48BB78>🔄</color> 다시 도전 <color=#F6E05E>(R)</color></b>",
+            new Color(0.12f, 0.40f, 0.28f, 0.92f), 160f, 42f, () =>
+            {
+                if (GameScene.I != null)
+                {
+                    GameScene.I.RestartStage(keepCards: true);
+                }
+            });
+    }
+
+    private void CreateSingleTopButton(Transform parent, string name, string text, Color bgColor, float width, float height, Action onClick)
+    {
+        GameObject btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+        btnObj.transform.SetParent(parent, false);
+
+        var rect = btnObj.GetComponent<RectTransform>();
+        rect.sizeDelta = new Vector2(width, height);
+
+        var img = btnObj.GetComponent<Image>();
+        img.color = bgColor;
+
+        var btn = btnObj.GetComponent<Button>();
+        var colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1.2f, 1.2f, 1.2f);
+        colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
+        btn.colors = colors;
+        btn.onClick.AddListener(() => onClick?.Invoke());
+
+        var textObj = new GameObject("Text", typeof(RectTransform));
+        textObj.transform.SetParent(btnObj.transform, false);
+
+        var textRect = textObj.GetComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+
+        var tmp = textObj.AddComponent<TextMeshProUGUI>();
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.text = text;
+        tmp.fontSize = 15f;
+        tmp.color = Color.white;
+        if (fontAsset != null) tmp.font = fontAsset;
     }
 }

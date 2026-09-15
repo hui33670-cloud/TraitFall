@@ -32,15 +32,45 @@ public class UIPopupCardDraft : UIPopupBase
     private readonly HashSet<UIChoiceCard> _selectedCards = new HashSet<UIChoiceCard>();
     private PopupCardDraftRequest _currentDraftRequest;
 
+    // 맵 둘러보기 관련 상태 및 UI
+    private Transform _mainPanel;
+    private Button _mapViewButton;
+    private GameObject _mapViewOverlay;
+    private bool _isViewingMap = false;
+    private TMP_FontAsset _currentFontToUse;
+
+    private void Update()
+    {
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb == null) return;
+
+        if (_isViewingMap)
+        {
+            // 맵 둘러보기 중 ESC, Space, 또는 V 키로 복귀
+            if (kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.vKey.wasPressedThisFrame)
+            {
+                ExitMapViewMode();
+            }
+        }
+        else
+        {
+            // 카드 선택 중 V 키로 맵 둘러보기 진입
+            if (kb.vKey.wasPressedThisFrame)
+            {
+                EnterMapViewMode();
+            }
+        }
+    }
+
     protected override void Apply(UIPopupRequest request)
     {
         _currentDraftRequest = (PopupCardDraftRequest)request;
 
         // 메인 다이얼로그 패널 화면 중앙 정렬 보장
-        Transform panel = transform.Find("Panel");
-        if (panel != null)
+        _mainPanel = transform.Find("Panel");
+        if (_mainPanel != null)
         {
-            var pRect = panel.GetComponent<RectTransform>();
+            var pRect = _mainPanel.GetComponent<RectTransform>();
             pRect.anchorMin = new Vector2(0.5f, 0.5f);
             pRect.anchorMax = new Vector2(0.5f, 0.5f);
             pRect.pivot = new Vector2(0.5f, 0.5f);
@@ -65,10 +95,10 @@ public class UIPopupCardDraft : UIPopupBase
         _spawnedCards.Clear();
         _selectedCards.Clear();
 
-        TMP_FontAsset fontToUse = _currentDraftRequest.fontAsset != null ? _currentDraftRequest.fontAsset : _customFont;
-        if (fontToUse == null)
+        _currentFontToUse = _currentDraftRequest.fontAsset != null ? _currentDraftRequest.fontAsset : _customFont;
+        if (_currentFontToUse == null)
         {
-            fontToUse = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+            _currentFontToUse = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
         }
 
         // 후보 카드 생성
@@ -85,29 +115,187 @@ public class UIPopupCardDraft : UIPopupBase
             var cardObj = Instantiate(_cardPrefab, _cardRoot);
             cardObj.Setup(choiceOption, OnCardClicked);
 
-            if (fontToUse != null)
+            if (_currentFontToUse != null)
             {
                 foreach (var tmp in cardObj.GetComponentsInChildren<TextMeshProUGUI>(true))
                 {
-                    tmp.font = fontToUse;
+                    tmp.font = _currentFontToUse;
                 }
             }
 
             _spawnedCards.Add(cardObj);
         }
 
-        if (fontToUse != null)
+        if (_currentFontToUse != null)
         {
-            if (_titleText != null) _titleText.font = fontToUse;
-            if (_guideText != null) _guideText.font = fontToUse;
-            if (_countText != null) _countText.font = fontToUse;
-            if (_confirmLabelText != null) _confirmLabelText.font = fontToUse;
+            if (_titleText != null) _titleText.font = _currentFontToUse;
+            if (_guideText != null) _guideText.font = _currentFontToUse;
+            if (_countText != null) _countText.font = _currentFontToUse;
+            if (_confirmLabelText != null) _confirmLabelText.font = _currentFontToUse;
         }
 
+        SetupMapViewButton();
         UpdateSelectionUI();
 
         _confirmButton.onClick.RemoveAllListeners();
         _confirmButton.onClick.AddListener(OnConfirmClicked);
+    }
+
+    /// <summary>
+    /// 카드 선택 패널에 '맵 둘러보기' 버튼을 생성하고 배치합니다.
+    /// </summary>
+    private void SetupMapViewButton()
+    {
+        if (_confirmButton == null) return;
+
+        if (_mapViewButton == null)
+        {
+            var confirmRect = _confirmButton.GetComponent<RectTransform>();
+            Vector2 origPos = confirmRect.anchoredPosition;
+            float btnWidth = confirmRect.sizeDelta.x;
+            if (btnWidth < 100f) btnWidth = 180f;
+
+            // 확인 버튼과 맵 둘러보기 버튼이 나란히 배치되도록 위치 조정
+            confirmRect.anchoredPosition = new Vector2(btnWidth * 0.55f, origPos.y);
+
+            GameObject mapBtnObj = Instantiate(_confirmButton.gameObject, _confirmButton.transform.parent);
+            mapBtnObj.name = "Btn_MapView";
+            var mapBtnRect = mapBtnObj.GetComponent<RectTransform>();
+            mapBtnRect.anchoredPosition = new Vector2(-btnWidth * 0.55f, origPos.y);
+
+            _mapViewButton = mapBtnObj.GetComponent<Button>();
+            var btnImg = mapBtnObj.GetComponent<Image>();
+            if (btnImg != null)
+            {
+                btnImg.color = new Color(0.12f, 0.45f, 0.85f, 1.0f); // 세련된 블루/시안 색상
+            }
+
+            var label = mapBtnObj.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null)
+            {
+                label.text = "🔍 맵 둘러보기 (V)";
+                if (_currentFontToUse != null) label.font = _currentFontToUse;
+            }
+        }
+
+        _mapViewButton.interactable = true;
+        _mapViewButton.onClick.RemoveAllListeners();
+        _mapViewButton.onClick.AddListener(EnterMapViewMode);
+    }
+
+    /// <summary>
+    /// 자유 맵 둘러보기 모드로 진입합니다.
+    /// 카드 선택 패널을 숨기고 상단 조작 안내 HUD를 띄우며, 카메라를 자유 비행 모드로 전환합니다.
+    /// </summary>
+    public void EnterMapViewMode()
+    {
+        if (_isViewingMap) return;
+        _isViewingMap = true;
+
+        if (_mainPanel != null)
+            _mainPanel.gameObject.SetActive(false);
+
+        CreateOrShowMapViewOverlay();
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.EnterFreeMapViewMode();
+        }
+
+        Debug.Log("<color=cyan>[맵 둘러보기]</color> 자유 관전 모드 시작 (ESC/Space로 복귀)");
+    }
+
+    /// <summary>
+    /// 자유 맵 둘러보기 모드를 종료하고 카드 선택 팝업으로 복귀합니다.
+    /// 선택했던 카드 상태는 100% 보존됩니다.
+    /// </summary>
+    public void ExitMapViewMode()
+    {
+        if (!_isViewingMap) return;
+        _isViewingMap = false;
+
+        if (_mapViewOverlay != null)
+            _mapViewOverlay.SetActive(false);
+
+        if (_mainPanel != null)
+            _mainPanel.gameObject.SetActive(true);
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.ExitFreeMapViewMode();
+        }
+
+        UpdateSelectionUI();
+        Debug.Log("<color=cyan>[맵 둘러보기 종료]</color> 카드 패 선택 화면으로 복귀했습니다.");
+    }
+
+    /// <summary>
+    /// 맵 둘러보기 화면 상단에 떠 있는 조작 안내 바와 복귀 버튼 생성
+    /// </summary>
+    private void CreateOrShowMapViewOverlay()
+    {
+        if (_mapViewOverlay == null)
+        {
+            _mapViewOverlay = new GameObject("MapViewOverlay", typeof(RectTransform));
+            _mapViewOverlay.transform.SetParent(transform, false);
+
+            var overlayRect = _mapViewOverlay.GetComponent<RectTransform>();
+            overlayRect.anchorMin = new Vector2(0.5f, 1f);
+            overlayRect.anchorMax = new Vector2(0.5f, 1f);
+            overlayRect.pivot = new Vector2(0.5f, 1f);
+            overlayRect.anchoredPosition = new Vector2(0f, -25f);
+            overlayRect.sizeDelta = new Vector2(880f, 75f);
+
+            // 반투명 다크 배경 패널
+            var bgImg = _mapViewOverlay.AddComponent<Image>();
+            bgImg.color = new Color(0.08f, 0.10f, 0.16f, 0.92f);
+
+            // 조작 가이드 텍스트
+            var textObj = new GameObject("GuideText", typeof(RectTransform));
+            textObj.transform.SetParent(_mapViewOverlay.transform, false);
+            var textRect = textObj.GetComponent<RectTransform>();
+            textRect.anchorMin = new Vector2(0f, 0f);
+            textRect.anchorMax = new Vector2(0.72f, 1f);
+            textRect.offsetMin = new Vector2(20f, 6f);
+            textRect.offsetMax = new Vector2(0f, -6f);
+
+            var guideTmp = textObj.AddComponent<TextMeshProUGUI>();
+            guideTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            guideTmp.text = "<b><size=115%><color=#38BDF8>🔍 맵 둘러보기 모드</color></size></b>\n<size=82%><color=#CBD5E1>W, A, S, D: 수평 이동 | Q, E: 높이 조절 | Shift: 가속 | 우클릭: 회전 | 휠: 줌</color></size>";
+            if (_currentFontToUse != null) guideTmp.font = _currentFontToUse;
+
+            // 카드 선택으로 돌아가기 버튼
+            var returnBtnObj = new GameObject("Btn_ReturnToDraft", typeof(RectTransform), typeof(Image), typeof(Button));
+            returnBtnObj.transform.SetParent(_mapViewOverlay.transform, false);
+            var returnRect = returnBtnObj.GetComponent<RectTransform>();
+            returnRect.anchorMin = new Vector2(0.74f, 0.15f);
+            returnRect.anchorMax = new Vector2(0.98f, 0.85f);
+            returnRect.offsetMin = Vector2.zero;
+            returnRect.offsetMax = Vector2.zero;
+
+            var returnImg = returnBtnObj.GetComponent<Image>();
+            returnImg.color = new Color(0.85f, 0.25f, 0.25f, 1.0f); // 선명한 레드/코랄
+
+            var btnTextObj = new GameObject("Text", typeof(RectTransform));
+            btnTextObj.transform.SetParent(returnBtnObj.transform, false);
+            var btnTextRect = btnTextObj.GetComponent<RectTransform>();
+            btnTextRect.anchorMin = Vector2.zero;
+            btnTextRect.anchorMax = Vector2.one;
+            btnTextRect.offsetMin = Vector2.zero;
+            btnTextRect.offsetMax = Vector2.zero;
+
+            var returnTmp = btnTextObj.AddComponent<TextMeshProUGUI>();
+            returnTmp.alignment = TextAlignmentOptions.Center;
+            returnTmp.text = "<b>✕ 카드 선택 복귀 (ESC)</b>";
+            returnTmp.fontSize = 15f;
+            returnTmp.color = Color.white;
+            if (_currentFontToUse != null) returnTmp.font = _currentFontToUse;
+
+            var returnBtn = returnBtnObj.GetComponent<Button>();
+            returnBtn.onClick.AddListener(ExitMapViewMode);
+        }
+
+        _mapViewOverlay.SetActive(true);
     }
 
     private void OnCardClicked(UIChoiceCard clickedCard)
@@ -164,4 +352,16 @@ public class UIPopupCardDraft : UIPopupBase
         _currentDraftRequest.onDraftComplete?.Invoke(resultList);
         RequestClose();
     }
+
+    protected override void OnDestroy()
+    {
+        if (_isViewingMap && HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.ExitFreeMapViewMode();
+            _isViewingMap = false;
+        }
+
+        base.OnDestroy();
+    }
 }
+

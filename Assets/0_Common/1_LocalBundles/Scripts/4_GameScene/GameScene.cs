@@ -245,6 +245,65 @@ public class GameScene : Singleton<GameScene>
         UIMng.ShowPopup(result);
     }
 
+    /// <summary>
+    /// 스테이지를 처음부터 즉시 다시 시작합니다.
+    /// keepCards가 true이면 현재 인벤토리의 카드를 유지하며 사용 횟수와 쿨다운을 리셋합니다.
+    /// keepCards가 false이면 카드를 5장 중 3장 다시 뽑는 드래프트를 실행합니다.
+    /// </summary>
+    public void RestartStage(bool keepCards = true)
+    {
+        // 1. 플레이어 위치 및 물리 상태 초기화
+        if (playerController != null)
+        {
+            playerController.ResetToInitialSpawn();
+        }
+
+        // 2. 씬 내 모든 발판 특성 제거 및 원위치 복구
+        var platforms = FindObjectsOfType<PuzzleInteractableObject>();
+        foreach (var platform in platforms)
+        {
+            if (platform != null)
+                platform.RemoveTrait();
+        }
+
+        // 3. 소환된 구름 발판 등 임시 오브젝트 정리
+        var tempPlatforms = FindObjectsOfType<HTempPlatform>();
+        foreach (var temp in tempPlatforms)
+        {
+            if (temp != null)
+                Destroy(temp.gameObject);
+        }
+
+        // 4. 골 지점 상태 리셋
+        var goal = FindObjectOfType<HJumpMapGoal>();
+        if (goal != null)
+        {
+            goal.ResetGoal();
+        }
+
+        // 5. 카드 유지 또는 재선택 분기
+        if (keepCards)
+        {
+            if (cardInventoryHUD != null)
+            {
+                cardInventoryHUD.ResetAllCardUses();
+            }
+
+            if (HGameInstance.I != null)
+            {
+                HGameInstance.I.isGameStarted = true;
+                HGameInstance.I.isPaused = false;
+            }
+
+            Debug.Log("<color=green>[스테이지 재도전]</color> 보유 카드 3장을 유지하고 스테이지를 초기화했습니다.");
+        }
+        else
+        {
+            Debug.Log("<color=yellow>[카드 다시 뽑기]</color> 스테이지를 초기화하고 카드 재선택 드래프트를 시작합니다.");
+            StartCardDraft();
+        }
+    }
+
     //[버튼 정의 함수]====================================================================
     public void GotoLobbySceneBtn()
     {
