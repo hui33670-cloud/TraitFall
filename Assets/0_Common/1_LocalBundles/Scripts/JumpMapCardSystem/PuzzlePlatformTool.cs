@@ -6,7 +6,8 @@ using UnityEngine;
 
 /// <summary>
 /// 점프맵 퍼즐 발판(오브젝트)을 원하는 위치와 크기로 자유롭게 배치할 수 있는 에디터 전용 툴.
-/// - 6종의 블록 프리팹(기본 발판, 징검다리, 외나무다리, 광장, 석탑, 부유섬) 자동 생성 및 관리
+/// - 팔레트에서 8종의 블록 프리팹(기본 발판, 징검다리, 외나무다리, 광장, 석탑, 부유섬, 원형 디딤돌, 외줄 정밀 발판) 선택 배치
+///   (이 중 최초 6종은 "6종 프리팹 일괄 생성" 버튼으로 재생성 가능 — 전부 Cube 기반이라 원형 디딤돌은 대상에서 제외)
 /// - 가로(X), 높이/두께(Y), 세로(Z) 크기를 자유롭게 슬라이더 및 프리셋으로 조절
 /// - 씬 뷰 마우스 클릭 배치(Shift + Click), 카메라 전방 스폰, 선택 발판 기준 연속 배치(Extrude) 지원
 /// - Undo 완벽 지원 및 [CustomPuzzlePlatforms] 자동 그룹화
@@ -23,7 +24,9 @@ public class PuzzlePlatformToolWindow : EditorWindow
         LongBridge,         // 좁고 긴 외나무다리 (1.5 x 0.6 x 6.5)
         WidePlaza,          // 넓은 착지 광장 (6.0 x 1.0 x 6.0)
         PillarTower,        // 높은 공중 석탑 기둥 (3.2 x 5.5 x 3.2)
-        FloatingIsland      // 공중 부유섬 디딤돌 (3.0 x 0.6 x 3.0)
+        FloatingIsland,     // 공중 부유섬 디딤돌 (3.0 x 0.6 x 3.0)
+        RoundStone,         // 원형 디딤돌 (2.6 x 0.5 x 2.6, Cylinder)
+        NarrowBeam          // 외줄 정밀 발판 (0.9 x 0.5 x 7.0)
     }
 
     [Header("[선택된 프리셋]")]
@@ -126,11 +129,13 @@ public class PuzzlePlatformToolWindow : EditorWindow
             "외나무다리 (LongBridge)",
             "착지 광장 (WidePlaza)",
             "석탑 기둥 (PillarTower)",
-            "공중 부유섬 (FloatingIsland)"
+            "공중 부유섬 (FloatingIsland)",
+            "원형 디딤돌 (RoundStone)",
+            "외줄 정밀 발판 (NarrowBeam)"
         };
 
         int selectedIndex = (int)_selectedPreset;
-        int newIndex = GUILayout.SelectionGrid(selectedIndex, names, 2, GUILayout.Height(75));
+        int newIndex = GUILayout.SelectionGrid(selectedIndex, names, 2, GUILayout.Height(100));
         if (newIndex != selectedIndex)
         {
             _selectedPreset = (PlatformPresetType)newIndex;
@@ -179,6 +184,16 @@ public class PuzzlePlatformToolWindow : EditorWindow
                 _customScale = new Vector3(3.0f, 0.6f, 3.0f);
                 _defaultMoveOffset = new Vector3(-3.5f, 0.5f, 2.5f);
                 _defaultFloatHeight = 4.5f;
+                break;
+            case PlatformPresetType.RoundStone:
+                _customScale = new Vector3(2.6f, 0.5f, 2.6f);
+                _defaultMoveOffset = new Vector3(2.6f, 0f, 0f);
+                _defaultFloatHeight = 3.5f;
+                break;
+            case PlatformPresetType.NarrowBeam:
+                _customScale = new Vector3(0.9f, 0.5f, 7.0f);
+                _defaultMoveOffset = new Vector3(0f, 0f, 4.0f);
+                _defaultFloatHeight = 4.0f;
                 break;
         }
     }
@@ -471,6 +486,8 @@ public class PuzzlePlatformToolWindow : EditorWindow
             case PlatformPresetType.WidePlaza: return "PF_Platform_WidePlaza";
             case PlatformPresetType.PillarTower: return "PF_Platform_PillarTower";
             case PlatformPresetType.FloatingIsland: return "PF_Platform_FloatingIsland";
+            case PlatformPresetType.RoundStone: return "PF_Platform_RoundStone";
+            case PlatformPresetType.NarrowBeam: return "PF_Platform_NarrowBeam";
             default: return "PF_Platform_Basic";
         }
     }

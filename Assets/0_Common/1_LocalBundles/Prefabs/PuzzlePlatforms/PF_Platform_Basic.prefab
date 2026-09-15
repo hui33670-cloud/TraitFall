@@ -127,8 +127,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PuzzleInteractableObject
   startWithTrait: 0
   defaultTrait: 0
-  moveOffset: {x: 3.5, y: 0, z: 0}
-  moveSpeed: 2.2
+  moveOffset: {x: 5, y: 0, z: 0}
+  moveSpeed: 2
   movePauseDuration: 0.4
   floatHeight: 4
   floatSpeed: 2.5
@@ -139,8 +139,8 @@ MonoBehaviour:
   scaleSpeed: 4
   rotateSpeed: 40
   conveyorSpeed: 12
-  conveyorDirection: {x: 1, y: 0, z: 0}
-  teleportOffset: {x: 4.5, y: 1.5, z: 0}
+  conveyorDirection: {x: 0, y: 0, z: 1}
+  teleportOffset: {x: 5, y: 1.5, z: 5}
   normalColor: {r: 0.9, g: 0.9, b: 0.95, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
