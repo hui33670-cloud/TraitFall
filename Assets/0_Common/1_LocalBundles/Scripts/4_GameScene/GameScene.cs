@@ -151,6 +151,10 @@ public class GameScene : Singleton<GameScene>
         // 전체 카드 풀에서 무조건 정확히 5장만 추출 (5개 중 3개 선택 규칙 엄수)
         List<CardData> fullPool = (cardPool != null && cardPool.Count >= 5) ? cardPool : CardData.GetDefaultCardPool();
         List<CardData> draft5Cards = GetExactly5DraftCards(fullPool);
+        foreach (var c in draft5Cards)
+        {
+            if (c != null) c.maxUses = 1;
+        }
 
         var draftRequest = new PopupCardDraftRequest
         {
@@ -247,10 +251,10 @@ public class GameScene : Singleton<GameScene>
 
     /// <summary>
     /// 스테이지를 처음부터 즉시 다시 시작합니다.
-    /// keepCards가 true이면 현재 인벤토리의 카드를 유지하며 사용 횟수와 쿨다운을 리셋합니다.
-    /// keepCards가 false이면 카드를 5장 중 3장 다시 뽑는 드래프트를 실행합니다.
+    /// 플레이어를 시작 스폰 위치로 리셋하고, 씬 내 모든 발판의 특성을 완전히 제거하며,
+    /// 카드 5장 중 3장을 고르는 카드 패 드래프트 팝업을 다시 엽니다.
     /// </summary>
-    public void RestartStage(bool keepCards = true)
+    public void RestartStage(bool keepCards = false)
     {
         // 1. 플레이어 위치 및 물리 상태 초기화
         if (playerController != null)
@@ -258,8 +262,8 @@ public class GameScene : Singleton<GameScene>
             playerController.ResetToInitialSpawn();
         }
 
-        // 2. 씬 내 모든 발판 특성 제거 및 원위치 복구
-        var platforms = FindObjectsOfType<PuzzleInteractableObject>();
+        // 2. 씬 내 모든 발판 특성 제거 및 원위치 복구 (비활성 오브젝트 포함 전수 탐색)
+        var platforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var platform in platforms)
         {
             if (platform != null)
@@ -267,7 +271,7 @@ public class GameScene : Singleton<GameScene>
         }
 
         // 3. 소환된 구름 발판 등 임시 오브젝트 정리
-        var tempPlatforms = FindObjectsOfType<HTempPlatform>();
+        var tempPlatforms = FindObjectsByType<HTempPlatform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var temp in tempPlatforms)
         {
             if (temp != null)
@@ -281,27 +285,14 @@ public class GameScene : Singleton<GameScene>
             goal.ResetGoal();
         }
 
-        // 5. 카드 유지 또는 재선택 분기
-        if (keepCards)
+        // 5. 인게임 카드 슬롯 정리 및 카드 드래프트 팝업 재오픈
+        if (cardInventoryHUD != null)
         {
-            if (cardInventoryHUD != null)
-            {
-                cardInventoryHUD.ResetAllCardUses();
-            }
-
-            if (HGameInstance.I != null)
-            {
-                HGameInstance.I.isGameStarted = true;
-                HGameInstance.I.isPaused = false;
-            }
-
-            Debug.Log("<color=green>[스테이지 재도전]</color> 보유 카드 3장을 유지하고 스테이지를 초기화했습니다.");
+            cardInventoryHUD.ClearAndHideSlots();
         }
-        else
-        {
-            Debug.Log("<color=yellow>[카드 다시 뽑기]</color> 스테이지를 초기화하고 카드 재선택 드래프트를 시작합니다.");
-            StartCardDraft();
-        }
+
+        Debug.Log("<color=yellow>[스테이지 재시작]</color> 스테이지를 초기화하고 카드 패 선택 팝업을 다시 엽니다.");
+        StartCardDraft();
     }
 
     //[버튼 정의 함수]====================================================================

@@ -34,11 +34,11 @@ public class CardData
     public ChoiceRarity rarity;
     public Sprite icon;
     public E_CardEffect effectType;
-    public int maxUses = 3;         // 스테이지당 최대 사용 횟수 (0이면 무제한)
+    public int maxUses = 1;         // 스테이지당 최대 사용 횟수 (무조건 1회 사용)
     public float cooldown = 0.5f;   // 쿨다운(초)
 
     public CardData(string cardId, string cardName, string description, E_CardEffect effectType,
-        ChoiceRarity rarity = ChoiceRarity.Common, int maxUses = 3, float cooldown = 0.5f, Sprite icon = null)
+        ChoiceRarity rarity = ChoiceRarity.Common, int maxUses = 1, float cooldown = 0.5f, Sprite icon = null)
     {
         this.cardId = cardId;
         this.cardName = cardName;
@@ -51,7 +51,7 @@ public class CardData
     }
 
     /// <summary>
-    /// 점프맵 퍼즐용 기본 카드 풀 프리셋 반환 (총 8종)
+    /// 점프맵 퍼즐용 기본 카드 풀 프리셋 반환 (총 8종, 모두 1회용)
     /// </summary>
     public static List<CardData> GetDefaultCardPool()
     {
@@ -63,7 +63,7 @@ public class CardData
                 "블록이 위아래로 통통 뛰며, 밟았을 때 위로 튕겨줍니다.",
                 E_CardEffect.Jump,
                 ChoiceRarity.Common,
-                maxUses: 3,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -72,7 +72,7 @@ public class CardData
                 "블록이 지정 경로를 왕복 이동하는 무빙 플랫폼이 됩니다.",
                 E_CardEffect.Move,
                 ChoiceRarity.Rare,
-                maxUses: 3,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -81,7 +81,7 @@ public class CardData
                 "블록 크기가 2.5배 커져 넓은 다리가 됩니다.",
                 E_CardEffect.Scale,
                 ChoiceRarity.Rare,
-                maxUses: 3,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -90,7 +90,7 @@ public class CardData
                 "블록이 360도 회전하는 회전 플랫폼 다리가 됩니다.",
                 E_CardEffect.Rotate,
                 ChoiceRarity.Rare,
-                maxUses: 3,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -99,7 +99,7 @@ public class CardData
                 "블록 위에 서면 전방으로 강하게 밀어내어 먼 거리를 도약합니다.",
                 E_CardEffect.Conveyor,
                 ChoiceRarity.Epic,
-                maxUses: 3,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -108,7 +108,7 @@ public class CardData
                 "블록이 공중으로 서서히 떠오르는 엘리베이터가 됩니다.",
                 E_CardEffect.Float,
                 ChoiceRarity.Epic,
-                maxUses: 2,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -117,7 +117,7 @@ public class CardData
                 "밟는 순간 플레이어를 전방의 다음 발판으로 즉시 순간이동시킵니다.",
                 E_CardEffect.Teleport,
                 ChoiceRarity.Legendary,
-                maxUses: 2,
+                maxUses: 1,
                 cooldown: 0.5f
             ),
             new CardData(
@@ -126,7 +126,7 @@ public class CardData
                 "밟는 순간 초강력 로켓 점프로 높은 절벽을 뛰어넘습니다.",
                 E_CardEffect.SuperBounce,
                 ChoiceRarity.Legendary,
-                maxUses: 2,
+                maxUses: 1,
                 cooldown: 0.5f
             )
         };

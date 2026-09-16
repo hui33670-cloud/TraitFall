@@ -28,6 +28,9 @@ public class UIPopupCardDraft : UIPopupBase
 
     public override Type RequestType => typeof(PopupCardDraftRequest);
 
+    /// <summary>카드 드래프트 팝업이 활성화되어 있는지 여부 (플레이어 입력/낙하 동결용)</summary>
+    public static bool IsDraftActive { get; private set; } = false;
+
     private readonly List<UIChoiceCard> _spawnedCards = new List<UIChoiceCard>();
     private readonly HashSet<UIChoiceCard> _selectedCards = new HashSet<UIChoiceCard>();
     private PopupCardDraftRequest _currentDraftRequest;
@@ -64,6 +67,7 @@ public class UIPopupCardDraft : UIPopupBase
 
     protected override void Apply(UIPopupRequest request)
     {
+        IsDraftActive = true;
         _currentDraftRequest = (PopupCardDraftRequest)request;
 
         // 메인 다이얼로그 패널 화면 중앙 정렬 보장
@@ -173,7 +177,7 @@ public class UIPopupCardDraft : UIPopupBase
             var label = mapBtnObj.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null)
             {
-                label.text = "🔍 맵 둘러보기 (V)";
+                label.text = "[맵 둘러보기 (V)]";
                 if (_currentFontToUse != null) label.font = _currentFontToUse;
             }
         }
@@ -185,24 +189,36 @@ public class UIPopupCardDraft : UIPopupBase
 
     /// <summary>
     /// 자유 맵 둘러보기 모드로 진입합니다.
-    /// 카드 선택 패널을 숨기고 상단 조작 안내 HUD를 띄우며, 카메라를 자유 비행 모드로 전환합니다.
+    /// 카드 선택 패널과 어두운 딤(Dim) 배경을 모두 숨겨 3D 월드를 100% 밝고 선명하게 표시하며,
+    /// 카메라를 자유 비행 모드로 전환합니다.
     /// </summary>
     public void EnterMapViewMode()
     {
         if (_isViewingMap) return;
         _isViewingMap = true;
 
-        if (_mainPanel != null)
-            _mainPanel.gameObject.SetActive(false);
-
         CreateOrShowMapViewOverlay();
+
+        // 팝업 하위의 모든 요소(어두운 딤 배경 'Dim', 메인 다이얼로그 'Panel' 등)를 숨겨 화면 어두움을 완전히 제거!
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            Transform child = transform.GetChild(i);
+            if (_mapViewOverlay != null && child == _mapViewOverlay.transform) continue;
+            child.gameObject.SetActive(false);
+        }
+
+        // 혹시 루트에 Image(딤 배경) 컴포넌트가 붙어있다면 비활성화
+        var rootImg = GetComponent<Image>();
+        if (rootImg != null) rootImg.enabled = false;
+
+        _mapViewOverlay.SetActive(true);
 
         if (HQuarterViewCamera.I != null)
         {
             HQuarterViewCamera.I.EnterFreeMapViewMode();
         }
 
-        Debug.Log("<color=cyan>[맵 둘러보기]</color> 자유 관전 모드 시작 (ESC/Space로 복귀)");
+        Debug.Log("<color=cyan>[맵 둘러보기]</color> 자유 관전 모드 시작 (어두운 딤 제거 및 조작 동결 완료)");
     }
 
     /// <summary>
@@ -217,8 +233,16 @@ public class UIPopupCardDraft : UIPopupBase
         if (_mapViewOverlay != null)
             _mapViewOverlay.SetActive(false);
 
-        if (_mainPanel != null)
-            _mainPanel.gameObject.SetActive(true);
+        // 팝업 하위의 모든 요소(Dim, Panel 등) 다시 활성화
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            Transform child = transform.GetChild(i);
+            if (_mapViewOverlay != null && child == _mapViewOverlay.transform) continue;
+            child.gameObject.SetActive(true);
+        }
+
+        var rootImg = GetComponent<Image>();
+        if (rootImg != null) rootImg.enabled = true;
 
         if (HQuarterViewCamera.I != null)
         {
@@ -261,7 +285,7 @@ public class UIPopupCardDraft : UIPopupBase
 
             var guideTmp = textObj.AddComponent<TextMeshProUGUI>();
             guideTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            guideTmp.text = "<b><size=115%><color=#38BDF8>🔍 맵 둘러보기 모드</color></size></b>\n<size=82%><color=#CBD5E1>W, A, S, D: 수평 이동 | Q, E: 높이 조절 | Shift: 가속 | 우클릭: 회전 | 휠: 줌</color></size>";
+            guideTmp.text = "<b><size=115%><color=#38BDF8>[맵 둘러보기 모드]</color></size></b>\n<size=82%><color=#CBD5E1>W, A, S, D: 수평 이동 | Q, E: 높이 조절 | Shift: 가속 | 우클릭: 회전 | 휠: 줌</color></size>";
             if (_currentFontToUse != null) guideTmp.font = _currentFontToUse;
 
             // 카드 선택으로 돌아가기 버튼
@@ -286,7 +310,7 @@ public class UIPopupCardDraft : UIPopupBase
 
             var returnTmp = btnTextObj.AddComponent<TextMeshProUGUI>();
             returnTmp.alignment = TextAlignmentOptions.Center;
-            returnTmp.text = "<b>✕ 카드 선택 복귀 (ESC)</b>";
+            returnTmp.text = "<b>카드 선택 복귀 (ESC)</b>";
             returnTmp.fontSize = 15f;
             returnTmp.color = Color.white;
             if (_currentFontToUse != null) returnTmp.font = _currentFontToUse;
@@ -340,6 +364,8 @@ public class UIPopupCardDraft : UIPopupBase
         if (_currentDraftRequest == null) return;
         if (_selectedCards.Count != _currentDraftRequest.requiredPickCount) return;
 
+        IsDraftActive = false;
+
         List<CardData> resultList = new List<CardData>();
         foreach (var card in _selectedCards)
         {
@@ -353,15 +379,23 @@ public class UIPopupCardDraft : UIPopupBase
         RequestClose();
     }
 
-    protected override void OnDestroy()
+    private void OnDisable()
     {
+        IsDraftActive = false;
+        if (_isViewingMap)
+        {
+            ExitMapViewMode();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        IsDraftActive = false;
         if (_isViewingMap && HQuarterViewCamera.I != null)
         {
             HQuarterViewCamera.I.ExitFreeMapViewMode();
             _isViewingMap = false;
         }
-
-        base.OnDestroy();
     }
 }
 

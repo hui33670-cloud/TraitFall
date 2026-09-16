@@ -471,7 +471,7 @@ public static class SetupJumpMapGameScene
             var charCtrl = playerObj.GetComponent<CharacterController>();
             if (charCtrl == null)
                 charCtrl = playerObj.AddComponent<CharacterController>();
-            charCtrl.center = new Vector3(0f, 1f, 0f);
+            charCtrl.center = Vector3.zero; // 캐릭터 캡슐 메쉬(-1.0 ~ +1.0)에 맞춰 발바닥과 정렬
             charCtrl.radius = 0.5f;
             charCtrl.height = 2.0f;
             charCtrl.minMoveDistance = 0.001f;

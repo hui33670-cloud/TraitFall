@@ -20,8 +20,14 @@ public class HPlatformerPlayer : HRoot
     public float jumpHeight = 2.4f;
     public float gravity = -22.0f;
     public float terminalVelocity = -30.0f;
-    public float coyoteTime = 0.15f;
-    public float jumpBufferTime = 0.12f;
+    [Tooltip("발판 모서리를 벗어난 후 점프가 허용되는 유예 시간 (초)")]
+    public float coyoteTime = 0.22f;
+    [Tooltip("착지 직전 점프 입력 선입력 버퍼 시간 (초)")]
+    public float jumpBufferTime = 0.18f;
+    [Tooltip("발판 모서리(Ledge) 보정 감지 반경")]
+    public float edgeCheckRadius = 0.45f;
+    [Tooltip("발판 모서리(Ledge) 보정 하향 감지 거리")]
+    public float edgeCheckDistance = 0.55f;
 
     [Header("[낙하 리스폰]")]
     public float fallThresholdY = -10.0f;
@@ -36,6 +42,7 @@ public class HPlatformerPlayer : HRoot
     private float _coyoteTimer;
     private float _jumpBufferTimer;
     private bool _isGrounded;
+    private static readonly RaycastHit[] _edgeHitBuffer = new RaycastHit[8];
 
     // 카드 스킬 상태 플래그
     private bool _canDoubleJump = false;
@@ -63,20 +70,116 @@ public class HPlatformerPlayer : HRoot
     {
         _characterController = GetComponent<CharacterController>();
         _playerInputs = GetComponent<HPlayerInputs>();
+
+        // [콜라이더 정렬] 캐릭터 캡슐 메쉬(-1.0 ~ +1.0)에 맞춰 콜라이더 중심을 (0,0,0)으로 보장
+        if (_characterController != null)
+        {
+            _characterController.center = Vector3.zero;
+            _characterController.height = 2.0f;
+            _characterController.radius = 0.5f;
+        }
+
         spawnPosition = transform.position;
         _lastSolidCheckpointPosition = spawnPosition;
         _lastSafePosition = spawnPosition;
     }
 
+    [SerializeField] private bool _isFrozen = false;
+
+    /// <summary>
+    /// 자유 맵 둘러보기 모드 또는 카드 선택 중 플레이어의 조작 및 물리를 완전히 동결합니다.
+    /// </summary>
+    public void SetFreeze(bool freeze)
+    {
+        _isFrozen = freeze;
+        _velocity = Vector3.zero;
+
+        if (_playerInputs != null)
+        {
+            _playerInputs.move = Vector2.zero;
+        }
+
+        if (_characterController != null)
+        {
+            _characterController.enabled = !freeze;
+        }
+    }
+
     public override void PlayerUpdate()
     {
-        if (HGameInstance.I != null && (!HGameInstance.I.isGameStarted || HGameInstance.I.isPaused))
+        // 1. 자유 맵 둘러보기 모드 중이거나 동결 상태일 때는 캐릭터 조작/물리/낙하 완전 차단
+        if (_isFrozen || (HQuarterViewCamera.I != null && HQuarterViewCamera.I.isFreeMapViewMode))
+        {
+            _velocity = Vector3.zero;
+            if (_playerInputs != null) _playerInputs.move = Vector2.zero;
             return;
+        }
+
+        // 2. 카드 드래프트 팝업 중이거나 게임 미시작/일시정지 상태일 때 조작 및 물리 동결
+        if (UIPopupCardDraft.IsDraftActive || (HGameInstance.I != null && (!HGameInstance.I.isGameStarted || HGameInstance.I.isPaused)))
+        {
+            _velocity = Vector3.zero;
+            if (_playerInputs != null) _playerInputs.move = Vector2.zero;
+            return;
+        }
 
         UpdateGroundedState();
         HandleJumpInput();
         HandleMovement();
         CheckFallAndRespawn();
+    }
+
+    /// <summary>
+    /// 캐릭터 컨트롤러 콜라이더의 최하단(실제 발바닥 접지면) 월드 좌표를 반환합니다.
+    /// 콜라이더 Center가 (0,0,0)이어도 정확한 발바닥 위치를 동적으로 계산합니다.
+    /// </summary>
+    public Vector3 GetFootPosition()
+    {
+        if (_characterController != null)
+        {
+            return transform.position + _characterController.center - Vector3.up * (_characterController.height * 0.5f);
+        }
+        return transform.position - Vector3.up * 1.0f;
+    }
+
+    /// <summary>
+    /// 캐릭터 중심이 블록 모서리를 살짝 벗어났을 때도 발밑 테두리/모서리(Ledge) 접지를 감지하여
+    /// 점프 입력이 씹히지 않고 자연스럽게 발동되도록 보조 접지 판정을 수행합니다.
+    /// </summary>
+    private bool CheckEdgeGrounded()
+    {
+        if (_characterController == null) return false;
+
+        // 실제 발바닥 접지면 기준으로 구체 캐스팅 원점 산출
+        Vector3 footPos = GetFootPosition();
+        float r = Mathf.Max(_characterController.radius, edgeCheckRadius);
+        Vector3 sphereCastOrigin = footPos + Vector3.up * (r + 0.05f);
+
+        int hitCount = Physics.SphereCastNonAlloc(
+            sphereCastOrigin,
+            r,
+            Vector3.down,
+            _edgeHitBuffer,
+            edgeCheckDistance,
+            Physics.AllLayers,
+            QueryTriggerInteraction.Ignore
+        );
+
+        for (int i = 0; i < hitCount; i++)
+        {
+            var hit = _edgeHitBuffer[i];
+            if (hit.collider == null) continue;
+            if (hit.collider.gameObject == gameObject) continue;
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+
+            // 법선 벡터가 위쪽을 향하고 있는 표면(발판 상단 또는 완만한 경사면)인지 검사
+            if (hit.normal.y > 0.45f)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void UpdateGroundedState()
@@ -88,7 +191,11 @@ public class HPlatformerPlayer : HRoot
         }
 
         _timeSinceLastRespawn += Time.deltaTime;
-        _isGrounded = _characterController.isGrounded;
+
+        // CharacterController의 기본 접지 + 모서리 구체 캐스팅 보조 접지 결합
+        bool controllerGrounded = _characterController.isGrounded;
+        bool edgeGrounded = CheckEdgeGrounded();
+        _isGrounded = controllerGrounded || edgeGrounded;
 
         if (_isGrounded)
         {
@@ -198,7 +305,10 @@ public class HPlatformerPlayer : HRoot
 
     private void ExecuteJump(float targetHeight)
     {
+        // 점프 즉시 수직 속도를 목표 도약력으로 완전 리셋 (공중 코요테 점프 시 하강 관성 상쇄)
         _velocity.y = Mathf.Sqrt(targetHeight * -2f * gravity);
+        _coyoteTimer = 0f;
+        _isGrounded = false;
     }
 
     private void HandleMovement()
@@ -238,8 +348,10 @@ public class HPlatformerPlayer : HRoot
         if (moveDir.sqrMagnitude > 1f)
             moveDir.Normalize();
 
-        // 지상/공중 속도 제어
-        float currentSpeed = moveSpeed * (_isGrounded ? 1.0f : airControl);
+        // 지상/공중 속도 제어: 발판 모서리를 갓 벗어난 코요테 유예 시간(_coyoteTimer > 0f) 동안에도
+        // 공중 감속(airControl)을 적용하지 않고 100% 지상 달리기 속도를 유지하여 전방 도약 추진력 보존
+        bool canUseFullSpeed = _isGrounded || (_coyoteTimer > 0f);
+        float currentSpeed = moveSpeed * (canUseFullSpeed ? 1.0f : airControl);
         Vector3 horizontalMove = moveDir * currentSpeed;
 
         // 부드러운 회전
@@ -249,8 +361,14 @@ public class HPlatformerPlayer : HRoot
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
         }
 
-        // 중력 가속도
-        _velocity.y += gravity * _gravityMultiplier * Time.deltaTime;
+        // 중력 가속도: 코요테 타임 유예 시간 중에는 초기 급격한 곤두박질을 방지(Coyote Fall Grace)하여 점프 타이밍 보장
+        float appliedGravity = gravity * _gravityMultiplier;
+        if (!_isGrounded && _coyoteTimer > 0f && _velocity.y < 0f)
+        {
+            appliedGravity *= 0.5f; // 모서리 이탈 직후 낙하 가속도 완충
+        }
+
+        _velocity.y += appliedGravity * Time.deltaTime;
         if (_velocity.y < terminalVelocity)
             _velocity.y = terminalVelocity;
 
@@ -269,57 +387,37 @@ public class HPlatformerPlayer : HRoot
 
     public void Respawn()
     {
-        _characterController.enabled = false;
+        if (_characterController != null)
+            _characterController.enabled = false;
 
-        // 최근 리스폰 후 3.0초 이내에 또 떨어졌다면 연속 낙하로 판정
-        if (_timeSinceLastRespawn < 3.0f)
-        {
-            _consecutiveFallCount++;
-        }
-        else
-        {
-            _consecutiveFallCount = 1;
-        }
+        _consecutiveFallCount = 0;
         _timeSinceLastRespawn = 0f;
 
-        Vector3 targetRespawnPos;
-
-        // [무한 사망 루프 원천 차단]
-        // 1. 연속으로 낙하했거나 (consecutiveFallCount >= 2),
-        // 2. respawnOnSolidGroundOnly 옵션이 켜져 있거나,
-        // 3. 마지막 탑승 발판이 움직이는 발판인 경우:
-        // -> 절대 움직이는 발판이 과거에 있던 허공에 스폰하지 않고, 안전한 고정 체크포인트(Solid Checkpoint)로 리스폰!
-        if (respawnOnSolidGroundOnly || _consecutiveFallCount >= 2 || (_lastStandingPlatform != null && _lastStandingPlatform.IsMovingPlatform))
-        {
-            targetRespawnPos = (_lastSolidCheckpointPosition.sqrMagnitude > 0.1f)
-                ? _lastSolidCheckpointPosition
-                : spawnPosition;
-        }
-        else if (_lastStandingPlatform != null)
-        {
-            // 움직이지 않는 발판의 현재 실시간 상단 중심 위치
-            targetRespawnPos = _lastStandingPlatform.GetSafeStandingPosition();
-        }
-        else
-        {
-            targetRespawnPos = (_lastSolidCheckpointPosition.sqrMagnitude > 0.1f)
-                ? _lastSolidCheckpointPosition
-                : spawnPosition;
-        }
-
-        // 안전 높이 살짝 보정 (+0.2m 띄워 바닥 끼임 방지)
-        targetRespawnPos += Vector3.up * 0.2f;
+        // [사망 리스폰] 무조건 최초 시작 스폰 지점으로 복귀
+        Vector3 targetRespawnPos = spawnPosition + Vector3.up * 0.2f;
 
         transform.position = targetRespawnPos;
         _velocity = Vector3.zero;
+        _gravityMultiplier = 1.0f;
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
         _groundedDurationOnCurrentPlatform = 0f;
         _respawnImmunityTimer = respawnSafetyDuration;
+        _lastSolidCheckpointPosition = spawnPosition;
+        _lastSafePosition = spawnPosition;
+        _lastStandingPlatform = null;
+        _isDashing = false;
+        _canDoubleJump = false;
 
-        _characterController.enabled = true;
+        if (_characterController != null)
+            _characterController.enabled = true;
 
-        Debug.Log($"<color=cyan>[안전 리스폰]</color> 플레이어가 안전 지점으로 복귀했습니다. 위치: {targetRespawnPos} (연속낙하: {_consecutiveFallCount})");
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.SnapToTarget();
+        }
+
+        Debug.Log($"<color=cyan>[스폰 지점 리스폰]</color> 플레이어가 최초 스폰 지점({spawnPosition})으로 복귀했습니다.");
     }
 
     /// <summary>
@@ -332,11 +430,13 @@ public class HPlatformerPlayer : HRoot
 
         transform.position = spawnPosition + Vector3.up * 0.2f;
         _velocity = Vector3.zero;
+        _gravityMultiplier = 1.0f;
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
         _groundedDurationOnCurrentPlatform = 0f;
         _respawnImmunityTimer = respawnSafetyDuration;
         _lastSolidCheckpointPosition = spawnPosition;
+        _lastSafePosition = spawnPosition;
         _lastStandingPlatform = null;
         _consecutiveFallCount = 0;
         _isDashing = false;
@@ -481,11 +581,18 @@ public class HPlatformerPlayer : HRoot
             _characterController.enabled = false;
             transform.position = destination;
             _velocity = Vector3.zero;
+            _respawnImmunityTimer = 0.35f; // 순간이동 직후 착지 보장 타이머
+            _coyoteTimer = coyoteTime;     // 워프 직후 착지 점프 입력 보장
             _characterController.enabled = true;
         }
         else
         {
             transform.position = destination;
+        }
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.SnapToTarget();
         }
     }
 
@@ -507,7 +614,8 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public PuzzleInteractableObject GetCurrentStandingPlatform()
     {
-        if (Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 2.0f))
+        Vector3 footPos = GetFootPosition();
+        if (Physics.Raycast(footPos + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.8f))
         {
             var p = hit.collider.GetComponent<PuzzleInteractableObject>();
             if (p == null) p = hit.collider.GetComponentInParent<PuzzleInteractableObject>();

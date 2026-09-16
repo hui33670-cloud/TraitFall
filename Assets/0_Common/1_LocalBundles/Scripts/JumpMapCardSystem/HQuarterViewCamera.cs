@@ -109,6 +109,14 @@ public class HQuarterViewCamera : MonoBehaviour
             _freeFocusPoint = targetTransform.position + Vector3.up * heightOffset;
         else
             _freeFocusPoint = new Vector3(10f, 2f, 12f);
+
+        // 플레이어 캐릭터 이동/조작/낙하 완전 동결
+        var player = targetTransform != null ? targetTransform.GetComponent<HPlatformerPlayer>() : null;
+        if (player == null) player = FindObjectOfType<HPlatformerPlayer>();
+        if (player != null)
+        {
+            player.SetFreeze(true);
+        }
     }
 
     public void ExitFreeMapViewMode()
@@ -117,6 +125,15 @@ public class HQuarterViewCamera : MonoBehaviour
         distance = _savedDistance;
         pitchAngle = _savedPitch;
         yawAngle = _savedYaw;
+
+        // 플레이어 동결 해제
+        var player = targetTransform != null ? targetTransform.GetComponent<HPlatformerPlayer>() : null;
+        if (player == null) player = FindObjectOfType<HPlatformerPlayer>();
+        if (player != null)
+        {
+            player.SetFreeze(false);
+        }
+
         SnapToTarget();
     }
 

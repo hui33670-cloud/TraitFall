@@ -121,6 +121,7 @@ public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHa
 
             if (hud != null)
             {
+                hud.SetDragGhostHoverState(false);
                 hud.OnEndDragCard(slotIndex, success);
             }
         }
@@ -149,6 +150,11 @@ public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHa
                 hitTarget.OnCardHoverEnter(hud.GetCardData(slotIndex));
 
             _currentHoveredTarget = hitTarget;
+
+            if (hud != null)
+            {
+                hud.SetDragGhostHoverState(hitTarget != null);
+            }
         }
     }
 

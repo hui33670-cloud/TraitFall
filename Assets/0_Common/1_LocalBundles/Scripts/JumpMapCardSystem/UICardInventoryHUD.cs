@@ -63,8 +63,10 @@ public class UICardInventoryHUD : MonoBehaviour
 
     // 드래그 고스트 UI
     private GameObject _dragGhostObject;
+    private CanvasGroup _dragGhostCanvasGroup;
     private TextMeshProUGUI _dragGhostText;
     private Canvas _parentCanvas;
+    private bool _isHoveringTarget = false;
 
     private Action<int, CardData> _onCardUseCallback;
     private bool _isInitialized = false;
@@ -288,7 +290,8 @@ public class UICardInventoryHUD : MonoBehaviour
             if (i < selectedCards.Count && selectedCards[i] != null)
             {
                 slot.cardData = selectedCards[i];
-                slot.remainingUses = slot.cardData.maxUses;
+                slot.cardData.maxUses = 1; // 무조건 1회 사용으로 엄격 제한!
+                slot.remainingUses = 1;
                 slot.cooldownTimer = 0f;
 
                 int slotIndex = i;
@@ -315,16 +318,13 @@ public class UICardInventoryHUD : MonoBehaviour
                 if (slot.keyText != null)
                     slot.keyText.text = $"[{i + 1}]";
 
-                if (slot.rootObject != null)
-                    slot.rootObject.SetActive(true);
-
+                SetSlotActive(slot, true);
                 UpdateSlotVisual(i);
             }
             else
             {
                 slot.cardData = null;
-                if (slot.rootObject != null)
-                    slot.rootObject.SetActive(false);
+                SetSlotActive(slot, false);
             }
         }
 
@@ -358,7 +358,14 @@ public class UICardInventoryHUD : MonoBehaviour
             slot.remainingUses--;
         }
         slot.cooldownTimer = slot.cardData.cooldown;
+
+        if (_selectedSlotForTargeting == slotIndex)
+        {
+            CancelTargetingMode();
+        }
+
         UpdateSlotVisual(slotIndex);
+        CheckAllCardsExhausted();
 
         _onCardUseCallback?.Invoke(slotIndex, slot.cardData);
     }
@@ -370,6 +377,8 @@ public class UICardInventoryHUD : MonoBehaviour
         CancelTargetingMode();
         var card = GetCardData(slotIndex);
         if (card == null) return;
+
+        SetDragGhostHoverState(false);
 
         if (_dragGhostObject != null)
         {
@@ -393,9 +402,23 @@ public class UICardInventoryHUD : MonoBehaviour
 
     public void OnEndDragCard(int slotIndex, bool success)
     {
+        SetDragGhostHoverState(false);
         if (_dragGhostObject != null)
         {
             _dragGhostObject.SetActive(false);
+        }
+    }
+
+    /// <summary>
+    /// 발판 위에 마우스가 올라갔을 때 드래그 UI를 80% 반투명(alpha 0.2)으로 낮추고
+    /// 마우스 우하단으로 살짝 비켜나게 하여 블록과 화살표의 시야를 100% 확보합니다.
+    /// </summary>
+    public void SetDragGhostHoverState(bool isHovering)
+    {
+        _isHoveringTarget = isHovering;
+        if (_dragGhostCanvasGroup != null)
+        {
+            _dragGhostCanvasGroup.alpha = isHovering ? 0.22f : 0.9f;
         }
     }
 
@@ -403,8 +426,9 @@ public class UICardInventoryHUD : MonoBehaviour
     {
         if (_dragGhostObject == null) return;
 
-        // 마우스 커서보다 살짝 우상단에 표시하여 마우스 조준을 가리지 않음
-        Vector2 offsetPos = screenPos + new Vector2(25, 25);
+        // 발판 호버 중일 때는 우하단(+35, -35)으로 비켜서서 화살표 시야 개방, 평상시에는 우상단(+20, +20)
+        Vector2 offset = _isHoveringTarget ? new Vector2(35f, -35f) : new Vector2(20f, 20f);
+        Vector2 offsetPos = screenPos + offset;
 
         if (_parentCanvas != null && _parentCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
         {
@@ -429,13 +453,14 @@ public class UICardInventoryHUD : MonoBehaviour
         _dragGhostObject = new GameObject("DragGhost_Runtime", typeof(RectTransform), typeof(CanvasGroup));
         _dragGhostObject.transform.SetParent(transform, false);
 
-        var cg = _dragGhostObject.GetComponent<CanvasGroup>();
-        cg.blocksRaycasts = false; // UI 레이캐스트 차단 절대 방지
-        cg.interactable = false;
-        cg.alpha = 0.9f;
+        _dragGhostCanvasGroup = _dragGhostObject.GetComponent<CanvasGroup>();
+        _dragGhostCanvasGroup.blocksRaycasts = false; // UI 레이캐스트 차단 절대 방지
+        _dragGhostCanvasGroup.interactable = false;
+        _dragGhostCanvasGroup.alpha = 0.9f;
 
         var rt = _dragGhostObject.GetComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(180, 50);
+        // 날렵하고 컴팩트한 크기로 마우스 주변 가림 최소화
+        rt.sizeDelta = new Vector2(124, 34);
 
         var bg = _dragGhostObject.AddComponent<Image>();
         bg.color = new Color(0.12f, 0.18f, 0.28f, 0.9f);
@@ -446,7 +471,7 @@ public class UICardInventoryHUD : MonoBehaviour
         _dragGhostText = textObj.AddComponent<TextMeshProUGUI>();
         _dragGhostText.raycastTarget = false;
         _dragGhostText.alignment = TextAlignmentOptions.Center;
-        _dragGhostText.fontSize = 20;
+        _dragGhostText.fontSize = 15;
         _dragGhostText.color = Color.yellow;
         if (fontAsset != null) _dragGhostText.font = fontAsset;
 
@@ -461,7 +486,23 @@ public class UICardInventoryHUD : MonoBehaviour
     private void UpdateSlotVisual(int slotIndex)
     {
         var slot = _slots[slotIndex];
-        if (slot.cardData == null) return;
+        if (slot.cardData == null)
+        {
+            SetSlotActive(slot, false);
+            return;
+        }
+
+        bool isExhausted = slot.cardData.maxUses > 0 && slot.remainingUses <= 0;
+
+        // [사용자 요청] 쓰면 UI에서 완전히 안 보이게 숨김 처리!
+        if (isExhausted)
+        {
+            SetSlotActive(slot, false);
+            return;
+        }
+
+        // 사용 가능한 카드는 보이도록 활성화
+        SetSlotActive(slot, true);
 
         EnsureKoreanFont();
 
@@ -478,10 +519,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
         if (slot.usesText != null)
         {
-            if (slot.cardData.maxUses > 0)
-                slot.usesText.text = string.Format(remainingUsesFormat ?? "남음: {0}/{1}", slot.remainingUses, slot.cardData.maxUses);
-            else
-                slot.usesText.text = infiniteUsesText ?? "무제한";
+            slot.usesText.text = "1회용";
         }
 
         if (slot.frameImage != null && _rarityColors.Length > 0)
@@ -497,15 +535,12 @@ public class UICardInventoryHUD : MonoBehaviour
         }
 
         bool isOnCooldown = slot.cooldownTimer > 0f;
-        bool isExhausted = slot.cardData.maxUses > 0 && slot.remainingUses <= 0;
 
         if (slot.cooldownOverlay != null)
         {
-            slot.cooldownOverlay.gameObject.SetActive(isOnCooldown || isExhausted);
+            slot.cooldownOverlay.gameObject.SetActive(isOnCooldown);
             if (isOnCooldown && slot.cardData.cooldown > 0f)
                 slot.cooldownOverlay.fillAmount = slot.cooldownTimer / slot.cardData.cooldown;
-            else if (isExhausted)
-                slot.cooldownOverlay.fillAmount = 1f;
         }
 
         if (slot.cooldownText != null)
@@ -514,11 +549,6 @@ public class UICardInventoryHUD : MonoBehaviour
             {
                 slot.cooldownText.gameObject.SetActive(true);
                 slot.cooldownText.text = $"{slot.cooldownTimer:F1}s";
-            }
-            else if (isExhausted)
-            {
-                slot.cooldownText.gameObject.SetActive(true);
-                slot.cooldownText.text = exhaustedText ?? "소진";
             }
             else
             {
@@ -529,12 +559,38 @@ public class UICardInventoryHUD : MonoBehaviour
         // Button은 드래그를 가로채지 않도록 interactable 유지하되 이벤트는 CardDragDropSlot이 처리
         if (slot.useButton != null)
         {
-            slot.useButton.interactable = !isOnCooldown && !isExhausted;
+            slot.useButton.interactable = !isOnCooldown;
+        }
+    }
+
+    private void SetSlotActive(CardSlotUI slot, bool active)
+    {
+        if (slot.rootObject != null)
+            slot.rootObject.SetActive(active);
+        else if (slot.useButton != null)
+            slot.useButton.gameObject.SetActive(active);
+    }
+
+    private void CheckAllCardsExhausted()
+    {
+        bool allUsed = true;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i].cardData != null && _slots[i].remainingUses > 0)
+            {
+                allUsed = false;
+                break;
+            }
+        }
+
+        if (allUsed && guideText != null)
+        {
+            guideText.text = "<color=#A0AEC0>모든 카드 능력을 사용했습니다. (재도전: R)</color>";
         }
     }
 
     /// <summary>
-    /// 모든 카드 슬롯의 사용 횟수와 쿨다운을 완전히 복구합니다.
+    /// 모든 카드 슬롯의 사용 횟수와 쿨다운을 완전히 복구하고 UI를 다시 보이게 합니다.
     /// </summary>
     public void ResetAllCardUses()
     {
@@ -543,15 +599,40 @@ public class UICardInventoryHUD : MonoBehaviour
             var slot = _slots[i];
             if (slot == null || slot.cardData == null) continue;
 
-            slot.remainingUses = slot.cardData.maxUses;
+            slot.cardData.maxUses = 1; // 1회 사용 강제
+            slot.remainingUses = 1;
             slot.cooldownTimer = 0f;
+            SetSlotActive(slot, true); // 슬롯 다시 표시!
             UpdateSlotVisual(i);
         }
         CancelTargetingMode();
+
+        if (guideText != null)
+            guideText.text = guideDefaultText;
     }
 
     /// <summary>
-    /// 화면 우상단에 직관적인 '다시 도전(R)' 및 '카드 다시 뽑기' 버튼 그룹을 생성합니다.
+    /// 카드 재선택 드래프트 팝업 오픈 시 기존 슬롯들을 숨기고 타겟팅 모드를 정리합니다.
+    /// </summary>
+    public void ClearAndHideSlots()
+    {
+        CancelTargetingMode();
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var slot = _slots[i];
+            if (slot != null)
+            {
+                slot.cardData = null;
+                SetSlotActive(slot, false);
+            }
+        }
+
+        if (guideText != null)
+            guideText.text = guideDefaultText;
+    }
+
+    /// <summary>
+    /// 화면 우상단에 직관적인 '다시 도전(R)' 버튼을 생성합니다.
     /// </summary>
     private void CreateRetryButtons()
     {
@@ -566,7 +647,7 @@ public class UICardInventoryHUD : MonoBehaviour
         groupRect.anchorMax = new Vector2(1f, 1f);
         groupRect.pivot = new Vector2(1f, 1f);
         groupRect.anchoredPosition = new Vector2(-25f, -25f);
-        groupRect.sizeDelta = new Vector2(350f, 46f);
+        groupRect.sizeDelta = new Vector2(170f, 46f);
 
         var layout = groupObj.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = 10f;
@@ -576,18 +657,8 @@ public class UICardInventoryHUD : MonoBehaviour
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
 
-        // 1. 카드 다시 뽑기 버튼
-        CreateSingleTopButton(groupObj.transform, "Btn_RedraftCards", "<b><color=#ECC94B>🃏</color> 카드 다시 뽑기</b>",
-            new Color(0.18f, 0.22f, 0.30f, 0.90f), 150f, 42f, () =>
-            {
-                if (GameScene.I != null)
-                {
-                    GameScene.I.RestartStage(keepCards: false);
-                }
-            });
-
-        // 2. 다시 도전 (R) 버튼
-        CreateSingleTopButton(groupObj.transform, "Btn_RetryStage", "<b><color=#48BB78>🔄</color> 다시 도전 <color=#F6E05E>(R)</color></b>",
+        // 다시 도전 (R) 버튼
+        CreateSingleTopButton(groupObj.transform, "Btn_RetryStage", "<b><color=#48BB78>[재시작]</color> 다시 도전 <color=#F6E05E>(R)</color></b>",
             new Color(0.12f, 0.40f, 0.28f, 0.92f), 160f, 42f, () =>
             {
                 if (GameScene.I != null)
