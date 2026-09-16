@@ -35,6 +35,32 @@ public class UICardInventoryHUD : MonoBehaviour
     [Header("[슬롯 3개]")]
     [SerializeField] private CardSlotUI[] _slots = new CardSlotUI[3];
 
+    [Header("[카드 핸드 부채꼴 배치]")]
+    [Tooltip("손에 쥔 카드처럼 슬롯들을 화면 정중앙 하단에 부채꼴로 겹쳐서 모아 배치합니다.")]
+    public bool useFanLayout = true;
+    [Tooltip("양 끝 슬롯이 중앙 대비 기울어지는 각도(도)")]
+    public float fanRotationDegrees = 12f;
+    [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
+    public float fanOverlapX = 65f;
+    [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
+    public float fanArcDropY = 48f;
+    [Tooltip("카드 핸드 전체가 화면 맨 아래로부터 떨어지는 여백(px)")]
+    public float cardHandBottomMargin = 20f;
+
+    private bool _fanLayoutApplied = false;
+
+    [Header("[카드 비주얼 스타일링]")]
+    [Tooltip("슬롯을 실제 트레이딩 카드처럼 세로형 프레임으로 재구성합니다.")]
+    public bool styleAsCard = true;
+    [Tooltip("카드 한 장의 크기(px). 내부 아이콘/텍스트 배치는 전부 이 값에 비례해서 자동 계산됩니다.")]
+    public Vector2 cardSize = new Vector2(265f, 360f);
+    [Tooltip("등급 색상 테두리 두께(px)")]
+    public float cardBorderThickness = 7f;
+    [Tooltip("테두리 안쪽 카드 배경색")]
+    public Color cardFaceColor = new Color(0.106f, 0.137f, 0.2f);
+
+    private bool _cardStyleApplied = false;
+
     [Header("[폰트 에셋 설정 (TMP)]")]
     public TMP_FontAsset fontAsset;
 
@@ -328,7 +354,210 @@ public class UICardInventoryHUD : MonoBehaviour
             }
         }
 
+        ApplyCardStyleIfNeeded();
+        ApplyFanLayoutIfNeeded();
+
         _isInitialized = true;
+    }
+
+    /// <summary>
+    /// 슬롯 3개를 실제 트레이딩 카드처럼 세로형 프레임(등급 테두리 + 어두운 카드면 + 아이콘/이름/사용 정보 배치)으로
+    /// 재구성합니다. 최초 1회만 적용됩니다.
+    /// </summary>
+    private void ApplyCardStyleIfNeeded()
+    {
+        if (!styleAsCard || _cardStyleApplied) return;
+        if (_slots == null) return;
+
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            StyleSlotAsCard(_slots[i]);
+        }
+
+        _cardStyleApplied = true;
+    }
+
+    private void StyleSlotAsCard(CardSlotUI slot)
+    {
+        if (slot.rootObject == null) return;
+
+        var rootRect = slot.rootObject.GetComponent<RectTransform>();
+        if (rootRect != null)
+            rootRect.sizeDelta = cardSize;
+
+        // 1) frameImage = 카드 테두리. 전체를 채우고 맨 뒤로 보내 등급 색상이 테두리처럼 비치게 함
+        if (slot.frameImage != null)
+        {
+            var frameRect = slot.frameImage.rectTransform;
+            frameRect.anchorMin = Vector2.zero;
+            frameRect.anchorMax = Vector2.one;
+            frameRect.offsetMin = Vector2.zero;
+            frameRect.offsetMax = Vector2.zero;
+            frameRect.SetAsFirstSibling();
+        }
+
+        // 2) 테두리보다 한 겹 안쪽에 어두운 카드면(CardFaceBG)을 삽입 — 테두리가 얇게 남아 프레임처럼 보임
+        Transform existingFace = slot.rootObject.transform.Find("CardFaceBG");
+        RectTransform faceRect;
+        if (existingFace == null)
+        {
+            var faceObj = new GameObject("CardFaceBG", typeof(RectTransform), typeof(Image));
+            faceObj.transform.SetParent(slot.rootObject.transform, false);
+            faceRect = faceObj.GetComponent<RectTransform>();
+            faceObj.GetComponent<Image>().color = cardFaceColor;
+        }
+        else
+        {
+            faceRect = existingFace.GetComponent<RectTransform>();
+        }
+        faceRect.anchorMin = Vector2.zero;
+        faceRect.anchorMax = Vector2.one;
+        faceRect.offsetMin = new Vector2(cardBorderThickness, cardBorderThickness);
+        faceRect.offsetMax = new Vector2(-cardBorderThickness, -cardBorderThickness);
+        faceRect.SetSiblingIndex(1); // 테두리(0) 바로 위
+
+        // 카드 크기(cardSize)에 비례해서 내부 아이콘/텍스트 배치를 계산 — cardSize를 키워도 항상 비율이 유지됨
+        float iconSize = cardSize.x * 0.5f;
+        float iconTopOffset = cardSize.y * 0.23f;
+        float keyBadgeWidth = cardSize.x * 0.26f;
+        float keyBadgeHeight = cardSize.y * 0.1f;
+        float nameHeight = cardSize.y * 0.15f;
+        float nameBottomOffset = cardSize.y * 0.21f;
+        float usesHeight = cardSize.y * 0.12f;
+        float usesBottomOffset = cardSize.y * 0.06f;
+        float keyFontSize = cardSize.x * 0.13f;
+        float nameFontSize = cardSize.x * 0.125f;
+        float usesFontSize = cardSize.x * 0.094f;
+
+        // 3) 아이콘: 카드 상단부 중앙에 크게
+        if (slot.iconImage != null)
+        {
+            var iconRect = slot.iconImage.rectTransform;
+            iconRect.anchorMin = new Vector2(0.5f, 1f);
+            iconRect.anchorMax = new Vector2(0.5f, 1f);
+            iconRect.pivot = new Vector2(0.5f, 1f);
+            iconRect.anchoredPosition = new Vector2(0f, -iconTopOffset);
+            iconRect.sizeDelta = new Vector2(iconSize, iconSize);
+            iconRect.SetAsLastSibling();
+        }
+
+        // 4) 카드 번호 배지([1]/[2]/[3]) 좌상단
+        if (slot.keyText != null)
+        {
+            var keyRect = slot.keyText.rectTransform;
+            keyRect.anchorMin = new Vector2(0f, 1f);
+            keyRect.anchorMax = new Vector2(0f, 1f);
+            keyRect.pivot = new Vector2(0f, 1f);
+            keyRect.anchoredPosition = new Vector2(cardSize.x * 0.08f, -cardSize.y * 0.045f);
+            keyRect.sizeDelta = new Vector2(keyBadgeWidth, keyBadgeHeight);
+            slot.keyText.alignment = TextAlignmentOptions.MidlineLeft;
+            slot.keyText.fontSize = keyFontSize;
+            keyRect.SetAsLastSibling();
+        }
+
+        // 5) 카드 이름: 하단부
+        if (slot.nameText != null)
+        {
+            var nameRect = slot.nameText.rectTransform;
+            nameRect.anchorMin = new Vector2(0f, 0f);
+            nameRect.anchorMax = new Vector2(1f, 0f);
+            nameRect.pivot = new Vector2(0.5f, 0f);
+            nameRect.anchoredPosition = new Vector2(0f, nameBottomOffset);
+            nameRect.sizeDelta = new Vector2(0f, nameHeight);
+            slot.nameText.alignment = TextAlignmentOptions.Center;
+            slot.nameText.fontSize = nameFontSize;
+            slot.nameText.fontStyle = FontStyles.Bold;
+            nameRect.SetAsLastSibling();
+        }
+
+        // 6) 사용 정보("1회용" 등): 카드 맨 아래
+        if (slot.usesText != null)
+        {
+            var usesRect = slot.usesText.rectTransform;
+            usesRect.anchorMin = new Vector2(0f, 0f);
+            usesRect.anchorMax = new Vector2(1f, 0f);
+            usesRect.pivot = new Vector2(0.5f, 0f);
+            usesRect.anchoredPosition = new Vector2(0f, usesBottomOffset);
+            usesRect.sizeDelta = new Vector2(0f, usesHeight);
+            slot.usesText.alignment = TextAlignmentOptions.Center;
+            slot.usesText.fontSize = usesFontSize;
+            usesRect.SetAsLastSibling();
+        }
+
+        // 7) 쿨다운 오버레이/텍스트: 카드 전체를 덮도록, 맨 앞으로
+        if (slot.cooldownOverlay != null)
+        {
+            var cdRect = slot.cooldownOverlay.rectTransform;
+            cdRect.anchorMin = Vector2.zero;
+            cdRect.anchorMax = Vector2.one;
+            cdRect.offsetMin = Vector2.zero;
+            cdRect.offsetMax = Vector2.zero;
+            cdRect.SetAsLastSibling();
+        }
+        if (slot.cooldownText != null)
+        {
+            slot.cooldownText.rectTransform.SetAsLastSibling();
+        }
+    }
+
+    /// <summary>
+    /// 슬롯 3개를 손에 쥔 카드처럼 부채꼴로 겹쳐 배치합니다. 최초 1회만 적용되며(누적 회전/이동 방지).
+    /// 원래 씬에서 슬롯들이 어디에 얼마나 넓게 배치돼 있었는지와 완전히 무관하게 모이도록,
+    /// 화면(캔버스) 정중앙 하단에 전용 컨테이너를 새로 만들어 슬롯들을 그 아래로 옮깁니다.
+    /// </summary>
+    private void ApplyFanLayoutIfNeeded()
+    {
+        if (!useFanLayout || _fanLayoutApplied) return;
+        if (_slots == null || _slots.Length == 0) return;
+
+        var firstRoot = _slots[0].rootObject;
+        if (firstRoot == null) return;
+
+        // 원래 부모의 자동 정렬 LayoutGroup은 더 이상 이 슬롯들을 관리하지 않으므로 비활성화
+        var parentLayout = firstRoot.transform.parent != null
+            ? firstRoot.transform.parent.GetComponent<LayoutGroup>()
+            : null;
+        if (parentLayout != null) parentLayout.enabled = false;
+
+        Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+        var containerObj = new GameObject("CardHandContainer", typeof(RectTransform));
+        containerObj.transform.SetParent(canvasTrans, false);
+        var containerRect = containerObj.GetComponent<RectTransform>();
+        containerRect.anchorMin = new Vector2(0.5f, 0f);
+        containerRect.anchorMax = new Vector2(0.5f, 0f);
+        containerRect.pivot = new Vector2(0.5f, 0f);
+        containerRect.anchoredPosition = new Vector2(0f, cardHandBottomMargin);
+        containerRect.sizeDelta = Vector2.zero;
+
+        int count = _slots.Length;
+        float center = (count - 1) * 0.5f;
+
+        for (int i = 0; i < count; i++)
+        {
+            var rootObj = _slots[i].rootObject;
+            if (rootObj == null) continue;
+
+            var rect = rootObj.GetComponent<RectTransform>();
+            if (rect == null) continue;
+
+            rect.SetParent(containerRect, false);
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+
+            float offsetFromCenter = i - center; // 3장 기준: -1, 0, 1
+
+            // Unity UI의 양(+) Z 회전은 반시계 방향이므로 부호를 반전해 왼쪽 슬롯이 왼쪽으로 눕도록 함
+            float rotationZ = -offsetFromCenter * fanRotationDegrees;
+            float dropY = -Mathf.Abs(offsetFromCenter) * fanArcDropY; // 중앙이 가장 위로 뜸
+            float shiftX = offsetFromCenter * fanOverlapX;
+
+            rect.localRotation = Quaternion.Euler(0f, 0f, rotationZ);
+            // 원래 위치를 더하지 않고 컨테이너 기준으로 완전히 새로 지정 — 원래 씬 배치가 얼마나 넓었든 무관하게 확실히 모임
+            rect.anchoredPosition = new Vector2(shiftX, dropY);
+        }
+
+        _fanLayoutApplied = true;
     }
 
     public bool CanUseSlot(int slotIndex)

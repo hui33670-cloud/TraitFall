@@ -66,6 +66,9 @@ public class HPlatformerPlayer : HRoot
     private int _consecutiveFallCount = 0;
     private float _respawnImmunityTimer = 0f;
 
+    /// <summary>낙하/함정으로 인한 리스폰(Respawn())이 발생할 때마다 호출됩니다. 데스 수 집계용 (HStageStatusHUD).</summary>
+    public static event System.Action OnRespawned;
+
     private void Awake()
     {
         _characterController = GetComponent<CharacterController>();
@@ -416,6 +419,8 @@ public class HPlatformerPlayer : HRoot
         {
             HQuarterViewCamera.I.SnapToTarget();
         }
+
+        OnRespawned?.Invoke();
 
         Debug.Log($"<color=cyan>[스폰 지점 리스폰]</color> 플레이어가 최초 스폰 지점({spawnPosition})으로 복귀했습니다.");
     }
