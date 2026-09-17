@@ -15,6 +15,12 @@ public enum E_CardEffect
     Rotate,         // 회전 플랫폼: 360도 회전하며 타이밍 다리 형성
     Conveyor,       // 가속 부스터: 밟으면 전방으로 쏜살같이 밀어냄
     Teleport,       // 워프 포탈: 밟는 순간 앞쪽 발판으로 공간이동
+    Catapult,       // 대각 발사대: 45도 포물선 탄도로 전방 상공을 향해 시원하게 도약
+    Checkpoint,     // 세이브 캠프: 밟는 순간 임시 리스폰 지점으로 등록 (낙하 시 여기서 부활)
+    Magnet,         // 마그넷 필드: 발판 주변 허공의 플레이어를 중심 상단으로 끌어당김
+    Bridge,         // 도미노 브릿지: 다음 발판 방향으로 3개의 디딤돌을 순차 생성
+    Updraft,        // 상승 기류: 발판 위로 바람 기둥을 뿜어내어 부드러운 활공/체공 부여
+    SafetyNet,      // 세이프티 네트: 발판 아래에 거대 안전망을 설치하여 1회 추락 방지
     DoubleJump,     // (호환성)
     Dash,           // (호환성)
     SuperJump,      // (호환성)
@@ -126,6 +132,51 @@ public class CardData
                 "밟는 순간 초강력 로켓 점프로 높은 절벽을 뛰어넘습니다.",
                 E_CardEffect.SuperBounce,
                 ChoiceRarity.Legendary,
+                maxUses: 1,
+                cooldown: 0.5f
+            ),
+            new CardData(
+                "Catapult",
+                "대각 발사대",
+                "밟는 순간 45도 각도로 전방 상공을 향해 시원하게 포탄처럼 발사합니다.",
+                E_CardEffect.Catapult,
+                ChoiceRarity.Rare,
+                maxUses: 1,
+                cooldown: 0.5f
+            ),
+            new CardData(
+                "Checkpoint",
+                "세이브 캠프",
+                "발판을 임시 리스폰 지점으로 등록하여, 낙하 시 처음이 아닌 이 발판에서 부활합니다.",
+                E_CardEffect.Checkpoint,
+                ChoiceRarity.Epic,
+                maxUses: 1,
+                cooldown: 0.5f
+            ),
+            new CardData(
+                "Magnet",
+                "마그넷 필드",
+                "발판 주변 허공에서 떨어지는 플레이어를 발판 중심 상단으로 자석처럼 끌어당깁니다.",
+                E_CardEffect.Magnet,
+                ChoiceRarity.Rare,
+                maxUses: 1,
+                cooldown: 0.5f
+            ),
+            new CardData(
+                "Bridge",
+                "도미노 브릿지",
+                "다음 발판 방향으로 3개의 디딤돌 징검다리를 순차 생성하여 간격을 연결합니다.",
+                E_CardEffect.Bridge,
+                ChoiceRarity.Epic,
+                maxUses: 1,
+                cooldown: 0.5f
+            ),
+            new CardData(
+                "Updraft",
+                "상승 기류",
+                "발판 상공에 부드러운 바람 기둥을 뿜어내어 공중 활공 및 안전 착지를 돕습니다.",
+                E_CardEffect.Updraft,
+                ChoiceRarity.Rare,
                 maxUses: 1,
                 cooldown: 0.5f
             )

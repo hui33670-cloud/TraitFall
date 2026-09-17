@@ -50,8 +50,8 @@ public class GameScene : Singleton<GameScene>
             fontAsset = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
         }
 
-        // 최신 8종 퍼즐 특성 카드 풀로 초기화
-        if (cardPool == null || cardPool.Count < 6 || cardPool[0].cardId == "DoubleJump")
+        // 최신 14종 퍼즐 특성 카드 풀로 초기화
+        if (cardPool == null || cardPool.Count < 14 || cardPool[0].cardId == "DoubleJump")
         {
             cardPool = CardData.GetDefaultCardPool();
         }
