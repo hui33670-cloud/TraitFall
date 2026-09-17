@@ -6,11 +6,13 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// 마우스 드래그 & 드롭 및 클릭 타겟팅 처리기.
-/// 슬롯을 클릭하고 마우스를 끌어 씬의 발판에 놓으면 능력을 부여합니다.
-/// IPointerDown / IPointerUp 기반으로 지연 없이 즉각 반응합니다.
+/// 마우스 드래그 & 드롭 처리기.
+/// 카드를 눌러 씬의 발판 위로 끌어다 놓으면 능력을 부여합니다 — 클릭만으로는 아무 일도 일어나지 않습니다.
+/// IPointerDown / IPointerUp 기반으로 지연 없이 즉각 반응하며, 아주 작은 움직임만으로도 바로 드래그가
+/// 시작되도록 판정 거리를 최소화해 자연스럽게 느껴지도록 합니다.
+/// 마우스를 올려두기만 해도(드래그 전) 카드가 살짝 커지며 떠오르는 호버 연출을 보여줍니다.
 /// </summary>
-public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IBeginDragHandler, IEndDragHandler
+public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IBeginDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
 {
     [Header("[슬롯 참조]")]
     public int slotIndex;
@@ -30,8 +32,9 @@ public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHa
 
             Vector2 currentPos = mouse.position.ReadValue();
 
-            // 약간이라도 마우스를 움직였으면 드래그로 판정
-            if (!_hasDragged && Vector2.Distance(_pointerDownPos, currentPos) > 6.0f)
+            // 카드는 항상 드래그로만 사용하므로, 아주 살짝만 움직여도(1px) 곧바로 드래그로 판정해
+            // 클릭한 순간 자연스럽게 카드를 집어드는 느낌을 줌
+            if (!_hasDragged && Vector2.Distance(_pointerDownPos, currentPos) > 1.0f)
             {
                 _hasDragged = true;
                 if (hud != null)
@@ -85,6 +88,16 @@ public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHa
         FinishDragOrClick(eventData.position);
     }
 
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (hud != null) hud.OnCardHoverEnterVisual(slotIndex);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (hud != null) hud.OnCardHoverExitVisual(slotIndex);
+    }
+
     private void FinishDragOrClick(Vector2 screenPos)
     {
         if (!_isPointerHeld) return;
@@ -125,14 +138,7 @@ public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHa
                 hud.OnEndDragCard(slotIndex, success);
             }
         }
-        else
-        {
-            // 단순 클릭: 타겟팅 모드 토글
-            if (hud != null)
-            {
-                hud.ToggleTargetingMode(slotIndex);
-            }
-        }
+        // else: 드래그 없이 뗀 단순 클릭 — 카드는 항상 드래그로만 사용하므로 아무 동작도 하지 않음
 
         _hasDragged = false;
     }
