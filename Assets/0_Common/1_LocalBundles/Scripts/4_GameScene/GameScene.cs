@@ -17,6 +17,9 @@ public class GameScene : Singleton<GameScene>
     [Header("[인게임 카드 HUD]")]
     public UICardInventoryHUD cardInventoryHUD;
 
+    [Header("[스테이지 상태 HUD (스테이지명·시간·데스 수)]")]
+    public HStageStatusHUD stageStatusHUD;
+
     [Header("[플레이어]")]
     public HPlatformerPlayer playerController;
 
@@ -70,6 +73,19 @@ public class GameScene : Singleton<GameScene>
         if (cardInventoryHUD != null && fontAsset != null)
         {
             cardInventoryHUD.fontAsset = fontAsset;
+        }
+
+        // 스테이지 상태 HUD(스테이지명/시간/데스 수) 자동 확인 및 추가 — 카드 HUD와 같은 Canvas를 그대로 사용
+        if (stageStatusHUD == null && cardInventoryHUD != null)
+        {
+            stageStatusHUD = cardInventoryHUD.GetComponent<HStageStatusHUD>();
+            if (stageStatusHUD == null)
+                stageStatusHUD = cardInventoryHUD.gameObject.AddComponent<HStageStatusHUD>();
+        }
+
+        if (stageStatusHUD != null && fontAsset != null)
+        {
+            stageStatusHUD.fontAsset = fontAsset;
         }
 
         // 퍼즐 코스 관리자 자동 확인 및 추가
@@ -289,6 +305,12 @@ public class GameScene : Singleton<GameScene>
         if (cardInventoryHUD != null)
         {
             cardInventoryHUD.ClearAndHideSlots();
+        }
+
+        // 6. 스테이지 상태 HUD(시간/데스 수) 초기화
+        if (stageStatusHUD != null)
+        {
+            stageStatusHUD.ResetStats();
         }
 
         Debug.Log("<color=yellow>[스테이지 재시작]</color> 스테이지를 초기화하고 카드 패 선택 팝업을 다시 엽니다.");

@@ -70,6 +70,9 @@ public class HPlatformerPlayer : HRoot
     private int _consecutiveFallCount = 0;
     private float _respawnImmunityTimer = 0f;
 
+    /// <summary>낙하/함정으로 인한 리스폰(Respawn())이 발생할 때마다 호출됩니다. 데스 수 집계용 (HStageStatusHUD).</summary>
+    public static event System.Action OnRespawned;
+
     private void Awake()
     {
         _characterController = GetComponent<CharacterController>();
@@ -447,6 +450,8 @@ public class HPlatformerPlayer : HRoot
         {
             HQuarterViewCamera.I.SnapToTarget();
         }
+
+        OnRespawned?.Invoke();
 
         if (_activeCheckpointPosition.HasValue)
         {
