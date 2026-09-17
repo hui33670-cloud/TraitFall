@@ -391,10 +391,9 @@ public class UIPopupCardDraft : UIPopupBase
     private void OnDestroy()
     {
         IsDraftActive = false;
-        if (_isViewingMap && HQuarterViewCamera.I != null)
+        if (_isViewingMap)
         {
-            HQuarterViewCamera.I.ExitFreeMapViewMode();
-            _isViewingMap = false;
+            ExitMapViewMode();
         }
     }
 }
