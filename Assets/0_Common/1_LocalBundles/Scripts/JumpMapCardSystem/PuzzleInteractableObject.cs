@@ -51,7 +51,6 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color hoverValidColor = new Color(1.0f, 1.0f, 0.3f, 1.0f);
     public Color hoverDenyColor = new Color(1.0f, 0.25f, 0.25f, 1.0f);
     public Color jumpColor = new Color(0.2f, 0.85f, 0.35f, 1.0f);
-    public Color moveColor = new Color(0.25f, 0.65f, 1.0f, 1.0f);
     public Color scaleColor = new Color(1.0f, 0.6f, 0.15f, 1.0f);
     public Color floatColor = new Color(0.75f, 0.35f, 0.95f, 1.0f);
     public Color superBounceColor = new Color(1.0f, 0.85f, 0.1f, 1.0f);
@@ -64,6 +63,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color bridgeColor = new Color(0.35f, 1.0f, 0.6f, 1.0f);
     public Color updraftColor = new Color(0.7f, 0.95f, 1.0f, 1.0f);
     public Color safetyNetColor = new Color(1.0f, 0.92f, 0.15f, 1.0f);
+    public Color slowColor = new Color(1.0f, 0.55f, 0.1f, 1.0f);
 
     [Header("[신규 특성 설정]")]
     public float catapultForwardSpeed = 13.0f;
@@ -83,6 +83,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     private float _playerDepartedCooldown = 0f;
     private bool _hasPlayerVisited = false;
 
+
     [Header("[상태]")]
     [SerializeField] private bool _hasTrait = false;
     [SerializeField] private E_CardEffect _currentTrait;
@@ -91,15 +92,15 @@ public class PuzzleInteractableObject : MonoBehaviour
     public CardData AssignedCard { get; private set; }
 
     /// <summary>
-    /// 발판이 현재 실시간으로 위치나 높이가 변하는 동적 무빙 발판인지 여부
+    /// 발판이 현재 실시간으로 위치나 높이가 변하는 동적 무빙 발판인지 여부.
+    /// 항상 스스로 움직이는 발판(HMovingBlock)은 이 프로퍼티를 override해서 항상 true를 반환합니다.
     /// </summary>
-    public bool IsMovingPlatform
+    public virtual bool IsMovingPlatform
     {
         get
         {
             if (!_hasTrait) return false;
-            return _currentTrait == E_CardEffect.Move 
-                || _currentTrait == E_CardEffect.Float 
+            return _currentTrait == E_CardEffect.Float
                 || _currentTrait == E_CardEffect.Rotate;
         }
     }
@@ -128,7 +129,6 @@ public class PuzzleInteractableObject : MonoBehaviour
     private bool _isHovered = false;
 
     // 자연스러운 물리 타이머
-    private float _moveCycleTimer = 0f;
     private float _floatCycleTimer = 0f;
     private float _squashTimer = 0f;
     private bool _playerRiding = false;
@@ -272,7 +272,6 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (trait)
         {
             case E_CardEffect.Jump: return "점프 특성";
-            case E_CardEffect.Move: return "이동 특성";
             case E_CardEffect.Scale: return "확장 특성";
             case E_CardEffect.Float: return "부유 특성";
             case E_CardEffect.SuperBounce: return "슈퍼 바운스";
@@ -285,6 +284,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Bridge: return "도미노 브릿지";
             case E_CardEffect.Updraft: return "상승 기류";
             case E_CardEffect.SafetyNet: return "세이프티 네트";
+            case E_CardEffect.SlowMovingBlock: return "감속 특성";
             default: return "특성";
         }
     }
@@ -447,7 +447,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// 발판 위에 탑승 중인 플레이어 탐색 (Zero GC Allocation: OverlapBoxNonAlloc 활용)
     /// 부스터 추진이 끊기지 않도록 발판 표면 위 0.35m 영역을 월드 기준으로 안정적으로 감지합니다.
     /// </summary>
-    private HPlatformerPlayer GetRidingPlayer()
+    protected HPlatformerPlayer GetRidingPlayer()
     {
         Collider col = GetComponent<Collider>();
         if (col == null) return null;
@@ -476,15 +476,26 @@ public class PuzzleInteractableObject : MonoBehaviour
         return null;
     }
 
+    /// <summary>
+    /// 이 카드를 지금 이 발판에 적용할 수 있는지 여부.
+    /// 이미 능력이 있거나(1발판 1능력), 카드 종류가 이 발판과 맞지 않으면(예: 감속 카드를 무빙 블록이 아닌
+    /// 곳에) false — 드래그 중 카드 가운데 금지 표시(UICardInventoryHUD)와 실제 적용(ApplyCardTrait)이
+    /// 항상 같은 기준으로 판단하도록 공용으로 씁니다.
+    /// </summary>
+    public bool CanAcceptCard(CardData card)
+    {
+        if (card == null) return false;
+        if (_hasTrait || AssignedCard != null) return false;
+        if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock)) return false;
+        return true;
+    }
+
     public void OnCardHoverEnter(CardData card)
     {
         if (_isHovered) return;
         _isHovered = true;
 
-        if (_hasTrait)
-            SetColor(hoverDenyColor);
-        else
-            SetColor(hoverValidColor);
+        SetColor(CanAcceptCard(card) ? hoverValidColor : hoverDenyColor);
 
         UpdateGuideMarkerText();
     }
@@ -505,6 +516,13 @@ public class PuzzleInteractableObject : MonoBehaviour
     public bool ApplyCardTrait(CardData card)
     {
         if (card == null) return false;
+
+        // 감속 카드는 항상 스스로 움직이는 블록(HMovingBlock) 전용 — 일반 발판에는 적용할 수 없음
+        if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock))
+        {
+            Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 이동 블록이 아니라 감속 카드를 사용할 수 없습니다.");
+            return false;
+        }
 
         if (_hasTrait || AssignedCard != null)
         {
@@ -532,10 +550,6 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.Rotate:
                 _targetScale = new Vector3(_initialScale.x * 2.4f, _initialScale.y, _initialScale.z * 0.9f);
-                break;
-
-            case E_CardEffect.Move:
-                _moveCycleTimer = 0f;
                 break;
 
             case E_CardEffect.Float:
@@ -576,6 +590,10 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Updraft:
                 CreateUpdraftWindVisual();
                 break;
+
+            case E_CardEffect.SlowMovingBlock:
+                (this as HMovingBlock)?.ApplySlowdown();
+                break;
         }
 
         SetColor(GetTraitColor(trait));
@@ -604,12 +622,13 @@ public class PuzzleInteractableObject : MonoBehaviour
         transform.localScale = _initialScale;
         transform.rotation = _initialRotation;
         _targetScale = _initialScale;
-        _moveCycleTimer = 0f;
         _floatCycleTimer = 0f;
         _squashTimer = 0f;
         _playerRiding = false;
         _teleportCooldown = 0f;
         _isHovered = false;
+
+        (this as HMovingBlock)?.ResetSlowdown();
 
         SetColor(normalColor);
         UpdateGuideMarkerText();
@@ -1302,7 +1321,6 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (trait)
         {
             case E_CardEffect.Jump: return jumpColor;
-            case E_CardEffect.Move: return moveColor;
             case E_CardEffect.Scale: return scaleColor;
             case E_CardEffect.Float: return floatColor;
             case E_CardEffect.SuperBounce: return superBounceColor;
@@ -1315,6 +1333,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Bridge: return bridgeColor;
             case E_CardEffect.Updraft: return updraftColor;
             case E_CardEffect.SafetyNet: return safetyNetColor;
+            case E_CardEffect.SlowMovingBlock: return slowColor;
             default: return normalColor;
         }
     }

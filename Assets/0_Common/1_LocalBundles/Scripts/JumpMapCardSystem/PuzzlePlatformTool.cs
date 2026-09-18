@@ -61,6 +61,17 @@ public class PuzzlePlatformToolWindow : EditorWindow
     private bool _showSceneViewHUD = true;
     private bool _showJumpDistanceGuide = true;
 
+    [Header("[연속 배치(Extrude) 간격]")]
+    private Vector3 _extrudeOffset = new Vector3(4.5f, 0.5f, 0f);
+
+    [Header("[새 발판 기본 특성 설정]")]
+    private float _defaultFloatHeight = 4.0f;
+    private float _defaultRotateSpeed = 40.0f;
+    private float _defaultBounceForce = 15.0f;
+    private Vector3 _defaultTeleportOffset = new Vector3(4.5f, 1.5f, 0f);
+    private Vector3 _defaultConveyorDirection = new Vector3(1f, 0f, 0f);
+
+
     private Vector2 _scrollPos;
 
     [MenuItem("Tools/점프맵 스테이지 & 발판 배치 툴")]
@@ -336,34 +347,42 @@ public class PuzzlePlatformToolWindow : EditorWindow
             case PlatformPresetType.BasicPlatform:
                 _customScale = new Vector3(4.0f, 0.8f, 2.8f);
                 _platformColor = new Color(0.9f, 0.9f, 0.95f);
+                _defaultFloatHeight = 4.0f;
                 break;
             case PlatformPresetType.StepStone:
                 _customScale = new Vector3(2.0f, 0.6f, 2.0f);
                 _platformColor = new Color(0.95f, 0.85f, 0.4f);
+                _defaultFloatHeight = 3.5f;
                 break;
             case PlatformPresetType.LongBridge:
                 _customScale = new Vector3(1.5f, 0.6f, 6.5f);
                 _platformColor = new Color(0.4f, 0.75f, 1.0f);
+                _defaultFloatHeight = 3.5f;
                 break;
             case PlatformPresetType.WidePlaza:
                 _customScale = new Vector3(6.5f, 1.0f, 6.5f);
                 _platformColor = new Color(0.85f, 0.85f, 0.9f);
+                _defaultFloatHeight = 4.0f;
                 break;
             case PlatformPresetType.PillarTower:
                 _customScale = new Vector3(3.2f, 5.5f, 3.2f);
                 _platformColor = new Color(0.6f, 0.6f, 0.7f);
+                _defaultFloatHeight = 5.5f;
                 break;
             case PlatformPresetType.FloatingIsland:
                 _customScale = new Vector3(3.0f, 0.6f, 3.0f);
                 _platformColor = new Color(0.85f, 0.45f, 0.95f);
+                _defaultFloatHeight = 4.5f;
                 break;
             case PlatformPresetType.RoundStone:
                 _customScale = new Vector3(2.6f, 0.5f, 2.6f);
                 _platformColor = new Color(0.5f, 0.9f, 0.7f);
+                _defaultFloatHeight = 3.5f;
                 break;
             case PlatformPresetType.NarrowBeam:
                 _customScale = new Vector3(0.9f, 0.5f, 7.0f);
                 _platformColor = new Color(0.95f, 0.6f, 0.4f);
+                _defaultFloatHeight = 4.0f;
                 break;
         }
     }
@@ -381,9 +400,24 @@ public class PuzzlePlatformToolWindow : EditorWindow
         _customScale.z = EditorGUILayout.Slider("세로 길이 (Scale Z)", _customScale.z, 0.5f, 16.0f);
         _platformColor = EditorGUILayout.ColorField("발판 색상", _platformColor);
 
+        EditorGUILayout.Space(4);
+        EditorGUILayout.LabelField("원클릭 크기 프리셋:", EditorStyles.miniBoldLabel);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("작은 징검다리\n(1.8 x 0.5 x 1.8)", GUILayout.Height(36))) _customScale = new Vector3(1.8f, 0.5f, 1.8f);
+        if (GUILayout.Button("표준 발판\n(4.0 x 0.8 x 2.8)", GUILayout.Height(36))) _customScale = new Vector3(4.0f, 0.8f, 2.8f);
+        if (GUILayout.Button("긴 다리\n(1.5 x 0.6 x 7.0)", GUILayout.Height(36))) _customScale = new Vector3(1.5f, 0.6f, 7.0f);
+        EditorGUILayout.EndHorizontal();
+
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("넓은 광장\n(6.5 x 1.0 x 6.5)", GUILayout.Height(36))) _customScale = new Vector3(6.5f, 1.0f, 6.5f);
+        if (GUILayout.Button("높은 석탑 기둥\n(3.2 x 6.0 x 3.2)", GUILayout.Height(36))) _customScale = new Vector3(3.2f, 6.0f, 3.2f);
+        if (GUILayout.Button("납작 디딤판\n(2.5 x 0.3 x 2.5)", GUILayout.Height(36))) _customScale = new Vector3(2.5f, 0.3f, 2.5f);
+        EditorGUILayout.EndHorizontal();
+
         var selected = Selection.activeGameObject;
         if (selected != null && selected.GetComponent<PuzzleInteractableObject>() != null)
         {
+            EditorGUILayout.Space(4);
             if (GUILayout.Button("현재 툴의 크기 & 색상을 선택한 발판에 즉시 적용", GUILayout.Height(26)))
             {
                 Undo.RecordObject(selected.transform, "Apply Tool Scale");
@@ -397,6 +431,19 @@ public class PuzzlePlatformToolWindow : EditorWindow
                 }
             }
         }
+
+        EditorGUILayout.EndVertical();
+    }
+
+    private void DrawTraitDefaultsSection()
+    {
+        EditorGUILayout.LabelField("6. 발판 기본 특성(Trait) 설정 (선택)", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+
+        _defaultFloatHeight = EditorGUILayout.FloatField("부유 높이 (Float Height)", _defaultFloatHeight);
+        _defaultBounceForce = EditorGUILayout.FloatField("점프 반발력 (Bounce Force)", _defaultBounceForce);
+        _defaultRotateSpeed = EditorGUILayout.FloatField("회전 속도 (Rotate Speed)", _defaultRotateSpeed);
+        _defaultTeleportOffset = EditorGUILayout.Vector3Field("워프 위치 (Teleport Offset)", _defaultTeleportOffset);
 
         EditorGUILayout.EndVertical();
     }
@@ -708,6 +755,13 @@ public class PuzzlePlatformToolWindow : EditorWindow
         if (puzzle != null)
         {
             puzzle.normalColor = color;
+            puzzle.floatHeight = _defaultFloatHeight;
+            puzzle.rotateSpeed = _defaultRotateSpeed;
+            puzzle.playerBounceForce = _defaultBounceForce;
+            puzzle.playerSuperBounceForce = _defaultBounceForce * 1.6f;
+            puzzle.teleportOffset = _defaultTeleportOffset;
+            puzzle.conveyorDirection = _defaultConveyorDirection;
+            puzzle.scaleMultiplier = new Vector3(2.5f, 1.0f, 2.5f);
             puzzle.ResetPlatformVisual();
         }
 

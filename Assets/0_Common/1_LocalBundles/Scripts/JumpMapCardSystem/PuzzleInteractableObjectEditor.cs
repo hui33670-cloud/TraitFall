@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// PuzzleInteractableObject 발판 전용 커스텀 인스펙터.
 /// 인스펙터에서 발판의 크기(Scale)와 위치를 원클릭으로 쉽게 조절하고,
-/// 씬 뷰에서 이동 경로(moveOffset), 부유 높이(floatHeight), 추진 방향(conveyorDirection)을 시각 기즈모로 확인합니다.
+/// 씬 뷰에서 부유 높이(floatHeight), 추진 방향(conveyorDirection)을 시각 기즈모로 확인합니다.
 /// </summary>
 [CustomEditor(typeof(PuzzleInteractableObject))]
 public class PuzzleInteractableObjectEditor : Editor
@@ -118,16 +118,7 @@ public class PuzzleInteractableObjectEditor : Editor
 
         Vector3 pos = platform.transform.position;
 
-        // 1. 이동 경로 (Move Offset) 시각화
-        if (platform.moveOffset.sqrMagnitude > 0.1f)
-        {
-            Handles.color = new Color(0.2f, 0.7f, 1.0f, 0.9f);
-            Handles.DrawDottedLine(pos, pos + platform.moveOffset, 4f);
-            Handles.SphereHandleCap(0, pos + platform.moveOffset, Quaternion.identity, 0.35f, EventType.Repaint);
-            Handles.Label(pos + platform.moveOffset + Vector3.up * 0.4f, "이동 목표", EditorStyles.boldLabel);
-        }
-
-        // 2. 부유 높이 (Float Height) 시각화
+        // 1. 부유 높이 (Float Height) 시각화
         if (platform.floatHeight > 0.5f)
         {
             Handles.color = new Color(0.8f, 0.3f, 1.0f, 0.8f);
@@ -137,7 +128,7 @@ public class PuzzleInteractableObjectEditor : Editor
             Handles.Label(topPos + Vector3.up * 0.4f, $"부유: +{platform.floatHeight:F1}m", EditorStyles.boldLabel);
         }
 
-        // 3. 컨베이어 추진 방향 시각화
+        // 2. 컨베이어 추진 방향 시각화
         if (platform.conveyorDirection.sqrMagnitude > 0.1f)
         {
             Handles.color = new Color(0.1f, 1.0f, 0.8f, 0.9f);

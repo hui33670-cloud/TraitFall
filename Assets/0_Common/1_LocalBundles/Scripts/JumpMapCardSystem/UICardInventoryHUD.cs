@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -8,8 +9,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 인게임 화면 하단 3개 카드 슬롯 HUD.
-/// 마우스 드래그 & 드롭으로 씬의 발판에 카드를 끌어다 놓거나,
-/// 숫자키(1, 2, 3) 또는 클릭 후 발판을 지정하여 능력을 부여합니다.
+/// 마우스로 카드를 눌러 끌어다(드래그) 씬의 발판 위에 놓으면 능력을 부여합니다.
+/// 클릭만으로는(드래그 없이) 아무 동작도 하지 않습니다 — 항상 드래그 앤 드롭으로만 사용합니다.
 /// </summary>
 public class UICardInventoryHUD : MonoBehaviour
 {
@@ -30,6 +31,7 @@ public class UICardInventoryHUD : MonoBehaviour
         [HideInInspector] public int remainingUses;
         [HideInInspector] public float cooldownTimer;
         [HideInInspector] public CardDragDropSlot dragDropSlot;
+        [HideInInspector] public GameObject forbiddenIcon;
     }
 
     [Header("[슬롯 3개]")]
@@ -41,9 +43,11 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("양 끝 슬롯이 중앙 대비 기울어지는 각도(도)")]
     public float fanRotationDegrees = 12f;
     [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
-    public float fanOverlapX = 65f;
+    public float fanOverlapX = 150f;
     [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
     public float fanArcDropY = 48f;
+    [Tooltip("가운데(2번) 카드를 추가로 더 내리는 정도(px). 가운데 카드만 유독 위로 떠 보일 때 조절")]
+    public float centerCardExtraDropY = 25f;
     [Tooltip("카드 핸드 전체가 화면 맨 아래로부터 떨어지는 여백(px)")]
     public float cardHandBottomMargin = 20f;
 
@@ -68,8 +72,7 @@ public class UICardInventoryHUD : MonoBehaviour
     public string remainingUsesFormat = "남음: {0}/{1}";
     public string infiniteUsesText = "무제한";
     public string exhaustedText = "소진";
-    public string guideDefaultText = "카드를 발판으로 끌어다 놓거나 [1, 2, 3]으로 선택하세요.";
-    public string guideTargetingText = "능력을 부여할 발판을 클릭하세요. (취소: 우클릭)";
+    public string guideDefaultText = "카드를 발판으로 끌어다 놓아 능력을 부여하세요.";
 
     [Header("[가이드 텍스트 UI]")]
     public TextMeshProUGUI guideText;
@@ -83,16 +86,26 @@ public class UICardInventoryHUD : MonoBehaviour
         new Color(1.0f, 0.75f, 0.2f),  // Legendary
     };
 
-    // 타겟팅 모드 상태
-    private int _selectedSlotForTargeting = -1;
-    private PuzzleInteractableObject _targetingHoveredObj;
-
-    // 드래그 고스트 UI
-    private GameObject _dragGhostObject;
-    private CanvasGroup _dragGhostCanvasGroup;
-    private TextMeshProUGUI _dragGhostText;
+    // 카드 핸드 배치 캐시 — 부채꼴 배치가 끝난 뒤 각 슬롯의 "제자리" 위치/회전을 고정값으로 저장해둠
+    // (드래그/호버 연출이 여기서 얼마나 벗어났든, 항상 이 절대값으로 정확히 복귀시키기 위함)
+    private RectTransform _cardHandContainer;
     private Canvas _parentCanvas;
-    private bool _isHoveringTarget = false;
+    private Vector2[] _slotHomeAnchoredPos;
+    private float[] _slotHomeRotationZ;
+
+    // 카드 실물 드래그 상태
+    [Header("[카드 드래그 연출]")]
+    [Tooltip("카드를 드래그하는 동안 줄어드는 배율 (1 = 원래 크기)")]
+    public float dragScale = 0.5f;
+
+    private int _draggingSlotIndex = -1;
+    private Transform _dragStartParent;
+
+    [Header("[카드 호버 연출]")]
+    [Tooltip("마우스를 올렸을 때 카드가 커지는 배율")]
+    public float hoverScale = 1.12f;
+    [Tooltip("마우스를 올렸을 때 카드가 위로 떠오르는 정도(px)")]
+    public float hoverLiftY = 40f;
 
     private Action<int, CardData> _onCardUseCallback;
     private bool _isInitialized = false;
@@ -101,7 +114,6 @@ public class UICardInventoryHUD : MonoBehaviour
     {
         _parentCanvas = GetComponentInParent<Canvas>();
         EnsureKoreanFont();
-        InitDragGhost();
     }
 
     private void Start()
@@ -139,7 +151,6 @@ public class UICardInventoryHUD : MonoBehaviour
 
         HandleKeyboardInputs();
         UpdateCooldowns();
-        HandleTargetingModeInput();
     }
 
     private void HandleKeyboardInputs()
@@ -147,15 +158,7 @@ public class UICardInventoryHUD : MonoBehaviour
         var kb = Keyboard.current;
         if (kb == null) return;
 
-        if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)
-            ToggleTargetingMode(0);
-        else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame)
-            ToggleTargetingMode(1);
-        else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame)
-            ToggleTargetingMode(2);
-        else if (kb.escapeKey.wasPressedThisFrame)
-            CancelTargetingMode();
-        else if (kb.rKey.wasPressedThisFrame)
+        if (kb.rKey.wasPressedThisFrame)
         {
             if (GameScene.I != null)
             {
@@ -184,105 +187,6 @@ public class UICardInventoryHUD : MonoBehaviour
     }
 
     /// <summary>
-    /// 타겟팅 모드일 때 마우스 포인터 레이캐스트 및 좌/우클릭 처리
-    /// </summary>
-    private void HandleTargetingModeInput()
-    {
-        if (_selectedSlotForTargeting < 0) return;
-
-        var mouse = Mouse.current;
-        if (mouse == null) return;
-
-        Vector2 mousePos = mouse.position.ReadValue();
-
-        // 마우스 호버 감지
-        PuzzleInteractableObject hitTarget = CardDragDropSlot.FindPuzzleObjectUnderScreenPoint(mousePos);
-
-        if (hitTarget != _targetingHoveredObj)
-        {
-            if (_targetingHoveredObj != null)
-                _targetingHoveredObj.OnCardHoverExit();
-
-            if (hitTarget != null)
-                hitTarget.OnCardHoverEnter(GetCardData(_selectedSlotForTargeting));
-
-            _targetingHoveredObj = hitTarget;
-        }
-
-        // 좌클릭: 능력 부여
-        if (mouse.leftButton.wasPressedThisFrame)
-        {
-            if (hitTarget != null)
-            {
-                CardData card = GetCardData(_selectedSlotForTargeting);
-                if (card != null)
-                {
-                    if (hitTarget.HasTrait)
-                    {
-                        ShowWarningNotice("이미 능력이 부여된 발판입니다!");
-                    }
-                    else if (hitTarget.ApplyCardTrait(card))
-                    {
-                        ConsumeCardUse(_selectedSlotForTargeting);
-                        CancelTargetingMode();
-                        return;
-                    }
-                }
-            }
-        }
-
-        // 우클릭: 타겟팅 취소
-        if (mouse.rightButton.wasPressedThisFrame)
-        {
-            CancelTargetingMode();
-        }
-    }
-
-    public void ToggleTargetingMode(int slotIndex)
-    {
-        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
-        if (!CanUseSlot(slotIndex)) return;
-
-        if (_selectedSlotForTargeting == slotIndex)
-        {
-            CancelTargetingMode();
-        }
-        else
-        {
-            _selectedSlotForTargeting = slotIndex;
-            if (guideText != null)
-                guideText.text = guideTargetingText;
-
-            HighlightSelectedSlot(_selectedSlotForTargeting);
-        }
-    }
-
-    public void CancelTargetingMode()
-    {
-        if (_targetingHoveredObj != null)
-        {
-            _targetingHoveredObj.OnCardHoverExit();
-            _targetingHoveredObj = null;
-        }
-
-        _selectedSlotForTargeting = -1;
-        if (guideText != null)
-            guideText.text = guideDefaultText;
-
-        HighlightSelectedSlot(-1);
-    }
-
-    private void HighlightSelectedSlot(int activeIndex)
-    {
-        for (int i = 0; i < _slots.Length; i++)
-        {
-            if (_slots[i].rootObject == null) continue;
-            var scale = (i == activeIndex) ? Vector3.one * 1.12f : Vector3.one;
-            _slots[i].rootObject.transform.localScale = scale;
-        }
-    }
-
-    /// <summary>
     /// 이미 능력이 있는 발판 클릭/드롭 시 경고 메시지 일시 출력
     /// </summary>
     public void ShowWarningNotice(string message)
@@ -298,7 +202,7 @@ public class UICardInventoryHUD : MonoBehaviour
     {
         guideText.text = $"<color=#FF3333>{message}</color>";
         yield return new WaitForSeconds(2.0f);
-        guideText.text = (_selectedSlotForTargeting >= 0) ? guideTargetingText : guideDefaultText;
+        guideText.text = guideDefaultText;
     }
 
     /// <summary>
@@ -498,6 +402,54 @@ public class UICardInventoryHUD : MonoBehaviour
         {
             slot.cooldownText.rectTransform.SetAsLastSibling();
         }
+
+        // 8) 금지 표시: 드래그 중 이 카드를 놓을 수 없는 발판 위에 있을 때 카드 가운데에 뜨는 빨간 X.
+        // 별도 스프라이트 없이 십자로 겹친 빨간 막대 2개로 구성하고, 기본은 비활성 상태
+        Transform existingForbidden = slot.rootObject.transform.Find("ForbiddenIcon");
+        GameObject forbiddenObj;
+        if (existingForbidden == null)
+        {
+            forbiddenObj = new GameObject("ForbiddenIcon", typeof(RectTransform));
+            forbiddenObj.transform.SetParent(slot.rootObject.transform, false);
+
+            float barLength = cardSize.x * 0.55f;
+            float barThickness = Mathf.Max(6f, cardSize.x * 0.06f);
+            Color barColor = new Color(0.9f, 0.15f, 0.15f, 0.95f);
+
+            CreateForbiddenBar(forbiddenObj.transform, barLength, barThickness, 45f, barColor);
+            CreateForbiddenBar(forbiddenObj.transform, barLength, barThickness, -45f, barColor);
+
+            forbiddenObj.SetActive(false);
+        }
+        else
+        {
+            forbiddenObj = existingForbidden.gameObject;
+        }
+
+        var forbiddenRect = forbiddenObj.GetComponent<RectTransform>();
+        forbiddenRect.anchorMin = new Vector2(0.5f, 0.5f);
+        forbiddenRect.anchorMax = new Vector2(0.5f, 0.5f);
+        forbiddenRect.pivot = new Vector2(0.5f, 0.5f);
+        forbiddenRect.anchoredPosition = Vector2.zero;
+        forbiddenRect.SetAsLastSibling();
+        slot.forbiddenIcon = forbiddenObj;
+    }
+
+    private void CreateForbiddenBar(Transform parent, float length, float thickness, float rotationZ, Color color)
+    {
+        var barObj = new GameObject("Bar", typeof(RectTransform), typeof(Image));
+        barObj.transform.SetParent(parent, false);
+
+        var rect = barObj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(length, thickness);
+        rect.localRotation = Quaternion.Euler(0f, 0f, rotationZ);
+
+        var img = barObj.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
     }
 
     /// <summary>
@@ -505,59 +457,100 @@ public class UICardInventoryHUD : MonoBehaviour
     /// 원래 씬에서 슬롯들이 어디에 얼마나 넓게 배치돼 있었는지와 완전히 무관하게 모이도록,
     /// 화면(캔버스) 정중앙 하단에 전용 컨테이너를 새로 만들어 슬롯들을 그 아래로 옮깁니다.
     /// </summary>
+    /// <summary>
+    /// 슬롯 3개를 손에 쥔 카드처럼 부채꼴로 겹쳐 배치합니다.
+    /// 컨테이너 생성 및 부모 이전은 최초 1회만 하고, 실제 위치/회전 계산(RecomputeFanHomeTransforms)은
+    /// 카드를 새로 세팅할 때마다 항상 다시 계산합니다 — 간격/각도 필드를 인스펙터에서 조정한 뒤에도
+    /// 예전 값이 캐시된 채 남아 좌우가 고르지 않아 보이는 일이 없도록 하기 위함입니다.
+    /// </summary>
     private void ApplyFanLayoutIfNeeded()
     {
-        if (!useFanLayout || _fanLayoutApplied) return;
+        if (!useFanLayout) return;
         if (_slots == null || _slots.Length == 0) return;
 
         var firstRoot = _slots[0].rootObject;
         if (firstRoot == null) return;
 
-        // 원래 부모의 자동 정렬 LayoutGroup은 더 이상 이 슬롯들을 관리하지 않으므로 비활성화
-        var parentLayout = firstRoot.transform.parent != null
-            ? firstRoot.transform.parent.GetComponent<LayoutGroup>()
-            : null;
-        if (parentLayout != null) parentLayout.enabled = false;
+        if (!_fanLayoutApplied)
+        {
+            // 원래 부모의 자동 정렬 LayoutGroup은 더 이상 이 슬롯들을 관리하지 않으므로 비활성화
+            var parentLayout = firstRoot.transform.parent != null
+                ? firstRoot.transform.parent.GetComponent<LayoutGroup>()
+                : null;
+            if (parentLayout != null) parentLayout.enabled = false;
 
-        Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
-        var containerObj = new GameObject("CardHandContainer", typeof(RectTransform));
-        containerObj.transform.SetParent(canvasTrans, false);
-        var containerRect = containerObj.GetComponent<RectTransform>();
-        containerRect.anchorMin = new Vector2(0.5f, 0f);
-        containerRect.anchorMax = new Vector2(0.5f, 0f);
-        containerRect.pivot = new Vector2(0.5f, 0f);
-        containerRect.anchoredPosition = new Vector2(0f, cardHandBottomMargin);
-        containerRect.sizeDelta = Vector2.zero;
+            Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+            var containerObj = new GameObject("CardHandContainer", typeof(RectTransform));
+            containerObj.transform.SetParent(canvasTrans, false);
+            var containerRect = containerObj.GetComponent<RectTransform>();
+            containerRect.anchorMin = new Vector2(0.5f, 0f);
+            containerRect.anchorMax = new Vector2(0.5f, 0f);
+            containerRect.pivot = new Vector2(0.5f, 0f);
+            containerRect.sizeDelta = Vector2.zero;
+            _cardHandContainer = containerRect;
 
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                var rootObj = _slots[i].rootObject;
+                if (rootObj == null) continue;
+
+                var rect = rootObj.GetComponent<RectTransform>();
+                if (rect == null) continue;
+
+                // 원래 씬 배치가 얼마나 넓었든 무관하게, 컨테이너 아래로 옮기고 앵커를 통일
+                rect.SetParent(containerRect, false);
+                rect.anchorMin = new Vector2(0.5f, 0f);
+                rect.anchorMax = new Vector2(0.5f, 0f);
+                rect.pivot = new Vector2(0.5f, 0f);
+            }
+
+            _fanLayoutApplied = true;
+        }
+
+        _cardHandContainer.anchoredPosition = new Vector2(0f, cardHandBottomMargin);
+        RecomputeFanHomeTransforms();
+    }
+
+    /// <summary>
+    /// 슬롯 각각의 "제자리" 위치/회전을 현재 필드 값(fanRotationDegrees/fanOverlapX/fanArcDropY) 기준으로
+    /// 다시 계산합니다. 정중앙(가운데 카드) 기준 완전히 좌우 대칭 공식이라 항상 균등한 간격/각도를 보장합니다.
+    /// 지금 드래그 중인 카드는 건드리지 않고(드래그가 끝날 때 새 홈 값으로 복귀), 나머지는 즉시 반영합니다.
+    /// </summary>
+    private void RecomputeFanHomeTransforms()
+    {
         int count = _slots.Length;
+        if (count == 0) return;
+
+        _slotHomeAnchoredPos = new Vector2[count];
+        _slotHomeRotationZ = new float[count];
+
         float center = (count - 1) * 0.5f;
 
         for (int i = 0; i < count; i++)
         {
-            var rootObj = _slots[i].rootObject;
-            if (rootObj == null) continue;
-
-            var rect = rootObj.GetComponent<RectTransform>();
-            if (rect == null) continue;
-
-            rect.SetParent(containerRect, false);
-            rect.anchorMin = new Vector2(0.5f, 0f);
-            rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.pivot = new Vector2(0.5f, 0f);
-
-            float offsetFromCenter = i - center; // 3장 기준: -1, 0, 1
+            float offsetFromCenter = i - center; // 3장 기준: -1, 0, 1 — 가운데를 축으로 정확히 좌우 대칭
 
             // Unity UI의 양(+) Z 회전은 반시계 방향이므로 부호를 반전해 왼쪽 슬롯이 왼쪽으로 눕도록 함
             float rotationZ = -offsetFromCenter * fanRotationDegrees;
             float dropY = -Mathf.Abs(offsetFromCenter) * fanArcDropY; // 중앙이 가장 위로 뜸
+            if (Mathf.Approximately(offsetFromCenter, 0f))
+                dropY -= centerCardExtraDropY; // 가운데(2번) 카드만 추가로 살짝 더 내림
             float shiftX = offsetFromCenter * fanOverlapX;
 
-            rect.localRotation = Quaternion.Euler(0f, 0f, rotationZ);
-            // 원래 위치를 더하지 않고 컨테이너 기준으로 완전히 새로 지정 — 원래 씬 배치가 얼마나 넓었든 무관하게 확실히 모임
-            rect.anchoredPosition = new Vector2(shiftX, dropY);
-        }
+            _slotHomeAnchoredPos[i] = new Vector2(shiftX, dropY);
+            _slotHomeRotationZ[i] = rotationZ;
 
-        _fanLayoutApplied = true;
+            if (i == _draggingSlotIndex) continue; // 드래그 중인 카드는 놔두고, 드래그 종료 시 새 값으로 복귀
+
+            var rootObj = _slots[i].rootObject;
+            if (rootObj == null) continue;
+            var rect = rootObj.GetComponent<RectTransform>();
+            if (rect == null) continue;
+
+            rect.DOKill();
+            rect.anchoredPosition = _slotHomeAnchoredPos[i];
+            rect.localRotation = Quaternion.Euler(0f, 0f, rotationZ);
+        }
     }
 
     public bool CanUseSlot(int slotIndex)
@@ -588,11 +581,6 @@ public class UICardInventoryHUD : MonoBehaviour
         }
         slot.cooldownTimer = slot.cardData.cooldown;
 
-        if (_selectedSlotForTargeting == slotIndex)
-        {
-            CancelTargetingMode();
-        }
-
         UpdateSlotVisual(slotIndex);
         CheckAllCardsExhausted();
 
@@ -601,115 +589,201 @@ public class UICardInventoryHUD : MonoBehaviour
 
     // [드래그 앤 드롭 이벤트 연동] ========================================
 
+    /// <summary>
+    /// 카드를 누르고 움직이기 시작하면 카드 실물이 마우스를 따라오도록, 캔버스 최상단으로 임시로 옮깁니다.
+    /// (부채꼴 컨테이너 안에서는 형제 순서/앵커가 다른 카드와 얽혀 있어 자유롭게 못 움직이므로 잠시 분리)
+    /// </summary>
     public void OnBeginDragCard(int slotIndex, Vector2 screenPos)
     {
-        CancelTargetingMode();
         var card = GetCardData(slotIndex);
         if (card == null) return;
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
 
-        SetDragGhostHoverState(false);
+        var slot = _slots[slotIndex];
+        if (slot.rootObject == null) return;
 
-        if (_dragGhostObject != null)
-        {
-            _dragGhostObject.SetActive(true);
-            if (_dragGhostText != null)
-            {
-                _dragGhostText.text = $"[부여] {card.cardName}";
-                if (fontAsset != null) _dragGhostText.font = fontAsset;
-            }
-            UpdateDragGhostPosition(screenPos);
-        }
+        var rect = slot.rootObject.GetComponent<RectTransform>();
+        if (rect == null) return;
+
+        rect.DOKill();
+
+        _draggingSlotIndex = slotIndex;
+        _dragStartParent = rect.parent;
+
+        Transform dragLayer = _parentCanvas != null ? _parentCanvas.transform : transform;
+        rect.SetParent(dragLayer, true);
+        rect.SetAsLastSibling();
+        rect.localRotation = Quaternion.identity; // 드래그 중에는 부채꼴 기울기 없이 똑바로 들고 있는 느낌으로
+        rect.localScale = Vector3.one * dragScale; // 드래그 중에는 살짝 작게 줄여서 시야 확보
+
+        UpdateDraggedCardPosition(rect, screenPos);
     }
 
     public void OnDragCard(int slotIndex, Vector2 screenPos)
     {
-        if (_dragGhostObject != null && _dragGhostObject.activeSelf)
-        {
-            UpdateDragGhostPosition(screenPos);
-        }
-    }
+        if (slotIndex != _draggingSlotIndex) return;
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
 
-    public void OnEndDragCard(int slotIndex, bool success)
-    {
-        SetDragGhostHoverState(false);
-        if (_dragGhostObject != null)
-        {
-            _dragGhostObject.SetActive(false);
-        }
+        var slot = _slots[slotIndex];
+        if (slot.rootObject == null) return;
+
+        var rect = slot.rootObject.GetComponent<RectTransform>();
+        if (rect == null) return;
+
+        UpdateDraggedCardPosition(rect, screenPos);
     }
 
     /// <summary>
-    /// 발판 위에 마우스가 올라갔을 때 드래그 UI를 80% 반투명(alpha 0.2)으로 낮추고
-    /// 마우스 우하단으로 살짝 비켜나게 하여 블록과 화살표의 시야를 100% 확보합니다.
+    /// 드래그가 끝나면 카드를 원래 손패 컨테이너로 되돌립니다.
+    /// 성공(능력 부여됨)했다면 이미 UpdateSlotVisual()이 슬롯을 숨긴 상태라 애니메이션 없이 즉시 원위치로만
+    /// 되돌려 둡니다 — 애니메이션을 생략한다고 값 복원까지 생략하면, 다음 드래프트에서 같은 슬롯 오브젝트가
+    /// 재사용될 때 드래그하다 마지막으로 있던 엉뚱한 위치/회전/크기 그대로 나타나는 버그가 생기기 때문입니다.
+    /// 실패했다면 원래 자리로 DOTween으로 튕기듯 복귀시킵니다.
+    /// </summary>
+    public void OnEndDragCard(int slotIndex, bool success)
+    {
+        SetDragGhostHoverState(false);
+        SetForbiddenIndicator(slotIndex, false);
+        _draggingSlotIndex = -1;
+
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
+        var slot = _slots[slotIndex];
+        if (slot.rootObject == null) return;
+
+        var rect = slot.rootObject.GetComponent<RectTransform>();
+        if (rect == null) return;
+
+        Transform returnParent = _dragStartParent != null ? _dragStartParent : (Transform)_cardHandContainer;
+        if (returnParent != null)
+        {
+            rect.SetParent(returnParent, true);
+        }
+        rect.SetSiblingIndex(slotIndex);
+
+        Vector2 homePos = GetSlotHomeAnchoredPos(slotIndex, rect);
+        float homeRotationZ = GetSlotHomeRotationZ(slotIndex, rect);
+
+        rect.DOKill();
+
+        if (success)
+        {
+            rect.anchoredPosition = homePos;
+            rect.localRotation = Quaternion.Euler(0f, 0f, homeRotationZ);
+            rect.localScale = Vector3.one;
+            return;
+        }
+
+        rect.DOAnchorPos(homePos, 0.28f).SetEase(Ease.OutBack);
+        rect.DOLocalRotate(new Vector3(0f, 0f, homeRotationZ), 0.28f).SetEase(Ease.OutBack);
+        rect.DOScale(1f, 0.28f).SetEase(Ease.OutBack);
+    }
+
+    /// <summary>
+    /// 마우스를 카드 위로 올리면(드래그 중이 아닐 때) 살짝 커지고 위로 떠오르며 "선택됨" 느낌을 줍니다.
+    /// </summary>
+    public void OnCardHoverEnterVisual(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
+        if (slotIndex == _draggingSlotIndex) return; // 드래그 중인 카드는 드래그 연출이 우선
+        if (!CanUseSlot(slotIndex)) return; // 쿨다운 등으로 사용 불가능한 카드는 반응하지 않음
+
+        var slot = _slots[slotIndex];
+        if (slot.rootObject == null) return;
+
+        var rect = slot.rootObject.GetComponent<RectTransform>();
+        if (rect == null) return;
+
+        Vector2 homePos = GetSlotHomeAnchoredPos(slotIndex, rect);
+
+        rect.DOKill();
+        rect.SetAsLastSibling(); // 겹쳐 있는 옆 카드에 가리지 않도록 맨 앞으로
+        rect.DOAnchorPos(homePos + new Vector2(0f, hoverLiftY), 0.15f).SetEase(Ease.OutBack);
+        rect.DOScale(hoverScale, 0.15f).SetEase(Ease.OutBack);
+    }
+
+    /// <summary>마우스가 카드에서 벗어나면 원래 자리/크기로 되돌립니다.</summary>
+    public void OnCardHoverExitVisual(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
+        if (slotIndex == _draggingSlotIndex) return;
+
+        var slot = _slots[slotIndex];
+        if (slot.rootObject == null) return;
+
+        var rect = slot.rootObject.GetComponent<RectTransform>();
+        if (rect == null) return;
+
+        Vector2 homePos = GetSlotHomeAnchoredPos(slotIndex, rect);
+
+        rect.DOKill();
+        rect.SetSiblingIndex(slotIndex);
+        rect.DOAnchorPos(homePos, 0.15f).SetEase(Ease.OutBack);
+        rect.DOScale(1f, 0.15f).SetEase(Ease.OutBack);
+    }
+
+    private Vector2 GetSlotHomeAnchoredPos(int slotIndex, RectTransform fallbackRect)
+    {
+        if (_slotHomeAnchoredPos != null && slotIndex >= 0 && slotIndex < _slotHomeAnchoredPos.Length)
+            return _slotHomeAnchoredPos[slotIndex];
+        return fallbackRect.anchoredPosition;
+    }
+
+    private float GetSlotHomeRotationZ(int slotIndex, RectTransform fallbackRect)
+    {
+        if (_slotHomeRotationZ != null && slotIndex >= 0 && slotIndex < _slotHomeRotationZ.Length)
+            return _slotHomeRotationZ[slotIndex];
+        return fallbackRect.localEulerAngles.z;
+    }
+
+    /// <summary>
+    /// 발판 위에 마우스가 올라갔을 때 드래그 중인 카드를 반투명하게 낮춰 블록과 화살표의 시야를 확보합니다.
     /// </summary>
     public void SetDragGhostHoverState(bool isHovering)
     {
-        _isHoveringTarget = isHovering;
-        if (_dragGhostCanvasGroup != null)
-        {
-            _dragGhostCanvasGroup.alpha = isHovering ? 0.22f : 0.9f;
-        }
+        if (_draggingSlotIndex < 0 || _draggingSlotIndex >= _slots.Length) return;
+
+        var slot = _slots[_draggingSlotIndex];
+        if (slot.rootObject == null) return;
+
+        var cg = slot.rootObject.GetComponent<CanvasGroup>();
+        if (cg == null) cg = slot.rootObject.AddComponent<CanvasGroup>();
+        cg.alpha = isHovering ? 0.35f : 1f;
     }
 
-    private void UpdateDragGhostPosition(Vector2 screenPos)
+    /// <summary>
+    /// 드래그 중인 카드를 놓을 수 없는 발판 위에 있을 때 카드 가운데에 빨간 금지 표시(X)를 띄웁니다.
+    /// (이미 능력이 있는 발판이거나, 카드 종류가 그 발판과 맞지 않는 경우 — PuzzleInteractableObject.CanAcceptCard 참고)
+    /// </summary>
+    public void SetForbiddenIndicator(int slotIndex, bool show)
     {
-        if (_dragGhostObject == null) return;
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
+        var icon = _slots[slotIndex].forbiddenIcon;
+        if (icon != null) icon.SetActive(show);
+    }
 
-        // 발판 호버 중일 때는 우하단(+35, -35)으로 비켜서서 화살표 시야 개방, 평상시에는 우상단(+20, +20)
-        Vector2 offset = _isHoveringTarget ? new Vector2(35f, -35f) : new Vector2(20f, 20f);
-        Vector2 offsetPos = screenPos + offset;
+    private void UpdateDraggedCardPosition(RectTransform cardRect, Vector2 screenPos)
+    {
+        if (_parentCanvas == null) return;
 
-        if (_parentCanvas != null && _parentCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
+        // 카드의 피벗은 하단 중앙(부채꼴 회전 기준)이라, 피벗이 아니라 "카드 가운데"가 커서를 따라가도록
+        // 실제 화면에 보이는 절반 높이(드래그 축소 배율 반영)만큼 보정해서 내려줌
+        float halfHeightLocal = cardSize.y * 0.5f * dragScale;
+
+        if (_parentCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
         {
-            _dragGhostObject.transform.position = offsetPos;
+            float halfHeightPixels = halfHeightLocal * _parentCanvas.scaleFactor;
+            cardRect.position = screenPos - new Vector2(0f, halfHeightPixels);
         }
-        else if (_parentCanvas != null)
+        else
         {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
                 _parentCanvas.transform as RectTransform,
-                offsetPos,
+                screenPos,
                 _parentCanvas.worldCamera,
                 out Vector2 localPoint
             );
-            (_dragGhostObject.transform as RectTransform).localPosition = localPoint;
+            cardRect.anchoredPosition = localPoint - new Vector2(0f, halfHeightLocal);
         }
-    }
-
-    private void InitDragGhost()
-    {
-        if (_dragGhostObject != null) return;
-
-        _dragGhostObject = new GameObject("DragGhost_Runtime", typeof(RectTransform), typeof(CanvasGroup));
-        _dragGhostObject.transform.SetParent(transform, false);
-
-        _dragGhostCanvasGroup = _dragGhostObject.GetComponent<CanvasGroup>();
-        _dragGhostCanvasGroup.blocksRaycasts = false; // UI 레이캐스트 차단 절대 방지
-        _dragGhostCanvasGroup.interactable = false;
-        _dragGhostCanvasGroup.alpha = 0.9f;
-
-        var rt = _dragGhostObject.GetComponent<RectTransform>();
-        // 날렵하고 컴팩트한 크기로 마우스 주변 가림 최소화
-        rt.sizeDelta = new Vector2(124, 34);
-
-        var bg = _dragGhostObject.AddComponent<Image>();
-        bg.color = new Color(0.12f, 0.18f, 0.28f, 0.9f);
-        bg.raycastTarget = false; // 레이캐스트 차단 방지
-
-        var textObj = new GameObject("GhostText", typeof(RectTransform));
-        textObj.transform.SetParent(_dragGhostObject.transform, false);
-        _dragGhostText = textObj.AddComponent<TextMeshProUGUI>();
-        _dragGhostText.raycastTarget = false;
-        _dragGhostText.alignment = TextAlignmentOptions.Center;
-        _dragGhostText.fontSize = 15;
-        _dragGhostText.color = Color.yellow;
-        if (fontAsset != null) _dragGhostText.font = fontAsset;
-
-        var textRt = textObj.GetComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.sizeDelta = Vector2.zero;
-
-        _dragGhostObject.SetActive(false);
     }
 
     private void UpdateSlotVisual(int slotIndex)
@@ -834,18 +908,23 @@ public class UICardInventoryHUD : MonoBehaviour
             SetSlotActive(slot, true); // 슬롯 다시 표시!
             UpdateSlotVisual(i);
         }
-        CancelTargetingMode();
 
         if (guideText != null)
             guideText.text = guideDefaultText;
     }
 
     /// <summary>
-    /// 카드 재선택 드래프트 팝업 오픈 시 기존 슬롯들을 숨기고 타겟팅 모드를 정리합니다.
+    /// 카드 재선택 드래프트 팝업 오픈 시 기존 슬롯들을 숨깁니다.
     /// </summary>
     public void ClearAndHideSlots()
     {
-        CancelTargetingMode();
+        // 카드를 드래그하던 도중(예: 마우스를 든 채로 R키 재시작) 호출된 경우,
+        // 카드가 CardHandContainer 밖(캔버스 최상단)에 낀 채로 숨겨지지 않도록 드래그를 먼저 안전하게 종료
+        if (_draggingSlotIndex >= 0)
+        {
+            OnEndDragCard(_draggingSlotIndex, success: false);
+        }
+
         for (int i = 0; i < _slots.Length; i++)
         {
             var slot = _slots[i];
