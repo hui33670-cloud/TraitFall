@@ -43,7 +43,6 @@ public class PuzzleCourseSetup : MonoBehaviour
             plat0.transform.position = new Vector3(0f, 0f, 0f);
             plat0.transform.localScale = new Vector3(6.5f, 1.0f, 6.5f);
             var p0 = EnsurePuzzleComponent(plat0);
-            p0.moveOffset = new Vector3(3.5f, 0f, 0f);
             p0.floatHeight = 3.5f;
             p0.rotateSpeed = 35f;
             p0.playerBounceForce = 15f;
@@ -60,8 +59,6 @@ public class PuzzleCourseSetup : MonoBehaviour
             plat1.transform.position = new Vector3(8.5f, 1.2f, 1.0f);
             plat1.transform.localScale = new Vector3(4.5f, 0.7f, 2.5f);
             var p = EnsurePuzzleComponent(plat1);
-            p.moveOffset = new Vector3(2.5f, 0.5f, 3.0f);
-            p.moveSpeed = 2.2f;
             p.floatHeight = 4.0f;
             p.rotateSpeed = 40f;
             p.playerBounceForce = 15f;
@@ -78,8 +75,6 @@ public class PuzzleCourseSetup : MonoBehaviour
             plat2.transform.position = new Vector3(14.0f, 2.6f, 8.0f);
             plat2.transform.localScale = new Vector3(2.2f, 0.7f, 4.5f);
             var p = EnsurePuzzleComponent(plat2);
-            p.moveOffset = new Vector3(2.0f, 0.8f, 5.0f);
-            p.moveSpeed = 2.2f;
             p.floatHeight = 4.0f;
             p.rotateSpeed = 35f;
             p.playerBounceForce = 15f;
@@ -96,8 +91,6 @@ public class PuzzleCourseSetup : MonoBehaviour
             plat3.transform.position = new Vector3(16.5f, 3.8f, 16.0f);
             plat3.transform.localScale = new Vector3(3.0f, 0.8f, 3.0f);
             var p = EnsurePuzzleComponent(plat3);
-            p.moveOffset = new Vector3(3.5f, 2.0f, 3.0f);
-            p.moveSpeed = 2.2f;
             p.playerBounceForce = 17.0f;
             p.playerSuperBounceForce = 26.0f;
             p.floatHeight = 5.5f;
@@ -114,8 +107,6 @@ public class PuzzleCourseSetup : MonoBehaviour
             plat4.transform.position = new Vector3(21.0f, 8.2f, 20.0f);
             plat4.transform.localScale = new Vector3(4.5f, 1.0f, 4.5f);
             var p = EnsurePuzzleComponent(plat4);
-            p.moveOffset = new Vector3(-4.0f, 0.5f, 3.0f);
-            p.moveSpeed = 2.2f;
             p.floatHeight = 3.5f;
             p.rotateSpeed = 35f;
             p.scaleMultiplier = new Vector3(2.2f, 1.0f, 2.2f);
@@ -164,12 +155,15 @@ public class PuzzleCourseSetup : MonoBehaviour
         );
 
         // 징검다리 2: 구간 1과 구간 2 사이 대각선 틈
+        // 참고: 예전엔 여기에 카드로 "이동" 특성을 부여해서 건너게 했지만, 이동 카드가 폐지되어
+        // 지금은 카드 특성 없이 시작합니다. 이 구간을 무빙 발판으로 만들고 싶다면
+        // Assets/0_Common/1_LocalBundles/Prefabs/PuzzlePlatforms/PF_MovingBlock.prefab을 직접 배치하세요.
         CreatePuzzleBlock(
             root,
             "Puzzle_Step_2",
             position: new Vector3(11.5f, 1.8f, 4.5f),
             scale: new Vector3(2.5f, 0.6f, 2.5f),
-            defaultTrait: E_CardEffect.Move,
+            defaultTrait: E_CardEffect.Jump,
             moveOffset: new Vector3(2.0f, 0.5f, 3.0f),
             floatHeight: 4.0f,
             rotateSpeed: 40f,
@@ -255,7 +249,6 @@ public class PuzzleCourseSetup : MonoBehaviour
         var puzzle = cube.AddComponent<PuzzleInteractableObject>();
         puzzle.startWithTrait = false;
         puzzle.defaultTrait = defaultTrait;
-        puzzle.moveOffset = moveOffset;
         puzzle.floatHeight = floatHeight;
         puzzle.rotateSpeed = rotateSpeed;
         puzzle.playerBounceForce = bounceForce;

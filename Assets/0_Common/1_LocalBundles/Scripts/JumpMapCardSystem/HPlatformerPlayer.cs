@@ -29,6 +29,16 @@ public class HPlatformerPlayer : HRoot
     [Tooltip("발판 모서리(Ledge) 보정 하향 감지 거리")]
     public float edgeCheckDistance = 0.55f;
 
+    [Header("[렛지 그랩 (벽 매달려 오르기)]")]
+    [Tooltip("전방 벽을 감지하는 최대 거리")]
+    public float ledgeGrabForwardDistance = 0.8f;
+    [Tooltip("렛지로 인정하는 최소 높이(발 기준, m) — 이보다 낮으면 그냥 밟고 지나가면 되므로 제외")]
+    public float ledgeGrabMinHeight = 0.9f;
+    [Tooltip("렛지로 인정하는 최대 높이(발 기준, m) — 이보다 높으면 손이 안 닿아서 제외")]
+    public float ledgeGrabMaxHeight = 2.3f;
+    [Tooltip("렛지 위로 기어오르는 데 걸리는 시간(초)")]
+    public float ledgeClimbDuration = 0.35f;
+
     [Header("[낙하 리스폰]")]
     public float fallThresholdY = -10.0f;
     public Vector3 spawnPosition = Vector3.up;
@@ -43,6 +53,8 @@ public class HPlatformerPlayer : HRoot
     private float _jumpBufferTimer;
     private bool _isGrounded;
     private static readonly RaycastHit[] _edgeHitBuffer = new RaycastHit[8];
+    private static readonly RaycastHit[] _ledgeWallHitBuffer = new RaycastHit[4];
+    private bool _isLedgeClimbing = false;
 
     // 카드 스킬 상태 플래그
     private bool _canDoubleJump = false;
@@ -125,6 +137,9 @@ public class HPlatformerPlayer : HRoot
             if (_playerInputs != null) _playerInputs.move = Vector2.zero;
             return;
         }
+
+        // 3. 렛지 그랩(기어오르기) 애니메이션 진행 중에는 일반 이동/중력/낙하 판정 전부 정지
+        if (_isLedgeClimbing) return;
 
         UpdateGroundedState();
         HandleJumpInput();
@@ -289,6 +304,14 @@ public class HPlatformerPlayer : HRoot
         // 점프 실행 판정
         if (_jumpBufferTimer > 0f)
         {
+            // 전방에 기어오를 수 있는 렛지(발판 모서리)가 있으면 일반 점프 대신 렛지 그랩으로 기어오름
+            if (!_isLedgeClimbing && TryDetectLedge(out Vector3 climbTarget))
+            {
+                _jumpBufferTimer = 0f;
+                StartCoroutine(LedgeClimbRoutine(climbTarget));
+                return;
+            }
+
             if (_coyoteTimer > 0f)
             {
                 // 일반 점프
@@ -304,6 +327,78 @@ public class HPlatformerPlayer : HRoot
                 _jumpBufferTimer = 0f;
             }
         }
+    }
+
+    /// <summary>
+    /// 공중이든 지상이든, 전방에 기어오를 수 있는 렛지(발판 모서리)가 있는지 탐색합니다.
+    /// 먼저 발 기준 렛지 최소 높이 지점에서 전방 벽을 감지하고, 그 벽 너머 위쪽에서 아래로 캐스팅해
+    /// 실제로 올라설 수 있는 표면(렛지 윗면)을 찾습니다. 렛지 높이가 최소~최대 범위 안에 있을 때만 인정합니다.
+    /// </summary>
+    private bool TryDetectLedge(out Vector3 climbTargetPos)
+    {
+        climbTargetPos = Vector3.zero;
+
+        Vector3 footPos = GetFootPosition();
+        Vector3 forward = transform.forward;
+
+        // 1. 렛지 최소 높이 지점에서 전방 벽 감지 (거의 수직인 벽면만 인정 — 윗면/경사면은 이미 밟을 수 있는 발판이므로 제외)
+        Vector3 wallCheckOrigin = footPos + Vector3.up * ledgeGrabMinHeight;
+        int hitCount = Physics.RaycastNonAlloc(wallCheckOrigin, forward, _ledgeWallHitBuffer, ledgeGrabForwardDistance, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+
+        float nearestWallDist = float.MaxValue;
+        bool foundWall = false;
+        for (int i = 0; i < hitCount; i++)
+        {
+            var hit = _ledgeWallHitBuffer[i];
+            if (hit.collider == null) continue;
+            if (hit.collider.gameObject == gameObject) continue;
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+            if (Mathf.Abs(hit.normal.y) > 0.4f) continue; // 수직 벽면만 인정
+
+            if (hit.distance < nearestWallDist)
+            {
+                nearestWallDist = hit.distance;
+                foundWall = true;
+            }
+        }
+        if (!foundWall) return false;
+
+        // 2. 벽 너머 위쪽에서 아래로 캐스팅해서 실제 렛지(발판 윗면) 탐색
+        Vector3 aboveLedgeOrigin = footPos + forward * (nearestWallDist + 0.35f) + Vector3.up * ledgeGrabMaxHeight;
+        if (!Physics.Raycast(aboveLedgeOrigin, Vector3.down, out RaycastHit ledgeHit, ledgeGrabMaxHeight - ledgeGrabMinHeight + 0.6f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            return false;
+
+        float ledgeHeightAboveFoot = ledgeHit.point.y - footPos.y;
+        if (ledgeHeightAboveFoot < ledgeGrabMinHeight || ledgeHeightAboveFoot > ledgeGrabMaxHeight)
+            return false;
+
+        climbTargetPos = ledgeHit.point + forward * 0.25f + Vector3.up * 0.05f;
+        return true;
+    }
+
+    /// <summary>
+    /// 렛지 위로 부드럽게 기어오르는 동안 캐릭터 컨트롤러를 끄고 목표 지점까지 직접 위치를 보간합니다.
+    /// </summary>
+    private IEnumerator LedgeClimbRoutine(Vector3 targetPos)
+    {
+        _isLedgeClimbing = true;
+        if (_characterController != null) _characterController.enabled = false;
+        _velocity = Vector3.zero;
+
+        Vector3 startPos = transform.position;
+        float elapsed = 0f;
+        while (elapsed < ledgeClimbDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / ledgeClimbDuration));
+            transform.position = Vector3.Lerp(startPos, targetPos, t);
+            yield return null;
+        }
+        transform.position = targetPos;
+
+        if (_characterController != null) _characterController.enabled = true;
+        _coyoteTimer = coyoteTime;
+        _isLedgeClimbing = false;
     }
 
     private void ExecuteJump(float targetHeight)

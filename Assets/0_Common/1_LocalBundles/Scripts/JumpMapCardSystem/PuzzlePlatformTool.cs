@@ -43,7 +43,6 @@ public class PuzzlePlatformToolWindow : EditorWindow
     private Vector3 _extrudeOffset = new Vector3(4.5f, 0.5f, 0f);
 
     [Header("[새 발판 기본 특성 설정]")]
-    private Vector3 _defaultMoveOffset = new Vector3(3.5f, 0f, 0f);
     private float _defaultFloatHeight = 4.0f;
     private float _defaultRotateSpeed = 40.0f;
     private float _defaultBounceForce = 15.0f;
@@ -157,42 +156,34 @@ public class PuzzlePlatformToolWindow : EditorWindow
         {
             case PlatformPresetType.BasicPlatform:
                 _customScale = new Vector3(4.0f, 0.8f, 2.8f);
-                _defaultMoveOffset = new Vector3(3.5f, 0f, 0f);
                 _defaultFloatHeight = 4.0f;
                 break;
             case PlatformPresetType.StepStone:
                 _customScale = new Vector3(2.0f, 0.6f, 2.0f);
-                _defaultMoveOffset = new Vector3(2.5f, 0f, 2.0f);
                 _defaultFloatHeight = 3.5f;
                 break;
             case PlatformPresetType.LongBridge:
                 _customScale = new Vector3(1.5f, 0.6f, 6.5f);
-                _defaultMoveOffset = new Vector3(0f, 0f, 4.0f);
                 _defaultFloatHeight = 3.5f;
                 break;
             case PlatformPresetType.WidePlaza:
                 _customScale = new Vector3(6.0f, 1.0f, 6.0f);
-                _defaultMoveOffset = new Vector3(4.0f, 0f, 0f);
                 _defaultFloatHeight = 4.0f;
                 break;
             case PlatformPresetType.PillarTower:
                 _customScale = new Vector3(3.2f, 5.5f, 3.2f);
-                _defaultMoveOffset = new Vector3(3.0f, 1.0f, 3.0f);
                 _defaultFloatHeight = 5.5f;
                 break;
             case PlatformPresetType.FloatingIsland:
                 _customScale = new Vector3(3.0f, 0.6f, 3.0f);
-                _defaultMoveOffset = new Vector3(-3.5f, 0.5f, 2.5f);
                 _defaultFloatHeight = 4.5f;
                 break;
             case PlatformPresetType.RoundStone:
                 _customScale = new Vector3(2.6f, 0.5f, 2.6f);
-                _defaultMoveOffset = new Vector3(2.6f, 0f, 0f);
                 _defaultFloatHeight = 3.5f;
                 break;
             case PlatformPresetType.NarrowBeam:
                 _customScale = new Vector3(0.9f, 0.5f, 7.0f);
-                _defaultMoveOffset = new Vector3(0f, 0f, 4.0f);
                 _defaultFloatHeight = 4.0f;
                 break;
         }
@@ -229,7 +220,6 @@ public class PuzzlePlatformToolWindow : EditorWindow
         EditorGUILayout.LabelField("3. 발판 기본 특성(Trait) 설정 (선택)", EditorStyles.boldLabel);
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
-        _defaultMoveOffset = EditorGUILayout.Vector3Field("이동 경로 (Move Offset)", _defaultMoveOffset);
         _defaultFloatHeight = EditorGUILayout.FloatField("부유 높이 (Float Height)", _defaultFloatHeight);
         _defaultBounceForce = EditorGUILayout.FloatField("점프 반발력 (Bounce Force)", _defaultBounceForce);
         _defaultRotateSpeed = EditorGUILayout.FloatField("회전 속도 (Rotate Speed)", _defaultRotateSpeed);
@@ -415,7 +405,6 @@ public class PuzzlePlatformToolWindow : EditorWindow
         var puzzle = instance.GetComponent<PuzzleInteractableObject>();
         if (puzzle != null)
         {
-            puzzle.moveOffset = _defaultMoveOffset;
             puzzle.floatHeight = _defaultFloatHeight;
             puzzle.rotateSpeed = _defaultRotateSpeed;
             puzzle.playerBounceForce = _defaultBounceForce;

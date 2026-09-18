@@ -8,7 +8,8 @@ using UnityEngine;
 public enum E_CardEffect
 {
     Jump,           // 점프/바운스: 블록이 점프하거나 밟은 대상을 높이 튕겨줌
-    Move,           // 이동/순찰: 블록이 왕복 이동하는 무빙 플랫폼이 됨
+    Move,           // (미사용) 과거 이동 카드 — 항상 움직이는 블록(HMovingBlock)으로 대체되어 카드로는 더 이상 부여 불가.
+                    // 기존 직렬화 데이터의 ordinal이 밀리지 않도록 자리만 보존
     Scale,          // 크기 확장: 블록의 크기가 커져 다리를 형성
     Float,          // 부유 상승: 블록이 공중으로 떠올라 엘리베이터가 됨
     SuperBounce,    // 슈퍼 바운스: 블록을 밟으면 엄청난 높이로 로켓 점프
@@ -20,6 +21,7 @@ public enum E_CardEffect
     SuperJump,      // (호환성)
     CreatePlatform, // (호환성)
     LowGravity,     // (호환성)
+    SlowMovingBlock, // 감속: 항상 움직이는 블록(HMovingBlock) 전용 — 이동 속도를 늦춤. 다른 발판에는 적용 불가
 }
 
 /// <summary>
@@ -67,10 +69,10 @@ public class CardData
                 cooldown: 0.5f
             ),
             new CardData(
-                "Move",
-                "이동 특성",
-                "블록이 지정 경로를 왕복 이동하는 무빙 플랫폼이 됩니다.",
-                E_CardEffect.Move,
+                "SlowDown",
+                "감속 특성",
+                "항상 움직이는 블록의 이동 속도를 늦춥니다. (이동 블록 전용)",
+                E_CardEffect.SlowMovingBlock,
                 ChoiceRarity.Rare,
                 maxUses: 1,
                 cooldown: 0.5f

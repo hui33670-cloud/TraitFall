@@ -31,6 +31,7 @@ public class UICardInventoryHUD : MonoBehaviour
         [HideInInspector] public int remainingUses;
         [HideInInspector] public float cooldownTimer;
         [HideInInspector] public CardDragDropSlot dragDropSlot;
+        [HideInInspector] public GameObject forbiddenIcon;
     }
 
     [Header("[슬롯 3개]")]
@@ -401,6 +402,54 @@ public class UICardInventoryHUD : MonoBehaviour
         {
             slot.cooldownText.rectTransform.SetAsLastSibling();
         }
+
+        // 8) 금지 표시: 드래그 중 이 카드를 놓을 수 없는 발판 위에 있을 때 카드 가운데에 뜨는 빨간 X.
+        // 별도 스프라이트 없이 십자로 겹친 빨간 막대 2개로 구성하고, 기본은 비활성 상태
+        Transform existingForbidden = slot.rootObject.transform.Find("ForbiddenIcon");
+        GameObject forbiddenObj;
+        if (existingForbidden == null)
+        {
+            forbiddenObj = new GameObject("ForbiddenIcon", typeof(RectTransform));
+            forbiddenObj.transform.SetParent(slot.rootObject.transform, false);
+
+            float barLength = cardSize.x * 0.55f;
+            float barThickness = Mathf.Max(6f, cardSize.x * 0.06f);
+            Color barColor = new Color(0.9f, 0.15f, 0.15f, 0.95f);
+
+            CreateForbiddenBar(forbiddenObj.transform, barLength, barThickness, 45f, barColor);
+            CreateForbiddenBar(forbiddenObj.transform, barLength, barThickness, -45f, barColor);
+
+            forbiddenObj.SetActive(false);
+        }
+        else
+        {
+            forbiddenObj = existingForbidden.gameObject;
+        }
+
+        var forbiddenRect = forbiddenObj.GetComponent<RectTransform>();
+        forbiddenRect.anchorMin = new Vector2(0.5f, 0.5f);
+        forbiddenRect.anchorMax = new Vector2(0.5f, 0.5f);
+        forbiddenRect.pivot = new Vector2(0.5f, 0.5f);
+        forbiddenRect.anchoredPosition = Vector2.zero;
+        forbiddenRect.SetAsLastSibling();
+        slot.forbiddenIcon = forbiddenObj;
+    }
+
+    private void CreateForbiddenBar(Transform parent, float length, float thickness, float rotationZ, Color color)
+    {
+        var barObj = new GameObject("Bar", typeof(RectTransform), typeof(Image));
+        barObj.transform.SetParent(parent, false);
+
+        var rect = barObj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(length, thickness);
+        rect.localRotation = Quaternion.Euler(0f, 0f, rotationZ);
+
+        var img = barObj.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
     }
 
     /// <summary>
@@ -594,6 +643,7 @@ public class UICardInventoryHUD : MonoBehaviour
     public void OnEndDragCard(int slotIndex, bool success)
     {
         SetDragGhostHoverState(false);
+        SetForbiddenIndicator(slotIndex, false);
         _draggingSlotIndex = -1;
 
         if (slotIndex < 0 || slotIndex >= _slots.Length) return;
@@ -698,6 +748,17 @@ public class UICardInventoryHUD : MonoBehaviour
         var cg = slot.rootObject.GetComponent<CanvasGroup>();
         if (cg == null) cg = slot.rootObject.AddComponent<CanvasGroup>();
         cg.alpha = isHovering ? 0.35f : 1f;
+    }
+
+    /// <summary>
+    /// 드래그 중인 카드를 놓을 수 없는 발판 위에 있을 때 카드 가운데에 빨간 금지 표시(X)를 띄웁니다.
+    /// (이미 능력이 있는 발판이거나, 카드 종류가 그 발판과 맞지 않는 경우 — PuzzleInteractableObject.CanAcceptCard 참고)
+    /// </summary>
+    public void SetForbiddenIndicator(int slotIndex, bool show)
+    {
+        if (slotIndex < 0 || slotIndex >= _slots.Length) return;
+        var icon = _slots[slotIndex].forbiddenIcon;
+        if (icon != null) icon.SetActive(show);
     }
 
     private void UpdateDraggedCardPosition(RectTransform cardRect, Vector2 screenPos)

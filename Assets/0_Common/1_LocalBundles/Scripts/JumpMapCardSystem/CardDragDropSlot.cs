@@ -152,14 +152,21 @@ public class CardDragDropSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHa
             if (_currentHoveredTarget != null)
                 _currentHoveredTarget.OnCardHoverExit();
 
+            CardData card = hud != null ? hud.GetCardData(slotIndex) : null;
+
             if (hitTarget != null && hud != null)
-                hitTarget.OnCardHoverEnter(hud.GetCardData(slotIndex));
+                hitTarget.OnCardHoverEnter(card);
 
             _currentHoveredTarget = hitTarget;
 
             if (hud != null)
             {
                 hud.SetDragGhostHoverState(hitTarget != null);
+
+                // 이 카드를 지금 발판에 놓을 수 없으면(이미 능력이 있거나, 카드 종류가 안 맞으면)
+                // 카드 가운데에 금지 표시를 띄워 즉시 알려줌
+                bool isForbidden = hitTarget != null && !hitTarget.CanAcceptCard(card);
+                hud.SetForbiddenIndicator(slotIndex, isForbidden);
             }
         }
     }
