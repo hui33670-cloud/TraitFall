@@ -52,6 +52,8 @@ public class HPlatformerPlayer : HRoot
     private float _coyoteTimer;
     private float _jumpBufferTimer;
     private bool _isGrounded;
+    public bool IsGrounded => _isGrounded;
+    public Vector3 Velocity => _velocity;
     private static readonly RaycastHit[] _edgeHitBuffer = new RaycastHit[8];
     private static readonly RaycastHit[] _ledgeWallHitBuffer = new RaycastHit[4];
     private bool _isLedgeClimbing = false;
@@ -62,6 +64,8 @@ public class HPlatformerPlayer : HRoot
     private float _gravityMultiplier = 1.0f;
     private Vector3 _dashDirection;
     private Vector3 _lastSafePosition;
+    private Vector3 _externalVelocity = Vector3.zero;
+    private Vector3? _activeCheckpointPosition = null;
 
     [Header("[낙하 리스폰 안전 설정]")]
     [Tooltip("움직이는 발판(Move, Float, Rotate)에서 낙하 시 안전한 고정 체크포인트 발판으로 복귀 (무한 사망 원천 방지)")]
@@ -92,6 +96,13 @@ public class HPlatformerPlayer : HRoot
             _characterController.center = Vector3.zero;
             _characterController.height = 2.0f;
             _characterController.radius = 0.5f;
+        }
+
+        // [전기/번개 기즈모 제거] PlayerInput 컴포넌트가 몸 가운데에 번개(⚡) 기즈모 아이콘을 띄우므로 자동 제거
+        var pInput = GetComponent<PlayerInput>();
+        if (pInput != null)
+        {
+            Destroy(pInput);
         }
 
         spawnPosition = transform.position;
@@ -470,6 +481,17 @@ public class HPlatformerPlayer : HRoot
         if (_velocity.y < terminalVelocity)
             _velocity.y = terminalVelocity;
 
+        // 외력(대각 발사대 등)에 의한 수평 추진력 적용 및 완충
+        if (_externalVelocity.sqrMagnitude > 0.01f)
+        {
+            horizontalMove += _externalVelocity;
+            _externalVelocity = Vector3.Lerp(_externalVelocity, Vector3.zero, Time.deltaTime * (_isGrounded ? 6.0f : 1.5f));
+        }
+        else
+        {
+            _externalVelocity = Vector3.zero;
+        }
+
         // 최종 이동 적용
         Vector3 totalMovement = horizontalMove + Vector3.up * _velocity.y;
         _characterController.Move(totalMovement * Time.deltaTime);
@@ -491,8 +513,17 @@ public class HPlatformerPlayer : HRoot
         _consecutiveFallCount = 0;
         _timeSinceLastRespawn = 0f;
 
-        // [사망 리스폰] 무조건 최초 시작 스폰 지점으로 복귀
-        Vector3 targetRespawnPos = spawnPosition + Vector3.up * 0.2f;
+        // [사망 리스폰] 기본값은 최초 시작 스폰 지점 복귀, 세이브 캠프가 등록되어 있으면 해당 거점으로 부활
+        _externalVelocity = Vector3.zero;
+        Vector3 targetRespawnPos;
+        if (_activeCheckpointPosition.HasValue)
+        {
+            targetRespawnPos = GetGroundedSafePosition(_activeCheckpointPosition.Value);
+        }
+        else
+        {
+            targetRespawnPos = GetGroundedSafePosition(spawnPosition);
+        }
 
         transform.position = targetRespawnPos;
         _velocity = Vector3.zero;
@@ -501,8 +532,8 @@ public class HPlatformerPlayer : HRoot
         _jumpBufferTimer = 0f;
         _groundedDurationOnCurrentPlatform = 0f;
         _respawnImmunityTimer = respawnSafetyDuration;
-        _lastSolidCheckpointPosition = spawnPosition;
-        _lastSafePosition = spawnPosition;
+        _lastSolidCheckpointPosition = targetRespawnPos;
+        _lastSafePosition = targetRespawnPos;
         _lastStandingPlatform = null;
         _isDashing = false;
         _canDoubleJump = false;
@@ -517,7 +548,14 @@ public class HPlatformerPlayer : HRoot
 
         OnRespawned?.Invoke();
 
-        Debug.Log($"<color=cyan>[스폰 지점 리스폰]</color> 플레이어가 최초 스폰 지점({spawnPosition})으로 복귀했습니다.");
+        if (_activeCheckpointPosition.HasValue)
+        {
+            Debug.Log($"<color=lime>[세이브 캠프 부활]</color> 플레이어가 등록된 임시 거점({targetRespawnPos})에서 부활했습니다. (바닥 끼임 방지 적용)");
+        }
+        else
+        {
+            Debug.Log($"<color=cyan>[스폰 지점 리스폰]</color> 플레이어가 최초 스폰 지점({spawnPosition})으로 복귀했습니다.");
+        }
     }
 
     /// <summary>
@@ -528,7 +566,11 @@ public class HPlatformerPlayer : HRoot
         if (_characterController != null)
             _characterController.enabled = false;
 
-        transform.position = spawnPosition + Vector3.up * 0.2f;
+        _externalVelocity = Vector3.zero;
+        _activeCheckpointPosition = null;
+
+        Vector3 targetSpawn = GetGroundedSafePosition(spawnPosition);
+        transform.position = targetSpawn;
         _velocity = Vector3.zero;
         _gravityMultiplier = 1.0f;
         _coyoteTimer = 0f;
@@ -693,6 +735,66 @@ public class HPlatformerPlayer : HRoot
         if (HQuarterViewCamera.I != null)
         {
             HQuarterViewCamera.I.SnapToTarget();
+        }
+    }
+
+    /// <summary>
+    /// 대각 발사대(Catapult) 등에 의해 수평 방향과 힘으로 포물선 발사될 때 호출
+    /// </summary>
+    public void LaunchInDirection(Vector3 horizontalDirection, float horizontalSpeed, float upwardForce)
+    {
+        horizontalDirection.y = 0f;
+        if (horizontalDirection.sqrMagnitude > 0.01f)
+            horizontalDirection.Normalize();
+
+        _externalVelocity = horizontalDirection * horizontalSpeed;
+        _velocity.y = upwardForce;
+        _coyoteTimer = 0f;
+        _jumpBufferTimer = 0f;
+        _isGrounded = false;
+    }
+
+    /// <summary>
+    /// 지정된 목표 좌표 아래의 유효한 지면(플레이어 자신 제외)을 감지하여 발바닥이 바닥 위에 안전하게 오도록 Y 좌표 보정
+    /// </summary>
+    private Vector3 GetGroundedSafePosition(Vector3 targetPos)
+    {
+        float halfHeight = _characterController != null ? _characterController.height * 0.5f : 1.0f;
+        RaycastHit[] hits = Physics.RaycastAll(targetPos + Vector3.up * 3.5f, Vector3.down, 8.0f, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        foreach (var hit in hits)
+        {
+            if (hit.collider == null || hit.collider.gameObject == gameObject || hit.collider.transform.IsChildOf(transform))
+                continue;
+
+            float safeY = hit.point.y + halfHeight + 0.15f;
+            targetPos.y = safeY;
+            return targetPos;
+        }
+
+        targetPos.y += halfHeight + 0.15f;
+        return targetPos;
+    }
+
+    /// <summary>
+    /// 세이브 캠프(Checkpoint) 발판에 닿았을 때 임시 부활 거점을 등록
+    /// </summary>
+    public void SetTempCheckpoint(Vector3 checkpointPos)
+    {
+        Vector3 safePos = GetGroundedSafePosition(checkpointPos);
+        _activeCheckpointPosition = safePos;
+        Debug.Log($"<color=lime>[세이브 캠프 등록]</color> 새로운 임시 거점({safePos})이 등록되었습니다! (바닥 끼임 방지 적용)");
+    }
+
+    /// <summary>
+    /// 상승 기류(Updraft) 등에서 하강 속도를 부드럽게 감속할 때 호출
+    /// </summary>
+    public void DampenFallVelocity(float factor)
+    {
+        if (_velocity.y < 0f)
+        {
+            _velocity.y *= factor;
         }
     }
 

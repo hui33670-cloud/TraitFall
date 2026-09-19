@@ -66,10 +66,12 @@ public class HJumpMapGoal : MonoBehaviour
         _isCleared = false;
     }
 
-    private void OnDrawGizmos()
+#if UNITY_EDITOR
+    private void OnDrawGizmosSelected()
     {
-        // 씬 뷰에서 골 판정 반경 시각화
+        // 씬 뷰에서 오브젝트를 직접 선택했을 때만 골 판정 반경 표시 (평상시 및 게임 뷰에서는 미표시)
         Gizmos.color = _isCleared ? Color.green : Color.yellow;
         Gizmos.DrawWireSphere(transform.position, triggerRadius);
     }
+#endif
 }
