@@ -15,11 +15,6 @@ public class PuzzleInteractableObject : MonoBehaviour
     public bool startWithTrait = false;
     public E_CardEffect defaultTrait = E_CardEffect.Jump;
 
-    [Header("[이동 특성 (Move)]")]
-    public Vector3 moveOffset = new Vector3(4f, 0f, 0f);
-    public float moveSpeed = 1.6f;
-    public float movePauseDuration = 0.8f;
-
     [Header("[세로축 엘리베이터 (Float)]")]
     public float floatHeight = 5.0f;
     public float floatSpeed = 2.5f;
@@ -82,7 +77,6 @@ public class PuzzleInteractableObject : MonoBehaviour
     private readonly List<Transform> _updraftRings = new List<Transform>();
     private float _playerDepartedCooldown = 0f;
     private bool _hasPlayerVisited = false;
-
 
     [Header("[상태]")]
     [SerializeField] private bool _hasTrait = false;
@@ -301,43 +295,6 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         switch (_currentTrait)
         {
-            case E_CardEffect.Move:
-                float moveDist = moveOffset.magnitude;
-                if (moveDist < 0.1f) moveDist = 4.0f;
-
-                // [속도 보정] t = s / v 물리 공식 적용 (기존 1/speed 오류로 인해 5m를 0.5초만에 광속 주행하던 버그 해결)
-                float effectiveSpeed = Mathf.Clamp(moveSpeed, 0.4f, 3.0f);
-                float oneWayTime = Mathf.Max(moveDist / effectiveSpeed, 1.4f); // 한쪽 방향 이동에 최소 1.4초 이상 소요되도록 부드럽게 보장
-                float pauseTime = Mathf.Max(movePauseDuration, 0.7f);         // 정점에서 착지 및 도약 준비를 위한 최소 0.7초 대기
-
-                float totalCycle = (oneWayTime + pauseTime) * 2f;
-                _moveCycleTimer = (_moveCycleTimer + Time.deltaTime) % totalCycle;
-
-                float progress;
-                if (_moveCycleTimer < oneWayTime)
-                {
-                    progress = Mathf.SmoothStep(0f, 1f, _moveCycleTimer / oneWayTime);
-                }
-                else if (_moveCycleTimer < oneWayTime + pauseTime)
-                {
-                    progress = 1.0f;
-                }
-                else if (_moveCycleTimer < oneWayTime * 2f + pauseTime)
-                {
-                    float returnTime = _moveCycleTimer - (oneWayTime + pauseTime);
-                    progress = Mathf.SmoothStep(1f, 0f, returnTime / oneWayTime);
-                }
-                else
-                {
-                    progress = 0f;
-                }
-
-                Vector3 targetMovePos = _basePosition + (new Vector3(moveOffset.x, moveOffset.y, moveOffset.z) * progress);
-                Vector3 moveDelta = targetMovePos - transform.position;
-                transform.position = targetMovePos;
-                if (ridingPlayer != null) ridingPlayer.ApplyExternalMotion(moveDelta);
-                break;
-
             case E_CardEffect.Float:
                 // 상하 왕복 이동 엘리베이터 (시각적으로 즉시 확인 가능하며 탑승자 안전 이송)
                 float floatCycleTime = floatHeight / Mathf.Max(floatSpeed, 0.5f);
@@ -565,6 +522,10 @@ public class PuzzleInteractableObject : MonoBehaviour
                 AlignConveyorDirectionTowardsNextPlatform();
                 break;
 
+            case E_CardEffect.SlowMovingBlock:
+                (this as HMovingBlock)?.ApplySlowdown();
+                break;
+
             case E_CardEffect.Catapult:
                 _squashTimer = 0.5f;
                 break;
@@ -589,10 +550,6 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.Updraft:
                 CreateUpdraftWindVisual();
-                break;
-
-            case E_CardEffect.SlowMovingBlock:
-                (this as HMovingBlock)?.ApplySlowdown();
                 break;
         }
 

@@ -71,7 +71,6 @@ public class PuzzlePlatformToolWindow : EditorWindow
     private Vector3 _defaultTeleportOffset = new Vector3(4.5f, 1.5f, 0f);
     private Vector3 _defaultConveyorDirection = new Vector3(1f, 0f, 0f);
 
-
     private Vector2 _scrollPos;
 
     [MenuItem("Tools/점프맵 스테이지 & 발판 배치 툴")]
@@ -435,6 +434,10 @@ public class PuzzlePlatformToolWindow : EditorWindow
         EditorGUILayout.EndVertical();
     }
 
+    /// <summary>
+    /// 새로 생성되는 발판의 기본 특성값(부유 높이/반발력/회전 속도/워프 오프셋) 설정 섹션.
+    /// 현재는 OnGUI에 배선되지 않은 상태이며, 배선 시 기존 번호(1~7)와 겹치지 않게 번호를 재조정해야 합니다.
+    /// </summary>
     private void DrawTraitDefaultsSection()
     {
         EditorGUILayout.LabelField("6. 발판 기본 특성(Trait) 설정 (선택)", EditorStyles.boldLabel);
@@ -449,7 +452,7 @@ public class PuzzlePlatformToolWindow : EditorWindow
     }
 
     // =========================================================================
-    // 7. 씬 뷰 마우스 배치 & 도우미 설정
+    // 6. 씬 뷰 마우스 배치 & 도우미 설정
     // =========================================================================
     private void DrawPlacementActionSection()
     {
