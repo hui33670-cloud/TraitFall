@@ -481,10 +481,8 @@ public class HPlatformerPlayer : HRoot
         if (_velocity.y < terminalVelocity)
             _velocity.y = terminalVelocity;
 
-        // 부스터(Conveyor) 발판: 서 있는 동안 수평 속도를 플레이어 Move에 합산 (이중 Move 호출 방지)
+        // 부스터(Conveyor): 실제로 밟고 있는 발판에만 적용 (_lastStandingPlatform 폴백 제거 — 잘못된 방향으로 밀림 방지)
         var standingPlatform = GetCurrentStandingPlatform();
-        if (standingPlatform == null && _isGrounded)
-            standingPlatform = _lastStandingPlatform;
 
         bool onConveyorNow = false;
         if (standingPlatform != null)
@@ -509,7 +507,10 @@ public class HPlatformerPlayer : HRoot
             _externalVelocity = Vector3.zero;
         }
 
-        // 최종 이동 적용
+        // 최종 이동 적용 (동결/비활성 컨트롤러에서 Move 호출 시 오류 방지)
+        if (_characterController == null || !_characterController.enabled)
+            return;
+
         Vector3 totalMovement = horizontalMove + Vector3.up * _velocity.y;
         _characterController.Move(totalMovement * Time.deltaTime);
     }

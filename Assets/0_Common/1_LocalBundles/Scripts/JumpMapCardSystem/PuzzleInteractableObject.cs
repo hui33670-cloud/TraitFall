@@ -77,6 +77,8 @@ public class PuzzleInteractableObject : MonoBehaviour
     private readonly List<Transform> _updraftRings = new List<Transform>();
     private float _playerDepartedCooldown = 0f;
     private bool _hasPlayerVisited = false;
+    // 부스터가 조준할 가장 가까운 이웃 발판 (매 프레임 위치만 갱신)
+    private PuzzleInteractableObject _conveyorTargetPlatform;
 
     [Header("[상태]")]
     [SerializeField] private bool _hasTrait = false;
@@ -582,6 +584,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         _playerRiding = false;
         _teleportCooldown = 0f;
         _isHovered = false;
+        _conveyorTargetPlatform = null;
 
         (this as HMovingBlock)?.ResetSlowdown();
 
@@ -855,32 +858,96 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
-    /// 부스터 카드가 배치될 때, 다음 전방 발판 또는 골 지점을 향하도록 추진 방향을 스마트 정렬합니다.
+    /// 현재 발판에서 수평 거리 기준 가장 가까운 다른 퍼즐 발판을 찾습니다.
+    /// 부스터는 골 방향이 아니라 "가까운 블럭"으로 플레이어를 보냅니다.
+    /// </summary>
+    private PuzzleInteractableObject FindNearestNeighborPlatform()
+    {
+        Vector3 currentPos = transform.position;
+        var allPlatforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        PuzzleInteractableObject nearest = null;
+        float nearestHorizDist = float.MaxValue;
+
+        foreach (var plat in allPlatforms)
+        {
+            if (plat == null || plat == this) continue;
+
+            Vector3 platPos = plat.transform.position;
+            float dx = platPos.x - currentPos.x;
+            float dz = platPos.z - currentPos.z;
+            float horizDist = Mathf.Sqrt(dx * dx + dz * dz);
+
+            // 같은 자리/겹침 발판 제외, 너무 먼 발판 제외
+            if (horizDist < 1.0f || horizDist > 25.0f) continue;
+
+            if (horizDist < nearestHorizDist)
+            {
+                nearestHorizDist = horizDist;
+                nearest = plat;
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
+    /// 부스터 카드가 배치될 때, 가장 가까운 이웃 발판을 향해 추진 방향을 정렬합니다.
     /// </summary>
     private void AlignConveyorDirectionTowardsNextPlatform()
     {
-        Vector3 dir = GetCourseForwardDirection();
+        _conveyorTargetPlatform = FindNearestNeighborPlatform();
+
+        Vector3 dir = Vector3.zero;
+        if (_conveyorTargetPlatform != null)
+        {
+            dir = _conveyorTargetPlatform.GetSafeStandingPosition() - GetSafeStandingPosition();
+        }
+        else
+        {
+            // 주변에 발판이 없으면 골 방향으로 폴백
+            dir = GetCourseForwardDirection();
+        }
+
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.01f)
             dir = transform.forward;
         dir.y = 0f;
         conveyorDirection = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
-        Debug.Log($"<color=cyan>[부스터 방향 자동 정렬]</color> '{gameObject.name}'의 추진 방향이 {conveyorDirection}으로 설정되었습니다.");
+
+        string targetName = _conveyorTargetPlatform != null ? _conveyorTargetPlatform.name : "(goal/fallback)";
+        Debug.Log($"<color=cyan>[부스터 방향 자동 정렬]</color> '{gameObject.name}' → '{targetName}' / dir={conveyorDirection}");
     }
 
     /// <summary>
     /// 부스터(Conveyor) 발판이 플레이어에게 매 프레임 가해야 할 월드 수평 속도(m/s).
-    /// 플레이어 이동 루프에서 한 번의 CharacterController.Move에 합산하기 위해 사용합니다.
+    /// 매 프레임 타겟 발판 위치를 다시 조준해, 가까운 블록 쪽으로 안정적으로 밀어줍니다.
     /// </summary>
     public Vector3 GetConveyorWorldVelocity()
     {
         if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
             return Vector3.zero;
 
+        if (_conveyorTargetPlatform == null)
+            _conveyorTargetPlatform = FindNearestNeighborPlatform();
+
         Vector3 dir = conveyorDirection;
-        dir.y = 0f;
-        if (dir.sqrMagnitude < 0.01f)
-            dir = GetCourseForwardDirection();
+        if (_conveyorTargetPlatform != null)
+        {
+            Vector3 toTarget = _conveyorTargetPlatform.GetSafeStandingPosition() - GetSafeStandingPosition();
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude > 0.01f)
+            {
+                dir = toTarget.normalized;
+                conveyorDirection = dir;
+            }
+        }
+        else
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f)
+                dir = GetCourseForwardDirection();
+        }
+
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.01f)
             return Vector3.zero;
