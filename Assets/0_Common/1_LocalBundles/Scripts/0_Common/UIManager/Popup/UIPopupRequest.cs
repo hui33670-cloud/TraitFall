@@ -129,3 +129,19 @@ public struct RewardItem
     public string name;
     public int count;
 }
+
+/// <summary>
+/// 카드 드래프트 팝업 요청 (후보 카드 중 지정된 개수를 선택하여 확정).
+/// </summary>
+public class PopupCardDraftRequest : UIPopupRequest
+{
+    public string title = "카드 패 선택";
+    public string guideText = "점프맵에서 사용할 카드 3장을 선택하세요";
+    public string confirmLabel = "선택 완료";
+    public int requiredPickCount = 3;
+    public TMPro.TMP_FontAsset fontAsset;
+    public List<CardData> candidateCards = new List<CardData>();
+    public Action<List<CardData>> onDraftComplete;
+}
+
+

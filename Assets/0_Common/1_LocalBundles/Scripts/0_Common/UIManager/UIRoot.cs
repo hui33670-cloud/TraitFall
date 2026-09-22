@@ -26,6 +26,7 @@ public class UIRoot : MonoBehaviour
     [SerializeField] private UIPopupChoice _choicePopupPrefab;
     [SerializeField] private UIPopupResult _resultPopupPrefab;
     [SerializeField] private UIPopupReward _rewardPopupPrefab;
+    [SerializeField] private UIPopupCardDraft _cardDraftPopupPrefab;
 
     /// <summary>InputSystem_Actions.inputactions 에셋 참조. UI/Cancel 액션을 여기서 찾아 구독한다
     /// (개별 액션 서브에셋 대신 에셋 전체를 참조 — EventSystem의 Input System UI Input Module도 같은 에셋을 쓴다).</summary>
@@ -36,7 +37,7 @@ public class UIRoot : MonoBehaviour
     void Awake()
     {
         UIMng.Bind(_fixedField, _normalFields, _msgBoxField, _msgBoxPrefab,
-            new UIPopupBase[] { _messagePopupPrefab, _choicePopupPrefab, _resultPopupPrefab, _rewardPopupPrefab });
+            new UIPopupBase[] { _messagePopupPrefab, _choicePopupPrefab, _resultPopupPrefab, _rewardPopupPrefab, _cardDraftPopupPrefab });
 
         if (_actionsAsset != null)
             _cancelAction = _actionsAsset.FindActionMap("UI")?.FindAction("Cancel");

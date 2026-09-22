@@ -85,6 +85,15 @@ public static class UIMng
         instance.gameObject.SetActive(false);
     }
 
+    /// <summary>런타임에 생성된 팝업 인스턴스를 캐시에 등록합니다.</summary>
+    public static void RegisterPopupInstance(UIPopupBase instance)
+    {
+        if (instance == null) return;
+        WarmUpPopup(instance);
+        _popupCache[instance.RequestType] = instance;
+    }
+
+
     /// <summary>씬 전환(UIRoot.OnDestroy) 시 호출. 파괴된 트랜스폼/프리팹 참조를 끊는다.</summary>
     public static void Unbind()
     {
