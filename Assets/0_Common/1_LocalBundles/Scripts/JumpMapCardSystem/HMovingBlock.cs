@@ -28,6 +28,8 @@ public class HMovingBlock : PuzzleInteractableObject
 
     private void Awake()
     {
+        // 부모 Awake 가림으로 _basePosition이 (0,0,0)이 되어 특성 제거 시 발판이 원점으로 사라지던 문제 방지
+        InitializePlatformBase();
         _moveBasePosition = transform.position;
     }
 
@@ -75,5 +77,14 @@ public class HMovingBlock : PuzzleInteractableObject
     public void ResetSlowdown()
     {
         _isSlowed = false;
+    }
+
+    public override CardData RemoveTrait()
+    {
+        CardData prev = base.RemoveTrait();
+        // base가 _basePosition으로 되돌린 뒤, 이동 주기 원점도도 맞춰 다음 프레임에 튀지 않게 함
+        _moveBasePosition = transform.position;
+        _moveCycleTimer = 0f;
+        return prev;
     }
 }

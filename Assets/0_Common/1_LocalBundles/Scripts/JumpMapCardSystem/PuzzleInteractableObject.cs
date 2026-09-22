@@ -136,6 +136,15 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private void Awake()
     {
+        InitializePlatformBase();
+    }
+
+    /// <summary>
+    /// 파생 클래스(HMovingBlock / HSinkingBlock)가 Unity Awake를 가려도
+    /// _basePosition 등 기본 초기화가 누락되지 않도록 별도 진입점을 둡니다.
+    /// </summary>
+    protected void InitializePlatformBase()
+    {
         _basePosition = transform.position;
         _initialScale = transform.localScale;
         _initialRotation = transform.rotation;
@@ -158,6 +167,21 @@ public class PuzzleInteractableObject : MonoBehaviour
         CreateWorldGuideMarker();
     }
 
+    private void Update()
+    {
+        UpdatePlatformBase();
+    }
+
+    /// <summary>파생 클래스 Update에서 호출해 특성 동작/가이드 마커를 유지합니다.</summary>
+    protected void UpdatePlatformBase()
+    {
+        if (_teleportCooldown > 0f)
+            _teleportCooldown -= Time.deltaTime;
+
+        UpdateActiveTraitBehavior();
+        UpdateGuideMarkerAnimation();
+    }
+
     private void Start()
     {
         if (startWithTrait)
@@ -166,15 +190,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             SetColor(normalColor);
 
         UpdateGuideMarkerText();
-    }
-
-    private void Update()
-    {
-        if (_teleportCooldown > 0f)
-            _teleportCooldown -= Time.deltaTime;
-
-        UpdateActiveTraitBehavior();
-        UpdateGuideMarkerAnimation();
     }
 
     private void LateUpdate()
@@ -439,11 +454,14 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// 곳에) false — 드래그 중 카드 가운데 금지 표시(UICardInventoryHUD)와 실제 적용(ApplyCardTrait)이
     /// 항상 같은 기준으로 판단하도록 공용으로 씁니다.
     /// </summary>
-    public bool CanAcceptCard(CardData card)
+    public virtual bool CanAcceptCard(CardData card)
     {
         if (card == null) return false;
         if (_hasTrait || AssignedCard != null) return false;
+        // 감속 카드는 항상 움직이는 블록(HMovingBlock) 전용
         if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock)) return false;
+        // 무빙 블록에는 감속 카드만 허용 (다른 특성은 Update 충돌로 발판이 원점/이상 위치로 사라질 수 있음)
+        if (this is HMovingBlock && card.effectType != E_CardEffect.SlowMovingBlock) return false;
         return true;
     }
 
@@ -474,16 +492,16 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (card == null) return false;
 
-        // 감속 카드는 항상 스스로 움직이는 블록(HMovingBlock) 전용 — 일반 발판에는 적용할 수 없음
-        if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock))
+        if (!CanAcceptCard(card))
         {
-            Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 이동 블록이 아니라 감속 카드를 사용할 수 없습니다.");
-            return false;
-        }
-
-        if (_hasTrait || AssignedCard != null)
-        {
-            Debug.LogWarning($"<color=orange>[중복 적용 불가]</color> '{gameObject.name}' 발판은 이미 능력을 보유하고 있어 새 카드를 적용할 수 없습니다.");
+            if (this is HSinkingBlock)
+                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 밟으면 가라앉는 블록이라 특성을 부여할 수 없습니다.");
+            else if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock))
+                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 이동 블록이 아니라 감속 카드를 사용할 수 없습니다.");
+            else if (this is HMovingBlock && card.effectType != E_CardEffect.SlowMovingBlock)
+                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}' 이동 블록에는 감속 카드만 적용할 수 있습니다.");
+            else
+                Debug.LogWarning($"<color=orange>[중복 적용 불가]</color> '{gameObject.name}' 발판은 이미 능력을 보유하고 있어 새 카드를 적용할 수 없습니다.");
             return false;
         }
 
@@ -564,7 +582,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
-    public CardData RemoveTrait()
+    public virtual CardData RemoveTrait()
     {
         if (!_hasTrait && AssignedCard == null) return null;
 
