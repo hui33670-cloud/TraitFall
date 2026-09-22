@@ -361,10 +361,8 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Conveyor:
-                if (ridingPlayer != null)
-                {
-                    ridingPlayer.ApplyExternalMotion(conveyorDirection * (conveyorSpeed * Time.deltaTime));
-                }
+                // 추진력은 HPlatformerPlayer.HandleMovement에서 standing platform 기준으로 합산 적용.
+                // CharacterController.Move를 이중 호출하면 접지/탑승 감지가 끊겨 부스터가 먹통이 됨.
                 break;
 
             case E_CardEffect.Teleport:
@@ -773,10 +771,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     public Vector3 GetCourseForwardDirection()
     {
-        Vector3 goalPos = new Vector3(29f, 8.5f, 29f);
-        var goalObj = GameObject.Find("Plat_5_Goal");
-        if (goalObj != null) goalPos = goalObj.transform.position;
-
+        Vector3 goalPos = ResolveNearestGoalPosition();
         Vector3 currentPos = transform.position;
         float currentDistToGoal = Vector3.Distance(currentPos, goalPos);
 
@@ -799,6 +794,23 @@ public class PuzzleInteractableObject : MonoBehaviour
             }
         }
 
+        // 골 기준 전방 발판이 없으면, 가장 가까운 다른 발판을 차선책으로 사용
+        if (nextPlat == null)
+        {
+            float nearestDist = float.MaxValue;
+            foreach (var plat in allPlatforms)
+            {
+                if (plat == this) continue;
+                float dist = Vector3.Distance(currentPos, plat.transform.position);
+                if (dist < 1.5f || dist > 22.0f) continue;
+                if (dist < nearestDist)
+                {
+                    nearestDist = dist;
+                    nextPlat = plat;
+                }
+            }
+        }
+
         Vector3 targetPos = nextPlat != null ? nextPlat.transform.position : goalPos;
         Vector3 dir = targetPos - currentPos;
         dir.y = 0f;
@@ -806,12 +818,74 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
+    /// 현재 스테이지에 가장 가까운 골(HJumpMapGoal / *Plat_Goal) 위치를 반환합니다.
+    /// 구 하드코딩 이름(Plat_5_Goal)만 찾던 방식은 스테이지 툴 생성 골을 놓쳐 부스터 방향이 틀어졌습니다.
+    /// </summary>
+    private Vector3 ResolveNearestGoalPosition()
+    {
+        Vector3 currentPos = transform.position;
+        Vector3 bestPos = currentPos + Vector3.forward * 10f;
+        float bestDist = float.MaxValue;
+        bool found = false;
+
+        var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        foreach (var goal in goals)
+        {
+            if (goal == null) continue;
+            float dist = Vector3.Distance(currentPos, goal.transform.position);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                bestPos = goal.transform.position;
+                found = true;
+            }
+        }
+
+        if (!found)
+        {
+            var legacy = GameObject.Find("Plat_5_Goal");
+            if (legacy != null)
+            {
+                bestPos = legacy.transform.position;
+                found = true;
+            }
+        }
+
+        return found ? bestPos : currentPos + Vector3.forward * 10f;
+    }
+
+    /// <summary>
     /// 부스터 카드가 배치될 때, 다음 전방 발판 또는 골 지점을 향하도록 추진 방향을 스마트 정렬합니다.
     /// </summary>
     private void AlignConveyorDirectionTowardsNextPlatform()
     {
-        conveyorDirection = GetCourseForwardDirection();
+        Vector3 dir = GetCourseForwardDirection();
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f)
+            dir = transform.forward;
+        dir.y = 0f;
+        conveyorDirection = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
         Debug.Log($"<color=cyan>[부스터 방향 자동 정렬]</color> '{gameObject.name}'의 추진 방향이 {conveyorDirection}으로 설정되었습니다.");
+    }
+
+    /// <summary>
+    /// 부스터(Conveyor) 발판이 플레이어에게 매 프레임 가해야 할 월드 수평 속도(m/s).
+    /// 플레이어 이동 루프에서 한 번의 CharacterController.Move에 합산하기 위해 사용합니다.
+    /// </summary>
+    public Vector3 GetConveyorWorldVelocity()
+    {
+        if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
+            return Vector3.zero;
+
+        Vector3 dir = conveyorDirection;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f)
+            dir = GetCourseForwardDirection();
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f)
+            return Vector3.zero;
+
+        return dir.normalized * Mathf.Max(conveyorSpeed, 0f);
     }
 
     /// <summary>

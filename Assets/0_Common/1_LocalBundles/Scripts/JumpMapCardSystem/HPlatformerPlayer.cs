@@ -481,13 +481,30 @@ public class HPlatformerPlayer : HRoot
         if (_velocity.y < terminalVelocity)
             _velocity.y = terminalVelocity;
 
-        // 외력(대각 발사대 등)에 의한 수평 추진력 적용 및 완충
-        if (_externalVelocity.sqrMagnitude > 0.01f)
+        // 부스터(Conveyor) 발판: 서 있는 동안 수평 속도를 플레이어 Move에 합산 (이중 Move 호출 방지)
+        var standingPlatform = GetCurrentStandingPlatform();
+        if (standingPlatform == null && _isGrounded)
+            standingPlatform = _lastStandingPlatform;
+
+        bool onConveyorNow = false;
+        if (standingPlatform != null)
+        {
+            Vector3 conveyorBoost = standingPlatform.GetConveyorWorldVelocity();
+            if (conveyorBoost.sqrMagnitude > 0.01f)
+            {
+                horizontalMove += conveyorBoost;
+                _externalVelocity = conveyorBoost; // 이탈/점프 시 여운용 캐시
+                onConveyorNow = true;
+            }
+        }
+
+        // 외력(대각 발사대 / 부스터 이탈 여운 등)에 의한 수평 추진력 적용 및 완충
+        if (!onConveyorNow && _externalVelocity.sqrMagnitude > 0.01f)
         {
             horizontalMove += _externalVelocity;
             _externalVelocity = Vector3.Lerp(_externalVelocity, Vector3.zero, Time.deltaTime * (_isGrounded ? 6.0f : 1.5f));
         }
-        else
+        else if (!onConveyorNow)
         {
             _externalVelocity = Vector3.zero;
         }
@@ -817,7 +834,8 @@ public class HPlatformerPlayer : HRoot
     public PuzzleInteractableObject GetCurrentStandingPlatform()
     {
         Vector3 footPos = GetFootPosition();
-        if (Physics.Raycast(footPos + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.8f))
+        // 부스터 위에서 빠르게 밀릴 때도 발판을 놓치지 않도록 여유 있게 하향 감지
+        if (Physics.Raycast(footPos + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 2.2f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
         {
             var p = hit.collider.GetComponent<PuzzleInteractableObject>();
             if (p == null) p = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
