@@ -43,13 +43,13 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("양 끝 슬롯이 중앙 대비 기울어지는 각도(도)")]
     public float fanRotationDegrees = 12f;
     [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
-    public float fanOverlapX = 150f;
+    public float fanOverlapX = 76f;
     [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
-    public float fanArcDropY = 48f;
+    public float fanArcDropY = 24f;
     [Tooltip("가운데(2번) 카드를 추가로 더 내리는 정도(px). 가운데 카드만 유독 위로 떠 보일 때 조절")]
-    public float centerCardExtraDropY = 25f;
+    public float centerCardExtraDropY = 12f;
     [Tooltip("카드 핸드 전체가 화면 맨 아래로부터 떨어지는 여백(px)")]
-    public float cardHandBottomMargin = 20f;
+    public float cardHandBottomMargin = 15f;
 
     private bool _fanLayoutApplied = false;
 
@@ -57,9 +57,9 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("슬롯을 실제 트레이딩 카드처럼 세로형 프레임으로 재구성합니다.")]
     public bool styleAsCard = true;
     [Tooltip("카드 한 장의 크기(px). 내부 아이콘/텍스트 배치는 전부 이 값에 비례해서 자동 계산됩니다.")]
-    public Vector2 cardSize = new Vector2(265f, 360f);
+    public Vector2 cardSize = new Vector2(135f, 180f);
     [Tooltip("등급 색상 테두리 두께(px)")]
-    public float cardBorderThickness = 7f;
+    public float cardBorderThickness = 4f;
     [Tooltip("테두리 안쪽 카드 배경색")]
     public Color cardFaceColor = new Color(0.106f, 0.137f, 0.2f);
 
@@ -96,16 +96,16 @@ public class UICardInventoryHUD : MonoBehaviour
     // 카드 실물 드래그 상태
     [Header("[카드 드래그 연출]")]
     [Tooltip("카드를 드래그하는 동안 줄어드는 배율 (1 = 원래 크기)")]
-    public float dragScale = 0.5f;
+    public float dragScale = 0.9f;
 
     private int _draggingSlotIndex = -1;
     private Transform _dragStartParent;
 
     [Header("[카드 호버 연출]")]
     [Tooltip("마우스를 올렸을 때 카드가 커지는 배율")]
-    public float hoverScale = 1.12f;
+    public float hoverScale = 1.15f;
     [Tooltip("마우스를 올렸을 때 카드가 위로 떠오르는 정도(px)")]
-    public float hoverLiftY = 40f;
+    public float hoverLiftY = 20f;
 
     private Action<int, CardData> _onCardUseCallback;
     private bool _isInitialized = false;
@@ -114,6 +114,20 @@ public class UICardInventoryHUD : MonoBehaviour
     {
         _parentCanvas = GetComponentInParent<Canvas>();
         EnsureKoreanFont();
+
+        // 이전 거대 카드 크기(265x360)가 씬 파일에 직렬화되어 남아있을 경우 반절 크기로 자동 보정
+        if (cardSize.x > 180f || cardSize.y > 250f)
+        {
+            cardSize = new Vector2(135f, 180f);
+            cardBorderThickness = 4f;
+            fanOverlapX = 76f;
+            fanArcDropY = 24f;
+            centerCardExtraDropY = 12f;
+            cardHandBottomMargin = 15f;
+            hoverLiftY = 20f;
+            hoverScale = 1.15f;
+            dragScale = 0.9f;
+        }
     }
 
     private void Start()
@@ -320,20 +334,20 @@ public class UICardInventoryHUD : MonoBehaviour
         faceRect.offsetMax = new Vector2(-cardBorderThickness, -cardBorderThickness);
         faceRect.SetSiblingIndex(1); // 테두리(0) 바로 위
 
-        // 카드 크기(cardSize)에 비례해서 내부 아이콘/텍스트 배치를 계산 — cardSize를 키워도 항상 비율이 유지됨
-        float iconSize = cardSize.x * 0.5f;
-        float iconTopOffset = cardSize.y * 0.23f;
-        float keyBadgeWidth = cardSize.x * 0.26f;
-        float keyBadgeHeight = cardSize.y * 0.1f;
-        float nameHeight = cardSize.y * 0.15f;
-        float nameBottomOffset = cardSize.y * 0.21f;
-        float usesHeight = cardSize.y * 0.12f;
-        float usesBottomOffset = cardSize.y * 0.06f;
+        // 카드 크기(cardSize)에 비례해서 내부 아이콘/텍스트 배치를 계산 — cardSize를 키우거나 줄여도 항상 비율이 유지됨
+        float iconSize = cardSize.x * 0.48f;
+        float iconTopOffset = cardSize.y * 0.18f;
+        float keyBadgeWidth = cardSize.x * 0.32f;
+        float keyBadgeHeight = cardSize.y * 0.13f;
+        float nameHeight = cardSize.y * 0.18f;
+        float nameBottomOffset = cardSize.y * 0.17f;
+        float usesHeight = cardSize.y * 0.13f;
+        float usesBottomOffset = cardSize.y * 0.04f;
         float keyFontSize = cardSize.x * 0.13f;
-        float nameFontSize = cardSize.x * 0.125f;
-        float usesFontSize = cardSize.x * 0.094f;
+        float nameFontSize = cardSize.x * 0.13f;
+        float usesFontSize = cardSize.x * 0.10f;
 
-        // 3) 아이콘: 카드 상단부 중앙에 크게
+        // 3) 아이콘: 카드 상단부 중앙에 배치
         if (slot.iconImage != null)
         {
             var iconRect = slot.iconImage.rectTransform;
@@ -359,7 +373,7 @@ public class UICardInventoryHUD : MonoBehaviour
             keyRect.SetAsLastSibling();
         }
 
-        // 5) 카드 이름: 하단부
+        // 5) 카드 이름: 하단부 (자동 크기 조절로 긴 텍스트도 줄바꿈 없이 깔끔하게 표시)
         if (slot.nameText != null)
         {
             var nameRect = slot.nameText.rectTransform;
@@ -367,9 +381,11 @@ public class UICardInventoryHUD : MonoBehaviour
             nameRect.anchorMax = new Vector2(1f, 0f);
             nameRect.pivot = new Vector2(0.5f, 0f);
             nameRect.anchoredPosition = new Vector2(0f, nameBottomOffset);
-            nameRect.sizeDelta = new Vector2(0f, nameHeight);
+            nameRect.sizeDelta = new Vector2(-6f, nameHeight);
             slot.nameText.alignment = TextAlignmentOptions.Center;
-            slot.nameText.fontSize = nameFontSize;
+            slot.nameText.enableAutoSizing = true;
+            slot.nameText.fontSizeMin = 9f;
+            slot.nameText.fontSizeMax = nameFontSize;
             slot.nameText.fontStyle = FontStyles.Bold;
             nameRect.SetAsLastSibling();
         }
@@ -382,9 +398,11 @@ public class UICardInventoryHUD : MonoBehaviour
             usesRect.anchorMax = new Vector2(1f, 0f);
             usesRect.pivot = new Vector2(0.5f, 0f);
             usesRect.anchoredPosition = new Vector2(0f, usesBottomOffset);
-            usesRect.sizeDelta = new Vector2(0f, usesHeight);
+            usesRect.sizeDelta = new Vector2(-6f, usesHeight);
             slot.usesText.alignment = TextAlignmentOptions.Center;
-            slot.usesText.fontSize = usesFontSize;
+            slot.usesText.enableAutoSizing = true;
+            slot.usesText.fontSizeMin = 8f;
+            slot.usesText.fontSizeMax = usesFontSize;
             usesRect.SetAsLastSibling();
         }
 

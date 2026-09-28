@@ -74,12 +74,165 @@ public class HStageStatusHUD : MonoBehaviour
         UpdateDeathText();
     }
 
-    /// <summary>스테이지 표시 문구를 갱신합니다.</summary>
-    public void SetStageName(string name)
+    /// <summary>스테이지 표시 문구를 갱신하고 화면 중앙에 진입 배너를 표시합니다.</summary>
+    public void SetStageName(string name, string subtitle = null, bool showBanner = true)
     {
         stageName = name;
         if (_stageText != null)
             _stageText.text = stageName;
+
+        if (showBanner)
+        {
+            ShowStageEnterBanner(name, subtitle);
+        }
+    }
+
+    /// <summary>
+    /// 스테이지 진입 시 화면 중앙에 "몇 스테이지"인지 화려하고 눈에 띄게 알림 배너를 띄웁니다.
+    /// </summary>
+    public void ShowStageEnterBanner(string stageTitle, string subtitle = "지급 패시브 3종 장착 완료!")
+    {
+        EnsureKoreanFont();
+        EnsureStageBannerUI();
+
+        if (_bannerTitleText != null)
+            _bannerTitleText.text = stageTitle;
+
+        if (_bannerSubtitleText != null)
+        {
+            _bannerSubtitleText.text = !string.IsNullOrEmpty(subtitle) ? subtitle : "3종의 특성 패시브를 활용하여 골 지점에 도달하세요!";
+            _bannerSubtitleText.gameObject.SetActive(!string.IsNullOrEmpty(_bannerSubtitleText.text));
+        }
+
+        if (_bannerCoroutine != null)
+            StopCoroutine(_bannerCoroutine);
+
+        _bannerCoroutine = StartCoroutine(AnimateStageBannerRoutine());
+    }
+
+    private CanvasGroup _stageBannerCanvasGroup;
+    private TextMeshProUGUI _bannerTitleText;
+    private TextMeshProUGUI _bannerSubtitleText;
+    private RectTransform _bannerRect;
+    private Coroutine _bannerCoroutine;
+
+    private void EnsureStageBannerUI()
+    {
+        Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+        var existing = canvasTrans.Find("StageEnterBanner");
+        if (existing != null)
+        {
+            _stageBannerCanvasGroup = existing.GetComponent<CanvasGroup>();
+            _bannerRect = existing.GetComponent<RectTransform>();
+            _bannerTitleText = existing.Find("Title")?.GetComponent<TextMeshProUGUI>();
+            _bannerSubtitleText = existing.Find("Subtitle")?.GetComponent<TextMeshProUGUI>();
+            return;
+        }
+
+        GameObject bannerObj = new GameObject("StageEnterBanner", typeof(RectTransform), typeof(CanvasGroup));
+        bannerObj.transform.SetParent(canvasTrans, false);
+        _stageBannerCanvasGroup = bannerObj.GetComponent<CanvasGroup>();
+        _stageBannerCanvasGroup.alpha = 0f;
+        _stageBannerCanvasGroup.blocksRaycasts = false;
+
+        _bannerRect = bannerObj.GetComponent<RectTransform>();
+        _bannerRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _bannerRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _bannerRect.pivot = new Vector2(0.5f, 0.5f);
+        _bannerRect.anchoredPosition = new Vector2(0f, 90f);
+        _bannerRect.sizeDelta = new Vector2(460f, 130f);
+
+        // 배경 패널
+        GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image));
+        bgObj.transform.SetParent(bannerObj.transform, false);
+        var bgRect = bgObj.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.offsetMin = Vector2.zero;
+        bgRect.offsetMax = Vector2.zero;
+        var bgImg = bgObj.GetComponent<Image>();
+        bgImg.color = new Color(0.06f, 0.09f, 0.15f, 0.94f);
+
+        // 상단 포인트 라인
+        GameObject lineObj = new GameObject("TopAccentLine", typeof(RectTransform), typeof(Image));
+        lineObj.transform.SetParent(bannerObj.transform, false);
+        var lineRect = lineObj.GetComponent<RectTransform>();
+        lineRect.anchorMin = new Vector2(0.1f, 1f);
+        lineRect.anchorMax = new Vector2(0.9f, 1f);
+        lineRect.pivot = new Vector2(0.5f, 1f);
+        lineRect.anchoredPosition = new Vector2(0f, 0f);
+        lineRect.sizeDelta = new Vector2(0f, 4f);
+        var lineImg = lineObj.GetComponent<Image>();
+        lineImg.color = new Color(0.2f, 0.85f, 1.0f, 0.95f);
+
+        // 타이틀 (예: "스테이지 1")
+        GameObject titleObj = new GameObject("Title", typeof(RectTransform));
+        titleObj.transform.SetParent(bannerObj.transform, false);
+        var titleRect = titleObj.GetComponent<RectTransform>();
+        titleRect.anchorMin = new Vector2(0f, 0.45f);
+        titleRect.anchorMax = new Vector2(1f, 0.92f);
+        titleRect.offsetMin = new Vector2(20f, 0f);
+        titleRect.offsetMax = new Vector2(-20f, 0f);
+        _bannerTitleText = titleObj.AddComponent<TextMeshProUGUI>();
+        _bannerTitleText.alignment = TextAlignmentOptions.Center;
+        _bannerTitleText.fontSize = 34f;
+        _bannerTitleText.fontStyle = FontStyles.Bold;
+        _bannerTitleText.color = new Color(1.0f, 0.88f, 0.25f);
+        if (fontAsset != null) _bannerTitleText.font = fontAsset;
+
+        // 서브타이틀 (예: "지급 패시브 3종 장착 완료!")
+        GameObject subObj = new GameObject("Subtitle", typeof(RectTransform));
+        subObj.transform.SetParent(bannerObj.transform, false);
+        var subRect = subObj.GetComponent<RectTransform>();
+        subRect.anchorMin = new Vector2(0f, 0.1f);
+        subRect.anchorMax = new Vector2(1f, 0.45f);
+        subRect.offsetMin = new Vector2(20f, 0f);
+        subRect.offsetMax = new Vector2(-20f, 0f);
+        _bannerSubtitleText = subObj.AddComponent<TextMeshProUGUI>();
+        _bannerSubtitleText.alignment = TextAlignmentOptions.Center;
+        _bannerSubtitleText.fontSize = 15f;
+        _bannerSubtitleText.color = new Color(0.85f, 0.92f, 1.0f);
+        if (fontAsset != null) _bannerSubtitleText.font = fontAsset;
+    }
+
+    private System.Collections.IEnumerator AnimateStageBannerRoutine()
+    {
+        if (_stageBannerCanvasGroup == null) yield break;
+
+        // 1. Fade-In + Scale Punch (0.28s)
+        float elapsed = 0f;
+        float inDuration = 0.28f;
+        Vector3 startScale = new Vector3(0.82f, 0.82f, 1f);
+        Vector3 targetScale = Vector3.one;
+
+        while (elapsed < inDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / inDuration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+            _stageBannerCanvasGroup.alpha = smoothT;
+            if (_bannerRect != null) _bannerRect.localScale = Vector3.Lerp(startScale, targetScale, smoothT);
+            yield return null;
+        }
+
+        _stageBannerCanvasGroup.alpha = 1f;
+        if (_bannerRect != null) _bannerRect.localScale = Vector3.one;
+
+        // 2. 화면에 머무르는 시간 (1.8s)
+        yield return new WaitForSecondsRealtime(1.8f);
+
+        // 3. Fade-Out (0.45s)
+        elapsed = 0f;
+        float outDuration = 0.45f;
+        while (elapsed < outDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / outDuration);
+            _stageBannerCanvasGroup.alpha = 1f - Mathf.SmoothStep(0f, 1f, t);
+            yield return null;
+        }
+
+        _stageBannerCanvasGroup.alpha = 0f;
     }
 
     private void HandlePlayerRespawned()
