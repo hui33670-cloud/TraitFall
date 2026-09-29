@@ -1545,7 +1545,9 @@ MonoBehaviour:
   styleAsCard: 1
   cardSize: {x: 265, y: 360}
   cardBorderThickness: 7
-  cardFaceColor: {r: 0.106, g: 0.137, b: 0.2, a: 1}
+  cardFaceColor: {r: 0.588, g: 0.518, b: 0.431, a: 1}
+  dungeonStoneTexture: {fileID: 21300000, guid: ad57c7372629470facba184a53bf83c6, type: 3}
+  torchGlowSprite: {fileID: 21300000, guid: 47a615b3837e4e6dbf3ef0e5ac0aef96, type: 3}
   fontAsset: {fileID: 11400000, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
   remainingUsesFormat: "\uB0A8\uC74C: {0}/{1}"
   infiniteUsesText: "\uBB34\uC81C\uD55C"

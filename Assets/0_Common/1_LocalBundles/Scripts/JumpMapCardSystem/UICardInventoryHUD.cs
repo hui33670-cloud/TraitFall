@@ -60,8 +60,12 @@ public class UICardInventoryHUD : MonoBehaviour
     public Vector2 cardSize = new Vector2(265f, 360f);
     [Tooltip("등급 색상 테두리 두께(px)")]
     public float cardBorderThickness = 7f;
-    [Tooltip("테두리 안쪽 카드 배경색")]
-    public Color cardFaceColor = new Color(0.106f, 0.137f, 0.2f);
+    [Tooltip("테두리 안쪽 카드 배경색 (던전 돌 텍스처에 곱해지는 틴트 — 텍스처가 없으면 단색으로 표시)")]
+    public Color cardFaceColor = new Color(0.588f, 0.518f, 0.431f);
+    [Tooltip("카드 테두리·배경에 함께 쓰는 던전 돌벽 텍스처. 테두리는 등급색으로, 카드면은 cardFaceColor로 각각 틴트됩니다. 비워두면 기존처럼 단색 카드로 표시됩니다.")]
+    public Sprite dungeonStoneTexture;
+    [Tooltip("아이콘 뒤에서 비치는 횃불 광원 텍스처. 비워두면 표시하지 않습니다.")]
+    public Sprite torchGlowSprite;
 
     private bool _cardStyleApplied = false;
 
@@ -290,6 +294,7 @@ public class UICardInventoryHUD : MonoBehaviour
             rootRect.sizeDelta = cardSize;
 
         // 1) frameImage = 카드 테두리. 전체를 채우고 맨 뒤로 보내 등급 색상이 테두리처럼 비치게 함
+        // 던전 돌 텍스처가 지정되어 있으면 같은 텍스처를 등급색으로 틴트해서 "돌+등급색" 테두리로 표시
         if (slot.frameImage != null)
         {
             var frameRect = slot.frameImage.rectTransform;
@@ -297,28 +302,70 @@ public class UICardInventoryHUD : MonoBehaviour
             frameRect.anchorMax = Vector2.one;
             frameRect.offsetMin = Vector2.zero;
             frameRect.offsetMax = Vector2.zero;
+            if (dungeonStoneTexture != null)
+            {
+                slot.frameImage.sprite = dungeonStoneTexture;
+                slot.frameImage.type = Image.Type.Simple;
+            }
             frameRect.SetAsFirstSibling();
         }
 
         // 2) 테두리보다 한 겹 안쪽에 어두운 카드면(CardFaceBG)을 삽입 — 테두리가 얇게 남아 프레임처럼 보임
         Transform existingFace = slot.rootObject.transform.Find("CardFaceBG");
         RectTransform faceRect;
+        Image faceImage;
         if (existingFace == null)
         {
             var faceObj = new GameObject("CardFaceBG", typeof(RectTransform), typeof(Image));
             faceObj.transform.SetParent(slot.rootObject.transform, false);
             faceRect = faceObj.GetComponent<RectTransform>();
-            faceObj.GetComponent<Image>().color = cardFaceColor;
+            faceImage = faceObj.GetComponent<Image>();
         }
         else
         {
             faceRect = existingFace.GetComponent<RectTransform>();
+            faceImage = existingFace.GetComponent<Image>();
+        }
+        faceImage.color = cardFaceColor;
+        if (dungeonStoneTexture != null)
+        {
+            faceImage.sprite = dungeonStoneTexture;
+            faceImage.type = Image.Type.Simple;
         }
         faceRect.anchorMin = Vector2.zero;
         faceRect.anchorMax = Vector2.one;
         faceRect.offsetMin = new Vector2(cardBorderThickness, cardBorderThickness);
         faceRect.offsetMax = new Vector2(-cardBorderThickness, -cardBorderThickness);
         faceRect.SetSiblingIndex(1); // 테두리(0) 바로 위
+
+        // 2.5) 던전 횃불 광원 — 카드면 위, 아이콘 아래에서 상단으로부터 비치는 따뜻한 빛
+        if (torchGlowSprite != null)
+        {
+            Transform existingGlow = slot.rootObject.transform.Find("TorchGlow");
+            RectTransform glowRect;
+            Image glowImage;
+            if (existingGlow == null)
+            {
+                var glowObj = new GameObject("TorchGlow", typeof(RectTransform), typeof(Image));
+                glowObj.transform.SetParent(slot.rootObject.transform, false);
+                glowRect = glowObj.GetComponent<RectTransform>();
+                glowImage = glowObj.GetComponent<Image>();
+                glowImage.raycastTarget = false;
+            }
+            else
+            {
+                glowRect = existingGlow.GetComponent<RectTransform>();
+                glowImage = existingGlow.GetComponent<Image>();
+            }
+            glowImage.sprite = torchGlowSprite;
+            glowImage.color = new Color(1f, 1f, 1f, 0.9f);
+            glowRect.anchorMin = new Vector2(0.5f, 1f);
+            glowRect.anchorMax = new Vector2(0.5f, 1f);
+            glowRect.pivot = new Vector2(0.5f, 1f);
+            glowRect.anchoredPosition = new Vector2(0f, cardSize.y * 0.02f);
+            glowRect.sizeDelta = new Vector2(cardSize.x * 1.15f, cardSize.y * 0.62f);
+            glowRect.SetAsLastSibling();
+        }
 
         // 카드 크기(cardSize)에 비례해서 내부 아이콘/텍스트 배치를 계산 — cardSize를 키워도 항상 비율이 유지됨
         float iconSize = cardSize.x * 0.5f;
