@@ -53,7 +53,6 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color conveyorColor = new Color(0.1f, 0.95f, 0.85f, 1.0f);
     public Color teleportColor = new Color(0.9f, 0.25f, 0.9f, 1.0f);
     public Color catapultColor = new Color(1.0f, 0.45f, 0.1f, 1.0f);
-    public Color checkpointColor = new Color(0.15f, 0.95f, 0.45f, 1.0f);
     public Color magnetColor = new Color(0.1f, 0.65f, 1.0f, 1.0f);
     public Color bridgeColor = new Color(0.35f, 1.0f, 0.6f, 1.0f);
     public Color updraftColor = new Color(0.7f, 0.95f, 1.0f, 1.0f);
@@ -290,7 +289,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Conveyor: return "부스터 특성";
             case E_CardEffect.Teleport: return "워프 포탈";
             case E_CardEffect.Catapult: return "대각 발사대";
-            case E_CardEffect.Checkpoint: return "세이브 캠프";
             case E_CardEffect.Magnet: return "마그넷 필드";
             case E_CardEffect.Bridge: return "도미노 브릿지";
             case E_CardEffect.Updraft: return "상승 기류";
@@ -390,13 +388,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Catapult:
-                if (ridingPlayer != null)
-                {
-                    TriggerTraitInteraction(ridingPlayer);
-                }
-                break;
-
-            case E_CardEffect.Checkpoint:
                 if (ridingPlayer != null)
                 {
                     TriggerTraitInteraction(ridingPlayer);
@@ -548,10 +539,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 _squashTimer = 0.5f;
                 break;
 
-            case E_CardEffect.Checkpoint:
-                CreateCheckpointBeacon();
-                break;
-
             case E_CardEffect.Bridge:
                 SpawnBridgeSteppingStones();
                 break;
@@ -672,15 +659,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 Vector3 launchDir = GetCourseForwardDirection();
                 player.LaunchInDirection(launchDir, catapultForwardSpeed, catapultUpwardForce);
                 Debug.Log($"<color=orange>[대각 발사대]</color> '{gameObject.name}' -> {launchDir} 방향으로 포물선 발사! (속도: {catapultForwardSpeed}, 도약력: {catapultUpwardForce})");
-                break;
-
-            case E_CardEffect.Checkpoint:
-                Vector3 checkPt = GetSafeStandingPosition();
-                player.SetTempCheckpoint(checkPt);
-                if (_spawnedBeacon != null)
-                {
-                    _spawnedBeacon.transform.localScale = new Vector3(0.35f, 0.6f, 0.35f);
-                }
                 break;
         }
     }
@@ -1060,37 +1038,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         Debug.Log($"<color=yellow>[세이프티 네트]</color> '{gameObject.name}' 하단에 추락 방지망이 설치되었습니다.");
     }
 
-    /// <summary>
-    /// 세이브 캠프: 발판 위에 은은한 비콘 기둥을 생성합니다.
-    /// </summary>
-    private void CreateCheckpointBeacon()
-    {
-        if (_spawnedBeacon != null) Destroy(_spawnedBeacon);
 
-        Vector3 standPos = GetSafeStandingPosition();
-        GameObject beacon = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        beacon.name = $"CheckpointBeacon_{gameObject.name}";
-
-        // 발판 모서리 쪽에 아담하게 배치하여 중앙 스폰 위치를 가리지 않도록 보정
-        Vector3 edgeOffset = new Vector3(transform.localScale.x * 0.35f, 0f, transform.localScale.z * 0.35f);
-        beacon.transform.position = standPos + edgeOffset + Vector3.up * 0.45f;
-        beacon.transform.localScale = new Vector3(0.25f, 0.45f, 0.25f);
-
-        // 플레이어 캐릭터 컨트롤러 이동 및 충돌에 간섭하지 않도록 콜라이더 완전 제거
-        var col = beacon.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-
-        var rend = beacon.GetComponent<Renderer>();
-        if (rend != null)
-        {
-            var pb = new MaterialPropertyBlock();
-            pb.SetColor("_Color", checkpointColor);
-            pb.SetColor("_BaseColor", checkpointColor);
-            rend.SetPropertyBlock(pb);
-        }
-
-        _spawnedBeacon = beacon;
-    }
 
     /// <summary>
     /// 마그넷 필드: 발판을 향해 도약하거나 근처에서 체공 중인 플레이어를 발판 중심(X, Z)으로 안전하게 유도 착지시킵니다.
@@ -1444,7 +1392,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Conveyor: return conveyorColor;
             case E_CardEffect.Teleport: return teleportColor;
             case E_CardEffect.Catapult: return catapultColor;
-            case E_CardEffect.Checkpoint: return checkpointColor;
             case E_CardEffect.Magnet: return magnetColor;
             case E_CardEffect.Bridge: return bridgeColor;
             case E_CardEffect.Updraft: return updraftColor;

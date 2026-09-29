@@ -147,15 +147,6 @@ public class CardData
                 cooldown: 0.5f
             ),
             new CardData(
-                "Checkpoint",
-                "세이브 캠프",
-                "발판을 임시 리스폰 지점으로 등록하여, 낙하 시 처음이 아닌 이 발판에서 부활합니다.",
-                E_CardEffect.Checkpoint,
-                ChoiceRarity.Epic,
-                maxUses: 1,
-                cooldown: 0.5f
-            ),
-            new CardData(
                 "Magnet",
                 "마그넷 필드",
                 "발판 주변 허공에서 떨어지는 플레이어를 발판 중심 상단으로 자석처럼 끌어당깁니다.",
@@ -183,5 +174,43 @@ public class CardData
                 cooldown: 0.5f
             )
         };
+    }
+
+    /// <summary>
+    /// 지정된 특성 효과에 해당하는 CardData 인스턴스를 생성하여 반환합니다.
+    /// </summary>
+    public static CardData CreateCard(E_CardEffect effect)
+    {
+        switch (effect)
+        {
+            case E_CardEffect.Jump:
+                return new CardData("Jump", "점프 특성", "블록이 위아래로 통통 뛰며, 밟았을 때 위로 튕겨줍니다.", E_CardEffect.Jump, ChoiceRarity.Common);
+            case E_CardEffect.Scale:
+                return new CardData("Scale", "확장 특성", "블록 크기가 2.5배 커져 넓은 다리가 됩니다.", E_CardEffect.Scale, ChoiceRarity.Rare);
+            case E_CardEffect.Rotate:
+                return new CardData("Rotate", "회전 특성", "블록이 360도 회전하는 회전 플랫폼 다리가 됩니다.", E_CardEffect.Rotate, ChoiceRarity.Rare);
+            case E_CardEffect.Conveyor:
+                return new CardData("Conveyor", "부스터 특성", "블록 위에 서면 전방으로 강하게 밀어내어 먼 거리를 도약합니다.", E_CardEffect.Conveyor, ChoiceRarity.Epic);
+            case E_CardEffect.Float:
+                return new CardData("Float", "부유 특성", "블록이 공중으로 서서히 떠오르는 엘리베이터가 됩니다.", E_CardEffect.Float, ChoiceRarity.Epic);
+            case E_CardEffect.Teleport:
+                return new CardData("Teleport", "워프 포탈", "밟는 순간 플레이어를 전방의 다음 발판으로 즉시 순간이동시킵니다.", E_CardEffect.Teleport, ChoiceRarity.Legendary);
+            case E_CardEffect.SuperBounce:
+                return new CardData("SuperBounce", "슈퍼 바운스", "밟는 순간 초강력 로켓 점프로 높은 절벽을 뛰어넘습니다.", E_CardEffect.SuperBounce, ChoiceRarity.Legendary);
+            case E_CardEffect.Catapult:
+                return new CardData("Catapult", "대각 발사대", "밟는 순간 45도 각도로 전방 상공을 향해 시원하게 포탄처럼 발사합니다.", E_CardEffect.Catapult, ChoiceRarity.Rare);
+            case E_CardEffect.Magnet:
+                return new CardData("Magnet", "마그넷 필드", "발판 주변 허공에서 떨어지는 플레이어를 발판 중심 상단으로 끌어당깁니다.", E_CardEffect.Magnet, ChoiceRarity.Rare);
+            case E_CardEffect.Bridge:
+                return new CardData("Bridge", "도미노 브릿지", "다음 발판 방향으로 3개의 디딤돌 징검다리를 순차 생성하여 간격을 연결합니다.", E_CardEffect.Bridge, ChoiceRarity.Epic);
+            case E_CardEffect.Updraft:
+                return new CardData("Updraft", "상승 기류", "발판 상공에 부드러운 바람 기둥을 뿜어내어 공중 활공 및 안전 착지를 돕습니다.", E_CardEffect.Updraft, ChoiceRarity.Rare);
+            case E_CardEffect.SafetyNet:
+                return new CardData("SafetyNet", "세이프티 네트", "발판 아래에 거대 안전망을 설치하여 1회 추락을 방지합니다.", E_CardEffect.SafetyNet, ChoiceRarity.Epic);
+            case E_CardEffect.SlowMovingBlock:
+                return new CardData("SlowDown", "감속 특성", "항상 움직이는 블록의 이동 속도를 늦춥니다.", E_CardEffect.SlowMovingBlock, ChoiceRarity.Rare);
+            default:
+                return new CardData("Jump", "점프 특성", "블록이 위아래로 통통 뛰며, 밟았을 때 위로 튕겨줍니다.", E_CardEffect.Jump, ChoiceRarity.Common);
+        }
     }
 }

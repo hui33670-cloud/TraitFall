@@ -1538,13 +1538,13 @@ MonoBehaviour:
     forbiddenIcon: {fileID: 0}
   useFanLayout: 1
   fanRotationDegrees: 12
-  fanOverlapX: 150
-  fanArcDropY: 48
-  centerCardExtraDropY: 25
-  cardHandBottomMargin: 20
+  fanOverlapX: 76
+  fanArcDropY: 24
+  centerCardExtraDropY: 12
+  cardHandBottomMargin: 15
   styleAsCard: 1
-  cardSize: {x: 265, y: 360}
-  cardBorderThickness: 7
+  cardSize: {x: 135, y: 180}
+  cardBorderThickness: 4
   cardFaceColor: {r: 0.588, g: 0.518, b: 0.431, a: 1}
   dungeonStoneTexture: {fileID: 21300000, guid: ad57c7372629470facba184a53bf83c6, type: 3}
   torchGlowSprite: {fileID: 21300000, guid: 47a615b3837e4e6dbf3ef0e5ac0aef96, type: 3}
@@ -1560,9 +1560,9 @@ MonoBehaviour:
   - {r: 0.3, g: 0.65, b: 1, a: 1}
   - {r: 0.7, g: 0.4, b: 0.95, a: 1}
   - {r: 1, g: 0.75, b: 0.2, a: 1}
-  dragScale: 0.5
-  hoverScale: 1.12
-  hoverLiftY: 40
+  dragScale: 0.9
+  hoverScale: 1.15
+  hoverLiftY: 20
 --- !u!1 &577103832
 GameObject:
   m_ObjectHideFlags: 0

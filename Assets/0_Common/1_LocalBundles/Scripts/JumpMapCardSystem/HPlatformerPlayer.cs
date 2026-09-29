@@ -11,10 +11,24 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(HPlayerInputs))]
 public class HPlatformerPlayer : HRoot
 {
-    [Header("[이동 파라미터]")]
-    public float moveSpeed = 8.0f;
+    [Header("[이동 및 관성 파라미터]")]
+    public float moveSpeed = 8.5f;
     public float rotationSpeed = 14.0f;
-    [Range(0f, 1f)] public float airControl = 0.75f;
+    [Tooltip("지상 가속도: 목표 속도에 도달하는 빠르기")]
+    public float groundAcceleration = 32.0f;
+    [Tooltip("지상 감속도(마찰력): 이동 키를 뗐을 때 관성으로 살짝 미끄러지며 멈추는 빠르기 (낮을수록 더 길게 밀림)")]
+    public float groundDeceleration = 18.0f;
+    [Tooltip("지상 역방향 제동 감속도: 이동 중 반대 방향 입력 시 브레이크를 잡는 감속력")]
+    public float groundBrakeDeceleration = 46.0f;
+
+    [Tooltip("공중 방향 제어 계수 (0~1)")]
+    [Range(0f, 1f)] public float airControl = 0.85f;
+    [Tooltip("공중 가속도: 점프 체공 중 방향 전환 및 조향 가속도")]
+    public float airAcceleration = 16.0f;
+    [Tooltip("공중 공기 저항(감속도): 점프 중 입력 중단 시 전방 도약 관성을 유지하는 정도 (낮을수록 점프 관성이 더 길게 지속됨)")]
+    public float airDeceleration = 2.0f;
+    [Tooltip("정지 상태에서 방향키+점프 입력 시 초기 도약 추진력(관성) 보정 비율 (0~1)")]
+    [Range(0f, 1f)] public float standingJumpBoost = 0.75f;
 
     [Header("[점프 파라미터]")]
     public float jumpHeight = 2.4f;
@@ -49,11 +63,13 @@ public class HPlatformerPlayer : HRoot
     private CharacterController _characterController;
     private HPlayerInputs _playerInputs;
     private Vector3 _velocity;
+    private Vector3 _horizontalVelocity = Vector3.zero;
     private float _coyoteTimer;
     private float _jumpBufferTimer;
     private bool _isGrounded;
     public bool IsGrounded => _isGrounded;
-    public Vector3 Velocity => _velocity;
+    public Vector3 Velocity => _horizontalVelocity + Vector3.up * _velocity.y;
+    public Vector3 HorizontalVelocity => _horizontalVelocity;
     private static readonly RaycastHit[] _edgeHitBuffer = new RaycastHit[8];
     private static readonly RaycastHit[] _ledgeWallHitBuffer = new RaycastHit[4];
     private bool _isLedgeClimbing = false;
@@ -65,7 +81,6 @@ public class HPlatformerPlayer : HRoot
     private Vector3 _dashDirection;
     private Vector3 _lastSafePosition;
     private Vector3 _externalVelocity = Vector3.zero;
-    private Vector3? _activeCheckpointPosition = null;
 
     [Header("[낙하 리스폰 안전 설정]")]
     [Tooltip("움직이는 발판(Move, Float, Rotate)에서 낙하 시 안전한 고정 체크포인트 발판으로 복귀 (무한 사망 원천 방지)")]
@@ -119,6 +134,8 @@ public class HPlatformerPlayer : HRoot
     {
         _isFrozen = freeze;
         _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
+        _externalVelocity = Vector3.zero;
 
         if (_playerInputs != null)
         {
@@ -137,6 +154,8 @@ public class HPlatformerPlayer : HRoot
         if (_isFrozen || (HQuarterViewCamera.I != null && HQuarterViewCamera.I.isFreeMapViewMode))
         {
             _velocity = Vector3.zero;
+            _horizontalVelocity = Vector3.zero;
+            _externalVelocity = Vector3.zero;
             if (_playerInputs != null) _playerInputs.move = Vector2.zero;
             return;
         }
@@ -145,6 +164,8 @@ public class HPlatformerPlayer : HRoot
         if (UIPopupCardDraft.IsDraftActive || (HGameInstance.I != null && (!HGameInstance.I.isGameStarted || HGameInstance.I.isPaused)))
         {
             _velocity = Vector3.zero;
+            _horizontalVelocity = Vector3.zero;
+            _externalVelocity = Vector3.zero;
             if (_playerInputs != null) _playerInputs.move = Vector2.zero;
             return;
         }
@@ -395,6 +416,8 @@ public class HPlatformerPlayer : HRoot
         _isLedgeClimbing = true;
         if (_characterController != null) _characterController.enabled = false;
         _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
+        _externalVelocity = Vector3.zero;
 
         Vector3 startPos = transform.position;
         float elapsed = 0f;
@@ -409,15 +432,57 @@ public class HPlatformerPlayer : HRoot
 
         if (_characterController != null) _characterController.enabled = true;
         _coyoteTimer = coyoteTime;
+        _horizontalVelocity = Vector3.zero;
         _isLedgeClimbing = false;
     }
 
     private void ExecuteJump(float targetHeight)
     {
-        // 점프 즉시 수직 속도를 목표 도약력으로 완전 리셋 (공중 코요테 점프 시 하강 관성 상쇄)
+        // 점프 즉시 수직 속도를 목표 도약력으로 설정 (공중 코요테 점프 시 하강 관성 상쇄)
         _velocity.y = Mathf.Sqrt(targetHeight * -2f * gravity);
         _coyoteTimer = 0f;
         _isGrounded = false;
+
+        // [점프 관성] 현재 조작 입력 확인
+        Vector2 inputMove = _playerInputs != null ? _playerInputs.move : Vector2.zero;
+        if (inputMove.sqrMagnitude < 0.01f)
+        {
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                float h = 0f, v = 0f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) h += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) h -= 1f;
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v -= 1f;
+                inputMove = new Vector2(h, v).normalized;
+            }
+        }
+
+        Vector3 moveDir = Vector3.zero;
+        if (HQuarterViewCamera.I != null)
+        {
+            moveDir = (HQuarterViewCamera.I.FlatForward * inputMove.y + HQuarterViewCamera.I.FlatRight * inputMove.x);
+        }
+        else
+        {
+            moveDir = new Vector3(inputMove.x, 0f, inputMove.y);
+        }
+        if (moveDir.sqrMagnitude > 1f) moveDir.Normalize();
+
+        // 1. 정지/미속 상태에서 방향키+점프 시: 도약 초기 추진력(관성) 즉각 부여
+        float minTakeoffSpeed = moveSpeed * standingJumpBoost;
+        if (moveDir.sqrMagnitude > 0.01f && _horizontalVelocity.sqrMagnitude < minTakeoffSpeed * minTakeoffSpeed)
+        {
+            _horizontalVelocity = moveDir * minTakeoffSpeed;
+        }
+
+        // 2. 부스터 컨베이어 위에서 도약 시 컨베이어 추진력을 점프 관성에 합산 승계
+        if (_externalVelocity.sqrMagnitude > 0.01f)
+        {
+            _horizontalVelocity += _externalVelocity;
+            _externalVelocity = Vector3.zero;
+        }
     }
 
     private void HandleMovement()
@@ -457,16 +522,56 @@ public class HPlatformerPlayer : HRoot
         if (moveDir.sqrMagnitude > 1f)
             moveDir.Normalize();
 
-        // 지상/공중 속도 제어: 발판 모서리를 갓 벗어난 코요테 유예 시간(_coyoteTimer > 0f) 동안에도
-        // 공중 감속(airControl)을 적용하지 않고 100% 지상 달리기 속도를 유지하여 전방 도약 추진력 보존
-        bool canUseFullSpeed = _isGrounded || (_coyoteTimer > 0f);
-        float currentSpeed = moveSpeed * (canUseFullSpeed ? 1.0f : airControl);
-        Vector3 horizontalMove = moveDir * currentSpeed;
+        bool hasInput = moveDir.sqrMagnitude > 0.001f;
 
-        // 부드러운 회전
-        if (moveDir.sqrMagnitude > 0.001f)
+        // [관성 및 속도 계산: 지상 이동 관성 & 공중 도약 체공 관성]
+        if (_isGrounded)
         {
-            Quaternion targetRotation = Quaternion.LookRotation(moveDir, Vector3.up);
+            if (hasInput)
+            {
+                Vector3 targetVelocity = moveDir * moveSpeed;
+                // 역방향 입력 검사: 반대 방향 입력 시 브레이크 제동 감속 적용 (민첩한 턴/스키드)
+                float currentSpeed = _horizontalVelocity.magnitude;
+                float dot = currentSpeed > 0.1f ? Vector3.Dot(_horizontalVelocity / currentSpeed, moveDir) : 1f;
+                float accel = (dot < -0.2f) ? groundBrakeDeceleration : groundAcceleration;
+
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, accel * Time.deltaTime);
+            }
+            else
+            {
+                // 입력 중단 시 지상 마찰 감속으로 살짝 미끄러지며 정지 (원했던 자연스러운 이동 관성 슬라이드)
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, groundDeceleration * Time.deltaTime);
+            }
+        }
+        else
+        {
+            // [공중 체공 상태: 점프 추진 관성 보존 및 공중 조향]
+            if (hasInput)
+            {
+                // 공중 입력 방향으로 가속 (공중 제어력 airControl 반영)
+                float maxAirSpeed = moveSpeed * Mathf.Max(0.5f, airControl);
+                // 이미 도약 시 높은 속도를 가지고 전방으로 뛰는 중이면 공중 감속으로 깎지 않고 달리기 속도 유지
+                float currentSpeed = _horizontalVelocity.magnitude;
+                if (currentSpeed > maxAirSpeed && Vector3.Dot(_horizontalVelocity, moveDir) > 0f)
+                {
+                    maxAirSpeed = Mathf.Min(currentSpeed, moveSpeed);
+                }
+
+                Vector3 targetVelocity = moveDir * maxAirSpeed;
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, airAcceleration * Time.deltaTime);
+            }
+            else
+            {
+                // 공중에서 입력 키를 떼더라도 직전 점프 도약 관성을 유지하며 공기 저항(airDeceleration)으로 부드럽게 감속
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, airDeceleration * Time.deltaTime);
+            }
+        }
+
+        // 부드러운 캐릭터 회전 (입력 방향이 있으면 입력 방향 우선, 없을 때 관성으로 미끄러지는 중이면 관성 방향 유지)
+        Vector3 faceDirection = hasInput ? moveDir : (_horizontalVelocity.sqrMagnitude > 0.1f ? _horizontalVelocity.normalized : Vector3.zero);
+        if (faceDirection.sqrMagnitude > 0.001f)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(faceDirection, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
         }
 
@@ -490,7 +595,6 @@ public class HPlatformerPlayer : HRoot
             Vector3 conveyorBoost = standingPlatform.GetConveyorWorldVelocity();
             if (conveyorBoost.sqrMagnitude > 0.01f)
             {
-                horizontalMove += conveyorBoost;
                 _externalVelocity = conveyorBoost; // 이탈/점프 시 여운용 캐시
                 onConveyorNow = true;
             }
@@ -499,7 +603,6 @@ public class HPlatformerPlayer : HRoot
         // 외력(대각 발사대 / 부스터 이탈 여운 등)에 의한 수평 추진력 적용 및 완충
         if (!onConveyorNow && _externalVelocity.sqrMagnitude > 0.01f)
         {
-            horizontalMove += _externalVelocity;
             _externalVelocity = Vector3.Lerp(_externalVelocity, Vector3.zero, Time.deltaTime * (_isGrounded ? 6.0f : 1.5f));
         }
         else if (!onConveyorNow)
@@ -511,8 +614,14 @@ public class HPlatformerPlayer : HRoot
         if (_characterController == null || !_characterController.enabled)
             return;
 
-        Vector3 totalMovement = horizontalMove + Vector3.up * _velocity.y;
-        _characterController.Move(totalMovement * Time.deltaTime);
+        Vector3 totalMovement = _horizontalVelocity + _externalVelocity + Vector3.up * _velocity.y;
+        CollisionFlags flags = _characterController.Move(totalMovement * Time.deltaTime);
+
+        // 머리 천장 충돌 시 상승 가속도 상쇄
+        if ((flags & CollisionFlags.Above) != 0 && _velocity.y > 0f)
+        {
+            _velocity.y = 0f;
+        }
     }
 
     private void CheckFallAndRespawn()
@@ -533,18 +642,11 @@ public class HPlatformerPlayer : HRoot
 
         // [사망 리스폰] 기본값은 최초 시작 스폰 지점 복귀, 세이브 캠프가 등록되어 있으면 해당 거점으로 부활
         _externalVelocity = Vector3.zero;
-        Vector3 targetRespawnPos;
-        if (_activeCheckpointPosition.HasValue)
-        {
-            targetRespawnPos = GetGroundedSafePosition(_activeCheckpointPosition.Value);
-        }
-        else
-        {
-            targetRespawnPos = GetGroundedSafePosition(spawnPosition);
-        }
+        Vector3 targetRespawnPos = GetGroundedSafePosition(spawnPosition);
 
         transform.position = targetRespawnPos;
         _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
         _gravityMultiplier = 1.0f;
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
@@ -565,15 +667,7 @@ public class HPlatformerPlayer : HRoot
         }
 
         OnRespawned?.Invoke();
-
-        if (_activeCheckpointPosition.HasValue)
-        {
-            Debug.Log($"<color=lime>[세이브 캠프 부활]</color> 플레이어가 등록된 임시 거점({targetRespawnPos})에서 부활했습니다. (바닥 끼임 방지 적용)");
-        }
-        else
-        {
-            Debug.Log($"<color=cyan>[스폰 지점 리스폰]</color> 플레이어가 최초 스폰 지점({spawnPosition})으로 복귀했습니다.");
-        }
+        Debug.Log($"<color=cyan>[스테이지 리스폰]</color> 플레이어가 시작 지점({spawnPosition})으로 복귀했습니다.");
     }
 
     /// <summary>
@@ -585,11 +679,12 @@ public class HPlatformerPlayer : HRoot
             _characterController.enabled = false;
 
         _externalVelocity = Vector3.zero;
-        _activeCheckpointPosition = null;
+        _horizontalVelocity = Vector3.zero;
 
         Vector3 targetSpawn = GetGroundedSafePosition(spawnPosition);
         transform.position = targetSpawn;
         _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
         _gravityMultiplier = 1.0f;
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
@@ -659,6 +754,7 @@ public class HPlatformerPlayer : HRoot
     {
         _isDashing = true;
         _velocity.y = 0f; // 대시 중 수직 이동 고정
+        _horizontalVelocity = Vector3.zero;
 
         float speed = distance / duration;
         float elapsed = 0f;
@@ -670,6 +766,8 @@ public class HPlatformerPlayer : HRoot
             yield return null;
         }
 
+        // 대시 종료 후 자연스러운 잔여 관성 슬라이드 부여
+        _horizontalVelocity = direction * (speed * 0.35f);
         _isDashing = false;
     }
 
@@ -741,6 +839,8 @@ public class HPlatformerPlayer : HRoot
             _characterController.enabled = false;
             transform.position = destination;
             _velocity = Vector3.zero;
+            _horizontalVelocity = Vector3.zero;
+            _externalVelocity = Vector3.zero;
             _respawnImmunityTimer = 0.35f; // 순간이동 직후 착지 보장 타이머
             _coyoteTimer = coyoteTime;     // 워프 직후 착지 점프 입력 보장
             _characterController.enabled = true;
@@ -765,7 +865,8 @@ public class HPlatformerPlayer : HRoot
         if (horizontalDirection.sqrMagnitude > 0.01f)
             horizontalDirection.Normalize();
 
-        _externalVelocity = horizontalDirection * horizontalSpeed;
+        _horizontalVelocity = horizontalDirection * horizontalSpeed;
+        _externalVelocity = Vector3.zero;
         _velocity.y = upwardForce;
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
@@ -796,13 +897,11 @@ public class HPlatformerPlayer : HRoot
     }
 
     /// <summary>
-    /// 세이브 캠프(Checkpoint) 발판에 닿았을 때 임시 부활 거점을 등록
+    /// 세이브 캠프 기능 제거됨 (낙하 시 항상 스테이지 시작 지점으로 복귀)
     /// </summary>
+    [System.Obsolete("세이브 캠프 기능 제거됨. 낙하 시 항상 스테이지 시작 지점으로 복귀합니다.")]
     public void SetTempCheckpoint(Vector3 checkpointPos)
     {
-        Vector3 safePos = GetGroundedSafePosition(checkpointPos);
-        _activeCheckpointPosition = safePos;
-        Debug.Log($"<color=lime>[세이브 캠프 등록]</color> 새로운 임시 거점({safePos})이 등록되었습니다! (바닥 끼임 방지 적용)");
     }
 
     /// <summary>
@@ -817,10 +916,21 @@ public class HPlatformerPlayer : HRoot
     }
 
     /// <summary>
-    /// CharacterController가 퍼즐 발판과 충돌할 때 발판 능력을 즉시 실행하도록 연동
+    /// CharacterController가 퍼즐 발판 및 벽면과 충돌할 때 발판 능력을 실행하고 벽면 관성을 보정
     /// </summary>
     private void OnControllerColliderHit(ControllerColliderHit hit)
     {
+        // 벽면 충돌 시 벽 방향으로 밀리는 수평 관성 성분 소거 (벽 비비기 및 슬라이딩 처리)
+        if (hit.normal.y < 0.5f && _horizontalVelocity.sqrMagnitude > 0.001f)
+        {
+            float dot = Vector3.Dot(_horizontalVelocity, hit.normal);
+            if (dot < 0f)
+            {
+                _horizontalVelocity -= hit.normal * dot;
+                _horizontalVelocity.y = 0f;
+            }
+        }
+
         var puzzle = hit.collider.GetComponent<PuzzleInteractableObject>();
         if (puzzle == null) puzzle = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
         if (puzzle != null)

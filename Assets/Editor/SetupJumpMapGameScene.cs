@@ -339,6 +339,15 @@ public static class SetupJumpMapGameScene
 
             cardHUD = hudObj.GetComponent<UICardInventoryHUD>();
             cardHUD.fontAsset = fontAsset;
+            cardHUD.cardSize = new Vector2(135f, 180f);
+            cardHUD.cardBorderThickness = 4f;
+            cardHUD.fanOverlapX = 76f;
+            cardHUD.fanArcDropY = 24f;
+            cardHUD.centerCardExtraDropY = 12f;
+            cardHUD.cardHandBottomMargin = 15f;
+            cardHUD.hoverLiftY = 20f;
+            cardHUD.hoverScale = 1.15f;
+            cardHUD.dragScale = 0.9f;
 
             var soHUD = new SerializedObject(cardHUD);
             var slotsProp = soHUD.FindProperty("_slots");
@@ -481,6 +490,13 @@ public static class SetupJumpMapGameScene
                 platformerPlayer = playerObj.AddComponent<HPlatformerPlayer>();
 
             platformerPlayer.moveSpeed = 8.5f;
+            platformerPlayer.groundAcceleration = 32.0f;
+            platformerPlayer.groundDeceleration = 18.0f;
+            platformerPlayer.groundBrakeDeceleration = 46.0f;
+            platformerPlayer.airControl = 0.85f;
+            platformerPlayer.airAcceleration = 16.0f;
+            platformerPlayer.airDeceleration = 2.0f;
+            platformerPlayer.standingJumpBoost = 0.75f;
             platformerPlayer.jumpHeight = 2.4f;
             platformerPlayer.gravity = -22.0f;
             platformerPlayer.fallThresholdY = -12.0f;
@@ -526,6 +542,13 @@ public static class SetupJumpMapGameScene
             var playerProp = soGS.FindProperty("playerController");
             if (playerProp != null && playerObj != null)
                 playerProp.objectReferenceValue = playerObj.GetComponent<HPlatformerPlayer>();
+
+            // 스테이지 데이터베이스 자동 바인딩
+            var dbProp = soGS.FindProperty("stageDatabase");
+            if (dbProp != null && dbProp.objectReferenceValue == null)
+            {
+                dbProp.objectReferenceValue = JumpMapStageDatabase.LoadOrCreateDatabase();
+            }
 
             // 문구 기본값
             soGS.FindProperty("draftTitle").stringValue = "카드 패 선택 (3장 선택)";
