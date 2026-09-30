@@ -27,7 +27,7 @@ MonoBehaviour:
     stageSubtitle: "\uC6CC\uD504 \uD3EC\uD0C8\uACFC \uB3C4\uBBF8\uB178 \uBE0C\uB9BF\uC9C0,
       \uD655\uC7A5 \uBC1C\uD310\uC73C\uB85C \uBA3C \uAC70\uB9AC\uB97C \uAC74\uB108\uC138\uC694!"
     spawnPosition: {x: 70, y: 1, z: 0}
-    passive1: 3
+    passive1: 7
     passive2: 11
     passive3: 2
     stageGroupName: '[Stage_2_Platforms]'
@@ -39,6 +39,6 @@ MonoBehaviour:
     spawnPosition: {x: 140, y: 1, z: 0}
     passive1: 3
     passive2: 8
-    passive3: 13
+    passive3: 12
     stageGroupName: '[Stage_3_Platforms]'
-  activeStageIndex: 2
+  activeStageIndex: 0
