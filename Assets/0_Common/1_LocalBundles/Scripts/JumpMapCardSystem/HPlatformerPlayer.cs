@@ -81,6 +81,7 @@ public class HPlatformerPlayer : HRoot
     private Vector3 _dashDirection;
     private Vector3 _lastSafePosition;
     private Vector3 _externalVelocity = Vector3.zero;
+    private float _launchedDurationTimer = 0f;
 
     [Header("[낙하 리스폰 안전 설정]")]
     [Tooltip("움직이는 발판(Move, Float, Rotate)에서 낙하 시 안전한 고정 체크포인트 발판으로 복귀 (무한 사망 원천 방지)")]
@@ -251,6 +252,7 @@ public class HPlatformerPlayer : HRoot
         {
             _coyoteTimer = coyoteTime;
             _canDoubleJump = false; // 착지 시 2단 점프 리셋
+            _launchedDurationTimer = 0f; // 착지 시 발사 타이머 리셋
 
             if (_velocity.y < 0f && _respawnImmunityTimer <= 0f)
                 _velocity.y = -2.0f; // 접지 상태 유지용 미세 하강력
@@ -546,7 +548,13 @@ public class HPlatformerPlayer : HRoot
         else
         {
             // [공중 체공 상태: 점프 추진 관성 보존 및 공중 조향]
-            if (hasInput)
+            if (_launchedDurationTimer > 0f)
+            {
+                _launchedDurationTimer -= Time.deltaTime;
+                // 대각 발사대로 사출된 직후에는 플레이어 키 입력이 탄도 궤적을 깎지 않고 호를 그리며 날아가도록 보호
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, airDeceleration * 0.5f * Time.deltaTime);
+            }
+            else if (hasInput)
             {
                 // 공중 입력 방향으로 가속 (공중 제어력 airControl 반영)
                 float maxAirSpeed = moveSpeed * Mathf.Max(0.5f, airControl);
@@ -657,6 +665,7 @@ public class HPlatformerPlayer : HRoot
         _lastStandingPlatform = null;
         _isDashing = false;
         _canDoubleJump = false;
+        _launchedDurationTimer = 0f;
 
         if (_characterController != null)
             _characterController.enabled = true;
@@ -696,6 +705,7 @@ public class HPlatformerPlayer : HRoot
         _consecutiveFallCount = 0;
         _isDashing = false;
         _canDoubleJump = false;
+        _launchedDurationTimer = 0f;
 
         if (_characterController != null)
             _characterController.enabled = true;
@@ -871,6 +881,7 @@ public class HPlatformerPlayer : HRoot
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
         _isGrounded = false;
+        _launchedDurationTimer = 0.55f; // 대각 발사대 도약 중 포물선 궤도 보존
     }
 
     /// <summary>

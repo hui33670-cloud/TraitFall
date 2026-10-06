@@ -52,63 +52,217 @@ public class JumpMapStageData
             CardData.CreateCard(passive3)
         };
     }
+
+    public JumpMapStageData Clone()
+    {
+        return new JumpMapStageData(
+            stageNumber,
+            stageName,
+            stageSubtitle,
+            spawnPosition,
+            passive1,
+            passive2,
+            passive3,
+            stageGroupName
+        );
+    }
+}
+
+// =========================================================================
+// JSON 직렬화/역직렬화 헬퍼
+// =========================================================================
+[Serializable]
+public class JumpMapStageDataWrapper
+{
+    public List<JumpMapStageDataJsonItem> stages = new List<JumpMapStageDataJsonItem>();
+}
+
+[Serializable]
+public class JumpMapStageDataJsonItem
+{
+    public int stageNumber = 1;
+    public string stageName = "스테이지 1";
+    public string stageSubtitle = "";
+    public Vector3 spawnPosition = Vector3.zero;
+    public string passive1 = "Jump";
+    public string passive2 = "Conveyor";
+    public string passive3 = "SuperBounce";
+    public string stageGroupName = "[Stage_1_Platforms]";
+
+    public JumpMapStageData ToStageData()
+    {
+        if (!Enum.TryParse(passive1, true, out E_CardEffect p1)) p1 = E_CardEffect.Jump;
+        if (!Enum.TryParse(passive2, true, out E_CardEffect p2)) p2 = E_CardEffect.Conveyor;
+        if (!Enum.TryParse(passive3, true, out E_CardEffect p3)) p3 = E_CardEffect.SuperBounce;
+
+        return new JumpMapStageData(
+            stageNumber,
+            stageName,
+            stageSubtitle,
+            spawnPosition,
+            p1,
+            p2,
+            p3,
+            stageGroupName
+        );
+    }
+
+    public static JumpMapStageDataJsonItem FromStageData(JumpMapStageData data)
+    {
+        return new JumpMapStageDataJsonItem
+        {
+            stageNumber = data.stageNumber,
+            stageName = data.stageName,
+            stageSubtitle = data.stageSubtitle,
+            spawnPosition = data.spawnPosition,
+            passive1 = data.passive1.ToString(),
+            passive2 = data.passive2.ToString(),
+            passive3 = data.passive3.ToString(),
+            stageGroupName = data.stageGroupName
+        };
+    }
 }
 
 /// <summary>
-/// 전체 스테이지 목록 및 스테이지별 3개 패시브 구성을 저장하는 ScriptableObject 데이터베이스.
-/// 런타임에는 Resources.Load로 자동 로드되며, 에디터 툴을 통해 실시간 편집 및 확장이 가능합니다.
+/// 전체 스테이지 목록 및 스테이지별 3개 패시브 구성을 관리하는 데이터베이스.
+/// Resources/JumpMapStageData.json 파일에서 로드/저장되며, 에디터 및 런타임에서 유연하게 사용됩니다.
 /// </summary>
 [CreateAssetMenu(fileName = "JumpMapStageDatabase", menuName = "TraitFall/JumpMap Stage Database")]
 public class JumpMapStageDatabase : ScriptableObject
 {
-    public const string RESOURCE_NAME = "JumpMapStageDatabase";
+    public const string RESOURCE_JSON_NAME = "JumpMapStageData";
+    public const string JSON_FILE_PATH = "Assets/Resources/JumpMapStageData.json";
+    public const string RESOURCE_ASSET_NAME = "JumpMapStageDatabase";
     public const string ASSET_PATH = "Assets/Resources/JumpMapStageDatabase.asset";
 
     public List<JumpMapStageData> stages = new List<JumpMapStageData>();
     public int activeStageIndex = 0; // 0-indexed
 
     /// <summary>
-    /// 스테이지 데이터베이스 에셋을 로드하거나 없을 경우 기본 3개 스테이지로 자동 생성합니다.
+    /// Resources/JumpMapStageData.json 파일에서 스테이지 목록을 로드하여 본 인스턴스에 적용합니다.
+    /// </summary>
+    public bool LoadFromJson()
+    {
+        var textAsset = Resources.Load<TextAsset>(RESOURCE_JSON_NAME);
+        string jsonText = null;
+
+        if (textAsset != null && !string.IsNullOrEmpty(textAsset.text))
+        {
+            jsonText = textAsset.text;
+        }
+#if UNITY_EDITOR
+        else if (File.Exists(JSON_FILE_PATH))
+        {
+            jsonText = File.ReadAllText(JSON_FILE_PATH);
+        }
+#endif
+
+        if (!string.IsNullOrEmpty(jsonText))
+        {
+            try
+            {
+                var parsed = JsonUtility.FromJson<JumpMapStageDataWrapper>(jsonText);
+                if (parsed != null && parsed.stages != null && parsed.stages.Count > 0)
+                {
+                    if (stages == null) stages = new List<JumpMapStageData>();
+                    stages.Clear();
+                    foreach (var item in parsed.stages)
+                    {
+                        if (item != null)
+                        {
+                            stages.Add(item.ToStageData());
+                        }
+                    }
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[JumpMapStageDatabase] JSON 파싱 실패: {ex.Message}");
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 현재 스테이지 목록을 Assets/Resources/JumpMapStageData.json 파일로 저장합니다. (에디터 전용)
+    /// </summary>
+    public void SaveToJson()
+    {
+#if UNITY_EDITOR
+        try
+        {
+            var wrapper = new JumpMapStageDataWrapper();
+            if (stages != null)
+            {
+                foreach (var s in stages)
+                {
+                    if (s != null)
+                        wrapper.stages.Add(JumpMapStageDataJsonItem.FromStageData(s));
+                }
+            }
+
+            string json = JsonUtility.ToJson(wrapper, true);
+            string dir = Path.GetDirectoryName(JSON_FILE_PATH);
+            if (!Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            File.WriteAllText(JSON_FILE_PATH, json);
+            AssetDatabase.Refresh();
+            Debug.Log($"<color=cyan>[JumpMapStageDatabase]</color> {JSON_FILE_PATH} 에 저장 완료 (총 {wrapper.stages.Count}개 스테이지)");
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[JumpMapStageDatabase] JSON 저장 실패: {ex.Message}");
+        }
+#endif
+    }
+
+    /// <summary>
+    /// 스테이지 데이터베이스를 로드하거나 없을 경우 JSON 파일 또는 기본값으로 생성합니다.
     /// </summary>
     public static JumpMapStageDatabase LoadOrCreateDatabase()
     {
-        var db = Resources.Load<JumpMapStageDatabase>(RESOURCE_NAME);
-        if (db != null && db.stages != null && db.stages.Count > 0)
-        {
-            return db;
-        }
-
+        var db = Resources.Load<JumpMapStageDatabase>(RESOURCE_ASSET_NAME);
 #if UNITY_EDITOR
-        db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(ASSET_PATH);
-        if (db != null && db.stages != null && db.stages.Count > 0)
+        if (db == null)
         {
-            return db;
+            db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(ASSET_PATH);
         }
+#endif
 
         if (db == null)
         {
             db = CreateInstance<JumpMapStageDatabase>();
+#if UNITY_EDITOR
             string dir = Path.GetDirectoryName(ASSET_PATH);
             if (!Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
             }
             AssetDatabase.CreateAsset(db, ASSET_PATH);
+#endif
         }
 
-        db.PopulateDefaultStages();
+        // 우선 JSON 파일에서 데이터 로드 시도
+        bool loadedFromJson = db.LoadFromJson();
+
+        // JSON 로드 실패 시 기존 stages가 비어있으면 기본값 생성
+        if (!loadedFromJson && (db.stages == null || db.stages.Count == 0))
+        {
+            db.PopulateDefaultStages();
+#if UNITY_EDITOR
+            db.SaveToJson();
+#endif
+        }
+
+#if UNITY_EDITOR
         EditorUtility.SetDirty(db);
         AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-        return db;
-#else
-        if (db == null)
-        {
-            db = CreateInstance<JumpMapStageDatabase>();
-            db.PopulateDefaultStages();
-        }
-        return db;
 #endif
+        return db;
     }
 
     /// <summary>
@@ -157,6 +311,10 @@ public class JumpMapStageDatabase : ScriptableObject
 
     public JumpMapStageData GetStageByNumber(int stageNumber)
     {
+        if (stages == null || stages.Count == 0)
+        {
+            LoadFromJson();
+        }
         if (stages == null || stages.Count == 0) return null;
         return stages.Find(s => s.stageNumber == stageNumber);
     }
@@ -165,7 +323,9 @@ public class JumpMapStageDatabase : ScriptableObject
     {
         if (stages == null || stages.Count == 0)
         {
-            PopulateDefaultStages();
+            LoadFromJson();
+            if (stages == null || stages.Count == 0)
+                PopulateDefaultStages();
         }
 
         int idx = Mathf.Clamp(activeStageIndex, 0, stages.Count - 1);
@@ -189,6 +349,9 @@ public class JumpMapStageDatabase : ScriptableObject
         );
 
         stages.Add(newStage);
+#if UNITY_EDITOR
+        SaveToJson();
+#endif
         return newStage;
     }
 
@@ -209,6 +372,10 @@ public class JumpMapStageDatabase : ScriptableObject
             }
             if (activeStageIndex >= stages.Count)
                 activeStageIndex = stages.Count - 1;
+
+#if UNITY_EDITOR
+            SaveToJson();
+#endif
             return true;
         }
         return false;
@@ -223,7 +390,7 @@ public static class JumpMapStageDatabaseInitializer
     {
         EditorApplication.delayCall += () =>
         {
-            if (!File.Exists(JumpMapStageDatabase.ASSET_PATH))
+            if (!File.Exists(JumpMapStageDatabase.JSON_FILE_PATH) || !File.Exists(JumpMapStageDatabase.ASSET_PATH))
             {
                 JumpMapStageDatabase.LoadOrCreateDatabase();
             }
@@ -231,4 +398,3 @@ public static class JumpMapStageDatabaseInitializer
     }
 }
 #endif
-

@@ -1,0 +1,46 @@
+{
+  "stages": [
+    {
+      "stageNumber": 1,
+      "stageName": "스테이지 1",
+      "stageSubtitle": "점프, 부스터, 슈퍼바운스를 활용해 장애물을 돌파하세요!",
+      "spawnPosition": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "passive1": "Jump",
+      "passive2": "Conveyor",
+      "passive3": "SuperBounce",
+      "stageGroupName": "[Stage_1_Platforms]"
+    },
+    {
+      "stageNumber": 2,
+      "stageName": "스테이지 2",
+      "stageSubtitle": "워프 포탈과 도미노 브릿지, 확장 발판으로 먼 거리를 건너세요!",
+      "spawnPosition": {
+        "x": 70.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "passive1": "Teleport",
+      "passive2": "Bridge",
+      "passive3": "Scale",
+      "stageGroupName": "[Stage_2_Platforms]"
+    },
+    {
+      "stageNumber": 3,
+      "stageName": "스테이지 3",
+      "stageSubtitle": "공중 부유 엘리베이터와 대각 발사대, 상승 기류로 정상을 정복하세요!",
+      "spawnPosition": {
+        "x": 140.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "passive1": "Float",
+      "passive2": "Catapult",
+      "passive3": "Updraft",
+      "stageGroupName": "[Stage_3_Platforms]"
+    }
+  ]
+}

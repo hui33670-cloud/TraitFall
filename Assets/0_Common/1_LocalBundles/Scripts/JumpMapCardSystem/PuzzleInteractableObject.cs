@@ -40,6 +40,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public PuzzleInteractableObject targetTeleportPlatform;
     public Vector3 teleportOffset = new Vector3(5.0f, 1.5f, 5.0f);
     private float _teleportCooldown = 0f;
+    private float _catapultCooldown = 0f;
 
     [Header("[시각 피드백 색상]")]
     public Color normalColor = Color.white;
@@ -158,11 +159,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 normalColor = _renderer.sharedMaterial.color;
         }
 
-        if (conveyorDirection == Vector3.forward)
-        {
-            conveyorDirection = new Vector3(1f, 0f, 1f).normalized;
-        }
-
         CreateWorldGuideMarker();
     }
 
@@ -176,6 +172,8 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (_teleportCooldown > 0f)
             _teleportCooldown -= Time.deltaTime;
+        if (_catapultCooldown > 0f)
+            _catapultCooldown -= Time.deltaTime;
 
         UpdateActiveTraitBehavior();
         UpdateGuideMarkerAnimation();
@@ -370,7 +368,13 @@ public class PuzzleInteractableObject : MonoBehaviour
                     transform.Rotate(Vector3.up, angle, Space.World);
                     if (ridingPlayer != null)
                     {
-                        ridingPlayer.transform.RotateAround(transform.position, Vector3.up, angle);
+                        // CharacterController와 물리/좌표를 안전하게 동기화하기 위해 이동 변위 벡터(deltaMove)를 계산하여 전달
+                        Vector3 playerPos = ridingPlayer.transform.position;
+                        Vector3 offset = playerPos - transform.position;
+                        Quaternion rot = Quaternion.AngleAxis(angle, Vector3.up);
+                        Vector3 newPos = transform.position + rot * offset;
+                        Vector3 deltaMove = newPos - playerPos;
+                        ridingPlayer.ApplyExternalMotion(deltaMove);
                     }
                 }
                 break;
@@ -388,7 +392,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Catapult:
-                if (ridingPlayer != null)
+                if (ridingPlayer != null && _catapultCooldown <= 0f)
                 {
                     TriggerTraitInteraction(ridingPlayer);
                 }
@@ -655,17 +659,125 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Catapult:
-                _squashTimer = 1.0f;
-                Vector3 launchDir = GetCourseForwardDirection();
-                player.LaunchInDirection(launchDir, catapultForwardSpeed, catapultUpwardForce);
-                Debug.Log($"<color=orange>[대각 발사대]</color> '{gameObject.name}' -> {launchDir} 방향으로 포물선 발사! (속도: {catapultForwardSpeed}, 도약력: {catapultUpwardForce})");
+                if (_catapultCooldown <= 0f)
+                {
+                    _catapultCooldown = 1.0f;
+                    _squashTimer = 1.0f;
+                    Vector3 launchDir = GetCourseForwardDirection();
+
+                    float targetDist = 7.0f;
+                    if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
+                    {
+                        targetDist = Vector3.Distance(transform.position, nextTargetPos);
+                    }
+                    float speed = Mathf.Clamp(targetDist * 1.25f, 9.0f, 16.5f);
+                    float upForce = Mathf.Clamp(catapultUpwardForce + (targetDist > 9.0f ? 2.0f : 0f), 13.0f, 19.0f);
+
+                    player.LaunchInDirection(launchDir, speed, upForce);
+                    Debug.Log($"<color=orange>[대각 발사대]</color> '{gameObject.name}' -> {launchDir} 방향으로 포물선 발사! (거리: {targetDist:F1}m, 속도: {speed:F1}, 도약력: {upForce:F1})");
+                }
                 break;
         }
     }
 
     /// <summary>
-    /// 포탈 텔레포트 시 엉뚱한 먼 곳이 아니라 "현재 발판에서 가장 가까운 바로 다음 발판"으로
-    /// 플레이어의 직관에 맞추어 정확하고 안전하게 순간이동 좌표를 산출합니다.
+    /// 현재 발판과 동일한 스테이지(코스)에 속한 모든 유효 퍼즐 발판들을 필터링하여 반환합니다.
+    /// (다른 스테이지 발판이 섞여 엉뚱한 방향으로 발사/워프/부스터 이동되는 현상 원천 방지)
+    /// </summary>
+    public List<PuzzleInteractableObject> GetSameStagePlatforms()
+    {
+        var result = new List<PuzzleInteractableObject>();
+        Vector3 currentPos = transform.position;
+        var all = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+        foreach (var plat in all)
+        {
+            if (plat == null || plat == this) continue;
+
+            // 1. 같은 부모 아래에 있는 발판이면 즉시 인정
+            if (transform.parent != null && plat.transform.parent != null && transform.parent == plat.transform.parent)
+            {
+                result.Add(plat);
+                continue;
+            }
+
+            // 2. 스테이지 간 X 간격(70m) 기준, X 거리 25m 이내인 동일 코스 발판만 인정
+            if (Mathf.Abs(plat.transform.position.x - currentPos.x) <= 25.0f)
+            {
+                result.Add(plat);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// 현재 발판에서 코스 진행 방향(전방/골 방향)으로 이어지는 "바로 다음 발판" 또는 "최종 골 지점"을 정밀 탐색합니다.
+    /// - 이전 발판(역주행 방향) 완벽 제외
+    /// - 다른 스테이지 발판 완벽 제외
+    /// - 골 방향으로 전진하는 가장 가까운 다음 발판을 타겟팅
+    /// </summary>
+    public bool FindNextCourseTarget(out Vector3 targetPos, out PuzzleInteractableObject nextPlatform)
+    {
+        targetPos = Vector3.zero;
+        nextPlatform = null;
+
+        Vector3 currentPos = transform.position;
+        Vector3 goalPos = ResolveNearestGoalPosition();
+        float currentDistToGoal = Vector3.Distance(currentPos, goalPos);
+
+        var candidatePlatforms = GetSameStagePlatforms();
+
+        PuzzleInteractableObject bestPlat = null;
+        float minForwardDist = float.MaxValue;
+
+        foreach (var plat in candidatePlatforms)
+        {
+            Vector3 platPos = plat.transform.position;
+            float dist = Vector3.Distance(currentPos, platPos);
+
+            // 너무 가깝거나(1.0m 이하: 겹침/자신), 너무 멀면(25m 초과: 다른 구간 건너뛰기) 제외
+            if (dist < 1.0f || dist > 25.0f) continue;
+
+            float platDistToGoal = Vector3.Distance(platPos, goalPos);
+
+            // 골에 더 가까워지는 전진 방향 발판인지 검사
+            bool isCloserToGoal = platDistToGoal < currentDistToGoal - 0.2f;
+            // 코스 진행 방향(+Z 방향 전진)인지 검사 (골 방향이 주로 +Z)
+            bool isForwardZ = platPos.z >= currentPos.z - 0.3f;
+
+            if (isCloserToGoal && isForwardZ)
+            {
+                if (dist < minForwardDist)
+                {
+                    minForwardDist = dist;
+                    bestPlat = plat;
+                }
+            }
+        }
+
+        // 만약 골 지점이 다음 발판보다 더 가깝거나, 다음 발판이 없다면 골을 최종 타겟으로 설정
+        float distToGoal = Vector3.Distance(currentPos, goalPos);
+        if (bestPlat == null || (distToGoal < minForwardDist && distToGoal <= 22.0f))
+        {
+            targetPos = goalPos;
+            nextPlatform = bestPlat;
+            return true;
+        }
+
+        if (bestPlat != null)
+        {
+            nextPlatform = bestPlat;
+            targetPos = bestPlat.GetSafeStandingPosition();
+            return true;
+        }
+
+        // 폴백: 골 지점
+        targetPos = goalPos;
+        return false;
+    }
+
+    /// <summary>
+    /// 포탈 텔레포트 시 동일 스테이지의 바로 다음 발판 또는 골 제단으로 안전하게 순간이동 좌표를 산출합니다.
     /// </summary>
     public Vector3 GetSmartTeleportDestination(HPlatformerPlayer player)
     {
@@ -675,94 +787,29 @@ public class PuzzleInteractableObject : MonoBehaviour
             return targetTeleportPlatform.GetSafeStandingPosition() + Vector3.up * 0.15f;
         }
 
-        // 2. 씬 내 골(Goal) 지점 좌표 탐색
-        Vector3 goalPos = new Vector3(29f, 8.5f, 29f); // 기본 골 지점 추정값
-        var goalObj = GameObject.Find("Plat_5_Goal");
-        if (goalObj != null)
+        // 2. 동일 스테이지 내에서 다음 발판 또는 골 지점을 정밀 탐색
+        if (FindNextCourseTarget(out Vector3 targetPos, out PuzzleInteractableObject nextPlat))
         {
-            goalPos = goalObj.transform.position;
-        }
-
-        Vector3 currentPos = transform.position;
-        float currentDistToGoal = Vector3.Distance(currentPos, goalPos);
-
-        var allPlatforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-
-        // 3. 골(Goal) 방향으로 전진하는 발판들 중 "현재 발판에서 거리가 가장 가까운(최소 거리) 바로 다음 발판" 탐색
-        PuzzleInteractableObject nextPlatform = null;
-        float minForwardDist = float.MaxValue;
-
-        foreach (var plat in allPlatforms)
-        {
-            if (plat == this) continue;
-
-            Vector3 platPos = plat.transform.position;
-            float distFromCurrent = Vector3.Distance(currentPos, platPos);
-
-            // 바로 다음 발판 후보: 1.5m ~ 18m 사이의 가까운 발판
-            if (distFromCurrent < 1.5f || distFromCurrent > 18.0f) continue;
-
-            float platDistToGoal = Vector3.Distance(platPos, goalPos);
-
-            // 현재 발판보다 골 지점에 더 가까워지는(전진하는) 발판인지 검사
-            bool isForward = platDistToGoal < currentDistToGoal - 0.2f;
-
-            if (isForward && distFromCurrent < minForwardDist)
+            if (nextPlat != null)
             {
-                minForwardDist = distFromCurrent;
-                nextPlatform = plat;
+                Debug.Log($"<color=magenta>[스마트 워프]</color> '{gameObject.name}' -> 바로 다음 발판 '{nextPlat.name}'으로 안전하게 워프합니다.");
+                return nextPlat.GetSafeStandingPosition() + Vector3.up * 0.15f;
             }
+
+            // 골 지점인 경우
+            Debug.Log($"<color=magenta>[스마트 워프]</color> '{gameObject.name}' -> 스테이지 골 지점으로 안전하게 워프합니다.");
+            return targetPos + Vector3.up * 0.15f;
         }
 
-        // 3-1. 최종 골 제단(Plat_5_Goal)도 전방 도착지 후보로 함께 비교
-        if (goalObj != null)
-        {
-            float goalDistFromCurrent = Vector3.Distance(currentPos, goalPos);
-            if (goalDistFromCurrent >= 1.5f && goalDistFromCurrent <= 18.0f && goalDistFromCurrent < minForwardDist)
-            {
-                Collider goalCol = goalObj.GetComponent<Collider>();
-                Vector3 goalLanding = goalCol != null
-                    ? new Vector3(goalCol.bounds.center.x, goalCol.bounds.max.y + 0.15f, goalCol.bounds.center.z)
-                    : goalPos + Vector3.up * 0.15f;
-                Debug.Log($"<color=magenta>[스마트 워프]</color> '{gameObject.name}' -> 바로 다음 골 제단 '{goalObj.name}' (거리: {goalDistFromCurrent:F1}m)으로 안전하게 워프합니다.");
-                return goalLanding;
-            }
-        }
-
-        // 4. 만약 골 방향 전진 판정으로 못 찾았다면, 역주행이 아닌 범위에서 현재 위치와 가장 가까운 발판 선택
-        if (nextPlatform == null)
-        {
-            float minFallbackDist = float.MaxValue;
-            foreach (var plat in allPlatforms)
-            {
-                if (plat == this) continue;
-
-                Vector3 platPos = plat.transform.position;
-                float distFromCurrent = Vector3.Distance(currentPos, platPos);
-
-                if (distFromCurrent >= 1.5f && distFromCurrent <= 15.0f && distFromCurrent < minFallbackDist)
-                {
-                    minFallbackDist = distFromCurrent;
-                    nextPlatform = plat;
-                }
-            }
-        }
-
-        if (nextPlatform != null)
-        {
-            Debug.Log($"<color=magenta>[스마트 워프]</color> '{gameObject.name}' -> 바로 다음 발판 '{nextPlatform.name}' (거리: {Vector3.Distance(currentPos, nextPlatform.transform.position):F1}m)으로 안전하게 워프합니다.");
-            return nextPlatform.GetSafeStandingPosition() + Vector3.up * 0.15f;
-        }
-
-        // 5. 주변에 다른 발판이 전혀 없는 경우: 기본 오프셋 지점 검사
-        Vector3 candidatePos = transform.position + teleportOffset;
+        // 3. 폴백: 현재 위치에서 전방 오프셋 지점의 바닥 검사
+        Vector3 candidatePos = transform.position + transform.forward * 4.5f + Vector3.up * 1.0f;
         if (Physics.Raycast(candidatePos + Vector3.up * 2.5f, Vector3.down, out RaycastHit hit, 6.0f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
         {
             return hit.point + Vector3.up * 0.15f;
         }
 
-        // 6. [안전 구조] 아무 발판도 없을 때: 플레이어 스폰 위치로 안전 귀환
-        return player != null ? player.spawnPosition + Vector3.up * 0.2f : candidatePos;
+        // 4. 안전 귀환
+        return player != null ? player.spawnPosition + Vector3.up * 0.2f : transform.position;
     }
 
     /// <summary>
@@ -770,220 +817,141 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     public Vector3 GetCourseForwardDirection()
     {
-        Vector3 goalPos = ResolveNearestGoalPosition();
         Vector3 currentPos = transform.position;
-        float currentDistToGoal = Vector3.Distance(currentPos, goalPos);
-
-        var allPlatforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        PuzzleInteractableObject nextPlat = null;
-        float minForwardDist = float.MaxValue;
-
-        foreach (var plat in allPlatforms)
+        if (FindNextCourseTarget(out Vector3 targetPos, out _))
         {
-            if (plat == this) continue;
-            Vector3 platPos = plat.transform.position;
-            float dist = Vector3.Distance(currentPos, platPos);
-            if (dist < 1.5f || dist > 22.0f) continue;
-
-            float platDistToGoal = Vector3.Distance(platPos, goalPos);
-            if (platDistToGoal < currentDistToGoal - 0.2f && dist < minForwardDist)
-            {
-                minForwardDist = dist;
-                nextPlat = plat;
-            }
+            Vector3 dir = targetPos - currentPos;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.01f)
+                return dir.normalized;
         }
 
-        // 골 기준 전방 발판이 없으면, 가장 가까운 다른 발판을 차선책으로 사용
-        if (nextPlat == null)
-        {
-            float nearestDist = float.MaxValue;
-            foreach (var plat in allPlatforms)
-            {
-                if (plat == this) continue;
-                float dist = Vector3.Distance(currentPos, plat.transform.position);
-                if (dist < 1.5f || dist > 22.0f) continue;
-                if (dist < nearestDist)
-                {
-                    nearestDist = dist;
-                    nextPlat = plat;
-                }
-            }
-        }
-
-        Vector3 targetPos = nextPlat != null ? nextPlat.transform.position : goalPos;
-        Vector3 dir = targetPos - currentPos;
-        dir.y = 0f;
-        return dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
+        Vector3 goalPos = ResolveNearestGoalPosition();
+        Vector3 fallbackDir = goalPos - currentPos;
+        fallbackDir.y = 0f;
+        return fallbackDir.sqrMagnitude > 0.01f ? fallbackDir.normalized : Vector3.forward;
     }
 
     /// <summary>
-    /// 현재 스테이지에 가장 가까운 골(HJumpMapGoal / *Plat_Goal) 위치를 반환합니다.
-    /// 구 하드코딩 이름(Plat_5_Goal)만 찾던 방식은 스테이지 툴 생성 골을 놓쳐 부스터 방향이 틀어졌습니다.
+    /// 현재 발판이 속한 스테이지의 유효한 골 위치(HJumpMapGoal)를 정확하게 반환합니다.
+    /// (다른 스테이지 골 또는 하드코딩된 과거 골 좌표로 튀는 현상 완전 방지)
     /// </summary>
     private Vector3 ResolveNearestGoalPosition()
     {
         Vector3 currentPos = transform.position;
-        Vector3 bestPos = currentPos + Vector3.forward * 10f;
-        float bestDist = float.MaxValue;
-        bool found = false;
-
         var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+        HJumpMapGoal bestGoal = null;
+        float bestDist = float.MaxValue;
+
         foreach (var goal in goals)
         {
             if (goal == null) continue;
+            // 1. 현재 발판과 X 거리가 25m 이내인 동일 코스 내의 골을 최우선 매칭
+            float dx = Mathf.Abs(goal.transform.position.x - currentPos.x);
             float dist = Vector3.Distance(currentPos, goal.transform.position);
-            if (dist < bestDist)
+
+            if (dx <= 25.0f && dist < bestDist)
             {
                 bestDist = dist;
-                bestPos = goal.transform.position;
-                found = true;
+                bestGoal = goal;
             }
         }
 
-        if (!found)
+        // 2. 만약 X 25m 이내 골을 못 찾았다면 씬 전체에서 가장 가까운 골 선택
+        if (bestGoal == null)
         {
-            var legacy = GameObject.Find("Plat_5_Goal");
-            if (legacy != null)
+            foreach (var goal in goals)
             {
-                bestPos = legacy.transform.position;
-                found = true;
+                if (goal == null) continue;
+                float dist = Vector3.Distance(currentPos, goal.transform.position);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    bestGoal = goal;
+                }
             }
         }
 
-        return found ? bestPos : currentPos + Vector3.forward * 10f;
+        if (bestGoal != null)
+        {
+            return bestGoal.transform.position;
+        }
+
+        // 3. 폴백: 부모 오브젝트의 Goal 이름 검색 (예: Stage_2_Plat_Goal, Stage_3_Plat_Goal, Plat_5_Goal)
+        var stage2Goal = GameObject.Find("Stage_2_Plat_Goal");
+        if (stage2Goal != null && Mathf.Abs(stage2Goal.transform.position.x - currentPos.x) <= 25.0f)
+            return stage2Goal.transform.position;
+
+        var stage3Goal = GameObject.Find("Stage_3_Plat_Goal");
+        if (stage3Goal != null && Mathf.Abs(stage3Goal.transform.position.x - currentPos.x) <= 25.0f)
+            return stage3Goal.transform.position;
+
+        var legacy = GameObject.Find("Plat_5_Goal");
+        if (legacy != null && Mathf.Abs(legacy.transform.position.x - currentPos.x) <= 25.0f)
+            return legacy.transform.position;
+
+        return currentPos + Vector3.forward * 15f;
     }
 
     /// <summary>
-    /// 현재 발판에서 수평 거리 기준 가장 가까운 다른 퍼즐 발판을 찾습니다.
-    /// 부스터는 골 방향이 아니라 "가까운 블럭"으로 플레이어를 보냅니다.
-    /// </summary>
-    private PuzzleInteractableObject FindNearestNeighborPlatform()
-    {
-        Vector3 currentPos = transform.position;
-        var allPlatforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        PuzzleInteractableObject nearest = null;
-        float nearestHorizDist = float.MaxValue;
-
-        foreach (var plat in allPlatforms)
-        {
-            if (plat == null || plat == this) continue;
-
-            Vector3 platPos = plat.transform.position;
-            float dx = platPos.x - currentPos.x;
-            float dz = platPos.z - currentPos.z;
-            float horizDist = Mathf.Sqrt(dx * dx + dz * dz);
-
-            // 같은 자리/겹침 발판 제외, 너무 먼 발판 제외
-            if (horizDist < 1.0f || horizDist > 25.0f) continue;
-
-            if (horizDist < nearestHorizDist)
-            {
-                nearestHorizDist = horizDist;
-                nearest = plat;
-            }
-        }
-
-        return nearest;
-    }
-
-    /// <summary>
-    /// 부스터 카드가 배치될 때, 가장 가까운 이웃 발판을 향해 추진 방향을 정렬합니다.
+    /// 부스터 카드가 배치될 때, 다음 전방 발판 또는 골을 향해 추진 방향을 정밀하게 정렬합니다.
+    /// (이전 발판으로 역주행하거나 엉뚱한 방향으로 밀리는 버그 원천 해결)
     /// </summary>
     private void AlignConveyorDirectionTowardsNextPlatform()
     {
-        _conveyorTargetPlatform = FindNearestNeighborPlatform();
+        Vector3 currentPos = transform.position;
 
-        Vector3 dir = Vector3.zero;
-        if (_conveyorTargetPlatform != null)
+        if (FindNextCourseTarget(out Vector3 targetPos, out _conveyorTargetPlatform))
         {
-            dir = _conveyorTargetPlatform.GetSafeStandingPosition() - GetSafeStandingPosition();
+            Vector3 dir = targetPos - currentPos;
+            dir.y = 0f;
+            conveyorDirection = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
         }
         else
         {
-            // 주변에 발판이 없으면 골 방향으로 폴백
-            dir = GetCourseForwardDirection();
+            conveyorDirection = GetCourseForwardDirection();
         }
 
-        dir.y = 0f;
-        if (dir.sqrMagnitude < 0.01f)
-            dir = transform.forward;
-        dir.y = 0f;
-        conveyorDirection = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
-
-        string targetName = _conveyorTargetPlatform != null ? _conveyorTargetPlatform.name : "(goal/fallback)";
+        string targetName = _conveyorTargetPlatform != null ? _conveyorTargetPlatform.name : "Goal";
         Debug.Log($"<color=cyan>[부스터 방향 자동 정렬]</color> '{gameObject.name}' → '{targetName}' / dir={conveyorDirection}");
     }
 
     /// <summary>
     /// 부스터(Conveyor) 발판이 플레이어에게 매 프레임 가해야 할 월드 수평 속도(m/s).
-    /// 매 프레임 타겟 발판 위치를 다시 조준해, 가까운 블록 쪽으로 안정적으로 밀어줍니다.
     /// </summary>
     public Vector3 GetConveyorWorldVelocity()
     {
         if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
             return Vector3.zero;
 
-        if (_conveyorTargetPlatform == null)
-            _conveyorTargetPlatform = FindNearestNeighborPlatform();
+        // 방향이 아직 설정되지 않았거나 기본값이면 정렬
+        if (conveyorDirection.sqrMagnitude < 0.01f)
+        {
+            AlignConveyorDirectionTowardsNextPlatform();
+        }
 
         Vector3 dir = conveyorDirection;
-        if (_conveyorTargetPlatform != null)
-        {
-            Vector3 toTarget = _conveyorTargetPlatform.GetSafeStandingPosition() - GetSafeStandingPosition();
-            toTarget.y = 0f;
-            if (toTarget.sqrMagnitude > 0.01f)
-            {
-                dir = toTarget.normalized;
-                conveyorDirection = dir;
-            }
-        }
-        else
-        {
-            dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f)
-                dir = GetCourseForwardDirection();
-        }
-
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.01f)
-            return Vector3.zero;
+            dir = GetCourseForwardDirection();
 
         return dir.normalized * Mathf.Max(conveyorSpeed, 0f);
     }
 
     /// <summary>
-    /// 도미노 브릿지: 현재 발판과 다음 발판 사이에 3개의 소형 디딤돌 징검다리를 가설합니다.
+    /// 도미노 브릿지: 현재 발판과 다음 발판(또는 골) 사이에 3개의 소형 디딤돌 징검다리를 가설합니다.
     /// </summary>
     private void SpawnBridgeSteppingStones()
     {
         ClearSpawnedObjects();
 
         Vector3 startPos = GetSafeStandingPosition();
-        Vector3 goalPos = new Vector3(29f, 8.5f, 29f);
-        var goalObj = GameObject.Find("Plat_5_Goal");
-        if (goalObj != null) goalPos = goalObj.transform.position;
-
-        Vector3 currentPos = transform.position;
-        float currentDistToGoal = Vector3.Distance(currentPos, goalPos);
-        var allPlatforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        PuzzleInteractableObject nextPlat = null;
-        float minForwardDist = float.MaxValue;
-
-        foreach (var plat in allPlatforms)
+        if (!FindNextCourseTarget(out Vector3 targetPos, out _))
         {
-            if (plat == this) continue;
-            Vector3 platPos = plat.transform.position;
-            float dist = Vector3.Distance(currentPos, platPos);
-            if (dist < 1.5f || dist > 25.0f) continue;
-            float platDistToGoal = Vector3.Distance(platPos, goalPos);
-            if (platDistToGoal < currentDistToGoal - 0.2f && dist < minForwardDist)
-            {
-                minForwardDist = dist;
-                nextPlat = plat;
-            }
+            targetPos = ResolveNearestGoalPosition();
         }
 
-        Vector3 targetPos = nextPlat != null ? nextPlat.GetSafeStandingPosition() : goalPos;
         int stepCount = 3;
 
         for (int i = 1; i <= stepCount; i++)
@@ -1000,7 +968,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             _spawnedBridgeBlocks.Add(stepCube);
         }
-        Debug.Log($"<color=lime>[도미노 브릿지]</color> '{gameObject.name}'에서 전방으로 디딤돌 {stepCount}개가 하늘에서 낙하하여 고정됩니다.");
+        Debug.Log($"<color=lime>[도미노 브릿지]</color> '{gameObject.name}'에서 전방({targetPos})으로 디딤돌 {stepCount}개가 안전하게 생성됩니다.");
     }
 
     /// <summary>
@@ -1449,8 +1417,30 @@ public class HSafetyNetBounce : MonoBehaviour
         if (player != null)
         {
             _isConsumed = true;
-            player.LaunchUpward(bounceForce);
-            Debug.Log("<color=yellow>[세이프티 네트 1회 구제!]</color> 낙하 중이던 플레이어를 튕겨 올린 후 안전망이 소멸되었습니다!");
+
+            // 위로 튕기면서, 발판 중심 상단 방향으로 부드럽게 복귀 유도 속도 부여
+            Vector3 pushToCenter = Vector3.zero;
+            if (ownerPlatform != null)
+            {
+                Vector3 centerPos = ownerPlatform.GetSafeStandingPosition();
+                Vector3 horizOffset = centerPos - player.transform.position;
+                horizOffset.y = 0f;
+                if (horizOffset.sqrMagnitude > 0.01f)
+                {
+                    pushToCenter = horizOffset.normalized * Mathf.Min(horizOffset.magnitude * 2.5f, 6.0f);
+                }
+            }
+
+            if (pushToCenter.sqrMagnitude > 0.01f)
+            {
+                player.LaunchInDirection(pushToCenter.normalized, pushToCenter.magnitude, bounceForce);
+            }
+            else
+            {
+                player.LaunchUpward(bounceForce);
+            }
+
+            Debug.Log("<color=yellow>[세이프티 네트 1회 구제!]</color> 낙하 중이던 플레이어를 튕겨 올려 발판 위로 안전하게 복귀시킵니다!");
 
             if (ownerPlatform != null)
             {

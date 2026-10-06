@@ -81,13 +81,12 @@ public class UICardInventoryHUD : MonoBehaviour
     [Header("[가이드 텍스트 UI]")]
     public TextMeshProUGUI guideText;
 
-    [Header("[카드 등급 색상]")]
+    [Header("[카드 테두리 색상 (단일 등급)]")]
+    [Tooltip("등급 체제 제거로 모든 카드가 일관되게 공유하는 테두리 프레임 색상입니다.")]
+    public Color cardFrameColor = new Color(0.35f, 0.75f, 1.0f);
     [SerializeField] private Color[] _rarityColors =
     {
-        new Color(0.6f, 0.6f, 0.65f),  // Common
-        new Color(0.3f, 0.65f, 1.0f),  // Rare
-        new Color(0.7f, 0.4f, 0.95f),  // Epic
-        new Color(1.0f, 0.75f, 0.2f),  // Legendary
+        new Color(0.35f, 0.75f, 1.0f),
     };
 
     // 카드 핸드 배치 캐시 — 부채꼴 배치가 끝난 뒤 각 슬롯의 "제자리" 위치/회전을 고정값으로 저장해둠
@@ -890,10 +889,9 @@ public class UICardInventoryHUD : MonoBehaviour
             slot.usesText.text = "1회용";
         }
 
-        if (slot.frameImage != null && _rarityColors.Length > 0)
+        if (slot.frameImage != null)
         {
-            int rIdx = Mathf.Clamp((int)slot.cardData.rarity, 0, _rarityColors.Length - 1);
-            slot.frameImage.color = _rarityColors[rIdx];
+            slot.frameImage.color = cardFrameColor;
         }
 
         if (slot.iconImage != null && slot.cardData.icon != null)

@@ -21,6 +21,42 @@ public class PuzzlePlatformToolWindow : EditorWindow
 {
     private const string PREFAB_DIR = "Assets/0_Common/1_LocalBundles/Prefabs/PuzzlePlatforms";
     private const string MATERIAL_PATH = "Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat";
+    private const string PLATFORM_PRESETS_JSON_PATH = "Assets/Resources/PlatformPresets.json";
+
+    [Serializable]
+    public class PlatformPresetsDataWrapper
+    {
+        public List<PlatformPresetItemJson> presets = new List<PlatformPresetItemJson>();
+        public PlatformToolSettingsJson toolSettings = new PlatformToolSettingsJson();
+    }
+
+    [Serializable]
+    public class PlatformPresetItemJson
+    {
+        public string presetType;
+        public string displayName;
+        public Vector3 scale = new Vector3(4f, 0.8f, 2.8f);
+        public Color color = Color.white;
+        public float defaultFloatHeight = 4.0f;
+    }
+
+    [Serializable]
+    public class PlatformToolSettingsJson
+    {
+        public float stepForwardDistance = 3.4f;
+        public float stepClimbHeight = 1.2f;
+        public float stepDescendHeight = 1.4f;
+        public float puzzleGapDistance = 6.2f;
+        public float puzzleCliffHeight = 4.2f;
+        public int bridgeFillCount = 3;
+        public float bridgeArcHeight = 0.5f;
+        public float gridSnap = 0.5f;
+        public bool showJumpDistanceGuide = true;
+        public bool showSceneViewHUD = true;
+        public float defaultBounceForce = 15.0f;
+        public float defaultRotateSpeed = 40.0f;
+        public Vector3 defaultTeleportOffset = new Vector3(4.5f, 1.5f, 0f);
+    }
 
     public enum PlatformPresetType
     {
@@ -106,11 +142,116 @@ public class PuzzlePlatformToolWindow : EditorWindow
         win.Show();
     }
 
+    private PlatformPresetsDataWrapper _loadedPresetsData = null;
+
     private void OnEnable()
     {
         SceneView.duringSceneGui += OnSceneGUI;
         EnsurePrefabDirectory();
         EnsureStageDatabase();
+        LoadPresetsFromJson();
+    }
+
+    private void LoadPresetsFromJson()
+    {
+        try
+        {
+            var textAsset = Resources.Load<TextAsset>("PlatformPresets");
+            string json = textAsset != null ? textAsset.text : null;
+            if (string.IsNullOrEmpty(json) && File.Exists(PLATFORM_PRESETS_JSON_PATH))
+            {
+                json = File.ReadAllText(PLATFORM_PRESETS_JSON_PATH);
+            }
+
+            if (!string.IsNullOrEmpty(json))
+            {
+                _loadedPresetsData = JsonUtility.FromJson<PlatformPresetsDataWrapper>(json);
+                if (_loadedPresetsData != null && _loadedPresetsData.toolSettings != null)
+                {
+                    var s = _loadedPresetsData.toolSettings;
+                    _stepForwardDistance = s.stepForwardDistance;
+                    _stepClimbHeight = s.stepClimbHeight;
+                    _stepDescendHeight = s.stepDescendHeight;
+                    _puzzleGapDistance = s.puzzleGapDistance;
+                    _puzzleCliffHeight = s.puzzleCliffHeight;
+                    _bridgeFillCount = s.bridgeFillCount;
+                    _bridgeArcHeight = s.bridgeArcHeight;
+                    _gridSnap = s.gridSnap;
+                    _showJumpDistanceGuide = s.showJumpDistanceGuide;
+                    _showSceneViewHUD = s.showSceneViewHUD;
+                    _defaultBounceForce = s.defaultBounceForce;
+                    _defaultRotateSpeed = s.defaultRotateSpeed;
+                    _defaultTeleportOffset = s.defaultTeleportOffset;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[PuzzlePlatformTool] 프리셋 JSON 로드 실패: {ex.Message}");
+        }
+    }
+
+    private void SavePresetsToJson()
+    {
+        try
+        {
+            if (_loadedPresetsData == null)
+            {
+                _loadedPresetsData = new PlatformPresetsDataWrapper();
+            }
+
+            if (_loadedPresetsData.presets == null)
+            {
+                _loadedPresetsData.presets = new List<PlatformPresetItemJson>();
+            }
+
+            var curItem = _loadedPresetsData.presets.Find(item => item.presetType == _selectedPreset.ToString());
+            if (curItem != null)
+            {
+                curItem.scale = _customScale;
+                curItem.color = _platformColor;
+                curItem.defaultFloatHeight = _defaultFloatHeight;
+            }
+            else
+            {
+                _loadedPresetsData.presets.Add(new PlatformPresetItemJson
+                {
+                    presetType = _selectedPreset.ToString(),
+                    displayName = _selectedPreset.ToString(),
+                    scale = _customScale,
+                    color = _platformColor,
+                    defaultFloatHeight = _defaultFloatHeight
+                });
+            }
+
+            _loadedPresetsData.toolSettings = new PlatformToolSettingsJson
+            {
+                stepForwardDistance = _stepForwardDistance,
+                stepClimbHeight = _stepClimbHeight,
+                stepDescendHeight = _stepDescendHeight,
+                puzzleGapDistance = _puzzleGapDistance,
+                puzzleCliffHeight = _puzzleCliffHeight,
+                bridgeFillCount = _bridgeFillCount,
+                bridgeArcHeight = _bridgeArcHeight,
+                gridSnap = _gridSnap,
+                showJumpDistanceGuide = _showJumpDistanceGuide,
+                showSceneViewHUD = _showSceneViewHUD,
+                defaultBounceForce = _defaultBounceForce,
+                defaultRotateSpeed = _defaultRotateSpeed,
+                defaultTeleportOffset = _defaultTeleportOffset
+            };
+
+            string json = JsonUtility.ToJson(_loadedPresetsData, true);
+            string dir = Path.GetDirectoryName(PLATFORM_PRESETS_JSON_PATH);
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(PLATFORM_PRESETS_JSON_PATH, json);
+            AssetDatabase.Refresh();
+            ShowNotification(new GUIContent("프리셋 JSON 저장 완료!"));
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[PuzzlePlatformTool] 프리셋 JSON 저장 실패: {ex.Message}");
+        }
     }
 
     private void OnDisable()
@@ -353,9 +494,30 @@ public class PuzzlePlatformToolWindow : EditorWindow
         }
         EditorGUILayout.EndHorizontal();
 
+        EditorGUILayout.Space(2);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("스테이지 JSON 다시 읽기 (Reload)", GUILayout.Height(24)))
+        {
+            if (_stageDatabase != null)
+            {
+                _stageDatabase.LoadFromJson();
+                ShowNotification(new GUIContent("스테이지 JSON 로드 완료!"));
+            }
+        }
+        if (GUILayout.Button("스테이지 JSON 파일로 저장 (Save)", GUILayout.Height(24)))
+        {
+            if (_stageDatabase != null)
+            {
+                _stageDatabase.SaveToJson();
+                ShowNotification(new GUIContent("스테이지 JSON 저장 완료!"));
+            }
+        }
+        EditorGUILayout.EndHorizontal();
+
         if (GUI.changed)
         {
             EditorUtility.SetDirty(_stageDatabase);
+            _stageDatabase.SaveToJson();
         }
 
         EditorGUILayout.EndVertical();
@@ -563,6 +725,20 @@ public class PuzzlePlatformToolWindow : EditorWindow
         }
 
         EditorGUILayout.Space(4);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("프리셋 JSON 다시 읽기", GUILayout.Height(24)))
+        {
+            LoadPresetsFromJson();
+            ApplyPresetDefaultScale(_selectedPreset);
+            ShowNotification(new GUIContent("프리셋 JSON 로드 완료"));
+        }
+        if (GUILayout.Button("현재 설정을 프리셋 JSON으로 저장", GUILayout.Height(24)))
+        {
+            SavePresetsToJson();
+        }
+        EditorGUILayout.EndHorizontal();
+
+        EditorGUILayout.Space(2);
         if (GUILayout.Button("8종 발판 프리팹 에셋 일괄 생성 / 갱신", GUILayout.Height(26)))
         {
             GenerateAllPlatformPrefabs();
@@ -573,6 +749,18 @@ public class PuzzlePlatformToolWindow : EditorWindow
 
     private void ApplyPresetDefaultScale(PlatformPresetType preset)
     {
+        if (_loadedPresetsData != null && _loadedPresetsData.presets != null)
+        {
+            var found = _loadedPresetsData.presets.Find(p => p.presetType == preset.ToString());
+            if (found != null)
+            {
+                _customScale = found.scale;
+                _platformColor = found.color;
+                _defaultFloatHeight = found.defaultFloatHeight;
+                return;
+            }
+        }
+
         switch (preset)
         {
             case PlatformPresetType.BasicPlatform:
