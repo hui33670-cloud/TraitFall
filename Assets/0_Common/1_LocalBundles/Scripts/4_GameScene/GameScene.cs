@@ -298,6 +298,17 @@ public class GameScene : Singleton<GameScene>
                 goal.ResetGoal();
         }
 
+        // 3-1. 중간 체크포인트 표식 초기화 (재시작/다음 스테이지 진입 시 미등록 상태로)
+        var markers = FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var marker in markers)
+        {
+            if (marker != null)
+                marker.ResetMarker();
+        }
+
+        // 3-2. 플레이 중인 스테이지의 발판·골·표식만 보이게 (이웃 스테이지는 숨김)
+        ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
+
         // 4. 플레이어 위치를 해당 스테이지 스폰 지점으로 이동 및 물리 초기화
         if (playerController != null)
         {
@@ -330,6 +341,47 @@ public class GameScene : Singleton<GameScene>
         }
 
         Debug.Log($"<color=cyan>[스테이지 로드 완료]</color> {stageData.stageName} (스폰 위치: {stageData.spawnPosition}, 패시브 3종 지급 완료: {stageData.passive1}, {stageData.passive2}, {stageData.passive3})");
+    }
+
+    /// <summary>
+    /// 스테이지들은 씬에 X축으로 나란히 배치되어 있으므로, 플레이 중인 스테이지의 발판/골/표식만 활성화하고
+    /// 나머지 스테이지 오브젝트는 비활성화합니다. 소속 스테이지는 스폰 지점의 X좌표가 가장 가까운 스테이지로 판정합니다.
+    /// </summary>
+    private void ApplyStageVisibility(int activeStageIndex)
+    {
+        if (stageDatabase == null || stageDatabase.stages == null || stageDatabase.stages.Count == 0) return;
+
+        var stageObjects = new HashSet<GameObject>();
+        foreach (var platform in FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(platform.gameObject);
+        foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(marker.gameObject);
+        foreach (var goal in FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(goal.transform.parent != null ? goal.transform.parent.gameObject : goal.gameObject);
+
+        foreach (var obj in stageObjects)
+        {
+            if (obj == null) continue;
+            obj.SetActive(GetStageIndexAt(obj.transform.position.x) == activeStageIndex);
+        }
+
+        Physics.SyncTransforms();
+    }
+
+    private int GetStageIndexAt(float positionX)
+    {
+        int best = 0;
+        float bestDx = float.MaxValue;
+        for (int i = 0; i < stageDatabase.stages.Count; i++)
+        {
+            float dx = Mathf.Abs(stageDatabase.stages[i].spawnPosition.x - positionX);
+            if (dx < bestDx)
+            {
+                bestDx = dx;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /// <summary>

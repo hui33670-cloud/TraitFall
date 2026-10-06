@@ -98,6 +98,10 @@ public class HPlatformerPlayer : HRoot
     private int _consecutiveFallCount = 0;
     private float _respawnImmunityTimer = 0f;
 
+    // 스테이지 중간 체크포인트(HStageMarker) — 등록되면 낙하 시 시작 지점 대신 이곳으로 복귀
+    private bool _hasStageCheckpoint = false;
+    private Vector3 _stageCheckpointPosition;
+
     /// <summary>낙하/함정으로 인한 리스폰(Respawn())이 발생할 때마다 호출됩니다. 데스 수 집계용 (HStageStatusHUD).</summary>
     public static event System.Action OnRespawned;
 
@@ -650,7 +654,8 @@ public class HPlatformerPlayer : HRoot
 
         // [사망 리스폰] 기본값은 최초 시작 스폰 지점 복귀, 세이브 캠프가 등록되어 있으면 해당 거점으로 부활
         _externalVelocity = Vector3.zero;
-        Vector3 targetRespawnPos = GetGroundedSafePosition(spawnPosition);
+        Vector3 respawnOrigin = _hasStageCheckpoint ? _stageCheckpointPosition : spawnPosition;
+        Vector3 targetRespawnPos = GetGroundedSafePosition(respawnOrigin);
 
         transform.position = targetRespawnPos;
         _velocity = Vector3.zero;
@@ -676,7 +681,7 @@ public class HPlatformerPlayer : HRoot
         }
 
         OnRespawned?.Invoke();
-        Debug.Log($"<color=cyan>[스테이지 리스폰]</color> 플레이어가 시작 지점({spawnPosition})으로 복귀했습니다.");
+        Debug.Log($"<color=cyan>[스테이지 리스폰]</color> 플레이어가 {(_hasStageCheckpoint ? "체크포인트" : "시작 지점")}({respawnOrigin})으로 복귀했습니다.");
     }
 
     /// <summary>
@@ -684,6 +689,8 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void ResetToInitialSpawn()
     {
+        _hasStageCheckpoint = false;
+
         if (_characterController != null)
             _characterController.enabled = false;
 
@@ -905,6 +912,16 @@ public class HPlatformerPlayer : HRoot
 
         targetPos.y += halfHeight + 0.15f;
         return targetPos;
+    }
+
+    /// <summary>
+    /// 스테이지 중간 체크포인트(HStageMarker) 등록. 이후 낙하/함정 리스폰은 이 위치에서 이루어집니다.
+    /// (카드 효과였던 세이브 캠프와 별개로, 맵에 고정 배치된 표식 전용)
+    /// </summary>
+    public void SetStageCheckpoint(Vector3 standingPosition)
+    {
+        _hasStageCheckpoint = true;
+        _stageCheckpointPosition = standingPosition;
     }
 
     /// <summary>

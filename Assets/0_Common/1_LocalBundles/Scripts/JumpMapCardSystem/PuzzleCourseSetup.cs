@@ -117,11 +117,12 @@ public class PuzzleCourseSetup : MonoBehaviour
             p.teleportOffset = new Vector3(-4.5f, 1.5f, 3.5f);
         }
 
-        // [Plat_5_Goal]: 최종 골 제단 (X: 12.0, Y: 9.8, Z: 27.0)
+        // [Plat_5_Goal]: 최종 골 제단 — 코스를 2배로 늘리면서 기존 골 자리(12, 9.8, 27)는 중간 허브(S1_Hub, 체크포인트)가 되고
+        // 골은 후반부 끝(X: 25.0, Y: 20.6, Z: 77.0)으로 이동
         var plat5 = FindPlatformByKeyword("Plat_5");
         if (plat5 != null)
         {
-            plat5.transform.position = new Vector3(12.0f, 9.8f, 27.0f);
+            plat5.transform.position = new Vector3(25.0f, 20.6f, 77.0f);
             plat5.transform.localScale = new Vector3(6.0f, 1.2f, 6.0f);
 
             var goalComp = plat5.GetComponentInChildren<HJumpMapGoal>();

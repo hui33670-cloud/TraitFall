@@ -1,0 +1,357 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// <summary>
+/// 점프맵 스테이지 정적 검증기 (Play 없이 실행).
+/// - 스테이지별 발판 간 거리/높이가 플레이어 점프 성능 안에 드는지(카드 없이 / 카드 필요) 분류
+/// - 시작 → 골 경로 존재 여부와, 경로에 필요한 "카드 필요 구간" 수가 지급 패시브(3장) 이내인지
+/// - 시작/골/체크포인트 표식(HStageMarker) 배치와 체크포인트 리스폰 동작
+/// 메뉴: Tools/점프맵 스테이지 검증   |   배치모드: -executeMethod JumpMapStageValidator.RunBatch
+/// </summary>
+public static class JumpMapStageValidator
+{
+    private const string ScenePath = "Assets/Scenes/4_GameScene.unity";
+    private const int PassiveCount = 3;
+
+    private class PlatformInfo
+    {
+        public string name;
+        public Bounds bounds;
+        public float Top => bounds.max.y;
+    }
+
+    private enum E_EdgeType
+    {
+        Free,
+        Hard,
+        Card,
+        Impossible
+    }
+
+    [MenuItem("Tools/점프맵 스테이지 검증")]
+    public static void RunFromMenu()
+    {
+        var active = EditorSceneManager.GetActiveScene();
+        if (active.path != ScenePath)
+        {
+            EditorUtility.DisplayDialog("점프맵 스테이지 검증", "4_GameScene을 연 상태에서 실행해주세요.", "확인");
+            return;
+        }
+        if (active.isDirty)
+        {
+            EditorUtility.DisplayDialog("점프맵 스테이지 검증", "검증 중 런타임 코스 구성을 적용했다가 되돌리므로, 씬을 먼저 저장한 뒤 실행해주세요.", "확인");
+            return;
+        }
+
+        bool isOk = Run();
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        EditorUtility.DisplayDialog("점프맵 스테이지 검증", isOk ? "모든 검증 통과 (자세한 내용은 Console)" : "실패 항목이 있습니다 (Console 확인)", "확인");
+    }
+
+    public static void RunBatch()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        bool isOk = Run();
+        EditorApplication.Exit(isOk ? 0 : 1);
+    }
+
+    private static bool Run()
+    {
+        var report = new StringBuilder();
+        bool isOk = true;
+
+        Physics.SyncTransforms();
+
+        // 런타임에 PuzzleCourseSetup이 스테이지 1 발판 위치를 코드로 덮어쓰므로, 같은 상태로 만든 뒤 검증
+        var setupObj = new GameObject("__StageValidatorSetup");
+        var setup = setupObj.AddComponent<PuzzleCourseSetup>();
+        setup.SetupExcitingJumpMapCourse();
+        Physics.SyncTransforms();
+
+        var player = Object.FindFirstObjectByType<HPlatformerPlayer>();
+        float jumpHeight = player != null ? player.jumpHeight : 2.4f;
+        float gravity = player != null ? Mathf.Abs(player.gravity) : 22f;
+        float moveSpeed = player != null ? player.moveSpeed : 8.5f;
+        report.AppendLine($"[플레이어 성능] 점프높이 {jumpHeight:F2}m / 중력 {gravity:F1} / 이동속도 {moveSpeed:F1} / 평지 최대 도약거리 {MaxReach(0f, jumpHeight, gravity, moveSpeed):F1}m");
+
+        var goals = Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var markers = Object.FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var platforms = CollectPlatforms(goals);
+
+        var db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(JumpMapStageDatabase.ASSET_PATH);
+        if (db != null) db.LoadFromJson(); // 런타임과 동일하게 JSON(JumpMapStageData.json)을 우선 반영 (메모리 상에서만)
+        if (db == null || db.stages == null || db.stages.Count == 0)
+        {
+            report.AppendLine("[실패] 스테이지 데이터베이스를 읽을 수 없습니다.");
+            Object.DestroyImmediate(setupObj);
+            Debug.Log(report.ToString());
+            return false;
+        }
+
+        foreach (var stage in db.stages)
+        {
+            report.AppendLine($"=== {stage.stageName} (스폰 {stage.spawnPosition}) ===");
+            var stagePlatforms = platforms.FindAll(p => NearestStageIndex(db, p.bounds.center) == db.stages.IndexOf(stage));
+            var stageGoals = System.Array.FindAll(goals, g => NearestStageIndex(db, g.transform.position) == db.stages.IndexOf(stage));
+            var stageMarkers = System.Array.FindAll(markers, m => NearestStageIndex(db, m.transform.position) == db.stages.IndexOf(stage));
+
+            report.AppendLine($"  발판 {stagePlatforms.Count}개 / 골 {stageGoals.Length}개 / 표식 {stageMarkers.Length}개");
+            if (stageGoals.Length != 1) { report.AppendLine("  [실패] 스테이지당 골은 정확히 1개여야 합니다."); isOk = false; continue; }
+
+            var startPlat = FindBelow(stagePlatforms, stage.spawnPosition);
+            var goalPlat = FindBelow(stagePlatforms, stageGoals[0].transform.position);
+            if (startPlat == null || goalPlat == null) { report.AppendLine("  [실패] 시작 또는 골 발판을 찾지 못했습니다."); isOk = false; continue; }
+
+            isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed);
+            isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
+        }
+
+        isOk &= CheckCheckpointRespawn(report, markers);
+
+        Object.DestroyImmediate(setupObj);
+        report.Insert(0, isOk ? "<color=green>[점프맵 스테이지 검증 통과]</color>\n" : "<color=red>[점프맵 스테이지 검증 실패]</color>\n");
+        Debug.Log(report.ToString());
+        return isOk;
+    }
+
+    private static List<PlatformInfo> CollectPlatforms(HJumpMapGoal[] goals)
+    {
+        var result = new List<PlatformInfo>();
+        var added = new HashSet<Collider>();
+
+        foreach (var puzzle in Object.FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            var col = puzzle.GetComponent<Collider>();
+            if (col != null && added.Add(col))
+                result.Add(new PlatformInfo { name = puzzle.name, bounds = col.bounds });
+        }
+
+        // 골 발판(Plat_5_Goal 등)은 카드 대상이 아니라 PuzzleInteractableObject가 없을 수 있어 별도로 포함
+        foreach (var goal in goals)
+        {
+            var col = goal.transform.parent != null ? goal.transform.parent.GetComponent<Collider>() : null;
+            if (col != null && added.Add(col))
+                result.Add(new PlatformInfo { name = col.name, bounds = col.bounds });
+        }
+
+        return result;
+    }
+
+    private static int NearestStageIndex(JumpMapStageDatabase db, Vector3 position)
+    {
+        int best = 0;
+        float bestDx = float.MaxValue;
+        for (int i = 0; i < db.stages.Count; i++)
+        {
+            float dx = Mathf.Abs(db.stages[i].spawnPosition.x - position.x);
+            if (dx < bestDx) { bestDx = dx; best = i; }
+        }
+        return best;
+    }
+
+    private static PlatformInfo FindBelow(List<PlatformInfo> platforms, Vector3 point)
+    {
+        PlatformInfo best = null;
+        float bestDist = float.MaxValue;
+        foreach (var p in platforms)
+        {
+            Vector3 flat = new Vector3(point.x, p.bounds.center.y, point.z);
+            float dist = p.bounds.SqrDistance(flat);
+            if (dist < bestDist && p.Top <= point.y + 3f)
+            {
+                bestDist = dist;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private static float MaxReach(float rise, float jumpHeight, float gravity, float moveSpeed)
+    {
+        if (rise > jumpHeight) return 0f;
+        float v0 = Mathf.Sqrt(2f * gravity * jumpHeight);
+        float t = (v0 + Mathf.Sqrt(Mathf.Max(0f, v0 * v0 - 2f * gravity * rise))) / gravity;
+        return moveSpeed * t;
+    }
+
+    private static float HorizontalGap(Bounds a, Bounds b)
+    {
+        float dx = Mathf.Max(0f, Mathf.Abs(a.center.x - b.center.x) - (a.extents.x + b.extents.x));
+        float dz = Mathf.Max(0f, Mathf.Abs(a.center.z - b.center.z) - (a.extents.z + b.extents.z));
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    private static E_EdgeType Classify(PlatformInfo from, PlatformInfo to, float jumpHeight, float gravity, float moveSpeed)
+    {
+        float gap = HorizontalGap(from.bounds, to.bounds);
+        float rise = to.Top - from.Top;
+        float reach = MaxReach(Mathf.Max(rise, 0f), jumpHeight, gravity, moveSpeed);
+
+        if (rise <= 1.8f && gap <= Mathf.Min(0.8f * reach, 6.0f)) return E_EdgeType.Free;
+        if (rise <= jumpHeight && gap <= 0.95f * reach) return E_EdgeType.Hard;
+        if (gap <= 13f && rise <= 8f) return E_EdgeType.Card;
+        return E_EdgeType.Impossible;
+    }
+
+    private static bool CheckRoute(StringBuilder report, List<PlatformInfo> platforms, PlatformInfo start, PlatformInfo goal, float jumpHeight, float gravity, float moveSpeed)
+    {
+        int n = platforms.Count;
+        int startIndex = platforms.IndexOf(start);
+        int goalIndex = platforms.IndexOf(goal);
+
+        // 다익스트라: Free/Hard 구간은 비용 0, 카드 필요 구간은 비용 1 → 골까지 필요한 최소 카드 사용 횟수
+        var cost = new int[n];
+        var previous = new int[n];
+        for (int i = 0; i < n; i++) { cost[i] = int.MaxValue; previous[i] = -1; }
+        cost[startIndex] = 0;
+
+        var queue = new List<int> { startIndex };
+        while (queue.Count > 0)
+        {
+            int best = 0;
+            for (int i = 1; i < queue.Count; i++)
+                if (cost[queue[i]] < cost[queue[best]]) best = i;
+            int cur = queue[best];
+            queue.RemoveAt(best);
+
+            for (int next = 0; next < n; next++)
+            {
+                if (next == cur) continue;
+                var type = Classify(platforms[cur], platforms[next], jumpHeight, gravity, moveSpeed);
+                if (type == E_EdgeType.Impossible) continue;
+                int add = type == E_EdgeType.Card ? 1 : 0;
+                if (cost[cur] + add < cost[next])
+                {
+                    cost[next] = cost[cur] + add;
+                    previous[next] = cur;
+                    queue.Add(next);
+                }
+            }
+        }
+
+        if (cost[goalIndex] == int.MaxValue)
+        {
+            report.AppendLine("  [실패] 시작에서 골까지 도달 가능한 경로가 없습니다.");
+            return false;
+        }
+
+        var path = new List<int>();
+        for (int at = goalIndex; at != -1; at = previous[at]) path.Insert(0, at);
+
+        bool isOk = true;
+        int cardEdges = 0;
+        for (int i = 1; i < path.Count; i++)
+        {
+            var a = platforms[path[i - 1]];
+            var b = platforms[path[i]];
+            var type = Classify(a, b, jumpHeight, gravity, moveSpeed);
+            if (type == E_EdgeType.Card) cardEdges++;
+            report.AppendLine($"    {a.name} -> {b.name}  간격 {HorizontalGap(a.bounds, b.bounds):F1}m / 높이차 {b.Top - a.Top:+0.0;-0.0}m  [{type}]");
+        }
+
+        if (cardEdges > PassiveCount)
+        {
+            report.AppendLine($"  [실패] 카드가 필요한 구간이 {cardEdges}개로 지급 패시브({PassiveCount}장)보다 많습니다.");
+            isOk = false;
+        }
+        else
+        {
+            report.AppendLine($"  [통과] 경로 발판 {path.Count}개, 카드 필요 구간 {cardEdges}개 (지급 {PassiveCount}장)");
+        }
+        return isOk;
+    }
+
+    private static bool CheckMarkers(StringBuilder report, HStageMarker[] stageMarkers, Vector3 spawn, Vector3 goalPosition)
+    {
+        bool isOk = true;
+        int startCount = 0, goalCount = 0, checkpointCount = 0;
+
+        foreach (var m in stageMarkers)
+        {
+            if (m.solidMaterial == null || m.beamMaterial == null)
+            {
+                report.AppendLine($"  [실패] 표식 '{m.name}'에 머티리얼이 연결되지 않았습니다.");
+                isOk = false;
+            }
+
+            switch (m.markerType)
+            {
+                case E_StageMarkerType.Start:
+                    startCount++;
+                    isOk &= CheckNear(report, m, spawn, "시작 표식이 스폰 지점과 멀리 떨어져 있습니다.");
+                    break;
+                case E_StageMarkerType.Goal:
+                    goalCount++;
+                    isOk &= CheckNear(report, m, goalPosition, "골 표식이 골 지점과 멀리 떨어져 있습니다.");
+                    break;
+                default:
+                    checkpointCount++;
+                    break;
+            }
+        }
+
+        if (startCount != 1 || goalCount != 1 || checkpointCount < 1)
+        {
+            report.AppendLine($"  [실패] 표식 개수 이상 — 시작 {startCount}(1 필요) / 골 {goalCount}(1 필요) / 체크포인트 {checkpointCount}(1 이상 필요)");
+            isOk = false;
+        }
+        else
+        {
+            report.AppendLine($"  [통과] 표식 — 시작 {startCount} / 골 {goalCount} / 체크포인트 {checkpointCount}");
+        }
+        return isOk;
+    }
+
+    private static bool CheckNear(StringBuilder report, HStageMarker marker, Vector3 target, string message)
+    {
+        float flat = Vector2.Distance(new Vector2(marker.transform.position.x, marker.transform.position.z), new Vector2(target.x, target.z));
+        if (flat <= 3.5f) return true;
+        report.AppendLine($"  [실패] {message} (표식 '{marker.name}', 수평 {flat:F1}m)");
+        return false;
+    }
+
+    private static bool CheckCheckpointRespawn(StringBuilder report, HStageMarker[] markers)
+    {
+        HStageMarker checkpoint = null;
+        foreach (var m in markers)
+        {
+            if (m.markerType == E_StageMarkerType.Checkpoint) { checkpoint = m; break; }
+        }
+        if (checkpoint == null)
+        {
+            report.AppendLine("[실패] 체크포인트 표식이 하나도 없어 리스폰 동작을 검증할 수 없습니다.");
+            return false;
+        }
+
+        var go = new GameObject("__ValidatorPlayer");
+        var player = go.AddComponent<HPlatformerPlayer>();
+        player.spawnPosition = new Vector3(0f, 1f, 0f);
+
+        bool isOk = true;
+
+        player.Respawn();
+        float toSpawn = Vector2.Distance(new Vector2(go.transform.position.x, go.transform.position.z), Vector2.zero);
+        if (toSpawn > 0.5f) { report.AppendLine($"[실패] 체크포인트 미등록 상태의 리스폰이 스폰 지점이 아닙니다 (오차 {toSpawn:F1}m)."); isOk = false; }
+
+        Vector3 cpPos = checkpoint.transform.position + Vector3.up * 0.1f;
+        player.SetStageCheckpoint(cpPos);
+        player.Respawn();
+        float toCheckpoint = Vector2.Distance(new Vector2(go.transform.position.x, go.transform.position.z), new Vector2(cpPos.x, cpPos.z));
+        if (toCheckpoint > 0.5f) { report.AppendLine($"[실패] 체크포인트 등록 후 리스폰이 체크포인트가 아닙니다 (오차 {toCheckpoint:F1}m)."); isOk = false; }
+        if (go.transform.position.y < cpPos.y) { report.AppendLine("[실패] 체크포인트 리스폰 높이가 발판 아래입니다."); isOk = false; }
+
+        player.ResetToInitialSpawn();
+        player.Respawn();
+        toSpawn = Vector2.Distance(new Vector2(go.transform.position.x, go.transform.position.z), Vector2.zero);
+        if (toSpawn > 0.5f) { report.AppendLine($"[실패] 스테이지 재시작(ResetToInitialSpawn) 후에도 체크포인트가 남아있습니다 (오차 {toSpawn:F1}m)."); isOk = false; }
+
+        Object.DestroyImmediate(go);
+        if (isOk) report.AppendLine("[통과] 체크포인트 리스폰 — 미등록 시 스폰 / 등록 후 체크포인트 / 재시작 후 초기화");
+        return isOk;
+    }
+}
+#endif

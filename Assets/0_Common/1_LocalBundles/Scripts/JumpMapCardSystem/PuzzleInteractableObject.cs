@@ -841,35 +841,25 @@ public class PuzzleInteractableObject : MonoBehaviour
         Vector3 currentPos = transform.position;
         var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 
+        // 스테이지들은 X축으로 나란히 떨어져 배치되므로, 이 발판과 X좌표가 가장 가까운 골이 같은 스테이지의 골.
+        // (스테이지가 길어져도 이웃 스테이지의 골로 잘못 매칭되지 않도록 거리 대신 X 편차를 우선 비교)
         HJumpMapGoal bestGoal = null;
+        float bestDx = float.MaxValue;
         float bestDist = float.MaxValue;
 
         foreach (var goal in goals)
         {
             if (goal == null) continue;
-            // 1. 현재 발판과 X 거리가 25m 이내인 동일 코스 내의 골을 최우선 매칭
             float dx = Mathf.Abs(goal.transform.position.x - currentPos.x);
             float dist = Vector3.Distance(currentPos, goal.transform.position);
 
-            if (dx <= 25.0f && dist < bestDist)
+            bool isCloserStage = dx < bestDx - 1.0f;
+            bool isSameStageButNearer = Mathf.Abs(dx - bestDx) <= 1.0f && dist < bestDist;
+            if (isCloserStage || isSameStageButNearer)
             {
+                bestDx = Mathf.Min(dx, bestDx);
                 bestDist = dist;
                 bestGoal = goal;
-            }
-        }
-
-        // 2. 만약 X 25m 이내 골을 못 찾았다면 씬 전체에서 가장 가까운 골 선택
-        if (bestGoal == null)
-        {
-            foreach (var goal in goals)
-            {
-                if (goal == null) continue;
-                float dist = Vector3.Distance(currentPos, goal.transform.position);
-                if (dist < bestDist)
-                {
-                    bestDist = dist;
-                    bestGoal = goal;
-                }
             }
         }
 
