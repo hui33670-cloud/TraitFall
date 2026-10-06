@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using TMPro;
 
 /// <summary>
 /// 쿼터뷰 점프맵 전용 플레이어 컨트롤러.
@@ -30,28 +31,36 @@ public class HPlatformerPlayer : HRoot
     [Tooltip("정지 상태에서 방향키+점프 입력 시 초기 도약 추진력(관성) 보정 비율 (0~1)")]
     [Range(0f, 1f)] public float standingJumpBoost = 0.75f;
 
-    [Header("[점프 파라미터]")]
-    public float jumpHeight = 2.4f;
+    [Header("[점프 파라미터 (쫀득한 조작감)]")]
+    public float jumpHeight = 2.5f;
     public float gravity = -22.0f;
     public float terminalVelocity = -30.0f;
+    [Tooltip("점프 키를 일찍 뗐을 때 상승 감속 계수 (0~1, 낮을수록 짧게 눌렀을 때 숏점프가 됨)")]
+    public float jumpCutMultiplier = 0.5f;
+    [Tooltip("점프 최고점(Apex) 근처에서의 중력 완화 배율 (0~1, 정점에서 기분 좋은 체공감 부여)")]
+    public float apexGravityMultiplier = 0.65f;
+    [Tooltip("하강(낙하) 중력 배율 (내려올 때 더 빠르고 안정적으로 착지)")]
+    public float fallGravityMultiplier = 1.35f;
     [Tooltip("발판 모서리를 벗어난 후 점프가 허용되는 유예 시간 (초)")]
     public float coyoteTime = 0.22f;
     [Tooltip("착지 직전 점프 입력 선입력 버퍼 시간 (초)")]
     public float jumpBufferTime = 0.18f;
     [Tooltip("발판 모서리(Ledge) 보정 감지 반경")]
-    public float edgeCheckRadius = 0.45f;
+    public float edgeCheckRadius = 0.5f;
     [Tooltip("발판 모서리(Ledge) 보정 하향 감지 거리")]
-    public float edgeCheckDistance = 0.55f;
+    public float edgeCheckDistance = 0.6f;
 
-    [Header("[렛지 그랩 (벽 매달려 오르기)]")]
+    [Header("[렛지 그랩 & 버튼 프롬프트 (벽 매달려 오르기)]")]
     [Tooltip("전방 벽을 감지하는 최대 거리")]
-    public float ledgeGrabForwardDistance = 0.8f;
-    [Tooltip("렛지로 인정하는 최소 높이(발 기준, m) — 이보다 낮으면 그냥 밟고 지나가면 되므로 제외")]
-    public float ledgeGrabMinHeight = 0.9f;
-    [Tooltip("렛지로 인정하는 최대 높이(발 기준, m) — 이보다 높으면 손이 안 닿아서 제외")]
-    public float ledgeGrabMaxHeight = 2.3f;
+    public float ledgeGrabForwardDistance = 1.25f;
+    [Tooltip("렛지로 인정하는 최소 높이(발 기준, m)")]
+    public float ledgeGrabMinHeight = 0.4f;
+    [Tooltip("렛지로 인정하는 최대 높이(발 기준, m)")]
+    public float ledgeGrabMaxHeight = 2.4f;
     [Tooltip("렛지 위로 기어오르는 데 걸리는 시간(초)")]
-    public float ledgeClimbDuration = 0.35f;
+    public float ledgeClimbDuration = 0.42f;
+    [Tooltip("공중에서 벽을 향해 이동 중일 때 스페이스바 없이도 자동으로 턱을 잡고 올라가는 편의 기능")]
+    public bool autoClimbOnMoveForward = true;
 
     [Header("[낙하 리스폰]")]
     public float fallThresholdY = -10.0f;
@@ -71,8 +80,20 @@ public class HPlatformerPlayer : HRoot
     public Vector3 Velocity => _horizontalVelocity + Vector3.up * _velocity.y;
     public Vector3 HorizontalVelocity => _horizontalVelocity;
     private static readonly RaycastHit[] _edgeHitBuffer = new RaycastHit[8];
-    private static readonly RaycastHit[] _ledgeWallHitBuffer = new RaycastHit[4];
+    private static readonly RaycastHit[] _ledgeWallHitBuffer = new RaycastHit[8];
+    private static readonly Collider[] _overlapColliderBuffer = new Collider[8];
     private bool _isLedgeClimbing = false;
+    private Coroutine _ledgeClimbCoroutine = null;
+    private Vector3 _originalLocalScale = Vector3.one;
+
+    // 렛지 감지 상태 및 3D 월드 버튼 프롬프트 UI
+    private GameObject _ledgePromptObj;
+    private TextMeshPro _ledgePromptText;
+    private bool _hasLedgeTarget = false;
+    private Vector3 _currentClimbTargetPos;
+    private Vector3 _currentLedgeEdgePos;
+    private Vector3 _currentLedgeWallNormal = Vector3.forward;
+    private float _ledgeForwardHoldTimer = 0f;
 
     // 카드 스킬 상태 플래그
     private bool _canDoubleJump = false;
@@ -124,6 +145,34 @@ public class HPlatformerPlayer : HRoot
         spawnPosition = transform.position;
         _lastSolidCheckpointPosition = spawnPosition;
         _lastSafePosition = spawnPosition;
+        _originalLocalScale = transform.localScale;
+
+        CreateLedgePromptUI();
+    }
+
+    private void OnDestroy()
+    {
+        if (_ledgePromptObj != null)
+        {
+            Destroy(_ledgePromptObj);
+            _ledgePromptObj = null;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // 렛지 프롬프트 UI가 켜져 있으면 항상 카메라 정면을 바라보도록 빌보드 회전
+        if (_ledgePromptObj != null && _ledgePromptObj.activeSelf)
+        {
+            Camera cam = Camera.main;
+            if (cam == null && HQuarterViewCamera.I != null)
+                cam = HQuarterViewCamera.I.GetComponent<Camera>();
+
+            if (cam != null)
+            {
+                _ledgePromptObj.transform.rotation = cam.transform.rotation;
+            }
+        }
     }
 
     [SerializeField] private bool _isFrozen = false;
@@ -134,9 +183,17 @@ public class HPlatformerPlayer : HRoot
     public void SetFreeze(bool freeze)
     {
         _isFrozen = freeze;
+        if (freeze)
+        {
+            CancelLedgeClimb();
+        }
+
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
         _externalVelocity = Vector3.zero;
+
+        if (_ledgePromptObj != null)
+            _ledgePromptObj.SetActive(false);
 
         if (_playerInputs != null)
         {
@@ -158,6 +215,7 @@ public class HPlatformerPlayer : HRoot
             _horizontalVelocity = Vector3.zero;
             _externalVelocity = Vector3.zero;
             if (_playerInputs != null) _playerInputs.move = Vector2.zero;
+            if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
             return;
         }
 
@@ -168,6 +226,7 @@ public class HPlatformerPlayer : HRoot
             _horizontalVelocity = Vector3.zero;
             _externalVelocity = Vector3.zero;
             if (_playerInputs != null) _playerInputs.move = Vector2.zero;
+            if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
             return;
         }
 
@@ -175,6 +234,7 @@ public class HPlatformerPlayer : HRoot
         if (_isLedgeClimbing) return;
 
         UpdateGroundedState();
+        UpdateLedgeDetectionAndPrompt();
         HandleJumpInput();
         HandleMovement();
         CheckFallAndRespawn();
@@ -324,10 +384,18 @@ public class HPlatformerPlayer : HRoot
     {
         // New Input System 키보드 스페이스바 입력 감지
         bool jumpPressed = false;
+        bool jumpReleased = false;
         var kb = Keyboard.current;
         if (kb != null)
         {
             jumpPressed = kb.spaceKey.wasPressedThisFrame;
+            jumpReleased = kb.spaceKey.wasReleasedThisFrame;
+        }
+
+        // 가변 점프 (Jump Cut): 점프 키를 짧게 떼면 상승 속도를 즉시 완화하여 정밀한 숏 점프 지원
+        if (jumpReleased && _velocity.y > 0f && !_isGrounded)
+        {
+            _velocity.y *= jumpCutMultiplier;
         }
 
         if (jumpPressed)
@@ -338,11 +406,11 @@ public class HPlatformerPlayer : HRoot
         // 점프 실행 판정
         if (_jumpBufferTimer > 0f)
         {
-            // 전방에 기어오를 수 있는 렛지(발판 모서리)가 있으면 일반 점프 대신 렛지 그랩으로 기어오름
-            if (!_isLedgeClimbing && TryDetectLedge(out Vector3 climbTarget))
+            // 렛지 그랩: 공중 체공 중 전방에 잡을 수 있는 턱이 있으면 스페이스바 입력 시 즉시 우선 발동
+            if (!_isGrounded && !_isLedgeClimbing && (_hasLedgeTarget || TryDetectLedge(out _currentClimbTargetPos, out _currentLedgeEdgePos, out _currentLedgeWallNormal)))
             {
                 _jumpBufferTimer = 0f;
-                StartCoroutine(LedgeClimbRoutine(climbTarget));
+                StartLedgeClimb(_currentClimbTargetPos, _currentLedgeEdgePos, _currentLedgeWallNormal);
                 return;
             }
 
@@ -364,88 +432,347 @@ public class HPlatformerPlayer : HRoot
     }
 
     /// <summary>
-    /// 공중이든 지상이든, 전방에 기어오를 수 있는 렛지(발판 모서리)가 있는지 탐색합니다.
-    /// 먼저 발 기준 렛지 최소 높이 지점에서 전방 벽을 감지하고, 그 벽 너머 위쪽에서 아래로 캐스팅해
-    /// 실제로 올라설 수 있는 표면(렛지 윗면)을 찾습니다. 렛지 높이가 최소~최대 범위 안에 있을 때만 인정합니다.
+    /// 잡을 수 있는 턱 위치에 3D 버튼 프롬프트 UI를 생성합니다.
     /// </summary>
-    private bool TryDetectLedge(out Vector3 climbTargetPos)
+    private void CreateLedgePromptUI()
+    {
+        if (_ledgePromptObj != null) return;
+
+        _ledgePromptObj = new GameObject("WorldLedgePromptUI");
+        _ledgePromptObj.transform.SetParent(null, false);
+
+        _ledgePromptText = _ledgePromptObj.AddComponent<TextMeshPro>();
+        _ledgePromptText.alignment = TextAlignmentOptions.Center;
+        _ledgePromptText.fontSize = 4.4f;
+        _ledgePromptText.richText = true;
+        _ledgePromptText.text = "<size=90%><color=#FFEE00>▲</color></size>\n<b><color=#00E5FF>[SPACE]</color></b> <color=#FFFFFF>오르기</color>";
+
+        var font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+        if (font != null) _ledgePromptText.font = font;
+
+        _ledgePromptObj.SetActive(false);
+    }
+
+    /// <summary>
+    /// 플레이어 주변의 기어오를 수 있는 턱(Ledge)을 매 프레임 감지하고,
+    /// 발견 시 3D 버튼 프롬프트를 띄우며, 전방 이동 중일 경우 알아서 기어오르도록 유도합니다.
+    /// </summary>
+    private void UpdateLedgeDetectionAndPrompt()
+    {
+        if (_isLedgeClimbing)
+        {
+            if (_ledgePromptObj != null && _ledgePromptObj.activeSelf)
+                _ledgePromptObj.SetActive(false);
+            _hasLedgeTarget = false;
+            _ledgeForwardHoldTimer = 0f;
+            return;
+        }
+
+        // [오작동 원천 차단] 지상에 접지해 있거나 급강하 중일 때는 감지 및 UI 프롬프트를 전면 숨김
+        if (_isGrounded)
+        {
+            _hasLedgeTarget = false;
+            _ledgeForwardHoldTimer = 0f;
+            if (_ledgePromptObj != null && _ledgePromptObj.activeSelf)
+                _ledgePromptObj.SetActive(false);
+            return;
+        }
+
+        bool ledgeDetected = TryDetectLedge(out Vector3 climbTarget, out Vector3 ledgeEdge, out Vector3 wallNormal);
+
+        if (ledgeDetected)
+        {
+            _hasLedgeTarget = true;
+            _currentClimbTargetPos = climbTarget;
+            _currentLedgeEdgePos = ledgeEdge;
+            _currentLedgeWallNormal = wallNormal;
+
+            // 3D 프롬프트 표시 (턱 모서리 위 0.45m 상공에서 부드러운 둥둥 호버링)
+            if (_ledgePromptObj == null) CreateLedgePromptUI();
+            if (_ledgePromptObj != null)
+            {
+                _ledgePromptObj.SetActive(true);
+                float hoverBob = Mathf.Sin(Time.time * 7.0f) * 0.08f;
+                _ledgePromptObj.transform.position = ledgeEdge + Vector3.up * (0.45f + hoverBob);
+            }
+
+            // [편의 기능] 공중에서 벽을 향해 전진(W/방향키)을 0.12초 이상 지속 입력할 때만 자연스럽게 자동 기어오름
+            if (autoClimbOnMoveForward)
+            {
+                Vector3 moveDir = GetInputMoveDirection();
+                bool isPushingTowardWall = moveDir.sqrMagnitude > 0.05f && Vector3.Dot(moveDir, -wallNormal) > 0.45f;
+
+                if (isPushingTowardWall)
+                {
+                    _ledgeForwardHoldTimer += Time.deltaTime;
+                    if (_ledgeForwardHoldTimer >= 0.12f)
+                    {
+                        StartLedgeClimb(climbTarget, ledgeEdge, wallNormal);
+                    }
+                }
+                else
+                {
+                    _ledgeForwardHoldTimer = 0f;
+                }
+            }
+        }
+        else
+        {
+            _hasLedgeTarget = false;
+            _ledgeForwardHoldTimer = 0f;
+            if (_ledgePromptObj != null && _ledgePromptObj.activeSelf)
+            {
+                _ledgePromptObj.SetActive(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 전방에 기어오를 수 있는 렛지(발판 턱/모서리)가 있는지 다각도로 감지합니다.
+    /// 공중 체공 중 손이 닿는 높이의 턱만 정밀 감지하며, 지상에서는 작동하지 않습니다.
+    /// </summary>
+    private bool TryDetectLedge(out Vector3 climbTargetPos, out Vector3 ledgeEdgePos, out Vector3 wallNormal)
     {
         climbTargetPos = Vector3.zero;
+        ledgeEdgePos = Vector3.zero;
+        wallNormal = Vector3.forward;
+
+        // 1. 지상에 서 있거나 급강하 중일 때는 렛지 감지 비활성화 (오발동 방지)
+        if (_isGrounded || _velocity.y < -16.0f)
+            return false;
 
         Vector3 footPos = GetFootPosition();
         Vector3 forward = transform.forward;
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
 
-        // 1. 렛지 최소 높이 지점에서 전방 벽 감지 (거의 수직인 벽면만 인정 — 윗면/경사면은 이미 밟을 수 있는 발판이므로 제외)
-        Vector3 wallCheckOrigin = footPos + Vector3.up * ledgeGrabMinHeight;
-        int hitCount = Physics.RaycastNonAlloc(wallCheckOrigin, forward, _ledgeWallHitBuffer, ledgeGrabForwardDistance, Physics.AllLayers, QueryTriggerInteraction.Ignore);
-
-        float nearestWallDist = float.MaxValue;
+        // 2. 발바닥 위 0.85m ~ 1.95m (손과 상체 높이) 다중 높이에서 전방 수직 벽면 탐색
+        float[] sampleHeights = { 0.85f, 1.25f, 1.65f, 1.95f };
         bool foundWall = false;
-        for (int i = 0; i < hitCount; i++)
-        {
-            var hit = _ledgeWallHitBuffer[i];
-            if (hit.collider == null) continue;
-            if (hit.collider.gameObject == gameObject) continue;
-            if (hit.collider.transform.IsChildOf(transform)) continue;
-            if (Mathf.Abs(hit.normal.y) > 0.4f) continue; // 수직 벽면만 인정
+        RaycastHit bestWallHit = default;
+        float minWallDist = float.MaxValue;
 
-            if (hit.distance < nearestWallDist)
+        for (int i = 0; i < sampleHeights.Length; i++)
+        {
+            Vector3 origin = footPos + Vector3.up * sampleHeights[i];
+            int hitCount = Physics.RaycastNonAlloc(origin, forward, _ledgeWallHitBuffer, ledgeGrabForwardDistance, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            for (int k = 0; k < hitCount; k++)
             {
-                nearestWallDist = hit.distance;
-                foundWall = true;
+                var hit = _ledgeWallHitBuffer[k];
+                if (hit.collider == null || hit.collider.gameObject == gameObject || hit.collider.transform.IsChildOf(transform))
+                    continue;
+
+                // 수직에 가까운 벽면만 인정 (경사면/평지 제외, normal.y가 거의 0)
+                if (Mathf.Abs(hit.normal.y) > 0.25f) continue;
+
+                // 벽과 플레이어가 정면으로 대향하고 있는지 확인 (비스듬히 스치거나 등지고 있는 경우 제외)
+                Vector3 flatNormal = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+                if (Vector3.Dot(forward, -flatNormal) < 0.45f) continue;
+
+                if (hit.distance < minWallDist)
+                {
+                    minWallDist = hit.distance;
+                    bestWallHit = hit;
+                    foundWall = true;
+                }
             }
         }
+
         if (!foundWall) return false;
 
-        // 2. 벽 너머 위쪽에서 아래로 캐스팅해서 실제 렛지(발판 윗면) 탐색
-        Vector3 aboveLedgeOrigin = footPos + forward * (nearestWallDist + 0.35f) + Vector3.up * ledgeGrabMaxHeight;
-        if (!Physics.Raycast(aboveLedgeOrigin, Vector3.down, out RaycastHit ledgeHit, ledgeGrabMaxHeight - ledgeGrabMinHeight + 0.6f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        Vector3 bestWallNormal = new Vector3(bestWallHit.normal.x, 0f, bestWallHit.normal.z).normalized;
+
+        // 3. 벽면에서 발판 안쪽으로 0.35m 지점의 상공에서 아래로 캐스팅하여 디딜 수 있는 상단 표면 탐색
+        Vector3 checkAbove = bestWallHit.point - bestWallNormal * 0.35f + Vector3.up * (ledgeGrabMaxHeight + 0.4f);
+        float castDistance = (ledgeGrabMaxHeight - ledgeGrabMinHeight) + 1.0f;
+
+        if (!Physics.Raycast(checkAbove, Vector3.down, out RaycastHit ledgeHit, castDistance, Physics.AllLayers, QueryTriggerInteraction.Ignore))
             return false;
+
+        // 윗면이 수평에 가깝고(normal.y > 0.65f) 자신 또는 자식 콜라이더가 아닌지 검사
+        if (ledgeHit.collider == null || ledgeHit.collider.gameObject == gameObject || ledgeHit.collider.transform.IsChildOf(transform))
+            return false;
+        if (ledgeHit.normal.y < 0.65f) return false;
 
         float ledgeHeightAboveFoot = ledgeHit.point.y - footPos.y;
         if (ledgeHeightAboveFoot < ledgeGrabMinHeight || ledgeHeightAboveFoot > ledgeGrabMaxHeight)
             return false;
 
-        climbTargetPos = ledgeHit.point + forward * 0.25f + Vector3.up * 0.05f;
+        // 4. 캐릭터 중심 높이와 착지 위치 계산 (★발판 파묻힘/끼임 원천 해결★)
+        // 캐릭터의 CharacterController height는 2.0m, 발바닥은 position.y - 1.0m 이므로
+        // 캐릭터 중심 높이는 발판 윗면(ledgeHit.point.y) + (height * 0.5f) + 0.03f 여유분
+        float charHalfHeight = _characterController != null ? (_characterController.height * 0.5f - _characterController.center.y) : 1.0f;
+        float standingY = ledgeHit.point.y + charHalfHeight + 0.03f;
+
+        // 착지 수평 위치: 벽면에서 발판 안쪽으로 0.45m 들어간 위치
+        Vector3 landPos = new Vector3(bestWallHit.point.x, standingY, bestWallHit.point.z) - bestWallNormal * 0.45f;
+
+        // 5. 착지 위치에 충분한 서 있을 공간(머리 위/천장 캡슐 여유)이 있는지 검사 (끼임 방지)
+        float charRadius = _characterController != null ? _characterController.radius : 0.5f;
+        Vector3 capBottom = landPos + Vector3.up * (charRadius * 0.8f);
+        Vector3 capTop = landPos + Vector3.up * (charHalfHeight * 2.0f - charRadius * 0.8f);
+
+        int overlapCount = Physics.OverlapCapsuleNonAlloc(capBottom, capTop, charRadius * 0.85f, _overlapColliderBuffer, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < overlapCount; i++)
+        {
+            var col = _overlapColliderBuffer[i];
+            if (col != null && col.gameObject != gameObject && !col.transform.IsChildOf(transform))
+            {
+                // 천장이 막혀 있거나 장애물 콜라이더가 서 있는 공간을 침범하면 오르지 않음
+                return false;
+            }
+        }
+
+        // 턱 모서리 지점 및 벽 법선
+        ledgeEdgePos = new Vector3(bestWallHit.point.x, ledgeHit.point.y, bestWallHit.point.z);
+        climbTargetPos = landPos;
+        wallNormal = bestWallNormal;
         return true;
     }
 
     /// <summary>
-    /// 렛지 위로 부드럽게 기어오르는 동안 캐릭터 컨트롤러를 끄고 목표 지점까지 직접 위치를 보간합니다.
+    /// 안전하게 렛지 오르기 코루틴을 시작합니다.
     /// </summary>
-    private IEnumerator LedgeClimbRoutine(Vector3 targetPos)
+    private void StartLedgeClimb(Vector3 targetPos, Vector3 ledgeEdge, Vector3 wallNormal)
+    {
+        if (_isLedgeClimbing) return;
+        if (_ledgeClimbCoroutine != null)
+        {
+            StopCoroutine(_ledgeClimbCoroutine);
+        }
+        _ledgeClimbCoroutine = StartCoroutine(LedgeClimbRoutine(targetPos, ledgeEdge, wallNormal));
+    }
+
+    /// <summary>
+    /// 렛지 오르기 동작을 안전하게 강제 취소하고 스케일/물리 상태를 원상 복구합니다.
+    /// </summary>
+    private void CancelLedgeClimb()
+    {
+        if (_ledgeClimbCoroutine != null)
+        {
+            StopCoroutine(_ledgeClimbCoroutine);
+            _ledgeClimbCoroutine = null;
+        }
+        _isLedgeClimbing = false;
+        _hasLedgeTarget = false;
+        _ledgeForwardHoldTimer = 0f;
+        transform.localScale = _originalLocalScale;
+        transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+        if (_characterController != null) _characterController.enabled = true;
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
+    }
+
+    /// <summary>
+    /// 턱을 양손으로 짚고 매달린 후, 몸을 끌어올려 안전하게 착지하는 자연스러운 파쿠르 렛지 클라임 연출.
+    /// 발판 내부 파묻힘이나 끼임이 전혀 발생하지 않도록 안착 높이와 안전 호(Arc)를 정밀 보장합니다.
+    /// </summary>
+    private IEnumerator LedgeClimbRoutine(Vector3 targetPos, Vector3 ledgeEdge, Vector3 wallNormal)
     {
         _isLedgeClimbing = true;
+        _hasLedgeTarget = false;
+        _ledgeForwardHoldTimer = 0f;
         if (_characterController != null) _characterController.enabled = false;
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
         _externalVelocity = Vector3.zero;
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
         Vector3 startPos = transform.position;
-        float elapsed = 0f;
-        while (elapsed < ledgeClimbDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / ledgeClimbDuration));
-            transform.position = Vector3.Lerp(startPos, targetPos, t);
-            yield return null;
-        }
-        transform.position = targetPos;
+        Vector3 baseScale = _originalLocalScale;
+        Quaternion targetRot = Quaternion.LookRotation(-wallNormal, Vector3.up);
+        Quaternion startRot = transform.rotation;
 
-        if (_characterController != null) _characterController.enabled = true;
-        _coyoteTimer = coyoteTime;
-        _horizontalVelocity = Vector3.zero;
-        _isLedgeClimbing = false;
+        // 1단계 목표: 턱 모서리 바로 바깥 매달리는 위치 (Hang)
+        // 벽면 바깥쪽으로 캐릭터 반지름만큼(0.42m) 떨어지고, 머리/손이 턱 모서리에 걸치는 높이
+        float charHalfHeight = _characterController != null ? (_characterController.height * 0.5f - _characterController.center.y) : 1.0f;
+        Vector3 hangPos = ledgeEdge + wallNormal * 0.42f;
+        hangPos.y = ledgeEdge.y + charHalfHeight - 1.25f;
+
+        try
+        {
+            // 1단계: 벽 턱으로 손을 뻗어 매달리는 동작 (Hang) - 약 0.10초
+            float hangDuration = ledgeClimbDuration * 0.22f;
+            float elapsed = 0f;
+
+            while (elapsed < hangDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / hangDuration));
+                transform.position = Vector3.Lerp(startPos, hangPos, t);
+                transform.rotation = Quaternion.Slerp(startRot, targetRot, t * 1.5f);
+
+                // 매달려 살짝 팽팽하게 늘어난 텐션 스케일
+                float stretch = Mathf.Sin(t * Mathf.PI * 0.5f) * 0.10f;
+                transform.localScale = new Vector3(baseScale.x * (1f - stretch * 0.5f), baseScale.y * (1f + stretch), baseScale.z * (1f - stretch * 0.5f));
+                yield return null;
+            }
+
+            // 2단계: 양손으로 턱을 짚고 몸을 당겨 올리는 포물선(Arc) 궤적 + 앞으로 숙여지는 모션 - 약 0.22초
+            float vaultDuration = ledgeClimbDuration * 0.56f;
+            elapsed = 0f;
+            // 호(Arc)의 정점 높이를 목표 착지 높이보다 +0.22m 더 높게 설정하여 발판 콜라이더 침범 원천 차단
+            Vector3 vaultApexPos = (hangPos + targetPos) * 0.5f + Vector3.up * 0.22f;
+
+            while (elapsed < vaultDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / vaultDuration);
+                // 2차 베지어 곡선으로 위쪽으로 둥글게 호를 그리며 턱 너머로 안전하게 넘어감
+                Vector3 m1 = Vector3.Lerp(hangPos, vaultApexPos, t);
+                Vector3 m2 = Vector3.Lerp(vaultApexPos, targetPos, t);
+                transform.position = Vector3.Lerp(m1, m2, t);
+
+                // 앞으로 살짝 숙여지는 피치 틸트 연출 (최대 14도)
+                float tiltAngle = Mathf.Sin(t * Mathf.PI) * 14.0f;
+                transform.rotation = targetRot * Quaternion.Euler(tiltAngle, 0f, 0f);
+
+                // 올라탈 때의 스케일 수축
+                float vaultSquash = Mathf.Sin(t * Mathf.PI) * 0.12f;
+                transform.localScale = new Vector3(baseScale.x * (1f + vaultSquash * 0.5f), baseScale.y * (1f - vaultSquash), baseScale.z * (1f + vaultSquash * 0.5f));
+                yield return null;
+            }
+
+            // 3단계: 발판 위 안전 안착 및 복귀 - 약 0.10초
+            float settleDuration = ledgeClimbDuration * 0.22f;
+            elapsed = 0f;
+            transform.position = targetPos;
+            transform.rotation = targetRot;
+
+            while (elapsed < settleDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / settleDuration);
+                // 착지 스쿼시 후 복원
+                float landSquash = Mathf.Sin((1f - t) * Mathf.PI * 0.5f) * 0.14f;
+                transform.localScale = new Vector3(baseScale.x * (1f + landSquash * 0.4f), baseScale.y * (1f - landSquash), baseScale.z * (1f + landSquash * 0.4f));
+                yield return null;
+            }
+        }
+        finally
+        {
+            // [안전 복원] 코루틴이 도중에 중단(Cancel)되거나 예외가 발생해도 100% 정상 상태로 원상 복구
+            transform.position = targetPos;
+            transform.rotation = targetRot;
+            transform.localScale = baseScale;
+
+            if (_characterController != null)
+            {
+                _characterController.enabled = true;
+            }
+            _velocity = Vector3.zero;
+            _horizontalVelocity = Vector3.zero;
+            _externalVelocity = Vector3.zero;
+            _coyoteTimer = coyoteTime;
+            _isLedgeClimbing = false;
+            _hasLedgeTarget = false;
+            _ledgeClimbCoroutine = null;
+        }
     }
 
-    private void ExecuteJump(float targetHeight)
+    /// <summary>
+    /// 현재 조작 입력(PlayerInputs 또는 키보드)을 쿼터뷰 카메라 기준으로 변환한 정규화 수평 이동 방향을 반환합니다.
+    /// </summary>
+    public Vector3 GetInputMoveDirection()
     {
-        // 점프 즉시 수직 속도를 목표 도약력으로 설정 (공중 코요테 점프 시 하강 관성 상쇄)
-        _velocity.y = Mathf.Sqrt(targetHeight * -2f * gravity);
-        _coyoteTimer = 0f;
-        _isGrounded = false;
-
-        // [점프 관성] 현재 조작 입력 확인
         Vector2 inputMove = _playerInputs != null ? _playerInputs.move : Vector2.zero;
         if (inputMove.sqrMagnitude < 0.01f)
         {
@@ -470,7 +797,20 @@ public class HPlatformerPlayer : HRoot
         {
             moveDir = new Vector3(inputMove.x, 0f, inputMove.y);
         }
+
         if (moveDir.sqrMagnitude > 1f) moveDir.Normalize();
+        return moveDir;
+    }
+
+    private void ExecuteJump(float targetHeight)
+    {
+        // 점프 즉시 수직 속도를 목표 도약력으로 설정 (공중 코요테 점프 시 하강 관성 상쇄)
+        _velocity.y = Mathf.Sqrt(targetHeight * -2f * gravity);
+        _coyoteTimer = 0f;
+        _isGrounded = false;
+
+        // [점프 관성] 현재 조작 입력 확인
+        Vector3 moveDir = GetInputMoveDirection();
 
         // 1. 정지/미속 상태에서 방향키+점프 시: 도약 초기 추진력(관성) 즉각 부여
         float minTakeoffSpeed = moveSpeed * standingJumpBoost;
@@ -491,39 +831,7 @@ public class HPlatformerPlayer : HRoot
     {
         if (_isDashing) return; // 대시 중에는 별도 대시 이동 처리
 
-        Vector2 inputMove = _playerInputs != null ? _playerInputs.move : Vector2.zero;
-
-        // New Input System 키보드 직접 입력 백업
-        if (inputMove.sqrMagnitude < 0.01f)
-        {
-            var kb = Keyboard.current;
-            if (kb != null)
-            {
-                float h = 0f;
-                float v = 0f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) h += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) h -= 1f;
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v -= 1f;
-
-                inputMove = new Vector2(h, v).normalized;
-            }
-        }
-
-        // 쿼터뷰 카메라 기준 이동 방향 변환
-        Vector3 moveDir = Vector3.zero;
-        if (HQuarterViewCamera.I != null)
-        {
-            moveDir = (HQuarterViewCamera.I.FlatForward * inputMove.y + HQuarterViewCamera.I.FlatRight * inputMove.x);
-        }
-        else
-        {
-            moveDir = new Vector3(inputMove.x, 0f, inputMove.y);
-        }
-
-        if (moveDir.sqrMagnitude > 1f)
-            moveDir.Normalize();
-
+        Vector3 moveDir = GetInputMoveDirection();
         bool hasInput = moveDir.sqrMagnitude > 0.001f;
 
         // [관성 및 속도 계산: 지상 이동 관성 & 공중 도약 체공 관성]
@@ -583,11 +891,24 @@ public class HPlatformerPlayer : HRoot
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
         }
 
-        // 중력 가속도: 코요테 타임 유예 시간 중에는 초기 급격한 곤두박질을 방지(Coyote Fall Grace)하여 점프 타이밍 보장
+        // [정밀 중력 곡선: 상승, 정점 체공(Apex Hang), 하강(Fall) 분리]
         float appliedGravity = gravity * _gravityMultiplier;
-        if (!_isGrounded && _coyoteTimer > 0f && _velocity.y < 0f)
+        if (!_isGrounded)
         {
-            appliedGravity *= 0.5f; // 모서리 이탈 직후 낙하 가속도 완충
+            if (_coyoteTimer > 0f && _velocity.y < 0f)
+            {
+                appliedGravity *= 0.5f; // 모서리 이탈 직후 유예
+            }
+            else if (Mathf.Abs(_velocity.y) < 2.5f)
+            {
+                // 1) 점프 정점(Apex Hang): 중력을 완화해 기분 좋은 체공감과 정밀 착지 조준 기회 부여
+                appliedGravity *= apexGravityMultiplier;
+            }
+            else if (_velocity.y < -2.5f)
+            {
+                // 2) 하강(Fall): 붕 뜨지 않고 경쾌하고 묵직하게 안정 착지
+                appliedGravity *= fallGravityMultiplier;
+            }
         }
 
         _velocity.y += appliedGravity * Time.deltaTime;
@@ -642,6 +963,8 @@ public class HPlatformerPlayer : HRoot
 
     public void Respawn()
     {
+        CancelLedgeClimb();
+
         if (_characterController != null)
             _characterController.enabled = false;
 
@@ -666,6 +989,7 @@ public class HPlatformerPlayer : HRoot
         _isDashing = false;
         _canDoubleJump = false;
         _launchedDurationTimer = 0f;
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
         if (_characterController != null)
             _characterController.enabled = true;
@@ -684,6 +1008,8 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void ResetToInitialSpawn()
     {
+        CancelLedgeClimb();
+
         if (_characterController != null)
             _characterController.enabled = false;
 
@@ -706,6 +1032,7 @@ public class HPlatformerPlayer : HRoot
         _isDashing = false;
         _canDoubleJump = false;
         _launchedDurationTimer = 0f;
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
         if (_characterController != null)
             _characterController.enabled = true;
