@@ -158,9 +158,9 @@ RectTransform:
   - {fileID: 2123363493}
   m_Father: {fileID: 534420433}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 400, y: -65}
   m_SizeDelta: {x: 240, y: 115}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &23431433
@@ -2225,7 +2225,6 @@ MonoBehaviour:
       cardId: 
       cardName: 
       description: 
-      rarity: 0
       icon: {fileID: 0}
       effectType: 0
       maxUses: 0
@@ -2247,7 +2246,6 @@ MonoBehaviour:
       cardId: 
       cardName: 
       description: 
-      rarity: 0
       icon: {fileID: 0}
       effectType: 0
       maxUses: 0
@@ -2269,7 +2267,6 @@ MonoBehaviour:
       cardId: 
       cardName: 
       description: 
-      rarity: 0
       icon: {fileID: 0}
       effectType: 0
       maxUses: 0
@@ -2297,6 +2294,7 @@ MonoBehaviour:
   guideDefaultText: "\uCE74\uB4DC\uB97C \uBC1C\uD310\uC73C\uB85C \uB04C\uC5B4\uB2E4
     \uB193\uAC70\uB098 [1, 2, 3]\uC73C\uB85C \uC120\uD0DD\uD558\uC138\uC694."
   guideText: {fileID: 0}
+  cardFrameColor: {r: 0.35, g: 0.75, b: 1, a: 1}
   _rarityColors:
   - {r: 0.6, g: 0.6, b: 0.65, a: 1}
   - {r: 0.3, g: 0.65, b: 1, a: 1}
@@ -3418,9 +3416,9 @@ RectTransform:
   - {fileID: 1461331865}
   m_Father: {fileID: 534420433}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 660, y: -65}
   m_SizeDelta: {x: 240, y: 115}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &994620686
@@ -3768,9 +3766,9 @@ RectTransform:
   - {fileID: 758490261}
   m_Father: {fileID: 534420433}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 140, y: -65}
   m_SizeDelta: {x: 240, y: 115}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1097149066
@@ -6729,17 +6727,21 @@ MonoBehaviour:
   airAcceleration: 16
   airDeceleration: 2
   standingJumpBoost: 0.75
-  jumpHeight: 2.4
+  jumpHeight: 2.5
   gravity: -22
   terminalVelocity: -30
+  jumpCutMultiplier: 0.5
+  apexGravityMultiplier: 0.65
+  fallGravityMultiplier: 1.35
   coyoteTime: 0.15
   jumpBufferTime: 0.12
   edgeCheckRadius: 0.45
   edgeCheckDistance: 0.55
-  ledgeGrabForwardDistance: 0.8
-  ledgeGrabMinHeight: 0.9
-  ledgeGrabMaxHeight: 2.3
-  ledgeClimbDuration: 0.35
+  ledgeGrabForwardDistance: 1.25
+  ledgeGrabMinHeight: 0.45
+  ledgeGrabMaxHeight: 2.4
+  ledgeClimbDuration: 0.42
+  autoClimbOnMoveForward: 1
   fallThresholdY: -12
   spawnPosition: {x: 0, y: 1, z: 0}
   tempPlatformPrefab: {fileID: 7592700216804728769, guid: b5f4b679adaf2d445a4a56b25dbde05c, type: 3}
