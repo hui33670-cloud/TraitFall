@@ -238,8 +238,9 @@ public class HPlatformerPlayer : HRoot
         if (_isLedgeClimbing) return;
 
         UpdateGroundedState();
-        UpdateLedgeDetectionAndPrompt();
+        // 점프를 오르기 감지보다 먼저 처리해, 같은 프레임의 렛지 판정이 점프 입력을 삼키지 않게 한다.
         HandleJumpInput();
+        UpdateLedgeDetectionAndPrompt();
         HandleMovement();
         CheckFallAndRespawn();
     }
@@ -410,22 +411,26 @@ public class HPlatformerPlayer : HRoot
         // 점프 실행 판정
         if (_jumpBufferTimer > 0f)
         {
-            // 렛지 그랩: 공중 체공 중 전방에 잡을 수 있는 턱이 있으면 스페이스바 입력 시 즉시 우선 발동
-            if (!_isGrounded && !_isLedgeClimbing && (_hasLedgeTarget || TryDetectLedge(out _currentClimbTargetPos, out _currentLedgeEdgePos, out _currentLedgeWallNormal)))
+            // 지면/코요테 구간에서는 스페이스가 항상 점프다.
+            // 발판 모서리에서 오르기 판정이 먼저 먹으면 점프가 가끔 나가지 않는다.
+            if (_coyoteTimer > 0f)
+            {
+                ExecuteJump(jumpHeight);
+                _jumpBufferTimer = 0f;
+                _coyoteTimer = 0f;
+                return;
+            }
+
+            // 점프 유예가 끝난 공중에서 새로 누른 스페이스만 오르기로 쓴다.
+            // 점프용으로 남아 있는 버퍼가 오르기로 바뀌지 않게 jumpPressed일 때만 발동한다.
+            if (jumpPressed && !_isGrounded && !_isLedgeClimbing && (_hasLedgeTarget || TryDetectLedge(out _currentClimbTargetPos, out _currentLedgeEdgePos, out _currentLedgeWallNormal)))
             {
                 _jumpBufferTimer = 0f;
                 StartLedgeClimb(_currentClimbTargetPos, _currentLedgeEdgePos, _currentLedgeWallNormal);
                 return;
             }
 
-            if (_coyoteTimer > 0f)
-            {
-                // 일반 점프
-                ExecuteJump(jumpHeight);
-                _jumpBufferTimer = 0f;
-                _coyoteTimer = 0f;
-            }
-            else if (_canDoubleJump)
+            if (_canDoubleJump)
             {
                 // 카드 효과로 부여된 더블 점프
                 ExecuteJump(jumpHeight * 0.95f);
@@ -500,13 +505,15 @@ public class HPlatformerPlayer : HRoot
                 _ledgePromptObj.transform.position = ledgeEdge + Vector3.up * (0.45f + hoverBob);
             }
 
-            // [편의 기능] 공중에서 벽을 향해 전진(W/방향키)을 0.12초 이상 지속 입력할 때만 자연스럽게 자동 기어오름
+            // [편의 기능] 공중에서 벽을 향해 전진(W/방향키)을 0.12초 이상 지속 입력할 때만 자연스럽게 자동 기어오름.
+            // 점프 상승 중에는 자동 오르기가 도약을 끊지 않는다. 정점을 지나 떨어질 때부터 다시 센다.
             if (autoClimbOnMoveForward)
             {
                 Vector3 moveDir = GetInputMoveDirection();
                 bool isPushingTowardWall = moveDir.sqrMagnitude > 0.05f && Vector3.Dot(moveDir, -wallNormal) > 0.45f;
+                bool risingFromJump = _velocity.y > 0.5f;
 
-                if (isPushingTowardWall)
+                if (isPushingTowardWall && !risingFromJump)
                 {
                     _ledgeForwardHoldTimer += Time.deltaTime;
                     if (_ledgeForwardHoldTimer >= 0.12f)
@@ -514,7 +521,7 @@ public class HPlatformerPlayer : HRoot
                         StartLedgeClimb(climbTarget, ledgeEdge, wallNormal);
                     }
                 }
-                else
+                else if (!isPushingTowardWall)
                 {
                     _ledgeForwardHoldTimer = 0f;
                 }
@@ -643,6 +650,7 @@ public class HPlatformerPlayer : HRoot
         {
             StopCoroutine(_ledgeClimbCoroutine);
         }
+        _jumpBufferTimer = 0f;
         _ledgeClimbCoroutine = StartCoroutine(LedgeClimbRoutine(targetPos, ledgeEdge, wallNormal));
     }
 
@@ -812,6 +820,8 @@ public class HPlatformerPlayer : HRoot
         _velocity.y = Mathf.Sqrt(targetHeight * -2f * gravity);
         _coyoteTimer = 0f;
         _isGrounded = false;
+        // 방금 점프로 쓴 전진 유지 시간이 곧바로 자동 오르기를 켜지 않게 초기화
+        _ledgeForwardHoldTimer = 0f;
 
         // [점프 관성] 현재 조작 입력 확인
         Vector3 moveDir = GetInputMoveDirection();

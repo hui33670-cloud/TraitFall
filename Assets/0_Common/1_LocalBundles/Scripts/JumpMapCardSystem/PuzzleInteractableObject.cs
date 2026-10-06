@@ -73,8 +73,6 @@ public class PuzzleInteractableObject : MonoBehaviour
     private GameObject _spawnedSafetyNet = null;
     private GameObject _spawnedBeacon = null;
     private GameObject _spawnedMagnetRing = null;
-    private GameObject _spawnedUpdraftRoot = null;
-    private readonly List<Transform> _updraftRings = new List<Transform>();
     private float _playerDepartedCooldown = 0f;
     private bool _hasPlayerVisited = false;
     // 부스터가 조준할 가장 가까운 이웃 발판 (매 프레임 위치만 갱신)
@@ -590,10 +588,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 _playerDepartedCooldown = 0f;
                 _hasPlayerVisited = false;
                 CreateMagnetRingVisual();
-                break;
-
-            case E_CardEffect.Updraft:
-                CreateUpdraftWindVisual();
                 break;
         }
 
@@ -1213,85 +1207,6 @@ public class PuzzleInteractableObject : MonoBehaviour
         SetColor(glowColor);
     }
 
-    /// <summary>
-    /// 상승 기류 시각화: 발판 상공으로 솟구쳐 회오리치는 3D 바람 기둥 파티클 이펙트를 생성합니다.
-    /// (기존의 불투명 실린더 깡통을 완전 제거하고 진짜 공기 흐름을 시각화하는 바람 이펙트로 전면 개편)
-    /// </summary>
-    private void CreateUpdraftWindVisual()
-    {
-        if (_spawnedUpdraftRoot != null) Destroy(_spawnedUpdraftRoot);
-        _updraftRings.Clear();
-
-        _spawnedUpdraftRoot = new GameObject($"UpdraftWindFX_{gameObject.name}");
-        _spawnedUpdraftRoot.transform.SetParent(transform, false);
-        _spawnedUpdraftRoot.transform.localPosition = Vector3.up * 0.1f;
-
-        Collider col = GetComponent<Collider>();
-        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
-        float baseRadius = Mathf.Max(b.extents.x, b.extents.z) * 0.85f;
-
-        var ps = _spawnedUpdraftRoot.AddComponent<ParticleSystem>();
-
-        // 1. 메인 모듈 설정
-        var main = ps.main;
-        main.duration = 1.0f;
-        main.loop = true;
-        main.startLifetime = 1.0f;
-        main.startSpeed = updraftHeight / 1.0f;
-        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.45f);
-        main.startColor = new Color(0.35f, 0.95f, 0.9f, 0.45f);
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 75;
-
-        // 2. 방출 모듈 설정
-        var emission = ps.emission;
-        emission.rateOverTime = 35f;
-
-        // 3. 형태 모듈 설정: 발판 원형 표면에서 상향 방출
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Circle;
-        shape.radius = baseRadius;
-        shape.rotation = new Vector3(-90f, 0f, 0f);
-
-        // 4. 수명 주기별 색상 및 투명도 페이드
-        var colOverLife = ps.colorOverLifetime;
-        colOverLife.enabled = true;
-        Gradient grad = new Gradient();
-        grad.SetKeys(
-            new GradientColorKey[] {
-                new GradientColorKey(new Color(0.8f, 1.0f, 1.0f), 0.0f),
-                new GradientColorKey(new Color(0.3f, 0.95f, 0.9f), 0.5f),
-                new GradientColorKey(new Color(0.2f, 0.8f, 0.85f), 1.0f)
-            },
-            new GradientAlphaKey[] {
-                new GradientAlphaKey(0.0f, 0.0f),
-                new GradientAlphaKey(0.6f, 0.25f),
-                new GradientAlphaKey(0.5f, 0.65f),
-                new GradientAlphaKey(0.0f, 1.0f)
-            }
-        );
-        colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
-
-        // 5. 나선형 회오리 회전 바람 연출 (Orbital Velocity)
-        var velOverLife = ps.velocityOverLifetime;
-        velOverLife.enabled = true;
-        velOverLife.orbitalY = new ParticleSystem.MinMaxCurve(140f);
-
-        // 6. URP 파티클 렌더러 안전 머티리얼 적용
-        var pRend = _spawnedUpdraftRoot.GetComponent<ParticleSystemRenderer>();
-        if (pRend != null)
-        {
-            Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (pShader == null) pShader = Shader.Find("Sprites/Default");
-            if (pShader != null)
-            {
-                pRend.material = new Material(pShader);
-            }
-        }
-
-        ps.Play();
-    }
-
     private void UpdateUpdraftVisual()
     {
         if (!_hasTrait || _currentTrait != E_CardEffect.Updraft) return;
@@ -1330,13 +1245,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             Destroy(_spawnedMagnetRing);
             _spawnedMagnetRing = null;
         }
-
-        if (_spawnedUpdraftRoot != null)
-        {
-            Destroy(_spawnedUpdraftRoot);
-            _spawnedUpdraftRoot = null;
-        }
-        _updraftRings.Clear();
 
         _playerDepartedCooldown = 0f;
         _hasPlayerVisited = false;

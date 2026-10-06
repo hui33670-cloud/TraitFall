@@ -173,6 +173,8 @@ public class HStageMarker : MonoBehaviour
         var rend = part.GetComponent<Renderer>();
         rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         rend.receiveShadows = false;
+        if (isBeam)
+            rend.enabled = false;
 
         Material mat = isBeam ? beamMaterial : solidMaterial;
         if (mat != null) rend.sharedMaterial = mat;
