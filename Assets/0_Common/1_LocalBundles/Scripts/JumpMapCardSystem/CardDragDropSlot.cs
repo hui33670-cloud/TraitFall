@@ -100,8 +100,13 @@ public class CardDragDropSlot : MonoBehaviour,
                 CardData card = hud.GetCardData(slotIndex);
                 if (card != null)
                 {
+                    // 시작/끝 지점 발판에는 능력 사용 불가
+                    if (finalTarget.IsStageStartOrGoal)
+                    {
+                        hud.ShowWarningNotice("시작/끝 지점에는 능력을 사용할 수 없습니다!");
+                    }
                     // 이미 능력이 있는 발판이면 경고 문구 표시
-                    if (finalTarget.HasTrait)
+                    else if (finalTarget.HasTrait)
                     {
                         hud.ShowWarningNotice("이미 능력이 부여된 발판입니다!");
                     }

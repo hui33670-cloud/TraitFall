@@ -21,6 +21,7 @@ public static class JumpMapStageValidator
     {
         public string name;
         public Bounds bounds;
+        public PuzzleInteractableObject puzzle;
         public float Top => bounds.max.y;
     }
 
@@ -108,6 +109,7 @@ public static class JumpMapStageValidator
 
             isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed);
             isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
+            isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat);
         }
 
         isOk &= CheckCheckpointRespawn(report, markers);
@@ -127,7 +129,7 @@ public static class JumpMapStageValidator
         {
             var col = puzzle.GetComponent<Collider>();
             if (col != null && added.Add(col))
-                result.Add(new PlatformInfo { name = puzzle.name, bounds = col.bounds });
+                result.Add(new PlatformInfo { name = puzzle.name, bounds = col.bounds, puzzle = puzzle });
         }
 
         // 골 발판(Plat_5_Goal 등)은 카드 대상이 아니라 PuzzleInteractableObject가 없을 수 있어 별도로 포함
@@ -303,6 +305,32 @@ public static class JumpMapStageValidator
         {
             report.AppendLine($"  [통과] 표식 — 시작 {startCount} / 골 {goalCount} / 체크포인트 {checkpointCount}");
         }
+        return isOk;
+    }
+
+    private static bool CheckCardRestriction(StringBuilder report, List<PlatformInfo> stagePlatforms, PlatformInfo start, PlatformInfo goal)
+    {
+        var card = CardData.CreateCard(E_CardEffect.Jump);
+        bool isOk = true;
+
+        foreach (var endpoint in new[] { start, goal })
+        {
+            if (endpoint.puzzle == null) continue; // 카드 대상 컴포넌트가 없는 발판은 애초에 카드를 받을 수 없음
+            if (endpoint.puzzle.CanAcceptCard(card))
+            {
+                report.AppendLine($"  [실패] 시작/끝 지점 발판 '{endpoint.name}'에 카드를 적용할 수 있습니다.");
+                isOk = false;
+            }
+        }
+
+        PlatformInfo normal = stagePlatforms.Find(p => p != start && p != goal && p.puzzle != null && p.puzzle.GetType() == typeof(PuzzleInteractableObject) && !p.puzzle.IsStageStartOrGoal);
+        if (normal == null || !normal.puzzle.CanAcceptCard(card))
+        {
+            report.AppendLine("  [실패] 일반 발판에도 카드를 적용할 수 없습니다(시작/끝 제한이 과도하게 적용됨).");
+            isOk = false;
+        }
+
+        if (isOk) report.AppendLine($"  [통과] 시작/끝 지점은 카드 적용 불가, 일반 발판('{normal.name}')은 적용 가능");
         return isOk;
     }
 

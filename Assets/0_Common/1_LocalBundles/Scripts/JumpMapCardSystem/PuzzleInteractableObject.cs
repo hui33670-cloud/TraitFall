@@ -255,9 +255,9 @@ public class PuzzleInteractableObject : MonoBehaviour
         {
             _guideMarkerObj.SetActive(true);
 
-            if (_hasTrait)
+            if (_hasTrait || IsStageStartOrGoal)
             {
-                // 이미 능력이 부여된 경우 붉은색 화살표로 불가 표시
+                // 이미 능력이 부여됐거나 시작/끝 지점인 경우 붉은색 화살표로 불가 표시
                 _guideTextMesh.text = "<color=#FF3333>▼</color>";
                 _guideTextMesh.fontSize = 5.0f;
             }
@@ -452,12 +452,45 @@ public class PuzzleInteractableObject : MonoBehaviour
     public virtual bool CanAcceptCard(CardData card)
     {
         if (card == null) return false;
+        if (IsStageStartOrGoal) return false;
         if (_hasTrait || AssignedCard != null) return false;
         // 감속 카드는 항상 움직이는 블록(HMovingBlock) 전용
         if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock)) return false;
         // 무빙 블록에는 감속 카드만 허용 (다른 특성은 Update 충돌로 발판이 원점/이상 위치로 사라질 수 있음)
         if (this is HMovingBlock && card.effectType != E_CardEffect.SlowMovingBlock) return false;
         return true;
+    }
+
+    // 시작/골 표식(HStageMarker)이 이 발판 위에 놓여 있는지 — 한 번만 계산해 캐시 (-1: 미계산, 0: 아니오, 1: 예)
+    private int _stageEndpointState = -1;
+
+    /// <summary>스테이지의 시작 지점 또는 끝(골) 지점 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
+    public bool IsStageStartOrGoal
+    {
+        get
+        {
+            if (_stageEndpointState < 0)
+                _stageEndpointState = CheckStageStartOrGoal() ? 1 : 0;
+            return _stageEndpointState == 1;
+        }
+    }
+
+    private bool CheckStageStartOrGoal()
+    {
+        var col = GetComponent<Collider>();
+        if (col == null) return false;
+
+        Bounds b = col.bounds;
+        foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (marker.markerType == E_StageMarkerType.Checkpoint) continue;
+
+            Vector3 p = marker.transform.position;
+            bool isOnTop = Mathf.Abs(p.y - b.max.y) <= 0.5f;
+            bool isInside = p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
+            if (isOnTop && isInside) return true;
+        }
+        return false;
     }
 
     public void OnCardHoverEnter(CardData card)
@@ -489,7 +522,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (!CanAcceptCard(card))
         {
-            if (this is HSinkingBlock)
+            if (IsStageStartOrGoal)
+                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 스테이지의 시작/끝 지점이라 특성을 부여할 수 없습니다.");
+            else if (this is HSinkingBlock)
                 Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 밟으면 가라앉는 블록이라 특성을 부여할 수 없습니다.");
             else if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock))
                 Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 이동 블록이 아니라 감속 카드를 사용할 수 없습니다.");
