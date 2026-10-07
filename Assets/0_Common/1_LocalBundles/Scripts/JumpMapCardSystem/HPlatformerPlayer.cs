@@ -104,6 +104,11 @@ public class HPlatformerPlayer : HRoot
     private Vector3 _externalVelocity = Vector3.zero;
     private float _launchedDurationTimer = 0f;
 
+    // 점프 및 외력 발사(점프대) 상태 플래그
+    private bool _isJumping = false;
+    private bool _isLaunched = false;
+    private bool _canJumpCut = false;
+
     [Header("[낙하 리스폰 안전 설정]")]
     [Tooltip("움직이는 발판(Move, Float, Rotate)에서 낙하 시 안전한 고정 체크포인트 발판으로 복귀 (무한 사망 원천 방지)")]
     public bool respawnOnSolidGroundOnly = true;
@@ -195,6 +200,9 @@ public class HPlatformerPlayer : HRoot
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
         _externalVelocity = Vector3.zero;
+        _isJumping = false;
+        _isLaunched = false;
+        _canJumpCut = false;
 
         if (_ledgePromptObj != null)
             _ledgePromptObj.SetActive(false);
@@ -264,19 +272,22 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     private bool CheckEdgeGrounded()
     {
-        if (_characterController == null) return false;
+        if (_characterController == null || _velocity.y > 0.05f || _isJumping || _isLaunched) return false;
 
         // 실제 발바닥 접지면 기준으로 구체 캐스팅 원점 산출
         Vector3 footPos = GetFootPosition();
         float r = Mathf.Max(_characterController.radius, edgeCheckRadius);
         Vector3 sphereCastOrigin = footPos + Vector3.up * (r + 0.05f);
 
+        // 보조 접지는 발밑 바로 아래(최대 0.22m)만 탐색하여 허공 접지 및 조기 점프 리셋 원천 방지
+        float castDist = Mathf.Min(edgeCheckDistance, 0.22f);
+
         int hitCount = Physics.SphereCastNonAlloc(
             sphereCastOrigin,
             r,
             Vector3.down,
             _edgeHitBuffer,
-            edgeCheckDistance,
+            castDist,
             Physics.AllLayers,
             QueryTriggerInteraction.Ignore
         );
@@ -308,15 +319,26 @@ public class HPlatformerPlayer : HRoot
 
         _timeSinceLastRespawn += Time.deltaTime;
 
-        // CharacterController의 기본 접지 + 모서리 구체 캐스팅 보조 접지 결합
-        bool controllerGrounded = _characterController.isGrounded;
-        bool edgeGrounded = CheckEdgeGrounded();
+        // 발사 상태는 정점 도달 시(하강 시작 시) 해제하여 하강 중 렛지 잡기 및 안전 착지 허용
+        if (_isLaunched && _velocity.y <= 0f)
+        {
+            _isLaunched = false;
+        }
+
+        // 상승 중(_velocity.y > 0.05f)이거나 점프/발사 중에는 지면 접지 판정을 엄격히 배제 (공중 오판정 및 더블 점프 방지)
+        bool isRising = _velocity.y > 0.05f;
+
+        bool controllerGrounded = !isRising && _characterController.isGrounded;
+        bool edgeGrounded = !isRising && CheckEdgeGrounded();
         _isGrounded = controllerGrounded || edgeGrounded;
 
         if (_isGrounded)
         {
             _coyoteTimer = coyoteTime;
             _canDoubleJump = false; // 착지 시 2단 점프 리셋
+            _isJumping = false;     // 착지 시 점프 상태 해제
+            _isLaunched = false;    // 착지 시 발사 상태 해제
+            _canJumpCut = false;
             _launchedDurationTimer = 0f; // 착지 시 발사 타이머 리셋
 
             if (_velocity.y < 0f && _respawnImmunityTimer <= 0f)
@@ -397,10 +419,12 @@ public class HPlatformerPlayer : HRoot
             jumpReleased = kb.spaceKey.wasReleasedThisFrame;
         }
 
-        // 가변 점프 (Jump Cut): 점프 키를 짧게 떼면 상승 속도를 즉시 완화하여 정밀한 숏 점프 지원
-        if (jumpReleased && _velocity.y > 0f && !_isGrounded)
+        // 가변 점프 (Jump Cut): 일반 점프에서 점프 키를 짧게 뗐을 때만 상승 속도를 즉시 완화
+        // 점프대/발사대로 사출된 상태(_isLaunched)에서는 스페이스를 떼도 도약력이 절대 상쇄되지 않음!
+        if (jumpReleased && _canJumpCut && !_isLaunched && _velocity.y > 0f && !_isGrounded)
         {
             _velocity.y *= jumpCutMultiplier;
+            _canJumpCut = false;
         }
 
         if (jumpPressed)
@@ -411,29 +435,28 @@ public class HPlatformerPlayer : HRoot
         // 점프 실행 판정
         if (_jumpBufferTimer > 0f)
         {
-            // 지면/코요테 구간에서는 스페이스가 항상 점프다.
-            // 발판 모서리에서 오르기 판정이 먼저 먹으면 점프가 가끔 나가지 않는다.
-            if (_coyoteTimer > 0f)
+            // 1. 지면 또는 코요테 타임 구간에서의 정규 점프
+            // 점프 상승 중이거나 점프대 발사 중(_isLaunched)일 때는 지면 점프 발동 금지!
+            if (_coyoteTimer > 0f && !_isJumping && !_isLaunched && _velocity.y <= 0.05f)
             {
                 ExecuteJump(jumpHeight);
-                _jumpBufferTimer = 0f;
-                _coyoteTimer = 0f;
                 return;
             }
 
-            // 점프 유예가 끝난 공중에서 새로 누른 스페이스만 오르기로 쓴다.
-            // 점프용으로 남아 있는 버퍼가 오르기로 바뀌지 않게 jumpPressed일 때만 발동한다.
-            if (jumpPressed && !_isGrounded && !_isLedgeClimbing && (_hasLedgeTarget || TryDetectLedge(out _currentClimbTargetPos, out _currentLedgeEdgePos, out _currentLedgeWallNormal)))
+            // 2. 공중에서 렛지 오르기 판정
+            // 단, 점프대 발사 중이거나 고속 상승 중(_velocity.y > 2.5f)일 때는 렛지가 점프를 삼키지 않도록 제외
+            if (jumpPressed && !_isGrounded && !_isLedgeClimbing && !_isLaunched && _velocity.y <= 2.5f &&
+                (_hasLedgeTarget || TryDetectLedge(out _currentClimbTargetPos, out _currentLedgeEdgePos, out _currentLedgeWallNormal)))
             {
                 _jumpBufferTimer = 0f;
                 StartLedgeClimb(_currentClimbTargetPos, _currentLedgeEdgePos, _currentLedgeWallNormal);
                 return;
             }
 
+            // 3. 더블 점프 (카드 효과)
             if (_canDoubleJump)
             {
-                // 카드 효과로 부여된 더블 점프
-                ExecuteJump(jumpHeight * 0.95f);
+                ExecuteJump(jumpHeight * 0.95f, isDoubleJump: true);
                 _canDoubleJump = false;
                 _jumpBufferTimer = 0f;
             }
@@ -477,8 +500,8 @@ public class HPlatformerPlayer : HRoot
             return;
         }
 
-        // [오작동 원천 차단] 지상에 접지해 있거나 급강하 중일 때는 감지 및 UI 프롬프트를 전면 숨김
-        if (_isGrounded)
+        // [오작동 원천 차단] 지상에 접지해 있거나 고속 상승 중일 때는 감지 및 UI 프롬프트를 전면 숨김
+        if (_isGrounded || _velocity.y > 2.5f || _isLaunched)
         {
             _hasLedgeTarget = false;
             _ledgeForwardHoldTimer = 0f;
@@ -548,8 +571,8 @@ public class HPlatformerPlayer : HRoot
         ledgeEdgePos = Vector3.zero;
         wallNormal = Vector3.forward;
 
-        // 1. 지상에 서 있거나 급강하 중일 때는 렛지 감지 비활성화 (오발동 방지)
-        if (_isGrounded || _velocity.y < -16.0f)
+        // 1. 지상에 서 있거나 급강하 중이거나 발사/고속 상승 중일 때는 렛지 감지 비활성화 (오발동 방지)
+        if (_isGrounded || _velocity.y < -16.0f || _velocity.y > 2.5f || _isLaunched)
             return false;
 
         Vector3 footPos = GetFootPosition();
@@ -667,6 +690,9 @@ public class HPlatformerPlayer : HRoot
         _isLedgeClimbing = false;
         _hasLedgeTarget = false;
         _ledgeForwardHoldTimer = 0f;
+        _isJumping = false;
+        _isLaunched = false;
+        _canJumpCut = false;
         transform.localScale = _originalLocalScale;
         transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
         if (_characterController != null) _characterController.enabled = true;
@@ -773,6 +799,9 @@ public class HPlatformerPlayer : HRoot
             _velocity = Vector3.zero;
             _horizontalVelocity = Vector3.zero;
             _externalVelocity = Vector3.zero;
+            _isJumping = false;
+            _isLaunched = false;
+            _canJumpCut = false;
             _coyoteTimer = coyoteTime;
             _isLedgeClimbing = false;
             _hasLedgeTarget = false;
@@ -814,12 +843,31 @@ public class HPlatformerPlayer : HRoot
         return moveDir;
     }
 
-    private void ExecuteJump(float targetHeight)
+    private void ExecuteJump(float targetHeight, bool isDoubleJump = false)
     {
-        // 점프 즉시 수직 속도를 목표 도약력으로 설정 (공중 코요테 점프 시 하강 관성 상쇄)
-        _velocity.y = Mathf.Sqrt(targetHeight * -2f * gravity);
+        float targetJumpVelocity = Mathf.Sqrt(targetHeight * -2f * gravity);
+
+        if (isDoubleJump)
+        {
+            // 더블 점프: 공중 상승 중이면 상승 관성에 추진력을 더하고, 하강 중이면 즉시 상승으로 반전
+            if (_velocity.y > 0f)
+                _velocity.y = Mathf.Max(_velocity.y + targetJumpVelocity * 0.5f, targetJumpVelocity);
+            else
+                _velocity.y = targetJumpVelocity;
+
+            _isLaunched = false;
+        }
+        else
+        {
+            // 지상/코요테 점프: 이미 외력(점프대 등)으로 더 빠르게 상승 중이라면 속도를 깎지 않음
+            _velocity.y = Mathf.Max(_velocity.y, targetJumpVelocity);
+        }
+
         _coyoteTimer = 0f;
         _isGrounded = false;
+        _isJumping = true;
+        _canJumpCut = true;
+        _jumpBufferTimer = 0f;
         // 방금 점프로 쓴 전진 유지 시간이 곧바로 자동 오르기를 켜지 않게 초기화
         _ledgeForwardHoldTimer = 0f;
 
@@ -1003,6 +1051,9 @@ public class HPlatformerPlayer : HRoot
         _lastStandingPlatform = null;
         _isDashing = false;
         _canDoubleJump = false;
+        _isJumping = false;
+        _isLaunched = false;
+        _canJumpCut = false;
         _launchedDurationTimer = 0f;
         if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
@@ -1047,6 +1098,9 @@ public class HPlatformerPlayer : HRoot
         _consecutiveFallCount = 0;
         _isDashing = false;
         _canDoubleJump = false;
+        _isJumping = false;
+        _isLaunched = false;
+        _canJumpCut = false;
         _launchedDurationTimer = 0f;
         if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
@@ -1076,7 +1130,7 @@ public class HPlatformerPlayer : HRoot
                 _canDoubleJump = true;
                 if (!_isGrounded)
                 {
-                    ExecuteJump(jumpHeight * 1.1f);
+                    ExecuteJump(jumpHeight * 1.1f, isDoubleJump: true);
                     _canDoubleJump = false;
                 }
                 break;
@@ -1166,9 +1220,21 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void LaunchUpward(float force)
     {
-        _velocity.y = force;
+        // 착지/도약 시점에 점프 키가 눌려있던 경우(선입력 포함) 타이밍 보너스 부여 (+15%)
+        if (_jumpBufferTimer > 0f)
+        {
+            force *= 1.15f;
+            _jumpBufferTimer = 0f;
+        }
+
+        _velocity.y = Mathf.Max(_velocity.y, force);
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
+        _isGrounded = false;
+        _isJumping = false;
+        _isLaunched = true;
+        _canJumpCut = false;
+        _launchedDurationTimer = 0.4f;
     }
 
     /// <summary>
@@ -1194,6 +1260,9 @@ public class HPlatformerPlayer : HRoot
             _velocity = Vector3.zero;
             _horizontalVelocity = Vector3.zero;
             _externalVelocity = Vector3.zero;
+            _isJumping = false;
+            _isLaunched = false;
+            _canJumpCut = false;
             _respawnImmunityTimer = 0.35f; // 순간이동 직후 착지 보장 타이머
             _coyoteTimer = coyoteTime;     // 워프 직후 착지 점프 입력 보장
             _characterController.enabled = true;
@@ -1218,12 +1287,21 @@ public class HPlatformerPlayer : HRoot
         if (horizontalDirection.sqrMagnitude > 0.01f)
             horizontalDirection.Normalize();
 
+        if (_jumpBufferTimer > 0f)
+        {
+            upwardForce *= 1.1f;
+            _jumpBufferTimer = 0f;
+        }
+
         _horizontalVelocity = horizontalDirection * horizontalSpeed;
         _externalVelocity = Vector3.zero;
-        _velocity.y = upwardForce;
+        _velocity.y = Mathf.Max(_velocity.y, upwardForce);
         _coyoteTimer = 0f;
         _jumpBufferTimer = 0f;
         _isGrounded = false;
+        _isJumping = false;
+        _isLaunched = true;
+        _canJumpCut = false;
         _launchedDurationTimer = 0.55f; // 대각 발사대 도약 중 포물선 궤도 보존
     }
 

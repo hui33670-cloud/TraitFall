@@ -638,6 +638,12 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (!_hasTrait || player == null) return;
 
+        // 점프대/바운스 발판의 경우 이미 위로 튕겨서 빠르게 상승 중일 때는 재충돌 무시 (상승 중 중복 트리거 방지)
+        if ((_currentTrait == E_CardEffect.Jump || _currentTrait == E_CardEffect.SuperBounce) && player.Velocity.y > 0.5f)
+        {
+            return;
+        }
+
         // 발판 윗면을 위에서 아래로 딛고 있는지 검증 (법선 벡터 0.45 이상)
         if (contactNormal.y > 0.45f || Vector3.Dot(contactNormal, Vector3.up) > 0.45f)
         {
