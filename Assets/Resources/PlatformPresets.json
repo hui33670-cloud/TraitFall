@@ -1,0 +1,75 @@
+{
+  "presets": [
+    {
+      "presetType": "BasicPlatform",
+      "displayName": "표준 발판",
+      "scale": { "x": 4.0, "y": 0.8, "z": 2.8 },
+      "color": { "r": 0.9, "g": 0.9, "b": 0.95, "a": 1.0 },
+      "defaultFloatHeight": 4.0
+    },
+    {
+      "presetType": "StepStone",
+      "displayName": "정사각 징검다리",
+      "scale": { "x": 2.0, "y": 0.6, "z": 2.0 },
+      "color": { "r": 0.95, "g": 0.85, "b": 0.4, "a": 1.0 },
+      "defaultFloatHeight": 3.5
+    },
+    {
+      "presetType": "LongBridge",
+      "displayName": "외나무다리",
+      "scale": { "x": 1.5, "y": 0.6, "z": 6.5 },
+      "color": { "r": 0.4, "g": 0.75, "b": 1.0, "a": 1.0 },
+      "defaultFloatHeight": 3.5
+    },
+    {
+      "presetType": "WidePlaza",
+      "displayName": "착지 광장",
+      "scale": { "x": 6.5, "y": 1.0, "z": 6.5 },
+      "color": { "r": 0.85, "g": 0.85, "b": 0.9, "a": 1.0 },
+      "defaultFloatHeight": 4.0
+    },
+    {
+      "presetType": "PillarTower",
+      "displayName": "석탑 기둥",
+      "scale": { "x": 3.2, "y": 5.5, "z": 3.2 },
+      "color": { "r": 0.6, "g": 0.6, "b": 0.7, "a": 1.0 },
+      "defaultFloatHeight": 5.5
+    },
+    {
+      "presetType": "FloatingIsland",
+      "displayName": "공중 부유섬",
+      "scale": { "x": 3.0, "y": 0.6, "z": 3.0 },
+      "color": { "r": 0.85, "g": 0.45, "b": 0.95, "a": 1.0 },
+      "defaultFloatHeight": 4.5
+    },
+    {
+      "presetType": "RoundStone",
+      "displayName": "원형 디딤돌",
+      "scale": { "x": 2.6, "y": 0.5, "z": 2.6 },
+      "color": { "r": 0.5, "g": 0.9, "b": 0.7, "a": 1.0 },
+      "defaultFloatHeight": 3.5
+    },
+    {
+      "presetType": "NarrowBeam",
+      "displayName": "외줄 정밀발판",
+      "scale": { "x": 0.9, "y": 0.5, "z": 7.0 },
+      "color": { "r": 0.95, "g": 0.6, "b": 0.4, "a": 1.0 },
+      "defaultFloatHeight": 4.0
+    }
+  ],
+  "toolSettings": {
+    "stepForwardDistance": 3.4,
+    "stepClimbHeight": 1.2,
+    "stepDescendHeight": 1.4,
+    "puzzleGapDistance": 6.2,
+    "puzzleCliffHeight": 4.2,
+    "bridgeFillCount": 3,
+    "bridgeArcHeight": 0.5,
+    "gridSnap": 0.5,
+    "showJumpDistanceGuide": true,
+    "showSceneViewHUD": true,
+    "defaultBounceForce": 15.0,
+    "defaultRotateSpeed": 40.0,
+    "defaultTeleportOffset": { "x": 4.5, "y": 1.5, "z": 0.0 }
+  }
+}

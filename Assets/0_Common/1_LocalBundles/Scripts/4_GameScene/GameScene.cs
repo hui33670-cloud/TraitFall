@@ -27,6 +27,10 @@ public class GameScene : Singleton<GameScene>
     [Tooltip("인스펙터에서 사용할 TMP 폰트 에셋을 지정하세요.")]
     public TMP_FontAsset fontAsset;
 
+    [Header("[스테이지 데이터베이스 & 현재 스테이지]")]
+    public JumpMapStageDatabase stageDatabase;
+    public int currentStageNumber = 1;
+
     [Header("[카드 드래프트 팝업 문구 설정]")]
     public string draftTitle = "퍼즐 특성 카드 선택 (3장 선택)";
     public string draftGuideText = "아래 5장 중 퍼즐 블록에 부여할 특성 카드 3장을 고르세요.";
@@ -46,6 +50,12 @@ public class GameScene : Singleton<GameScene>
     private void Awake()
     {
         GotoLogoScene();
+
+        // 스테이지 데이터베이스 자동 로드
+        if (stageDatabase == null)
+        {
+            stageDatabase = JumpMapStageDatabase.LoadOrCreateDatabase();
+        }
 
         // 한글 SDF 폰트 기본 자동 로드
         if (fontAsset == null)
@@ -94,8 +104,8 @@ public class GameScene : Singleton<GameScene>
             gameObject.AddComponent<PuzzleCourseSetup>();
         }
 
-        // 시작 시 카드 패 선택 팝업 표시
-        StartCardDraft();
+        // 스테이지 데이터베이스 기반으로 스테이지 1 로드 & 패시브 3종 자동 지급 & 화면 배너 알림 표시
+        LoadStage(currentStageNumber);
     }
 
     void Update()
@@ -238,6 +248,143 @@ public class GameScene : Singleton<GameScene>
     }
 
     /// <summary>
+    /// 지정된 스테이지를 로드합니다.
+    /// 해당 스테이지의 3개 패시브 카드를 드래프트 팝업 없이 즉시 지급하고,
+    /// 플레이어를 스테이지 스폰 위치로 이동시키며, 화면 중앙에 "몇 스테이지"인지 알림 배너를 띄웁니다.
+    /// </summary>
+    public void LoadStage(int stageNumber)
+    {
+        if (stageDatabase == null)
+        {
+            stageDatabase = JumpMapStageDatabase.LoadOrCreateDatabase();
+        }
+
+        JumpMapStageData stageData = stageDatabase.GetStageByNumber(stageNumber);
+        if (stageData == null)
+        {
+            if (stageDatabase.stages != null && stageDatabase.stages.Count > 0)
+                stageData = stageDatabase.stages[0];
+            else
+            {
+                stageDatabase.PopulateDefaultStages();
+                stageData = stageDatabase.stages[0];
+            }
+        }
+
+        currentStageNumber = stageData.stageNumber;
+        stageDatabase.activeStageIndex = stageDatabase.stages.IndexOf(stageData);
+
+        // 1. 임시 생성 오브젝트(소환된 구름 발판 등) 정리
+        var tempPlatforms = FindObjectsByType<HTempPlatform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var temp in tempPlatforms)
+        {
+            if (temp != null)
+                Destroy(temp.gameObject);
+        }
+
+        // 2. 씬 내 모든 발판 특성 초기화
+        var platforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var platform in platforms)
+        {
+            if (platform != null)
+                platform.RemoveTrait();
+        }
+
+        // 3. 골 지점 상태 초기화
+        var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var goal in goals)
+        {
+            if (goal != null)
+                goal.ResetGoal();
+        }
+
+        // 3-1. 중간 체크포인트 표식 초기화 (재시작/다음 스테이지 진입 시 미등록 상태로)
+        var markers = FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var marker in markers)
+        {
+            if (marker != null)
+                marker.ResetMarker();
+        }
+
+        // 3-2. 플레이 중인 스테이지의 발판·골·표식만 보이게 (이웃 스테이지는 숨김)
+        ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
+
+        // 4. 플레이어 위치를 해당 스테이지 스폰 지점으로 이동 및 물리 초기화
+        if (playerController != null)
+        {
+            playerController.spawnPosition = stageData.spawnPosition;
+            playerController.ResetToInitialSpawn();
+        }
+
+        // 5. 스테이지에 설정된 3개 패시브 카드를 드래프트 팝업 없이 즉시 인게임 카드 슬롯에 지급
+        List<CardData> passives = stageData.CreatePassiveCards();
+        if (cardInventoryHUD != null)
+        {
+            if (fontAsset != null)
+                cardInventoryHUD.fontAsset = fontAsset;
+
+            cardInventoryHUD.SetupCards(passives, OnCardUsed);
+        }
+
+        // 6. 스테이지 상태 HUD 갱신 & 화면 중앙에 "몇 스테이지"인지 알림 배너 표시
+        if (stageStatusHUD != null)
+        {
+            stageStatusHUD.ResetStats();
+            stageStatusHUD.SetStageName(stageData.stageName, stageData.stageSubtitle, showBanner: true);
+        }
+
+        // 7. 게임 진행 상태 시작
+        if (HGameInstance.I != null)
+        {
+            HGameInstance.I.isGameStarted = true;
+            HGameInstance.I.isPaused = false;
+        }
+
+        Debug.Log($"<color=cyan>[스테이지 로드 완료]</color> {stageData.stageName} (스폰 위치: {stageData.spawnPosition}, 패시브 3종 지급 완료: {stageData.passive1}, {stageData.passive2}, {stageData.passive3})");
+    }
+
+    /// <summary>
+    /// 스테이지들은 씬에 X축으로 나란히 배치되어 있으므로, 플레이 중인 스테이지의 발판/골/표식만 활성화하고
+    /// 나머지 스테이지 오브젝트는 비활성화합니다. 소속 스테이지는 스폰 지점의 X좌표가 가장 가까운 스테이지로 판정합니다.
+    /// </summary>
+    private void ApplyStageVisibility(int activeStageIndex)
+    {
+        if (stageDatabase == null || stageDatabase.stages == null || stageDatabase.stages.Count == 0) return;
+
+        var stageObjects = new HashSet<GameObject>();
+        foreach (var platform in FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(platform.gameObject);
+        foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(marker.gameObject);
+        foreach (var goal in FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(goal.transform.parent != null ? goal.transform.parent.gameObject : goal.gameObject);
+
+        foreach (var obj in stageObjects)
+        {
+            if (obj == null) continue;
+            obj.SetActive(GetStageIndexAt(obj.transform.position.x) == activeStageIndex);
+        }
+
+        Physics.SyncTransforms();
+    }
+
+    private int GetStageIndexAt(float positionX)
+    {
+        int best = 0;
+        float bestDx = float.MaxValue;
+        for (int i = 0; i < stageDatabase.stages.Count; i++)
+        {
+            float dx = Mathf.Abs(stageDatabase.stages[i].spawnPosition.x - positionX);
+            if (dx < bestDx)
+            {
+                bestDx = dx;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
     /// 점프맵 골 도달 시 호출되는 클리어 처리
     /// </summary>
     public void OnStageClear()
@@ -248,13 +395,23 @@ public class GameScene : Singleton<GameScene>
         var result = new PopupResultRequest
         {
             title = !string.IsNullOrEmpty(clearTitle) ? clearTitle : "점프맵 클리어!",
-            summary = !string.IsNullOrEmpty(clearSummary) ? clearSummary : "카드 능력을 활용하여 점프맵을 성공적으로 완주했습니다!",
+            summary = !string.IsNullOrEmpty(clearSummary) ? clearSummary : "지급된 3종의 패시브를 활용하여 점프맵을 성공적으로 완주했습니다!",
             cancelable = false
         };
 
+        // 다음 스테이지가 존재하면 [다음 스테이지] 버튼 추가
+        if (stageDatabase != null && currentStageNumber < stageDatabase.stages.Count)
+        {
+            int nextStageNumber = currentStageNumber + 1;
+            result.buttons.Add(new PopupButton($"다음 스테이지 (스테이지 {nextStageNumber})", () =>
+            {
+                LoadStage(nextStageNumber);
+            }));
+        }
+
         result.buttons.Add(new PopupButton(!string.IsNullOrEmpty(clearRetryLabel) ? clearRetryLabel : "다시 도전", () =>
         {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            RestartStage();
         }));
 
         result.buttons.Add(new PopupButton(!string.IsNullOrEmpty(clearLobbyLabel) ? clearLobbyLabel : "로비로 이동", () =>
@@ -267,54 +424,11 @@ public class GameScene : Singleton<GameScene>
 
     /// <summary>
     /// 스테이지를 처음부터 즉시 다시 시작합니다.
-    /// 플레이어를 시작 스폰 위치로 리셋하고, 씬 내 모든 발판의 특성을 완전히 제거하며,
-    /// 카드 5장 중 3장을 고르는 카드 패 드래프트 팝업을 다시 엽니다.
+    /// 플레이어를 시작 스폰 위치로 리셋하고, 3개 패시브를 재지급하며 "몇 스테이지"인지 배너를 다시 띄웁니다.
     /// </summary>
     public void RestartStage(bool keepCards = false)
     {
-        // 1. 플레이어 위치 및 물리 상태 초기화
-        if (playerController != null)
-        {
-            playerController.ResetToInitialSpawn();
-        }
-
-        // 2. 씬 내 모든 발판 특성 제거 및 원위치 복구 (비활성 오브젝트 포함 전수 탐색)
-        var platforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var platform in platforms)
-        {
-            if (platform != null)
-                platform.RemoveTrait();
-        }
-
-        // 3. 소환된 구름 발판 등 임시 오브젝트 정리
-        var tempPlatforms = FindObjectsByType<HTempPlatform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var temp in tempPlatforms)
-        {
-            if (temp != null)
-                Destroy(temp.gameObject);
-        }
-
-        // 4. 골 지점 상태 리셋
-        var goal = FindObjectOfType<HJumpMapGoal>();
-        if (goal != null)
-        {
-            goal.ResetGoal();
-        }
-
-        // 5. 인게임 카드 슬롯 정리 및 카드 드래프트 팝업 재오픈
-        if (cardInventoryHUD != null)
-        {
-            cardInventoryHUD.ClearAndHideSlots();
-        }
-
-        // 6. 스테이지 상태 HUD(시간/데스 수) 초기화
-        if (stageStatusHUD != null)
-        {
-            stageStatusHUD.ResetStats();
-        }
-
-        Debug.Log("<color=yellow>[스테이지 재시작]</color> 스테이지를 초기화하고 카드 패 선택 팝업을 다시 엽니다.");
-        StartCardDraft();
+        LoadStage(currentStageNumber);
     }
 
     //[버튼 정의 함수]====================================================================

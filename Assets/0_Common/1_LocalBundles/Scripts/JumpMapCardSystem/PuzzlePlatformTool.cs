@@ -21,6 +21,42 @@ public class PuzzlePlatformToolWindow : EditorWindow
 {
     private const string PREFAB_DIR = "Assets/0_Common/1_LocalBundles/Prefabs/PuzzlePlatforms";
     private const string MATERIAL_PATH = "Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat";
+    private const string PLATFORM_PRESETS_JSON_PATH = "Assets/Resources/PlatformPresets.json";
+
+    [Serializable]
+    public class PlatformPresetsDataWrapper
+    {
+        public List<PlatformPresetItemJson> presets = new List<PlatformPresetItemJson>();
+        public PlatformToolSettingsJson toolSettings = new PlatformToolSettingsJson();
+    }
+
+    [Serializable]
+    public class PlatformPresetItemJson
+    {
+        public string presetType;
+        public string displayName;
+        public Vector3 scale = new Vector3(4f, 0.8f, 2.8f);
+        public Color color = Color.white;
+        public float defaultFloatHeight = 4.0f;
+    }
+
+    [Serializable]
+    public class PlatformToolSettingsJson
+    {
+        public float stepForwardDistance = 3.4f;
+        public float stepClimbHeight = 1.2f;
+        public float stepDescendHeight = 1.4f;
+        public float puzzleGapDistance = 6.2f;
+        public float puzzleCliffHeight = 4.2f;
+        public int bridgeFillCount = 3;
+        public float bridgeArcHeight = 0.5f;
+        public float gridSnap = 0.5f;
+        public bool showJumpDistanceGuide = true;
+        public bool showSceneViewHUD = true;
+        public float defaultBounceForce = 15.0f;
+        public float defaultRotateSpeed = 40.0f;
+        public Vector3 defaultTeleportOffset = new Vector3(4.5f, 1.5f, 0f);
+    }
 
     public enum PlatformPresetType
     {
@@ -36,6 +72,31 @@ public class PuzzlePlatformToolWindow : EditorWindow
 
     [Header("[스테이지 관리]")]
     private int _currentStage = 1;
+    private JumpMapStageDatabase _stageDatabase;
+
+    private static readonly (E_CardEffect effect, string name)[] SelectablePassives = new[]
+    {
+        (E_CardEffect.Jump, "점프 (기본 바운스 도약)"),
+        (E_CardEffect.Conveyor, "부스터 (전방 강력 가속 밀기)"),
+        (E_CardEffect.SuperBounce, "슈퍼 바운스 (초고도 로켓 점프)"),
+        (E_CardEffect.Teleport, "워프 포탈 (다음 발판 공간이동)"),
+        (E_CardEffect.Bridge, "도미노 브릿지 (디딤돌 3개 생성)"),
+        (E_CardEffect.Scale, "확장 (2.5배 거대화 발판)"),
+        (E_CardEffect.Float, "부유 (공중 부양 엘리베이터)"),
+        (E_CardEffect.Catapult, "대각 발사대 (45도 포물선 사출)"),
+        (E_CardEffect.Updraft, "상승 기류 (체공 및 부드러운 활공)"),
+        (E_CardEffect.Magnet, "마그넷 (플레이어 유인 자기장)"),
+        (E_CardEffect.SafetyNet, "세이프티 네트 (하단 거대 추락 방지망)"),
+        (E_CardEffect.Rotate, "회전 (360도 회전 타이밍 발판)")
+    };
+
+    private void EnsureStageDatabase()
+    {
+        if (_stageDatabase == null)
+        {
+            _stageDatabase = JumpMapStageDatabase.LoadOrCreateDatabase();
+        }
+    }
 
     [Header("[선택된 프리셋]")]
     private PlatformPresetType _selectedPreset = PlatformPresetType.BasicPlatform;
@@ -81,10 +142,116 @@ public class PuzzlePlatformToolWindow : EditorWindow
         win.Show();
     }
 
+    private PlatformPresetsDataWrapper _loadedPresetsData = null;
+
     private void OnEnable()
     {
         SceneView.duringSceneGui += OnSceneGUI;
         EnsurePrefabDirectory();
+        EnsureStageDatabase();
+        LoadPresetsFromJson();
+    }
+
+    private void LoadPresetsFromJson()
+    {
+        try
+        {
+            var textAsset = Resources.Load<TextAsset>("PlatformPresets");
+            string json = textAsset != null ? textAsset.text : null;
+            if (string.IsNullOrEmpty(json) && File.Exists(PLATFORM_PRESETS_JSON_PATH))
+            {
+                json = File.ReadAllText(PLATFORM_PRESETS_JSON_PATH);
+            }
+
+            if (!string.IsNullOrEmpty(json))
+            {
+                _loadedPresetsData = JsonUtility.FromJson<PlatformPresetsDataWrapper>(json);
+                if (_loadedPresetsData != null && _loadedPresetsData.toolSettings != null)
+                {
+                    var s = _loadedPresetsData.toolSettings;
+                    _stepForwardDistance = s.stepForwardDistance;
+                    _stepClimbHeight = s.stepClimbHeight;
+                    _stepDescendHeight = s.stepDescendHeight;
+                    _puzzleGapDistance = s.puzzleGapDistance;
+                    _puzzleCliffHeight = s.puzzleCliffHeight;
+                    _bridgeFillCount = s.bridgeFillCount;
+                    _bridgeArcHeight = s.bridgeArcHeight;
+                    _gridSnap = s.gridSnap;
+                    _showJumpDistanceGuide = s.showJumpDistanceGuide;
+                    _showSceneViewHUD = s.showSceneViewHUD;
+                    _defaultBounceForce = s.defaultBounceForce;
+                    _defaultRotateSpeed = s.defaultRotateSpeed;
+                    _defaultTeleportOffset = s.defaultTeleportOffset;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[PuzzlePlatformTool] 프리셋 JSON 로드 실패: {ex.Message}");
+        }
+    }
+
+    private void SavePresetsToJson()
+    {
+        try
+        {
+            if (_loadedPresetsData == null)
+            {
+                _loadedPresetsData = new PlatformPresetsDataWrapper();
+            }
+
+            if (_loadedPresetsData.presets == null)
+            {
+                _loadedPresetsData.presets = new List<PlatformPresetItemJson>();
+            }
+
+            var curItem = _loadedPresetsData.presets.Find(item => item.presetType == _selectedPreset.ToString());
+            if (curItem != null)
+            {
+                curItem.scale = _customScale;
+                curItem.color = _platformColor;
+                curItem.defaultFloatHeight = _defaultFloatHeight;
+            }
+            else
+            {
+                _loadedPresetsData.presets.Add(new PlatformPresetItemJson
+                {
+                    presetType = _selectedPreset.ToString(),
+                    displayName = _selectedPreset.ToString(),
+                    scale = _customScale,
+                    color = _platformColor,
+                    defaultFloatHeight = _defaultFloatHeight
+                });
+            }
+
+            _loadedPresetsData.toolSettings = new PlatformToolSettingsJson
+            {
+                stepForwardDistance = _stepForwardDistance,
+                stepClimbHeight = _stepClimbHeight,
+                stepDescendHeight = _stepDescendHeight,
+                puzzleGapDistance = _puzzleGapDistance,
+                puzzleCliffHeight = _puzzleCliffHeight,
+                bridgeFillCount = _bridgeFillCount,
+                bridgeArcHeight = _bridgeArcHeight,
+                gridSnap = _gridSnap,
+                showJumpDistanceGuide = _showJumpDistanceGuide,
+                showSceneViewHUD = _showSceneViewHUD,
+                defaultBounceForce = _defaultBounceForce,
+                defaultRotateSpeed = _defaultRotateSpeed,
+                defaultTeleportOffset = _defaultTeleportOffset
+            };
+
+            string json = JsonUtility.ToJson(_loadedPresetsData, true);
+            string dir = Path.GetDirectoryName(PLATFORM_PRESETS_JSON_PATH);
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(PLATFORM_PRESETS_JSON_PATH, json);
+            AssetDatabase.Refresh();
+            ShowNotification(new GUIContent("프리셋 JSON 저장 완료!"));
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[PuzzlePlatformTool] 프리셋 JSON 저장 실패: {ex.Message}");
+        }
     }
 
     private void OnDisable()
@@ -149,47 +316,274 @@ public class PuzzlePlatformToolWindow : EditorWindow
     // =========================================================================
     private void DrawStageManagerSection()
     {
-        EditorGUILayout.LabelField("1. 스테이지 관리 & 스타터 템플릿", EditorStyles.boldLabel);
+        EnsureStageDatabase();
+
+        EditorGUILayout.LabelField("1. 스테이지 생성 & 관리 & 3종 패시브 선택", EditorStyles.boldLabel);
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
+        if (_stageDatabase == null || _stageDatabase.stages == null || _stageDatabase.stages.Count == 0)
+        {
+            if (GUILayout.Button("스테이지 데이터베이스 기본 생성", GUILayout.Height(30)))
+            {
+                _stageDatabase = JumpMapStageDatabase.LoadOrCreateDatabase();
+                _stageDatabase.PopulateDefaultStages();
+                EditorUtility.SetDirty(_stageDatabase);
+                AssetDatabase.SaveAssets();
+            }
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+        // --- 상단: 스테이지 선택 툴바 & 새 스테이지 생성 버튼 ---
         EditorGUILayout.BeginHorizontal();
-        EditorGUILayout.LabelField("현재 작업 스테이지:", GUILayout.Width(130));
-        _currentStage = EditorGUILayout.IntSlider(_currentStage, 1, 20);
+        string[] stageTitles = new string[_stageDatabase.stages.Count];
+        int currentIndex = 0;
+        for (int i = 0; i < _stageDatabase.stages.Count; i++)
+        {
+            stageTitles[i] = $"{_stageDatabase.stages[i].stageNumber}. {_stageDatabase.stages[i].stageName}";
+            if (_stageDatabase.stages[i].stageNumber == _currentStage)
+                currentIndex = i;
+        }
+
+        int newIndex = EditorGUILayout.Popup("선택 스테이지:", currentIndex, stageTitles, GUILayout.Height(24));
+        if (newIndex >= 0 && newIndex < _stageDatabase.stages.Count)
+        {
+            _currentStage = _stageDatabase.stages[newIndex].stageNumber;
+        }
+
+        GUI.backgroundColor = new Color(0.35f, 0.95f, 0.45f);
+        if (GUILayout.Button("+ 새 스테이지 생성", GUILayout.Width(130), GUILayout.Height(24)))
+        {
+            CreateNewStage();
+        }
+        GUI.backgroundColor = Color.white;
         EditorGUILayout.EndHorizontal();
 
+        EditorGUILayout.Space(4);
+
+        // --- 현재 선택된 스테이지 상세 설정 ---
+        JumpMapStageData stage = _stageDatabase.GetStageByNumber(_currentStage);
+        if (stage == null)
+        {
+            stage = _stageDatabase.stages[0];
+            _currentStage = stage.stageNumber;
+        }
+
+        // 스테이지 기본 정보 (명칭, 안내 문구)
+        stage.stageName = EditorGUILayout.TextField("스테이지 이름", stage.stageName);
+        stage.stageSubtitle = EditorGUILayout.TextField("안내 문구(부제)", stage.stageSubtitle);
+
+        EditorGUILayout.Space(4);
+
+        // 스테이지 진입 시 자동 지급할 3종 패시브 선택 섹션
+        var passiveBox = new GUIStyle(EditorStyles.helpBox) { padding = new RectOffset(8, 8, 6, 6) };
+        EditorGUILayout.BeginVertical(passiveBox);
+        EditorGUILayout.LabelField("★ 스테이지 진입 시 자동 지급할 패시브 3종 선택", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("이 스테이지 진입 시 드래프트 팝업 없이 즉시 아래 3종의 특성이 카드 슬롯에 장착됩니다.", EditorStyles.miniLabel);
+        EditorGUILayout.Space(2);
+
+        DrawPassiveDropdown("패시브 1", ref stage.passive1);
+        DrawPassiveDropdown("패시브 2", ref stage.passive2);
+        DrawPassiveDropdown("패시브 3", ref stage.passive3);
+        EditorGUILayout.EndVertical();
+
+        EditorGUILayout.Space(4);
+
+        // 시작 스폰 위치
+        EditorGUILayout.BeginVertical(passiveBox);
+        EditorGUILayout.LabelField("시작 스폰 위치 (Spawn Position)", EditorStyles.boldLabel);
+        stage.spawnPosition = EditorGUILayout.Vector3Field("스폰 좌표", stage.spawnPosition);
+
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("현재 플레이어 위치로 등록"))
+        {
+            var p = FindObjectOfType<HPlatformerPlayer>();
+            if (p != null)
+            {
+                stage.spawnPosition = p.transform.position;
+                EditorUtility.SetDirty(_stageDatabase);
+                ShowNotification(new GUIContent($"스폰 좌표 등록 완료: {stage.spawnPosition}"));
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("안내", "씬에서 HPlatformerPlayer를 찾을 수 없습니다.", "확인");
+            }
+        }
+        if (GUILayout.Button("시작 광장 위치로 등록"))
+        {
+            var group = GameObject.Find(GetStageGroupName(_currentStage));
+            Transform startObj = null;
+            if (group != null)
+            {
+                for (int i = 0; i < group.transform.childCount; i++)
+                {
+                    if (group.transform.GetChild(i).name.Contains("Start"))
+                    {
+                        startObj = group.transform.GetChild(i);
+                        break;
+                    }
+                }
+            }
+
+            if (startObj != null)
+            {
+                stage.spawnPosition = startObj.position + Vector3.up * 1.0f;
+                EditorUtility.SetDirty(_stageDatabase);
+                ShowNotification(new GUIContent($"스폰 좌표 등록 완료: {stage.spawnPosition}"));
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("안내", $"스테이지 {_currentStage}의 시작 광장 발판을 찾을 수 없습니다.", "확인");
+            }
+        }
+        EditorGUILayout.EndHorizontal();
+        EditorGUILayout.EndVertical();
+
+        EditorGUILayout.Space(4);
+
+        // 씬 내 발판 그룹 상태 & 씬 조작 버튼들
         string currentGroupName = GetStageGroupName(_currentStage);
         var existingGroup = GameObject.Find(currentGroupName);
-
         if (existingGroup != null)
         {
             int childCount = existingGroup.transform.childCount;
-            EditorGUILayout.LabelField($"그룹 상태: '{currentGroupName}' (발판 {childCount}개 배치됨)", EditorStyles.miniBoldLabel);
+            EditorGUILayout.LabelField($"씬 그룹: '{currentGroupName}' (발판 {childCount}개)", EditorStyles.miniBoldLabel);
         }
         else
         {
-            EditorGUILayout.LabelField($"그룹 상태: '{currentGroupName}' (아직 미생성)", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"씬 그룹: '{currentGroupName}' (씬에 미배치)", EditorStyles.miniLabel);
         }
 
-        EditorGUILayout.Space(4);
-        GUI.backgroundColor = new Color(0.4f, 0.9f, 0.5f);
-        if (GUILayout.Button($"[스테이지 {_currentStage}] 스타터 템플릿 생성 (시작광장 + 골제단)", GUILayout.Height(32)))
+        EditorGUILayout.BeginHorizontal();
+        GUI.backgroundColor = new Color(0.4f, 0.85f, 1.0f);
+        if (GUILayout.Button("스타터 템플릿(시작+골) 생성", GUILayout.Height(28)))
         {
-            CreateStageStarterTemplate(_currentStage);
+            CreateStageStarterTemplate(_currentStage, stage.spawnPosition - Vector3.up * 1.0f);
         }
         GUI.backgroundColor = Color.white;
+
+        if (GUILayout.Button("시작 위치로 포커스", GUILayout.Height(28)))
+        {
+            FocusStageStart(_currentStage);
+        }
+        if (GUILayout.Button("골 제단으로 포커스", GUILayout.Height(28)))
+        {
+            FocusStageGoal(_currentStage);
+        }
+        EditorGUILayout.EndHorizontal();
 
         EditorGUILayout.BeginHorizontal();
         if (GUILayout.Button($"스테이지 {_currentStage} 발판 전체 선택"))
         {
             SelectStagePlatforms(_currentStage);
         }
-        if (GUILayout.Button("골 제단(Goal)으로 카메라 포커스"))
+
+        if (_stageDatabase.stages.Count > 1)
         {
-            FocusStageGoal(_currentStage);
+            GUI.backgroundColor = new Color(1.0f, 0.45f, 0.45f);
+            if (GUILayout.Button($"스테이지 {_currentStage} 삭제", GUILayout.Width(130)))
+            {
+                if (EditorUtility.DisplayDialog("스테이지 삭제 확인",
+                    $"정말로 '스테이지 {_currentStage}'({stage.stageName})을(를) 삭제하시겠습니까?\n씬의 발판 그룹({currentGroupName})도 함께 삭제됩니다.",
+                    "삭제", "취소"))
+                {
+                    DeleteStage(_currentStage);
+                }
+            }
+            GUI.backgroundColor = Color.white;
         }
         EditorGUILayout.EndHorizontal();
 
+        EditorGUILayout.Space(2);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("스테이지 JSON 다시 읽기 (Reload)", GUILayout.Height(24)))
+        {
+            if (_stageDatabase != null)
+            {
+                _stageDatabase.LoadFromJson();
+                ShowNotification(new GUIContent("스테이지 JSON 로드 완료!"));
+            }
+        }
+        if (GUILayout.Button("스테이지 JSON 파일로 저장 (Save)", GUILayout.Height(24)))
+        {
+            if (_stageDatabase != null)
+            {
+                _stageDatabase.SaveToJson();
+                ShowNotification(new GUIContent("스테이지 JSON 저장 완료!"));
+            }
+        }
+        EditorGUILayout.EndHorizontal();
+
+        if (GUI.changed)
+        {
+            EditorUtility.SetDirty(_stageDatabase);
+            _stageDatabase.SaveToJson();
+        }
+
         EditorGUILayout.EndVertical();
+    }
+
+    private void DrawPassiveDropdown(string label, ref E_CardEffect currentEffect)
+    {
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.LabelField(label, GUILayout.Width(65));
+
+        string[] displayNames = new string[SelectablePassives.Length];
+        int currentIndex = 0;
+        for (int i = 0; i < SelectablePassives.Length; i++)
+        {
+            displayNames[i] = SelectablePassives[i].name;
+            if (SelectablePassives[i].effect == currentEffect)
+            {
+                currentIndex = i;
+            }
+        }
+
+        int newIndex = EditorGUILayout.Popup(currentIndex, displayNames);
+        if (newIndex >= 0 && newIndex < SelectablePassives.Length)
+        {
+            currentEffect = SelectablePassives[newIndex].effect;
+        }
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private void CreateNewStage()
+    {
+        EnsureStageDatabase();
+
+        int newStageNum = _stageDatabase.stages.Count + 1;
+        // 서로 겹치지 않게 X축으로 70m씩 이격 배치
+        Vector3 newStartPos = new Vector3((newStageNum - 1) * 70f, 0f, 0f);
+
+        var newStage = _stageDatabase.AddNewStage(newStartPos + Vector3.up * 1f);
+        CreateStageStarterTemplate(newStage.stageNumber, newStartPos);
+
+        _currentStage = newStage.stageNumber;
+        EditorUtility.SetDirty(_stageDatabase);
+        AssetDatabase.SaveAssets();
+
+        ShowNotification(new GUIContent($"새 스테이지 {newStage.stageNumber} 생성 완료!"));
+        Debug.Log($"<color=lime>[새 스테이지 생성]</color> 스테이지 {newStage.stageNumber} ({newStage.stageName})가 생성되었습니다.");
+    }
+
+    private void DeleteStage(int stageNumber)
+    {
+        EnsureStageDatabase();
+
+        string groupName = GetStageGroupName(stageNumber);
+        var groupObj = GameObject.Find(groupName);
+        if (groupObj != null)
+        {
+            Undo.DestroyObjectImmediate(groupObj);
+        }
+
+        _stageDatabase.RemoveStage(stageNumber);
+        _currentStage = Mathf.Clamp(stageNumber > _stageDatabase.stages.Count ? _stageDatabase.stages.Count : stageNumber, 1, _stageDatabase.stages.Count);
+
+        EditorUtility.SetDirty(_stageDatabase);
+        AssetDatabase.SaveAssets();
+
+        ShowNotification(new GUIContent($"스테이지 {stageNumber} 삭제 완료"));
     }
 
     // =========================================================================
@@ -331,6 +725,20 @@ public class PuzzlePlatformToolWindow : EditorWindow
         }
 
         EditorGUILayout.Space(4);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("프리셋 JSON 다시 읽기", GUILayout.Height(24)))
+        {
+            LoadPresetsFromJson();
+            ApplyPresetDefaultScale(_selectedPreset);
+            ShowNotification(new GUIContent("프리셋 JSON 로드 완료"));
+        }
+        if (GUILayout.Button("현재 설정을 프리셋 JSON으로 저장", GUILayout.Height(24)))
+        {
+            SavePresetsToJson();
+        }
+        EditorGUILayout.EndHorizontal();
+
+        EditorGUILayout.Space(2);
         if (GUILayout.Button("8종 발판 프리팹 에셋 일괄 생성 / 갱신", GUILayout.Height(26)))
         {
             GenerateAllPlatformPrefabs();
@@ -341,6 +749,18 @@ public class PuzzlePlatformToolWindow : EditorWindow
 
     private void ApplyPresetDefaultScale(PlatformPresetType preset)
     {
+        if (_loadedPresetsData != null && _loadedPresetsData.presets != null)
+        {
+            var found = _loadedPresetsData.presets.Find(p => p.presetType == preset.ToString());
+            if (found != null)
+            {
+                _customScale = found.scale;
+                _platformColor = found.color;
+                _defaultFloatHeight = found.defaultFloatHeight;
+                return;
+            }
+        }
+
         switch (preset)
         {
             case PlatformPresetType.BasicPlatform:
@@ -861,16 +1281,25 @@ public class PuzzlePlatformToolWindow : EditorWindow
     // 10. 스테이지 스타터 템플릿 일괄 생성
     // =========================================================================
 
-    private void CreateStageStarterTemplate(int stageIndex)
+    private void CreateStageStarterTemplate(int stageIndex, Vector3? customStartPos = null)
     {
         Transform group = GetOrCreateStageGroup(stageIndex);
+
+        if (group.childCount > 0)
+        {
+            if (!EditorUtility.DisplayDialog("스타터 템플릿 생성",
+                $"스테이지 {stageIndex} 그룹에 이미 {group.childCount}개의 발판이 있습니다.\n기존 발판에 추가로 시작 광장과 골 제단을 생성하시겠습니까?",
+                "생성", "취소"))
+            {
+                return;
+            }
+        }
 
         Undo.IncrementCurrentGroup();
         Undo.SetCurrentGroupName($"Create Stage {stageIndex} Starter");
 
-        // 기준 시작 오프셋 (스테이지마다 옆으로 60m씩 분리 배치하여 서로 겹치지 않음!)
-        float stageOffsetX = (stageIndex - 1) * 60.0f;
-        Vector3 startPos = new Vector3(stageOffsetX, 0f, 0f);
+        // 기준 시작 오프셋 (스테이지마다 옆으로 70m씩 분리 배치하여 서로 겹치지 않음!)
+        Vector3 startPos = customStartPos.HasValue ? customStartPos.Value : new Vector3((stageIndex - 1) * 70.0f, 0f, 0f);
 
         // 1. 시작 광장 (Start Plaza)
         GameObject startPlaza = CreatePlatformPrimitive($"Stage_{stageIndex}_Plat_Start", PlatformPresetType.WidePlaza);
@@ -917,6 +1346,16 @@ public class PuzzlePlatformToolWindow : EditorWindow
         step1.transform.SetParent(group, true);
         Undo.RegisterCreatedObjectUndo(step1, "Create First Step");
 
+        // DB에 스폰 위치 동기화
+        EnsureStageDatabase();
+        var stage = _stageDatabase.GetStageByNumber(stageIndex);
+        if (stage != null)
+        {
+            stage.spawnPosition = startPos + Vector3.up * 1.0f;
+            EditorUtility.SetDirty(_stageDatabase);
+            AssetDatabase.SaveAssets();
+        }
+
         Selection.activeGameObject = step1;
         SceneView.lastActiveSceneView?.FrameSelected();
 
@@ -938,6 +1377,36 @@ public class PuzzlePlatformToolWindow : EditorWindow
             children.Add(group.transform.GetChild(i).gameObject);
         }
         Selection.objects = children.ToArray();
+    }
+
+    private void FocusStageStart(int stageIndex)
+    {
+        var group = GameObject.Find(GetStageGroupName(stageIndex));
+        if (group != null)
+        {
+            for (int i = 0; i < group.transform.childCount; i++)
+            {
+                var child = group.transform.GetChild(i);
+                if (child.name.Contains("Start"))
+                {
+                    Selection.activeGameObject = child.gameObject;
+                    SceneView.lastActiveSceneView?.FrameSelected();
+                    return;
+                }
+            }
+        }
+
+        EnsureStageDatabase();
+        var stage = _stageDatabase.GetStageByNumber(stageIndex);
+        if (stage != null && SceneView.lastActiveSceneView != null)
+        {
+            SceneView.lastActiveSceneView.pivot = stage.spawnPosition;
+            SceneView.lastActiveSceneView.size = 10f;
+            SceneView.lastActiveSceneView.Repaint();
+            return;
+        }
+
+        EditorUtility.DisplayDialog("안내", $"스테이지 {stageIndex}의 시작 발판을 찾을 수 없습니다.", "확인");
     }
 
     private void FocusStageGoal(int stageIndex)

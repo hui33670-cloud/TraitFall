@@ -19,6 +19,7 @@ public class HMovingBlock : PuzzleInteractableObject
     [Range(0.05f, 1f)]
     public float slowSpeedMultiplier = 0.4f;
 
+    private Vector3 _moveOrigin;
     private Vector3 _moveBasePosition;
     private float _moveCycleTimer = 0f;
     private bool _isSlowed = false;
@@ -28,7 +29,10 @@ public class HMovingBlock : PuzzleInteractableObject
 
     private void Awake()
     {
-        _moveBasePosition = transform.position;
+        // 부모 Awake 가림으로 _basePosition이 (0,0,0)이 되어 특성 제거 시 발판이 원점으로 사라지던 문제 방지
+        InitializePlatformBase();
+        _moveOrigin = transform.position;
+        _moveBasePosition = _moveOrigin;
     }
 
     private void Update()
@@ -75,5 +79,24 @@ public class HMovingBlock : PuzzleInteractableObject
     public void ResetSlowdown()
     {
         _isSlowed = false;
+    }
+
+    public override CardData RemoveTrait()
+    {
+        CardData prev = base.RemoveTrait();
+        ResetMovement();
+        return prev;
+    }
+
+    /// <summary>
+    /// 재시작 시 왕복 출발점을 처음 배치 위치로 되돌립니다.
+    /// 현재 위치를 새 출발점으로 잡으면 끝점에서 반대 방향으로 출발합니다.
+    /// </summary>
+    public void ResetMovement()
+    {
+        _isSlowed = false;
+        _moveCycleTimer = 0f;
+        _moveBasePosition = _moveOrigin;
+        transform.position = _moveOrigin;
     }
 }
