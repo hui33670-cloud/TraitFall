@@ -977,7 +977,7 @@ public class HPlatformerPlayer : HRoot
         if (_velocity.y < terminalVelocity)
             _velocity.y = terminalVelocity;
 
-        // 부스터(Conveyor): 실제로 밟고 있는 발판에만 적용 (_lastStandingPlatform 폴백 제거 — 잘못된 방향으로 밀림 방지)
+        // 부스터(Conveyor): 발판을 밟고 있는 동안만 적용. 공중에서는 카드를 깔아도 밀리지 않는다.
         var standingPlatform = GetCurrentStandingPlatform();
 
         bool onConveyorNow = false;
@@ -1220,16 +1220,10 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void LaunchUpward(float force)
     {
-        // 착지/도약 시점에 점프 키가 눌려있던 경우(선입력 포함) 타이밍 보너스 부여 (+15%)
-        if (_jumpBufferTimer > 0f)
-        {
-            force *= 1.15f;
-            _jumpBufferTimer = 0f;
-        }
-
-        _velocity.y = Mathf.Max(_velocity.y, force);
-        _coyoteTimer = 0f;
+        // 스페이스 연타 선입력이 바운스 높이에 더해지지 않게 버퍼만 비운다.
         _jumpBufferTimer = 0f;
+        _velocity.y = force;
+        _coyoteTimer = 0f;
         _isGrounded = false;
         _isJumping = false;
         _isLaunched = true;
@@ -1386,10 +1380,14 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public PuzzleInteractableObject GetCurrentStandingPlatform()
     {
+        if (!_isGrounded) return null;
+
         Vector3 footPos = GetFootPosition();
-        // 부스터 위에서 빠르게 밀릴 때도 발판을 놓치지 않도록 여유 있게 하향 감지
-        if (Physics.Raycast(footPos + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 2.2f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        Vector3 origin = footPos + Vector3.up * 0.2f;
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 0.55f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
         {
+            if (hit.normal.y < 0.45f) return null;
+
             var p = hit.collider.GetComponent<PuzzleInteractableObject>();
             if (p == null) p = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
             return p;

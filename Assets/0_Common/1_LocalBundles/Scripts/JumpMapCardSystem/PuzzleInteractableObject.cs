@@ -41,6 +41,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Vector3 teleportOffset = new Vector3(5.0f, 1.5f, 5.0f);
     private float _teleportCooldown = 0f;
     private float _catapultCooldown = 0f;
+    private float _bounceCooldown = 0f;
 
     [Header("[시각 피드백 색상]")]
     public Color normalColor = Color.white;
@@ -172,6 +173,8 @@ public class PuzzleInteractableObject : MonoBehaviour
             _teleportCooldown -= Time.deltaTime;
         if (_catapultCooldown > 0f)
             _catapultCooldown -= Time.deltaTime;
+        if (_bounceCooldown > 0f)
+            _bounceCooldown -= Time.deltaTime;
 
         UpdateActiveTraitBehavior();
         UpdateGuideMarkerAnimation();
@@ -621,6 +624,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         _squashTimer = 0f;
         _playerRiding = false;
         _teleportCooldown = 0f;
+        _bounceCooldown = 0f;
         _isHovered = false;
         _conveyorTargetPlatform = null;
 
@@ -675,11 +679,17 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (_currentTrait)
         {
             case E_CardEffect.SuperBounce:
+                if (_bounceCooldown > 0f)
+                    break;
+                _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
                 player.LaunchUpward(playerSuperBounceForce);
                 break;
 
             case E_CardEffect.Jump:
+                if (_bounceCooldown > 0f)
+                    break;
+                _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
                 player.LaunchUpward(playerBounceForce);
                 break;
