@@ -126,7 +126,7 @@ public class PuzzleCourseSetup : MonoBehaviour
             plat5.transform.localScale = new Vector3(6.0f, 1.2f, 6.0f);
 
             var goalComp = plat5.GetComponentInChildren<HJumpMapGoal>();
-            if (goalComp != null)
+            if (goalComp != null && plat5.transform.Find("GoalDoor_Finish") == null)
             {
                 goalComp.transform.localPosition = new Vector3(0f, 1.2f, 0f);
             }

@@ -290,7 +290,19 @@ public class GameScene : Singleton<GameScene>
                 platform.RemoveTrait();
         }
 
-        // 3. 골 지점 상태 초기화
+        // 3. 플레이 중인 스테이지의 발판·골·표식만 보이게 (이웃 스테이지는 숨김)
+        ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
+
+        // 4. 플레이어 위치를 해당 스테이지 스폰 지점으로 먼저 이동 및 물리 동기화 (골 트리거 잔류 충돌 원천 차단)
+        if (playerController != null)
+        {
+            playerController.spawnPosition = stageData.spawnPosition;
+            playerController.ResetToInitialSpawn();
+        }
+        Physics.SyncTransforms();
+
+        // 4-1. 골 지점 상태 및 중간 체크포인트 표식 초기화
+        _isStageCleared = false;
         var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var goal in goals)
         {
@@ -298,22 +310,11 @@ public class GameScene : Singleton<GameScene>
                 goal.ResetGoal();
         }
 
-        // 3-1. 중간 체크포인트 표식 초기화 (재시작/다음 스테이지 진입 시 미등록 상태로)
         var markers = FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var marker in markers)
         {
             if (marker != null)
                 marker.ResetMarker();
-        }
-
-        // 3-2. 플레이 중인 스테이지의 발판·골·표식만 보이게 (이웃 스테이지는 숨김)
-        ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
-
-        // 4. 플레이어 위치를 해당 스테이지 스폰 지점으로 이동 및 물리 초기화
-        if (playerController != null)
-        {
-            playerController.spawnPosition = stageData.spawnPosition;
-            playerController.ResetToInitialSpawn();
         }
 
         // 5. 스테이지에 설정된 3개 패시브 카드를 드래프트 팝업 없이 즉시 인게임 카드 슬롯에 지급
@@ -343,6 +344,8 @@ public class GameScene : Singleton<GameScene>
         Debug.Log($"<color=cyan>[스테이지 로드 완료]</color> {stageData.stageName} (스폰 위치: {stageData.spawnPosition}, 패시브 3종 지급 완료: {stageData.passive1}, {stageData.passive2}, {stageData.passive3})");
     }
 
+    private bool _isStageCleared = false;
+
     /// <summary>
     /// 스테이지들은 씬에 X축으로 나란히 배치되어 있으므로, 플레이 중인 스테이지의 발판/골/표식만 활성화하고
     /// 나머지 스테이지 오브젝트는 비활성화합니다. 소속 스테이지는 스폰 지점의 X좌표가 가장 가까운 스테이지로 판정합니다.
@@ -356,8 +359,33 @@ public class GameScene : Singleton<GameScene>
             stageObjects.Add(platform.gameObject);
         foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             stageObjects.Add(marker.gameObject);
+        foreach (var hazard in FindObjectsByType<HJumpMapHazard>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(hazard.gameObject);
         foreach (var goal in FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            stageObjects.Add(goal.transform.parent != null ? goal.transform.parent.gameObject : goal.gameObject);
+        {
+            // GoalDoor_Finish 내부의 HJumpMapGoal이면 최상위 골 발판(Plat_5_Goal 등)을 찾음
+            Transform rootGoal = goal.transform;
+            while (rootGoal.parent != null &&
+                   !rootGoal.parent.name.Contains("Environment") &&
+                   !rootGoal.parent.name.Contains("Platforms"))
+            {
+                rootGoal = rootGoal.parent;
+            }
+            stageObjects.Add(rootGoal.gameObject);
+        }
+
+        // 스테이지별 던전 성벽 외벽 그룹([Stage_1_DungeonMap] 등)도 현재 스테이지에 맞춰 활성화
+        for (int i = 0; i < stageDatabase.stages.Count; i++)
+        {
+            string dungeonRootName = $"[Stage_{i + 1}_DungeonMap]";
+            foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (root.name == dungeonRootName)
+                {
+                    root.SetActive(i == activeStageIndex);
+                }
+            }
+        }
 
         foreach (var obj in stageObjects)
         {
@@ -385,10 +413,13 @@ public class GameScene : Singleton<GameScene>
     }
 
     /// <summary>
-    /// 점프맵 골 도달 시 호출되는 클리어 처리
+    /// 점프맵 골 도달 시 호출되는 클리어 처리 (중복 팝업 표시 완벽 차단)
     /// </summary>
     public void OnStageClear()
     {
+        if (_isStageCleared) return;
+        _isStageCleared = true;
+
         if (HGameInstance.I != null)
             HGameInstance.I.isGameStarted = false;
 

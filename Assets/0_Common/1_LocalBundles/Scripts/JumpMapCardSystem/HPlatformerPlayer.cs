@@ -69,6 +69,17 @@ public class HPlatformerPlayer : HRoot
     [Header("[스킬 프리팹]")]
     public GameObject tempPlatformPrefab;
 
+    [Header("[이동/점프 바닥 먼지 이펙트]")]
+    [Tooltip("지상 이동 및 발걸음 시 발바닥에서 피어오르는 먼지 파티클")]
+    public ParticleSystem moveDustParticle;
+    [Tooltip("점프 도약 및 착지 시 바닥에 방사형으로 퍼지는 먼지 파티클")]
+    public ParticleSystem jumpLandDustParticle;
+
+    private float _moveDustTimer = 0f;
+    private float _airborneTimer = 0f;
+    private int _lastStepSign = 0;
+    private static Material _sharedRuntimeDustMat;
+
     private CharacterController _characterController;
     private HPlayerInputs _playerInputs;
     private Vector3 _velocity;
@@ -128,6 +139,41 @@ public class HPlatformerPlayer : HRoot
     private bool _hasStageCheckpoint = false;
     private Vector3 _stageCheckpointPosition;
 
+    // ch 캐릭터 비주얼 및 본 애니메이션 캐시
+    private Transform _visualRoot;
+    private Transform _boneSpine1;
+    private Transform _boneSpine2;
+    private Transform _boneHead;
+    private Transform _boneShoulderL;
+    private Transform _boneUpperArmL;
+    private Transform _boneForearmL;
+    private Transform _boneShoulderR;
+    private Transform _boneUpperArmR;
+    private Transform _boneForearmR;
+    private Transform _boneThighL;
+    private Transform _boneShinL;
+    private Transform _boneThighR;
+    private Transform _boneShinR;
+
+    // FBX 원본 바인드 포즈 회전값 (씬에 저장된 프리팹 오버라이드와 무관하게 항상 일정한 기준 보장)
+    private static readonly Quaternion BindSpine1Rot = Quaternion.Euler(0f, 0f, 0.29f);
+    private static readonly Quaternion BindSpine2Rot = Quaternion.Euler(0f, 0f, 359.06f);
+    private static readonly Quaternion BindHeadRot = Quaternion.Euler(0f, 0f, 0.87f);
+    private static readonly Quaternion BindShoulderLRot = Quaternion.Euler(0f, 0f, 97.91f);
+    private static readonly Quaternion BindUpperArmLRot = Quaternion.Euler(0f, 0f, 9.04f);
+    private static readonly Quaternion BindForearmLRot = Quaternion.Euler(0f, 0f, 4.05f);
+    private static readonly Quaternion BindShoulderRRot = Quaternion.Euler(0f, 0f, 263.97f);
+    private static readonly Quaternion BindUpperArmRRot = Quaternion.Euler(0f, 0f, 350.96f);
+    private static readonly Quaternion BindForearmRRot = Quaternion.Euler(0f, 0f, 355.95f);
+    private static readonly Quaternion BindThighLRot = Quaternion.Euler(0f, 0f, 125.56f);
+    private static readonly Quaternion BindShinLRot = Quaternion.Euler(0f, 0f, 51.59f);
+    private static readonly Quaternion BindThighRRot = Quaternion.Euler(0f, 0f, 235.03f);
+    private static readonly Quaternion BindShinRRot = Quaternion.Euler(0f, 0f, 308.41f);
+
+    private float _walkCyclePhase = 0f;
+    private int _climbAnimStage = 0; // 0: 일반, 1: 매달리기(Hang), 2: 끌어올리기(Vault), 3: 착지 일어서기(Settle)
+    private float _climbAnimProgress = 0f;
+
     /// <summary>낙하/함정으로 인한 리스폰(Respawn())이 발생할 때마다 호출됩니다. 데스 수 집계용 (HStageStatusHUD).</summary>
     public static event System.Action OnRespawned;
 
@@ -156,7 +202,479 @@ public class HPlatformerPlayer : HRoot
         _lastSafePosition = spawnPosition;
         _originalLocalScale = transform.localScale;
 
+        InitializeCharacterVisual();
+        InitializeDustParticles();
         CreateLedgePromptUI();
+    }
+
+    /// <summary>
+    /// ch 캐릭터 모델이 자식에 있으면 기본 캡슐 렌더러를 비활성화하고 본 트랜스폼을 캐싱합니다.
+    /// </summary>
+    private void InitializeCharacterVisual()
+    {
+        _visualRoot = transform.Find("ch");
+        if (_visualRoot == null) return;
+
+        // 루트에 남아있을 수 있는 기본 캡슐 MeshRenderer 비활성화
+        var rootRenderer = GetComponent<MeshRenderer>();
+        if (rootRenderer != null) rootRenderer.enabled = false;
+
+        // 콜라이더 바닥(-1.0m)에 캐릭터 발바닥이 정확히 닿도록 로컬 트랜스폼 정렬 보장
+        _visualRoot.localPosition = new Vector3(0f, -1.269f, 0.037f);
+        _visualRoot.localRotation = Quaternion.identity;
+        _visualRoot.localScale = new Vector3(0.78f, 0.78f, 0.78f);
+
+        var smr = _visualRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (smr != null) smr.updateWhenOffscreen = true;
+
+        _boneSpine1 = _visualRoot.Find("Armature/Bone/hips/Spine.001");
+        _boneSpine2 = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002");
+        _boneHead = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Neck/Head");
+        _boneShoulderL = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Shoulder.L");
+        _boneUpperArmL = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Shoulder.L/UpperArm.L");
+        _boneForearmL = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Shoulder.L/UpperArm.L/Forearm.L");
+        _boneShoulderR = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Shoulder.R");
+        _boneUpperArmR = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Shoulder.R/UpperArm.R");
+        _boneForearmR = _visualRoot.Find("Armature/Bone/hips/Spine.001/Spine.002/Shoulder.R/UpperArm.R/Forearm.R");
+        _boneThighL = _visualRoot.Find("Armature/Bone/hips/Thigh.L");
+        _boneShinL = _visualRoot.Find("Armature/Bone/hips/Thigh.L/Shin.L");
+        _boneThighR = _visualRoot.Find("Armature/Bone/hips/Thigh.R");
+        _boneShinR = _visualRoot.Find("Armature/Bone/hips/Thigh.R/Shin.R");
+
+        // 초기 대기 자세(양팔을 몸통 옆으로 자연스럽게 내린 차렷 자세) 즉시 적용
+        if (_boneShoulderL != null) _boneShoulderL.localRotation = BindShoulderLRot * Quaternion.Euler(0f, 0f, 18f);
+        if (_boneUpperArmL != null) _boneUpperArmL.localRotation = BindUpperArmLRot * Quaternion.Euler(6f, 0f, 44f);
+        if (_boneForearmL != null) _boneForearmL.localRotation = BindForearmLRot * Quaternion.Euler(12f, 0f, 10f);
+        if (_boneShoulderR != null) _boneShoulderR.localRotation = BindShoulderRRot * Quaternion.Euler(0f, 0f, -18f);
+        if (_boneUpperArmR != null) _boneUpperArmR.localRotation = BindUpperArmRRot * Quaternion.Euler(6f, 0f, -44f);
+        if (_boneForearmR != null) _boneForearmR.localRotation = BindForearmRRot * Quaternion.Euler(12f, 0f, -10f);
+    }
+
+    /// <summary>
+    /// 이동 및 점프/착지 시 발바닥에서 피어오르는 먼지 파티클 시스템을 초기화합니다.
+    /// </summary>
+    private void InitializeDustParticles()
+    {
+        if (moveDustParticle == null)
+        {
+            var t = transform.Find("FootRunDust_PS");
+            if (t != null) moveDustParticle = t.GetComponent<ParticleSystem>();
+        }
+        if (jumpLandDustParticle == null)
+        {
+            var t = transform.Find("JumpLandDust_PS");
+            if (t != null) jumpLandDustParticle = t.GetComponent<ParticleSystem>();
+        }
+
+        if (moveDustParticle == null)
+        {
+            var go = new GameObject("FootRunDust_PS");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, -0.92f, 0f);
+            moveDustParticle = go.AddComponent<ParticleSystem>();
+            ConfigureDustParticleSystem(moveDustParticle, GetOrCreateRuntimeDustMaterial());
+        }
+
+        if (jumpLandDustParticle == null)
+        {
+            var go = new GameObject("JumpLandDust_PS");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, -0.92f, 0f);
+            jumpLandDustParticle = go.AddComponent<ParticleSystem>();
+            ConfigureDustParticleSystem(jumpLandDustParticle, GetOrCreateRuntimeDustMaterial());
+        }
+    }
+
+    private static Material GetOrCreateRuntimeDustMaterial()
+    {
+        if (_sharedRuntimeDustMat != null) return _sharedRuntimeDustMat;
+
+        int size = 64;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        float center = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x - center) / center;
+                float ny = (y - center) / center;
+                float d = Mathf.Sqrt(nx * nx + ny * ny);
+                float a = Mathf.Clamp01(1f - d * d);
+                a = a * a;
+                float shade = Mathf.Clamp01(0.85f + ny * 0.1f);
+                tex.SetPixel(x, y, new Color(shade, shade, shade, a));
+            }
+        }
+        tex.Apply();
+
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        _sharedRuntimeDustMat = new Material(shader);
+        _sharedRuntimeDustMat.SetTexture("_BaseMap", tex);
+        _sharedRuntimeDustMat.SetTexture("_MainTex", tex);
+        _sharedRuntimeDustMat.SetColor("_BaseColor", new Color(0.86f, 0.84f, 0.80f, 0.85f));
+        _sharedRuntimeDustMat.SetColor("_Color", new Color(0.86f, 0.84f, 0.80f, 0.85f));
+        _sharedRuntimeDustMat.SetFloat("_Surface", 1f);
+        _sharedRuntimeDustMat.SetFloat("_Blend", 0f);
+        _sharedRuntimeDustMat.SetFloat("_ZWrite", 0f);
+        _sharedRuntimeDustMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        _sharedRuntimeDustMat.renderQueue = 3000;
+        return _sharedRuntimeDustMat;
+    }
+
+    public static void ConfigureDustParticleSystem(ParticleSystem ps, Material mat)
+    {
+        if (ps == null) return;
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.55f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.36f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.gravityModifier = -0.06f;
+        main.maxParticles = 200;
+
+        var emission = ps.emission;
+        emission.enabled = false;
+
+        var shape = ps.shape;
+        shape.enabled = false;
+
+        var limitVel = ps.limitVelocityOverLifetime;
+        limitVel.enabled = true;
+        limitVel.limit = 0.25f;
+        limitVel.dampen = 0.16f;
+
+        var sizeOverLife = ps.sizeOverLifetime;
+        sizeOverLife.enabled = true;
+        var curve = new AnimationCurve();
+        curve.AddKey(new Keyframe(0.0f, 0.55f));
+        curve.AddKey(new Keyframe(0.35f, 1.05f));
+        curve.AddKey(new Keyframe(1.0f, 1.25f));
+        sizeOverLife.size = new ParticleSystem.MinMaxCurve(1.0f, curve);
+
+        var colOverLife = ps.colorOverLifetime;
+        colOverLife.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new GradientColorKey[]
+            {
+                new GradientColorKey(new Color(0.88f, 0.86f, 0.82f), 0.0f),
+                new GradientColorKey(new Color(0.72f, 0.70f, 0.67f), 1.0f)
+            },
+            new GradientAlphaKey[]
+            {
+                new GradientAlphaKey(0.0f, 0.0f),
+                new GradientAlphaKey(0.75f, 0.12f),
+                new GradientAlphaKey(0.55f, 0.45f),
+                new GradientAlphaKey(0.0f, 1.0f)
+            }
+        );
+        colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+        var psr = ps.GetComponent<ParticleSystemRenderer>();
+        if (psr != null)
+        {
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            if (mat != null) psr.sharedMaterial = mat;
+            psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            psr.receiveShadows = false;
+        }
+    }
+
+    private void EmitMoveDustPuff(int count, float sideOffsetSign = 0f, float sizeScale = 1.0f)
+    {
+        if (moveDustParticle == null) return;
+
+        Vector3 footPos = GetFootPosition() + Vector3.up * 0.08f;
+        Vector3 backDir = _horizontalVelocity.sqrMagnitude > 0.1f ? -_horizontalVelocity.normalized : -transform.forward;
+        Vector3 rightDir = transform.right;
+
+        for (int i = 0; i < count; i++)
+        {
+            var ep = new ParticleSystem.EmitParams();
+            float lateral = (sideOffsetSign != 0f ? sideOffsetSign * 0.14f : Random.Range(-0.16f, 0.16f)) + Random.Range(-0.07f, 0.07f);
+            ep.position = footPos + rightDir * lateral + backDir * Random.Range(0.05f, 0.18f);
+
+            Vector3 spread = (backDir * Random.Range(0.5f, 1.35f))
+                           + (rightDir * Random.Range(-0.45f, 0.45f))
+                           + (Vector3.up * Random.Range(0.28f, 0.72f));
+            ep.velocity = spread;
+            ep.startSize = Random.Range(0.16f, 0.34f) * sizeScale;
+            ep.startLifetime = Random.Range(0.28f, 0.48f);
+            ep.rotation = Random.Range(0f, 360f);
+
+            float tone = Random.Range(0.76f, 0.90f);
+            ep.startColor = new Color(tone, tone * 0.98f, tone * 0.94f, Random.Range(0.65f, 0.85f));
+            moveDustParticle.Emit(ep, 1);
+        }
+    }
+
+    private void EmitJumpLandDustBurst(bool isLanding, float impactIntensity = 1.0f)
+    {
+        ParticleSystem targetPs = jumpLandDustParticle != null ? jumpLandDustParticle : moveDustParticle;
+        if (targetPs == null) return;
+
+        Vector3 footPos = GetFootPosition() + Vector3.up * (isLanding ? 0.06f : 0.10f);
+        int count = isLanding ? Mathf.RoundToInt(Mathf.Lerp(7f, 12f, impactIntensity)) : 12;
+        float speedScale = Mathf.Lerp(0.75f, 1.15f, impactIntensity);
+        float sizeScale = Mathf.Lerp(0.85f, 1.15f, impactIntensity);
+
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (i / (float)count) * Mathf.PI * 2f + Random.Range(-0.22f, 0.22f);
+            Vector3 radialDir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+
+            var ep = new ParticleSystem.EmitParams();
+            ep.position = footPos + radialDir * Random.Range(0.10f, 0.26f);
+
+            float outSpeed = Random.Range(1.25f, 2.45f) * speedScale;
+            float upSpeed = isLanding ? Random.Range(0.15f, 0.50f) : Random.Range(0.30f, 0.85f);
+            ep.velocity = radialDir * outSpeed + Vector3.up * upSpeed;
+            ep.startSize = Random.Range(0.22f, 0.42f) * sizeScale;
+            ep.startLifetime = Random.Range(0.34f, 0.58f);
+            ep.rotation = Random.Range(0f, 360f);
+
+            float tone = Random.Range(0.78f, 0.92f);
+            ep.startColor = new Color(tone, tone * 0.98f, tone * 0.94f, Random.Range(0.72f, 0.90f));
+            targetPs.Emit(ep, 1);
+        }
+    }
+
+    private void UpdateCharacterVisualAnimation()
+    {
+        if (_visualRoot == null) return;
+
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+
+        // 1. 렛지 오르기(Climbing) 중일 때 전용 다단계 파쿠르 모션 실행
+        if (_isLedgeClimbing && _climbAnimStage > 0)
+        {
+            UpdateLedgeClimbBoneAnimation(dt);
+            return;
+        }
+
+        // 2. 일반 상태 (대기 / 달리기 / 점프 / 낙하)
+        float horizSpeed = _horizontalVelocity.magnitude;
+        float speedRatio = Mathf.Clamp01(horizSpeed / Mathf.Max(moveSpeed, 0.1f));
+
+        if (_isGrounded && speedRatio > 0.05f)
+        {
+            _walkCyclePhase += dt * Mathf.Lerp(7f, 15f, speedRatio);
+        }
+        else
+        {
+            // 멈출 때 가장 가까운 반주기(0 또는 PI)로 수렴하여 팔다리가 제자리로 자연스럽게 모임
+            float wrapped = Mathf.Repeat(_walkCyclePhase, Mathf.PI * 2f);
+            if (wrapped > Mathf.PI) wrapped -= Mathf.PI * 2f;
+            _walkCyclePhase = Mathf.MoveTowards(wrapped, 0f, dt * 10f);
+        }
+
+        float swing = Mathf.Sin(_walkCyclePhase) * speedRatio;
+        float idleBreath = Mathf.Sin(Time.time * 2.6f);
+
+        // 상체 및 머리
+        if (_boneSpine1 != null)
+        {
+            float forwardLean = _isGrounded ? (speedRatio * 9f) : Mathf.Clamp(-_velocity.y * 0.5f, -8f, 10f);
+            Quaternion targetSpine1 = BindSpine1Rot * Quaternion.Euler(forwardLean + idleBreath * 1.0f, swing * 4f, 0f);
+            _boneSpine1.localRotation = Quaternion.Slerp(_boneSpine1.localRotation, targetSpine1, dt * 15f);
+        }
+        if (_boneSpine2 != null)
+        {
+            float chestLean = _isGrounded ? (speedRatio * 4f) : 0f;
+            Quaternion targetSpine2 = BindSpine2Rot * Quaternion.Euler(chestLean, swing * 3f, 0f);
+            _boneSpine2.localRotation = Quaternion.Slerp(_boneSpine2.localRotation, targetSpine2, dt * 15f);
+        }
+        if (_boneHead != null)
+        {
+            Quaternion targetHead = BindHeadRot * Quaternion.Euler(-idleBreath * 1.2f, -swing * 4f, 0f);
+            _boneHead.localRotation = Quaternion.Slerp(_boneHead.localRotation, targetHead, dt * 14f);
+        }
+
+        // 양팔 (T자가 되지 않도록 어깨와 상완을 몸통 옆으로 충분히 내린 상태에서 앞뒤 스윙)
+        if (_boneShoulderL != null && _boneShoulderR != null && _boneUpperArmL != null && _boneUpperArmR != null)
+        {
+            float shoulderDownZ = _isGrounded ? 18f : 12f;
+            float upperArmDownZ = _isGrounded ? (44f - speedRatio * 5f) : 28f;
+            float armSwingX = _isGrounded ? (swing * 38f) : Mathf.Clamp(18f - _velocity.y * 1.2f, 6f, 28f);
+
+            Quaternion targetShL = BindShoulderLRot * Quaternion.Euler(armSwingX * 0.2f, 0f, shoulderDownZ);
+            Quaternion targetShR = BindShoulderRRot * Quaternion.Euler(-armSwingX * 0.2f, 0f, -shoulderDownZ);
+
+            Quaternion targetUpL = BindUpperArmLRot * Quaternion.Euler(6f + armSwingX, 0f, upperArmDownZ + idleBreath * 1.2f);
+            Quaternion targetUpR = BindUpperArmRRot * Quaternion.Euler(6f - armSwingX, 0f, -upperArmDownZ - idleBreath * 1.2f);
+
+            _boneShoulderL.localRotation = Quaternion.Slerp(_boneShoulderL.localRotation, targetShL, dt * 16f);
+            _boneShoulderR.localRotation = Quaternion.Slerp(_boneShoulderR.localRotation, targetShR, dt * 16f);
+            _boneUpperArmL.localRotation = Quaternion.Slerp(_boneUpperArmL.localRotation, targetUpL, dt * 16f);
+            _boneUpperArmR.localRotation = Quaternion.Slerp(_boneUpperArmR.localRotation, targetUpR, dt * 16f);
+        }
+
+        if (_boneForearmL != null && _boneForearmR != null)
+        {
+            float elbowBendL = _isGrounded ? (12f + Mathf.Max(0f, swing) * 22f) : 24f;
+            float elbowBendR = _isGrounded ? (12f + Mathf.Max(0f, -swing) * 22f) : 24f;
+
+            Quaternion targetFoL = BindForearmLRot * Quaternion.Euler(elbowBendL, 0f, 10f);
+            Quaternion targetFoR = BindForearmRRot * Quaternion.Euler(elbowBendR, 0f, -10f);
+
+            _boneForearmL.localRotation = Quaternion.Slerp(_boneForearmL.localRotation, targetFoL, dt * 16f);
+            _boneForearmR.localRotation = Quaternion.Slerp(_boneForearmR.localRotation, targetFoR, dt * 16f);
+        }
+
+        // 다리 스윙
+        if (_boneThighL != null && _boneThighR != null)
+        {
+            float thighSwingL = _isGrounded ? (-swing * 22f) : 14f;
+            float thighSwingR = _isGrounded ? (swing * 22f) : -10f;
+
+            _boneThighL.localRotation = Quaternion.Slerp(_boneThighL.localRotation, BindThighLRot * Quaternion.Euler(thighSwingL, 0f, 0f), dt * 16f);
+            _boneThighR.localRotation = Quaternion.Slerp(_boneThighR.localRotation, BindThighRRot * Quaternion.Euler(thighSwingR, 0f, 0f), dt * 16f);
+        }
+        if (_boneShinL != null && _boneShinR != null)
+        {
+            float legSwingL = _isGrounded ? (-swing * 28f) : -18f;
+            float legSwingR = _isGrounded ? (swing * 28f) : -14f;
+
+            Quaternion targetShinL = BindShinLRot * Quaternion.Euler(legSwingL, 0f, 0f);
+            Quaternion targetShinR = BindShinRRot * Quaternion.Euler(legSwingR, 0f, 0f);
+
+            _boneShinL.localRotation = Quaternion.Slerp(_boneShinL.localRotation, targetShinL, dt * 16f);
+            _boneShinR.localRotation = Quaternion.Slerp(_boneShinR.localRotation, targetShinR, dt * 16f);
+        }
+    }
+
+    /// <summary>
+    /// 렛지 오르기(Ledge Climb) 3단계(매달리기 -> 턱 짚고 몸 끌어올리기 -> 착지 일어서기) 본 애니메이션
+    /// </summary>
+    private void UpdateLedgeClimbBoneAnimation(float dt)
+    {
+        float t = Mathf.Clamp01(_climbAnimProgress);
+        float blendSpeed = dt * 28f;
+
+        Quaternion targetSpine1 = BindSpine1Rot;
+        Quaternion targetSpine2 = BindSpine2Rot;
+        Quaternion targetHead = BindHeadRot;
+        Quaternion targetShL = BindShoulderLRot;
+        Quaternion targetUpL = BindUpperArmLRot;
+        Quaternion targetFoL = BindForearmLRot;
+        Quaternion targetShR = BindShoulderRRot;
+        Quaternion targetUpR = BindUpperArmRRot;
+        Quaternion targetFoR = BindForearmRRot;
+        Quaternion targetThighL = BindThighLRot;
+        Quaternion targetShinL = BindShinLRot;
+        Quaternion targetThighR = BindThighRRot;
+        Quaternion targetShinR = BindShinRRot;
+
+        if (_climbAnimStage == 1)
+        {
+            // [1단계: 양손을 뻗어 턱 모서리를 짚고 매달리는 포즈 (Hang & Grab)]
+            targetSpine1 = BindSpine1Rot * Quaternion.Euler(-6f, 0f, 0f);
+            targetSpine2 = BindSpine2Rot * Quaternion.Euler(-4f, 0f, 0f);
+            targetHead = BindHeadRot * Quaternion.Euler(-16f, 0f, 0f);
+
+            targetShL = BindShoulderLRot * Quaternion.Euler(35f, 0f, -26f);
+            targetUpL = BindUpperArmLRot * Quaternion.Euler(48f, -20f, -22f);
+            targetFoL = BindForearmLRot * Quaternion.Euler(26f, 0f, -10f);
+
+            targetShR = BindShoulderRRot * Quaternion.Euler(35f, 0f, 26f);
+            targetUpR = BindUpperArmRRot * Quaternion.Euler(48f, 20f, 22f);
+            targetFoR = BindForearmRRot * Quaternion.Euler(26f, 0f, 10f);
+
+            // 오른발을 먼저 벽에 디딜 준비
+            targetThighL = BindThighLRot * Quaternion.Euler(-12f, 0f, 0f);
+            targetShinL = BindShinLRot * Quaternion.Euler(-22f, 0f, 0f);
+            targetThighR = BindThighRRot * Quaternion.Euler(24f, 0f, 0f);
+            targetShinR = BindShinRRot * Quaternion.Euler(-28f, 0f, 0f);
+        }
+        else if (_climbAnimStage == 2)
+        {
+            // [2단계: 양손으로 턱을 힘껏 누르며 상체를 앞으로 숙이고 다리를 번갈아 디뎌 올라가는 포즈 (Pull-Up & Clamber)]
+            if (t < 0.55f)
+            {
+                float p = t / 0.55f;
+                // 팔이 위에서 가슴/허리 앞쪽으로 강하게 턱을 누르며 내려옴
+                targetSpine1 = BindSpine1Rot * Quaternion.Euler(Mathf.Lerp(-6f, 18f, p), 0f, 0f);
+                targetSpine2 = BindSpine2Rot * Quaternion.Euler(Mathf.Lerp(-4f, 10f, p), 0f, 0f);
+                targetHead = BindHeadRot * Quaternion.Euler(Mathf.Lerp(-16f, -10f, p), 0f, 0f);
+
+                targetShL = BindShoulderLRot * Quaternion.Euler(Mathf.Lerp(35f, 22f, p), 0f, Mathf.Lerp(-26f, 8f, p));
+                targetUpL = BindUpperArmLRot * Quaternion.Euler(Mathf.Lerp(48f, 40f, p), Mathf.Lerp(-20f, -10f, p), Mathf.Lerp(-22f, 22f, p));
+                targetFoL = BindForearmLRot * Quaternion.Euler(Mathf.Lerp(26f, 44f, p), 0f, Mathf.Lerp(-10f, 6f, p));
+
+                targetShR = BindShoulderRRot * Quaternion.Euler(Mathf.Lerp(35f, 22f, p), 0f, Mathf.Lerp(26f, -8f, p));
+                targetUpR = BindUpperArmRRot * Quaternion.Euler(Mathf.Lerp(48f, 40f, p), Mathf.Lerp(20f, 10f, p), Mathf.Lerp(22f, -22f, p));
+                targetFoR = BindForearmRRot * Quaternion.Euler(Mathf.Lerp(26f, 44f, p), 0f, Mathf.Lerp(10f, -6f, p));
+
+                // 오른발로 턱을 딛고 밀면서 왼발을 높이 끌어올림
+                targetThighR = BindThighRRot * Quaternion.Euler(Mathf.Lerp(24f, -14f, p), 0f, 0f);
+                targetShinR = BindShinRRot * Quaternion.Euler(Mathf.Lerp(-28f, -8f, p), 0f, 0f);
+                targetThighL = BindThighLRot * Quaternion.Euler(Mathf.Lerp(-12f, 32f, p), 0f, 0f);
+                targetShinL = BindShinLRot * Quaternion.Euler(Mathf.Lerp(-22f, -32f, p), 0f, 0f);
+            }
+            else
+            {
+                float p = (t - 0.55f) / 0.45f;
+                // 턱 위로 올라서며 양손을 허리 옆으로 밀어 끝까지 몸을 일으킴
+                targetSpine1 = BindSpine1Rot * Quaternion.Euler(Mathf.Lerp(18f, 12f, p), 0f, 0f);
+                targetSpine2 = BindSpine2Rot * Quaternion.Euler(Mathf.Lerp(10f, 6f, p), 0f, 0f);
+                targetHead = BindHeadRot * Quaternion.Euler(Mathf.Lerp(-10f, -5f, p), 0f, 0f);
+
+                targetShL = BindShoulderLRot * Quaternion.Euler(Mathf.Lerp(22f, 8f, p), 0f, Mathf.Lerp(8f, 16f, p));
+                targetUpL = BindUpperArmLRot * Quaternion.Euler(Mathf.Lerp(40f, 16f, p), Mathf.Lerp(-10f, 0f, p), Mathf.Lerp(22f, 40f, p));
+                targetFoL = BindForearmLRot * Quaternion.Euler(Mathf.Lerp(44f, 18f, p), 0f, Mathf.Lerp(6f, 10f, p));
+
+                targetShR = BindShoulderRRot * Quaternion.Euler(Mathf.Lerp(22f, 8f, p), 0f, Mathf.Lerp(-8f, -16f, p));
+                targetUpR = BindUpperArmRRot * Quaternion.Euler(Mathf.Lerp(40f, 16f, p), Mathf.Lerp(10f, 0f, p), Mathf.Lerp(-22f, -40f, p));
+                targetFoR = BindForearmRRot * Quaternion.Euler(Mathf.Lerp(44f, 18f, p), 0f, Mathf.Lerp(-6f, -10f, p));
+
+                // 왼발도 발판 위에 착지
+                targetThighL = BindThighLRot * Quaternion.Euler(Mathf.Lerp(32f, 12f, p), 0f, 0f);
+                targetShinL = BindShinLRot * Quaternion.Euler(Mathf.Lerp(-32f, -12f, p), 0f, 0f);
+                targetThighR = BindThighRRot * Quaternion.Euler(Mathf.Lerp(-14f, -6f, p), 0f, 0f);
+                targetShinR = BindShinRRot * Quaternion.Euler(Mathf.Lerp(-8f, -6f, p), 0f, 0f);
+            }
+        }
+        else
+        {
+            // [3단계: 발판 위 안착 후 상체를 펴고 자연스러운 대기 자세로 복귀 (Settle)]
+            targetSpine1 = BindSpine1Rot * Quaternion.Euler(Mathf.Lerp(12f, 0f, t), 0f, 0f);
+            targetSpine2 = BindSpine2Rot * Quaternion.Euler(Mathf.Lerp(6f, 0f, t), 0f, 0f);
+            targetHead = BindHeadRot * Quaternion.Euler(Mathf.Lerp(-5f, 0f, t), 0f, 0f);
+
+            targetShL = BindShoulderLRot * Quaternion.Euler(Mathf.Lerp(8f, 0f, t), 0f, Mathf.Lerp(16f, 18f, t));
+            targetUpL = BindUpperArmLRot * Quaternion.Euler(Mathf.Lerp(16f, 6f, t), 0f, Mathf.Lerp(40f, 44f, t));
+            targetFoL = BindForearmLRot * Quaternion.Euler(Mathf.Lerp(18f, 12f, t), 0f, 10f);
+
+            targetShR = BindShoulderRRot * Quaternion.Euler(Mathf.Lerp(8f, 0f, t), 0f, Mathf.Lerp(-16f, -18f, t));
+            targetUpR = BindUpperArmRRot * Quaternion.Euler(Mathf.Lerp(16f, 6f, t), 0f, Mathf.Lerp(-40f, -44f, t));
+            targetFoR = BindForearmRRot * Quaternion.Euler(Mathf.Lerp(18f, 12f, t), 0f, -10f);
+
+            targetThighL = BindThighLRot * Quaternion.Euler(Mathf.Lerp(12f, 0f, t), 0f, 0f);
+            targetShinL = BindShinLRot * Quaternion.Euler(Mathf.Lerp(-12f, 0f, t), 0f, 0f);
+            targetThighR = BindThighRRot * Quaternion.Euler(Mathf.Lerp(-6f, 0f, t), 0f, 0f);
+            targetShinR = BindShinRRot * Quaternion.Euler(Mathf.Lerp(-6f, 0f, t), 0f, 0f);
+        }
+
+        if (_boneSpine1 != null) _boneSpine1.localRotation = Quaternion.Slerp(_boneSpine1.localRotation, targetSpine1, blendSpeed);
+        if (_boneSpine2 != null) _boneSpine2.localRotation = Quaternion.Slerp(_boneSpine2.localRotation, targetSpine2, blendSpeed);
+        if (_boneHead != null) _boneHead.localRotation = Quaternion.Slerp(_boneHead.localRotation, targetHead, blendSpeed);
+        if (_boneShoulderL != null) _boneShoulderL.localRotation = Quaternion.Slerp(_boneShoulderL.localRotation, targetShL, blendSpeed);
+        if (_boneUpperArmL != null) _boneUpperArmL.localRotation = Quaternion.Slerp(_boneUpperArmL.localRotation, targetUpL, blendSpeed);
+        if (_boneForearmL != null) _boneForearmL.localRotation = Quaternion.Slerp(_boneForearmL.localRotation, targetFoL, blendSpeed);
+        if (_boneShoulderR != null) _boneShoulderR.localRotation = Quaternion.Slerp(_boneShoulderR.localRotation, targetShR, blendSpeed);
+        if (_boneUpperArmR != null) _boneUpperArmR.localRotation = Quaternion.Slerp(_boneUpperArmR.localRotation, targetUpR, blendSpeed);
+        if (_boneForearmR != null) _boneForearmR.localRotation = Quaternion.Slerp(_boneForearmR.localRotation, targetFoR, blendSpeed);
+        if (_boneThighL != null) _boneThighL.localRotation = Quaternion.Slerp(_boneThighL.localRotation, targetThighL, blendSpeed);
+        if (_boneShinL != null) _boneShinL.localRotation = Quaternion.Slerp(_boneShinL.localRotation, targetShinL, blendSpeed);
+        if (_boneThighR != null) _boneThighR.localRotation = Quaternion.Slerp(_boneThighR.localRotation, targetThighR, blendSpeed);
+        if (_boneShinR != null) _boneShinR.localRotation = Quaternion.Slerp(_boneShinR.localRotation, targetShinR, blendSpeed);
     }
 
     private void OnDestroy()
@@ -170,6 +688,8 @@ public class HPlatformerPlayer : HRoot
 
     private void LateUpdate()
     {
+        UpdateCharacterVisualAnimation();
+
         // 렛지 프롬프트 UI가 켜져 있으면 항상 카메라 정면을 바라보도록 빌보드 회전
         if (_ledgePromptObj != null && _ledgePromptObj.activeSelf)
         {
@@ -325,6 +845,9 @@ public class HPlatformerPlayer : HRoot
             _isLaunched = false;
         }
 
+        bool wasGrounded = _isGrounded;
+        float preLandVelocityY = _velocity.y;
+
         // 상승 중(_velocity.y > 0.05f)이거나 점프/발사 중에는 지면 접지 판정을 엄격히 배제 (공중 오판정 및 더블 점프 방지)
         bool isRising = _velocity.y > 0.05f;
 
@@ -334,6 +857,14 @@ public class HPlatformerPlayer : HRoot
 
         if (_isGrounded)
         {
+            // 공중 체공 후 착지한 순간 바닥 먼지 이펙트 방출
+            if (!wasGrounded && _airborneTimer > 0.08f && _respawnImmunityTimer <= 0f)
+            {
+                float impactIntensity = Mathf.Clamp01(Mathf.Abs(preLandVelocityY) / 14.0f);
+                EmitJumpLandDustBurst(isLanding: true, impactIntensity: Mathf.Max(0.45f, impactIntensity));
+            }
+
+            _airborneTimer = 0f;
             _coyoteTimer = coyoteTime;
             _canDoubleJump = false; // 착지 시 2단 점프 리셋
             _isJumping = false;     // 착지 시 점프 상태 해제
@@ -352,6 +883,7 @@ public class HPlatformerPlayer : HRoot
         }
         else
         {
+            _airborneTimer += Time.deltaTime;
             _coyoteTimer -= Time.deltaTime;
             _groundedDurationOnCurrentPlatform = 0f;
         }
@@ -688,6 +1220,8 @@ public class HPlatformerPlayer : HRoot
             _ledgeClimbCoroutine = null;
         }
         _isLedgeClimbing = false;
+        _climbAnimStage = 0;
+        _climbAnimProgress = 0f;
         _hasLedgeTarget = false;
         _ledgeForwardHoldTimer = 0f;
         _isJumping = false;
@@ -706,6 +1240,8 @@ public class HPlatformerPlayer : HRoot
     private IEnumerator LedgeClimbRoutine(Vector3 targetPos, Vector3 ledgeEdge, Vector3 wallNormal)
     {
         _isLedgeClimbing = true;
+        _climbAnimStage = 1;
+        _climbAnimProgress = 0f;
         _hasLedgeTarget = false;
         _ledgeForwardHoldTimer = 0f;
         if (_characterController != null) _characterController.enabled = false;
@@ -728,6 +1264,8 @@ public class HPlatformerPlayer : HRoot
         try
         {
             // 1단계: 벽 턱으로 손을 뻗어 매달리는 동작 (Hang) - 약 0.10초
+            _climbAnimStage = 1;
+            _climbAnimProgress = 0f;
             float hangDuration = ledgeClimbDuration * 0.22f;
             float elapsed = 0f;
 
@@ -735,16 +1273,19 @@ public class HPlatformerPlayer : HRoot
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / hangDuration));
+                _climbAnimProgress = t;
                 transform.position = Vector3.Lerp(startPos, hangPos, t);
                 transform.rotation = Quaternion.Slerp(startRot, targetRot, t * 1.5f);
 
                 // 매달려 살짝 팽팽하게 늘어난 텐션 스케일
-                float stretch = Mathf.Sin(t * Mathf.PI * 0.5f) * 0.10f;
+                float stretch = Mathf.Sin(t * Mathf.PI * 0.5f) * 0.06f;
                 transform.localScale = new Vector3(baseScale.x * (1f - stretch * 0.5f), baseScale.y * (1f + stretch), baseScale.z * (1f - stretch * 0.5f));
                 yield return null;
             }
 
             // 2단계: 양손으로 턱을 짚고 몸을 당겨 올리는 포물선(Arc) 궤적 + 앞으로 숙여지는 모션 - 약 0.22초
+            _climbAnimStage = 2;
+            _climbAnimProgress = 0f;
             float vaultDuration = ledgeClimbDuration * 0.56f;
             elapsed = 0f;
             // 호(Arc)의 정점 높이를 목표 착지 높이보다 +0.22m 더 높게 설정하여 발판 콜라이더 침범 원천 차단
@@ -754,6 +1295,7 @@ public class HPlatformerPlayer : HRoot
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / vaultDuration);
+                _climbAnimProgress = t;
                 // 2차 베지어 곡선으로 위쪽으로 둥글게 호를 그리며 턱 너머로 안전하게 넘어감
                 Vector3 m1 = Vector3.Lerp(hangPos, vaultApexPos, t);
                 Vector3 m2 = Vector3.Lerp(vaultApexPos, targetPos, t);
@@ -764,12 +1306,14 @@ public class HPlatformerPlayer : HRoot
                 transform.rotation = targetRot * Quaternion.Euler(tiltAngle, 0f, 0f);
 
                 // 올라탈 때의 스케일 수축
-                float vaultSquash = Mathf.Sin(t * Mathf.PI) * 0.12f;
+                float vaultSquash = Mathf.Sin(t * Mathf.PI) * 0.08f;
                 transform.localScale = new Vector3(baseScale.x * (1f + vaultSquash * 0.5f), baseScale.y * (1f - vaultSquash), baseScale.z * (1f + vaultSquash * 0.5f));
                 yield return null;
             }
 
             // 3단계: 발판 위 안전 안착 및 복귀 - 약 0.10초
+            _climbAnimStage = 3;
+            _climbAnimProgress = 0f;
             float settleDuration = ledgeClimbDuration * 0.22f;
             elapsed = 0f;
             transform.position = targetPos;
@@ -779,8 +1323,9 @@ public class HPlatformerPlayer : HRoot
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / settleDuration);
+                _climbAnimProgress = t;
                 // 착지 스쿼시 후 복원
-                float landSquash = Mathf.Sin((1f - t) * Mathf.PI * 0.5f) * 0.14f;
+                float landSquash = Mathf.Sin((1f - t) * Mathf.PI * 0.5f) * 0.10f;
                 transform.localScale = new Vector3(baseScale.x * (1f + landSquash * 0.4f), baseScale.y * (1f - landSquash), baseScale.z * (1f + landSquash * 0.4f));
                 yield return null;
             }
@@ -804,6 +1349,8 @@ public class HPlatformerPlayer : HRoot
             _canJumpCut = false;
             _coyoteTimer = coyoteTime;
             _isLedgeClimbing = false;
+            _climbAnimStage = 0;
+            _climbAnimProgress = 0f;
             _hasLedgeTarget = false;
             _ledgeClimbCoroutine = null;
         }
@@ -871,6 +1418,12 @@ public class HPlatformerPlayer : HRoot
         // 방금 점프로 쓴 전진 유지 시간이 곧바로 자동 오르기를 켜지 않게 초기화
         _ledgeForwardHoldTimer = 0f;
 
+        // 도약 카메라 탄력 펄스 (도약의 쫀득한 반동과 손맛 부여)
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerJumpImpulse(targetHeight, isDoubleJump);
+        }
+
         // [점프 관성] 현재 조작 입력 확인
         Vector3 moveDir = GetInputMoveDirection();
 
@@ -887,6 +1440,9 @@ public class HPlatformerPlayer : HRoot
             _horizontalVelocity += _externalVelocity;
             _externalVelocity = Vector3.zero;
         }
+
+        // 3. 점프 도약 순간 바닥 먼지 방사형 방출
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: isDoubleJump ? 0.85f : 1.0f);
     }
 
     private void HandleMovement()
@@ -907,12 +1463,47 @@ public class HPlatformerPlayer : HRoot
                 float dot = currentSpeed > 0.1f ? Vector3.Dot(_horizontalVelocity / currentSpeed, moveDir) : 1f;
                 float accel = (dot < -0.2f) ? groundBrakeDeceleration : groundAcceleration;
 
+                // 급제동(스키드) 턴 시 발밑에 먼지 추가 방출
+                if (dot < -0.2f && currentSpeed > 3.2f && _moveDustTimer <= 0f)
+                {
+                    EmitMoveDustPuff(3, 0f, 1.15f);
+                    _moveDustTimer = 0.09f;
+                }
+
                 _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, accel * Time.deltaTime);
             }
             else
             {
                 // 입력 중단 시 지상 마찰 감속으로 살짝 미끄러지며 정지 (원했던 자연스러운 이동 관성 슬라이드)
                 _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, groundDeceleration * Time.deltaTime);
+            }
+
+            // 지상 이동 중 발걸음 및 달리기 먼지 방출
+            float groundSpeed = _horizontalVelocity.magnitude;
+            if (groundSpeed > 1.0f)
+            {
+                _moveDustTimer -= Time.deltaTime;
+                float speedRatio = Mathf.Clamp01(groundSpeed / Mathf.Max(moveSpeed, 0.1f));
+
+                // 보행 주기의 왼발/오른발 교차 시점마다 리드미컬한 발걸음 먼지 방출
+                float sinPhase = Mathf.Sin(_walkCyclePhase);
+                int currentStepSign = sinPhase >= 0f ? 1 : -1;
+                if (currentStepSign != _lastStepSign && speedRatio > 0.2f)
+                {
+                    _lastStepSign = currentStepSign;
+                    EmitMoveDustPuff(2, currentStepSign, Mathf.Lerp(0.8f, 1.05f, speedRatio));
+                }
+
+                // 달리는 동안 연속적인 잔잔한 흙먼지 트레일 방출
+                if (_moveDustTimer <= 0f)
+                {
+                    EmitMoveDustPuff(1, 0f, Mathf.Lerp(0.75f, 1.0f, speedRatio));
+                    _moveDustTimer = Mathf.Lerp(0.11f, 0.055f, speedRatio);
+                }
+            }
+            else
+            {
+                _moveDustTimer = 0f;
             }
         }
         else
@@ -1163,13 +1754,29 @@ public class HPlatformerPlayer : HRoot
         _velocity.y = 0f; // 대시 중 수직 이동 고정
         _horizontalVelocity = Vector3.zero;
 
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.1f);
+
+        // 대시 순간 다이내믹 카메라 FOV 펀치 & 질주 셰이크
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(7.0f);
+            HQuarterViewCamera.I.TriggerShake(0.22f, 0.18f);
+        }
+
         float speed = distance / duration;
         float elapsed = 0f;
+        float dashDustTimer = 0f;
 
         while (elapsed < duration)
         {
             _characterController.Move(direction * speed * Time.deltaTime);
             elapsed += Time.deltaTime;
+            dashDustTimer -= Time.deltaTime;
+            if (dashDustTimer <= 0f)
+            {
+                EmitMoveDustPuff(2, 0f, 1.15f);
+                dashDustTimer = 0.04f;
+            }
             yield return null;
         }
 
@@ -1220,7 +1827,8 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void LaunchUpward(float force)
     {
-        // 착지/도약 시점에 점프 키가 눌려있던 경우(선입력 포함) 타이밍 보너스 부여 (+15%)
+        // 점프대 착지 직전에 점프 키(선입력 버퍼)를 눌렀다면, 일반 점프로 도약력을 덮어써서 상쇄하는 대신
+        // 슈퍼 점프 보너스(+15%)로 승화시키고 점프 버퍼를 소모하여 점프 씹힘/상쇄 버그 완벽 해결!
         if (_jumpBufferTimer > 0f)
         {
             force *= 1.15f;
@@ -1229,12 +1837,19 @@ public class HPlatformerPlayer : HRoot
 
         _velocity.y = Mathf.Max(_velocity.y, force);
         _coyoteTimer = 0f;
-        _jumpBufferTimer = 0f;
         _isGrounded = false;
         _isJumping = false;
         _isLaunched = true;
         _canJumpCut = false;
-        _launchedDurationTimer = 0.4f;
+        _launchedDurationTimer = 0.4f; // 발판 도약 직후 최소 0.4초간은 점프키 떼기로 인한 속도 반감(JumpCut) 및 일반 점프 덮어쓰기 면역
+
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.15f);
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(4.5f);
+            HQuarterViewCamera.I.TriggerLandingDip(0.35f);
+        }
     }
 
     /// <summary>
@@ -1303,6 +1918,14 @@ public class HPlatformerPlayer : HRoot
         _isLaunched = true;
         _canJumpCut = false;
         _launchedDurationTimer = 0.55f; // 대각 발사대 도약 중 포물선 궤도 보존
+
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.2f);
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(5.5f);
+            HQuarterViewCamera.I.TriggerShake(0.25f, 0.20f);
+        }
     }
 
     /// <summary>

@@ -128,6 +128,21 @@ public class HStageMarker : MonoBehaviour
 
     private void BuildVisuals()
     {
+        // 이미 자식 비주얼이 생성되어 있으면 중복 생성 방지
+        for (int i = transform.childCount - 1; i >= 0; i--)
+        {
+            Destroy(transform.GetChild(i).gameObject);
+        }
+        _solidRenderers.Clear();
+        _beamRenderers.Clear();
+
+        if (markerType == E_StageMarkerType.Goal)
+        {
+            // 결승점은 던전 성문(Wall_DoorStand + Door_Middle)이 문 역할을 하므로 상단 GOAL 텍스트만 표시
+            CreateLabel(5.0f);
+            return;
+        }
+
         bool isCheckpoint = markerType == E_StageMarkerType.Checkpoint;
         float padDiameter = isCheckpoint ? 2.6f : 4.4f;
 
@@ -150,8 +165,7 @@ public class HStageMarker : MonoBehaviour
             AddPart(PrimitiveType.Cube, "PillarR", new Vector3(halfWidth, gateHeight * 0.5f, 0f), new Vector3(0.38f, gateHeight, 0.38f), false);
             AddPart(PrimitiveType.Cube, "Lintel", new Vector3(0f, gateHeight, 0f), new Vector3(halfWidth * 2f + 0.38f, 0.32f, 0.38f), false);
 
-            // 골은 멀리서도 보이도록 훨씬 높은 빛기둥
-            float beamHalfHeight = markerType == E_StageMarkerType.Goal ? 8.0f : 3.0f;
+            float beamHalfHeight = 3.0f;
             AddPart(PrimitiveType.Cylinder, "Beam", new Vector3(0f, beamHalfHeight, 0f), new Vector3(2.4f, beamHalfHeight, 2.4f), true);
         }
 
