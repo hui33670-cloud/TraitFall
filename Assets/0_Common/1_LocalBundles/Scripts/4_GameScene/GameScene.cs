@@ -290,7 +290,14 @@ public class GameScene : Singleton<GameScene>
                 platform.RemoveTrait();
         }
 
-        // 3. 플레이 중인 스테이지의 발판·골·표식만 보이게 (이웃 스테이지는 숨김)
+        // 3. 함정/몹 등 스테이지 소속 오브젝트 초기 상태로 복원 (처치된 몹 되살리기 등)
+        foreach (var stageObject in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (stageObject != null)
+                stageObject.ResetObject();
+        }
+
+        // 3-2. 플레이 중인 스테이지의 발판·골·표식·함정만 보이게 (이웃 스테이지는 숨김)
         ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
 
         // 4. 플레이어 위치를 해당 스테이지 스폰 지점으로 먼저 이동 및 물리 동기화 (골 트리거 잔류 충돌 원천 차단)
@@ -361,6 +368,8 @@ public class GameScene : Singleton<GameScene>
             stageObjects.Add(marker.gameObject);
         foreach (var hazard in FindObjectsByType<HJumpMapHazard>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             stageObjects.Add(hazard.gameObject);
+        foreach (var stageObj in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(stageObj.gameObject);
         foreach (var goal in FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             // GoalDoor_Finish 내부의 HJumpMapGoal이면 최상위 골 발판(Plat_5_Goal 등)을 찾음

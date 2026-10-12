@@ -81,6 +81,7 @@ public static class JumpMapStageValidator
 
         var goals = Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         var markers = Object.FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var hazards = Object.FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         var platforms = CollectPlatforms(goals);
 
         var db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(JumpMapStageDatabase.ASSET_PATH);
@@ -110,6 +111,7 @@ public static class JumpMapStageValidator
             isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed);
             isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
             isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat);
+            isOk &= CheckHazards(report, System.Array.FindAll(hazards, h => NearestStageIndex(db, h.transform.position) == db.stages.IndexOf(stage)));
         }
 
         isOk &= CheckCheckpointRespawn(report, markers);
@@ -130,6 +132,18 @@ public static class JumpMapStageValidator
             var col = puzzle.GetComponent<Collider>();
             if (col != null && added.Add(col))
                 result.Add(new PlatformInfo { name = puzzle.name, bounds = col.bounds, puzzle = puzzle });
+        }
+
+        // 빙판/불 발판은 PuzzleInteractableObject는 아니지만 코스를 이루는 발판 — 루트의 BoxCollider를 발판으로 포함
+        foreach (var ice in Object.FindObjectsByType<HIcePlatform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            var col = ice.GetComponent<Collider>();
+            if (col != null && added.Add(col)) result.Add(new PlatformInfo { name = ice.name, bounds = col.bounds });
+        }
+        foreach (var fire in Object.FindObjectsByType<HFirePlatform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            var col = fire.GetComponent<Collider>();
+            if (col != null && added.Add(col)) result.Add(new PlatformInfo { name = fire.name, bounds = col.bounds });
         }
 
         // 골 발판(Plat_5_Goal 등)은 카드 대상이 아니라 PuzzleInteractableObject가 없을 수 있어 별도로 포함
@@ -331,6 +345,48 @@ public static class JumpMapStageValidator
         }
 
         if (isOk) report.AppendLine($"  [통과] 시작/끝 지점은 카드 적용 불가, 일반 발판('{normal.name}')은 적용 가능");
+        return isOk;
+    }
+
+    private static bool CheckHazards(StringBuilder report, HStageObject[] stageHazards)
+    {
+        bool isOk = true;
+        int spikeFloors = 0, ice = 0, fire = 0, mobs = 0, strips = 0;
+
+        foreach (var h in stageHazards)
+        {
+            if (h.solidMaterial == null || h.beamMaterial == null)
+            {
+                report.AppendLine($"  [실패] 함정/몹 '{h.name}'에 머티리얼이 연결되지 않았습니다.");
+                isOk = false;
+            }
+
+            if (h is HSpikeHazard spike)
+            {
+                if (spike.hasBaseSlab && spike.size.x >= 30f && spike.size.y >= 30f) spikeFloors++; else strips++;
+            }
+            else if (h is HIcePlatform) ice++;
+            else if (h is HFirePlatform f)
+            {
+                fire++;
+                if (f.warningSeconds < 0.5f)
+                {
+                    report.AppendLine($"  [실패] 불 발판 '{h.name}'의 예고 시간이 너무 짧습니다({f.warningSeconds:F1}s < 0.5s) — 예고 없는 즉사는 불공정.");
+                    isOk = false;
+                }
+            }
+            else if (h is HPatrolMob) mobs++;
+        }
+
+        if (spikeFloors != 1)
+        {
+            report.AppendLine($"  [실패] 스테이지 바닥 가시(낙하 구간)가 정확히 1개여야 합니다 (실제 {spikeFloors}개).");
+            isOk = false;
+        }
+        else
+        {
+            report.AppendLine($"  [통과] 함정/몹 — 바닥 가시 1 / 가시 발판 {strips} / 빙판 {ice} / 불 발판 {fire} / 몹 {mobs}");
+        }
         return isOk;
     }
 

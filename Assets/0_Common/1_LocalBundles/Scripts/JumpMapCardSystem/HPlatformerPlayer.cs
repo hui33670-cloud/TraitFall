@@ -135,6 +135,10 @@ public class HPlatformerPlayer : HRoot
     private int _consecutiveFallCount = 0;
     private float _respawnImmunityTimer = 0f;
 
+    // 지면 그립 배율 (빙판 등이 SetSurfaceGrip으로 잠깐씩 갱신 — 갱신이 끊기면 자동으로 1로 복귀)
+    private float _surfaceGrip = 1f;
+    private float _surfaceGripTimer = 0f;
+
     // 스테이지 중간 체크포인트(HStageMarker) — 등록되면 낙하 시 시작 지점 대신 이곳으로 복귀
     private bool _hasStageCheckpoint = false;
     private Vector3 _stageCheckpointPosition;
@@ -1452,6 +1456,9 @@ public class HPlatformerPlayer : HRoot
         Vector3 moveDir = GetInputMoveDirection();
         bool hasInput = moveDir.sqrMagnitude > 0.001f;
 
+        if (_surfaceGripTimer > 0f) _surfaceGripTimer -= Time.deltaTime;
+        else _surfaceGrip = 1f;
+
         // [관성 및 속도 계산: 지상 이동 관성 & 공중 도약 체공 관성]
         if (_isGrounded)
         {
@@ -1461,7 +1468,7 @@ public class HPlatformerPlayer : HRoot
                 // 역방향 입력 검사: 반대 방향 입력 시 브레이크 제동 감속 적용 (민첩한 턴/스키드)
                 float currentSpeed = _horizontalVelocity.magnitude;
                 float dot = currentSpeed > 0.1f ? Vector3.Dot(_horizontalVelocity / currentSpeed, moveDir) : 1f;
-                float accel = (dot < -0.2f) ? groundBrakeDeceleration : groundAcceleration;
+                float accel = ((dot < -0.2f) ? groundBrakeDeceleration : groundAcceleration) * _surfaceGrip;
 
                 // 급제동(스키드) 턴 시 발밑에 먼지 추가 방출
                 if (dot < -0.2f && currentSpeed > 3.2f && _moveDustTimer <= 0f)
@@ -1475,7 +1482,7 @@ public class HPlatformerPlayer : HRoot
             else
             {
                 // 입력 중단 시 지상 마찰 감속으로 살짝 미끄러지며 정지 (원했던 자연스러운 이동 관성 슬라이드)
-                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, groundDeceleration * Time.deltaTime);
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, groundDeceleration * _surfaceGrip * Time.deltaTime);
             }
 
             // 지상 이동 중 발걸음 및 달리기 먼지 방출
@@ -1949,6 +1956,16 @@ public class HPlatformerPlayer : HRoot
 
         targetPos.y += halfHeight + 0.15f;
         return targetPos;
+    }
+
+    /// <summary>
+    /// 지면 그립 배율 설정(1 = 일반, 작을수록 미끄러움). 빙판이 서 있는 동안 매 프레임 호출하며,
+    /// 호출이 끊기면 duration 뒤 자동으로 일반 그립으로 돌아갑니다.
+    /// </summary>
+    public void SetSurfaceGrip(float grip, float duration = 0.15f)
+    {
+        _surfaceGrip = Mathf.Clamp(grip, 0.02f, 1f);
+        _surfaceGripTimer = duration;
     }
 
     /// <summary>
