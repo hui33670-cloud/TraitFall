@@ -306,6 +306,13 @@ public class GameScene : Singleton<GameScene>
                 marker.ResetMarker();
         }
 
+        // 3-1b. 함정/몹 등 스테이지 소속 오브젝트 초기 상태로 복원 (처치된 몹 되살리기 등)
+        foreach (var stageObject in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (stageObject != null)
+                stageObject.ResetObject();
+        }
+
         // 3-2. 플레이 중인 스테이지의 발판·골·표식만 보이게 (이웃 스테이지는 숨김)
         ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
 
@@ -358,6 +365,8 @@ public class GameScene : Singleton<GameScene>
             stageObjects.Add(marker.gameObject);
         foreach (var goal in FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             stageObjects.Add(goal.transform.parent != null ? goal.transform.parent.gameObject : goal.gameObject);
+        foreach (var hazard in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            stageObjects.Add(hazard.gameObject);
 
         foreach (var obj in stageObjects)
         {
