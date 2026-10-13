@@ -21,6 +21,7 @@ public class UICardInventoryHUD : MonoBehaviour
         public Image iconImage;
         public Image frameImage;
         public TextMeshProUGUI nameText;
+        public TextMeshProUGUI descText;
         public TextMeshProUGUI usesText;
         public TextMeshProUGUI keyText;
         public Image cooldownOverlay;
@@ -41,15 +42,15 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("손에 쥔 카드처럼 슬롯들을 화면 정중앙 하단에 부채꼴로 겹쳐서 모아 배치합니다.")]
     public bool useFanLayout = true;
     [Tooltip("양 끝 슬롯이 중앙 대비 기울어지는 각도(도)")]
-    public float fanRotationDegrees = 12f;
+    public float fanRotationDegrees = 10f;
     [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
-    public float fanOverlapX = 118f;
+    public float fanOverlapX = 148f;
     [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
-    public float fanArcDropY = 30f;
+    public float fanArcDropY = 24f;
     [Tooltip("가운데(2번) 카드를 추가로 더 내리는 정도(px). 가운데 카드만 유독 위로 떠 보일 때 조절")]
-    public float centerCardExtraDropY = 16f;
+    public float centerCardExtraDropY = 12f;
     [Tooltip("카드 핸드 전체가 화면 맨 아래로부터 떨어지는 여백(px)")]
-    public float cardHandBottomMargin = 25f;
+    public float cardHandBottomMargin = 22f;
 
     private bool _fanLayoutApplied = false;
 
@@ -119,14 +120,14 @@ public class UICardInventoryHUD : MonoBehaviour
         EnsureKoreanFont();
 
         // 모바일 터치 및 가독성에 최적화된 카드 크기 보정 (기존 135x180 -> 195x260)
-        if (cardSize.x < 160f || cardSize.y < 210f || cardSize.x > 260f || cardSize.y > 350f)
+        if (cardSize.x < 160f || cardSize.y < 210f || cardSize.x > 260f || cardSize.y > 350f || fanOverlapX < 140f)
         {
             cardSize = new Vector2(195f, 260f);
             cardBorderThickness = 5.5f;
-            fanOverlapX = 118f;
-            fanArcDropY = 30f;
-            centerCardExtraDropY = 16f;
-            cardHandBottomMargin = 25f;
+            fanOverlapX = 148f;
+            fanArcDropY = 24f;
+            centerCardExtraDropY = 12f;
+            cardHandBottomMargin = 22f;
             hoverLiftY = 32f;
             hoverScale = 1.15f;
             dragScale = 0.95f;
@@ -278,6 +279,14 @@ public class UICardInventoryHUD : MonoBehaviour
         ApplyCardStyleIfNeeded();
         ApplyFanLayoutIfNeeded();
 
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i].cardData != null)
+            {
+                UpdateSlotVisual(i);
+            }
+        }
+
         _isInitialized = true;
     }
 
@@ -405,35 +414,70 @@ public class UICardInventoryHUD : MonoBehaviour
             iconRect.SetAsLastSibling();
         }
 
-        // 4) 카드 번호 배지([1]/[2]/[3]) 좌상단
+        // 4) 카드 번호 배지([1]/[2]/[3]) 좌상단 콤팩트 배치
         if (slot.keyText != null)
         {
             var keyRect = slot.keyText.rectTransform;
             keyRect.anchorMin = new Vector2(0f, 1f);
             keyRect.anchorMax = new Vector2(0f, 1f);
             keyRect.pivot = new Vector2(0f, 1f);
-            keyRect.anchoredPosition = new Vector2(cardSize.x * 0.08f, -cardSize.y * 0.045f);
-            keyRect.sizeDelta = new Vector2(keyBadgeWidth, keyBadgeHeight);
+            keyRect.anchoredPosition = new Vector2(10f, -8f);
+            keyRect.sizeDelta = new Vector2(30f, 22f);
             slot.keyText.alignment = TextAlignmentOptions.MidlineLeft;
-            slot.keyText.fontSize = keyFontSize;
+            slot.keyText.fontSize = 11f;
             keyRect.SetAsLastSibling();
         }
 
-        // 5) 카드 이름: 하단부 (자동 크기 조절로 긴 텍스트도 줄바꿈 없이 깔끔하게 표시)
+        // 5) 카드 이름: 상단부 (몬스터 패시브 이름 강조)
         if (slot.nameText != null)
         {
             var nameRect = slot.nameText.rectTransform;
-            nameRect.anchorMin = new Vector2(0f, 0f);
-            nameRect.anchorMax = new Vector2(1f, 0f);
-            nameRect.pivot = new Vector2(0.5f, 0f);
-            nameRect.anchoredPosition = new Vector2(0f, nameBottomOffset);
-            nameRect.sizeDelta = new Vector2(-6f, nameHeight);
+            nameRect.anchorMin = new Vector2(0f, 1f);
+            nameRect.anchorMax = new Vector2(1f, 1f);
+            nameRect.pivot = new Vector2(0.5f, 1f);
+            nameRect.anchoredPosition = new Vector2(0f, -cardSize.y * 0.11f);
+            nameRect.sizeDelta = new Vector2(-20f, cardSize.y * 0.16f);
             slot.nameText.alignment = TextAlignmentOptions.Center;
             slot.nameText.enableAutoSizing = true;
-            slot.nameText.fontSizeMin = 9f;
+            slot.nameText.fontSizeMin = 10f;
             slot.nameText.fontSizeMax = nameFontSize;
             slot.nameText.fontStyle = FontStyles.Bold;
             nameRect.SetAsLastSibling();
+        }
+
+        // 5.5) 카드 효과 설명: 중앙부
+        if (slot.descText == null && slot.rootObject != null)
+        {
+            Transform existingDesc = slot.rootObject.transform.Find("Desc_TMP");
+            if (existingDesc != null)
+            {
+                slot.descText = existingDesc.GetComponent<TextMeshProUGUI>();
+            }
+            else
+            {
+                var descObj = new GameObject("Desc_TMP", typeof(RectTransform), typeof(TextMeshProUGUI));
+                descObj.transform.SetParent(slot.rootObject.transform, false);
+                slot.descText = descObj.GetComponent<TextMeshProUGUI>();
+            }
+        }
+        if (slot.descText != null)
+        {
+            if (fontAsset != null) slot.descText.font = fontAsset;
+            if (slot.cardData != null) slot.descText.text = slot.cardData.description;
+            var descRect = slot.descText.rectTransform;
+            descRect.anchorMin = new Vector2(0f, 0f);
+            descRect.anchorMax = new Vector2(1f, 1f);
+            descRect.pivot = new Vector2(0.5f, 0.5f);
+            descRect.offsetMin = new Vector2(14f, cardSize.y * 0.16f);
+            descRect.offsetMax = new Vector2(-14f, -cardSize.y * 0.29f);
+            slot.descText.alignment = TextAlignmentOptions.Center;
+            slot.descText.enableWordWrapping = true;
+            slot.descText.enableAutoSizing = true;
+            slot.descText.fontSizeMin = 9f;
+            slot.descText.fontSizeMax = cardSize.x * 0.082f;
+            slot.descText.color = new Color(0.92f, 0.94f, 0.97f, 1f);
+            slot.descText.raycastTarget = false;
+            descRect.SetAsLastSibling();
         }
 
         // 6) 사용 정보("1회용" 등): 카드 맨 아래
@@ -444,11 +488,12 @@ public class UICardInventoryHUD : MonoBehaviour
             usesRect.anchorMax = new Vector2(1f, 0f);
             usesRect.pivot = new Vector2(0.5f, 0f);
             usesRect.anchoredPosition = new Vector2(0f, usesBottomOffset);
-            usesRect.sizeDelta = new Vector2(-6f, usesHeight);
+            usesRect.sizeDelta = new Vector2(-20f, usesHeight);
             slot.usesText.alignment = TextAlignmentOptions.Center;
             slot.usesText.enableAutoSizing = true;
             slot.usesText.fontSizeMin = 8f;
             slot.usesText.fontSizeMax = usesFontSize;
+            slot.usesText.color = new Color(0.72f, 0.77f, 0.85f, 1f);
             usesRect.SetAsLastSibling();
         }
 
@@ -876,6 +921,7 @@ public class UICardInventoryHUD : MonoBehaviour
         if (fontAsset != null)
         {
             if (slot.nameText != null) slot.nameText.font = fontAsset;
+            if (slot.descText != null) slot.descText.font = fontAsset;
             if (slot.usesText != null) slot.usesText.font = fontAsset;
             if (slot.keyText != null) slot.keyText.font = fontAsset;
             if (slot.cooldownText != null) slot.cooldownText.font = fontAsset;
@@ -883,6 +929,9 @@ public class UICardInventoryHUD : MonoBehaviour
 
         if (slot.nameText != null)
             slot.nameText.text = slot.cardData.cardName;
+
+        if (slot.descText != null)
+            slot.descText.text = slot.cardData.description;
 
         if (slot.usesText != null)
         {

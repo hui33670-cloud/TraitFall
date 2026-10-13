@@ -2,104 +2,104 @@
   "cards": [
     {
       "cardId": "Jump",
-      "cardName": "점프 특성",
-      "description": "블록이 위아래로 통통 뛰며, 밟았을 때 위로 튕겨줍니다.",
+      "cardName": "슬라임의 튕겨내기",
+      "description": "발판이 통통 튀며, 밟았을 때 높이 튕겨냅니다.",
       "effectType": "Jump",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "SlowDown",
-      "cardName": "감속 특성",
-      "description": "항상 움직이는 블록의 이동 속도를 늦춥니다. (이동 블록 전용)",
+      "cardName": "맹독 거미의 끈적한 감속",
+      "description": "항상 움직이는 블록의 이동 속도를 늦춥니다.",
       "effectType": "SlowMovingBlock",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Scale",
-      "cardName": "확장 특성",
-      "description": "블록 크기가 2.5배 커져 넓은 다리가 됩니다.",
+      "cardName": "바위 골렘의 거대화",
+      "description": "발판이 2.5배로 거대해져 넓은 다리가 됩니다.",
       "effectType": "Scale",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Rotate",
-      "cardName": "회전 특성",
-      "description": "블록이 360도 회전하는 회전 플랫폼 다리가 됩니다.",
+      "cardName": "톱니 마귀의 회전 선회",
+      "description": "발판이 360도 회전하며 타이밍 다리가 됩니다.",
       "effectType": "Rotate",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Conveyor",
-      "cardName": "부스터 특성",
-      "description": "블록 위에 서면 전방으로 강하게 밀어내어 먼 거리를 도약합니다.",
+      "cardName": "고블린의 돌진 가속",
+      "description": "발판에 서면 전방으로 맹렬히 밀어내어 도약합니다.",
       "effectType": "Conveyor",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Float",
-      "cardName": "부유 특성",
-      "description": "블록이 공중으로 서서히 떠오르는 엘리베이터가 됩니다.",
+      "cardName": "유령의 공중 부유",
+      "description": "발판이 공중으로 떠올라 높은 곳으로 인도합니다.",
       "effectType": "Float",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Teleport",
-      "cardName": "워프 포탈",
-      "description": "밟는 순간 플레이어를 전방의 다음 발판으로 즉시 순간이동시킵니다.",
+      "cardName": "그림자 마귀의 공간 도약",
+      "description": "밟는 순간 다음 발판으로 즉시 순간이동합니다.",
       "effectType": "Teleport",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "SuperBounce",
-      "cardName": "슈퍼 바운스",
-      "description": "밟는 순간 초강력 로켓 점프로 높은 절벽을 뛰어넘습니다.",
+      "cardName": "킹 슬라임의 대도약",
+      "description": "밟는 순간 로켓 점프로 높은 절벽을 뛰어넘습니다.",
       "effectType": "SuperBounce",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Catapult",
-      "cardName": "대각 발사대",
-      "description": "밟는 순간 45도 각도로 전방 상공을 향해 시원하게 포탄처럼 발사합니다.",
+      "cardName": "오우거의 투석 내던지기",
+      "description": "밟는 순간 45도 탄도로 상공을 향해 시원하게 쏩니다.",
       "effectType": "Catapult",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Magnet",
-      "cardName": "마그넷 필드",
-      "description": "발판 주변 허공에서 떨어지는 플레이어를 발판 중심 상단으로 끌어당깁니다.",
+      "cardName": "블랙홀 마귀의 중력 인력",
+      "description": "허공으로 추락하는 플레이어를 발판 중심 상단으로 당깁니다.",
       "effectType": "Magnet",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Bridge",
-      "cardName": "도미노 브릿지",
-      "description": "다음 발판 방향으로 3개의 디딤돌 징검다리를 순차 생성하여 간격을 연결합니다.",
+      "cardName": "대지 정령의 징검다리",
+      "description": "다음 발판 방향으로 3개의 디딤돌을 생성합니다.",
       "effectType": "Bridge",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Updraft",
-      "cardName": "상승 기류",
-      "description": "발판 상공에 부드러운 바람 기둥을 뿜어내어 공중 활공 및 안전 착지를 돕습니다.",
+      "cardName": "하피의 돌개바람 기류",
+      "description": "상공에 부드러운 바람 기둥을 뿜어 활공을 돕습니다.",
       "effectType": "Updraft",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "SafetyNet",
-      "cardName": "세이프티 네트",
-      "description": "발판 아래에 거대 안전망을 설치하여 1회 추락을 방지합니다.",
+      "cardName": "수호 거미의 안전 그물망",
+      "description": "발판 아래에 거대 안전망을 설치해 1회 추락을 막습니다.",
       "effectType": "SafetyNet",
       "maxUses": 1,
       "cooldown": 0.5

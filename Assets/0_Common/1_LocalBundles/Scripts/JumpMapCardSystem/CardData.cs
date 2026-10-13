@@ -180,26 +180,26 @@ public class CardData
         }
 
         // 일치하는 항목이 없을 경우 fallback
-        return new CardData("Jump", "점프 특성", "블록이 위아래로 통통 뛰며, 밟았을 때 위로 튕겨줍니다.", E_CardEffect.Jump);
+        return new CardData("Jump", "슬라임의 튕겨내기", "발판이 통통 튀며, 밟았을 때 높이 튕겨냅니다.", E_CardEffect.Jump);
     }
 
     private static List<CardData> GetHardcodedFallbackCardPool()
     {
         return new List<CardData>
         {
-            new CardData("Jump", "점프 특성", "블록이 위아래로 통통 뛰며, 밟았을 때 위로 튕겨줍니다.", E_CardEffect.Jump),
-            new CardData("SlowDown", "감속 특성", "항상 움직이는 블록의 이동 속도를 늦춥니다. (이동 블록 전용)", E_CardEffect.SlowMovingBlock),
-            new CardData("Scale", "확장 특성", "블록 크기가 2.5배 커져 넓은 다리가 됩니다.", E_CardEffect.Scale),
-            new CardData("Rotate", "회전 특성", "블록이 360도 회전하는 회전 플랫폼 다리가 됩니다.", E_CardEffect.Rotate),
-            new CardData("Conveyor", "부스터 특성", "블록 위에 서면 전방으로 강하게 밀어내어 먼 거리를 도약합니다.", E_CardEffect.Conveyor),
-            new CardData("Float", "부유 특성", "블록이 공중으로 서서히 떠오르는 엘리베이터가 됩니다.", E_CardEffect.Float),
-            new CardData("Teleport", "워프 포탈", "밟는 순간 플레이어를 전방의 다음 발판으로 즉시 순간이동시킵니다.", E_CardEffect.Teleport),
-            new CardData("SuperBounce", "슈퍼 바운스", "밟는 순간 초강력 로켓 점프로 높은 절벽을 뛰어넘습니다.", E_CardEffect.SuperBounce),
-            new CardData("Catapult", "대각 발사대", "밟는 순간 45도 각도로 전방 상공을 향해 시원하게 포탄처럼 발사합니다.", E_CardEffect.Catapult),
-            new CardData("Magnet", "마그넷 필드", "발판 주변 허공에서 떨어지는 플레이어를 발판 중심 상단으로 끌어당깁니다.", E_CardEffect.Magnet),
-            new CardData("Bridge", "도미노 브릿지", "다음 발판 방향으로 3개의 디딤돌 징검다리를 순차 생성하여 간격을 연결합니다.", E_CardEffect.Bridge),
-            new CardData("Updraft", "상승 기류", "발판 상공에 부드러운 바람 기둥을 뿜어내어 공중 활공 및 안전 착지를 돕습니다.", E_CardEffect.Updraft),
-            new CardData("SafetyNet", "세이프티 네트", "발판 아래에 거대 안전망을 설치하여 1회 추락을 방지합니다.", E_CardEffect.SafetyNet)
+            new CardData("Jump", "슬라임의 튕겨내기", "발판이 통통 튀며, 밟았을 때 높이 튕겨냅니다.", E_CardEffect.Jump),
+            new CardData("SlowDown", "맹독 거미의 끈적한 감속", "항상 움직이는 블록의 이동 속도를 늦춥니다.", E_CardEffect.SlowMovingBlock),
+            new CardData("Scale", "바위 골렘의 거대화", "발판이 2.5배로 거대해져 넓은 다리가 됩니다.", E_CardEffect.Scale),
+            new CardData("Rotate", "톱니 마귀의 회전 선회", "발판이 360도 회전하며 타이밍 다리가 됩니다.", E_CardEffect.Rotate),
+            new CardData("Conveyor", "고블린의 돌진 가속", "발판에 서면 전방으로 맹렬히 밀어내어 도약합니다.", E_CardEffect.Conveyor),
+            new CardData("Float", "유령의 공중 부유", "발판이 공중으로 떠올라 높은 곳으로 인도합니다.", E_CardEffect.Float),
+            new CardData("Teleport", "그림자 마귀의 공간 도약", "밟는 순간 다음 발판으로 즉시 순간이동합니다.", E_CardEffect.Teleport),
+            new CardData("SuperBounce", "킹 슬라임의 대도약", "밟는 순간 로켓 점프로 높은 절벽을 뛰어넘습니다.", E_CardEffect.SuperBounce),
+            new CardData("Catapult", "오우거의 투석 내던지기", "밟는 순간 45도 탄도로 상공을 향해 시원하게 쏩니다.", E_CardEffect.Catapult),
+            new CardData("Magnet", "블랙홀 마귀의 중력 인력", "허공으로 추락하는 플레이어를 발판 중심 상단으로 당깁니다.", E_CardEffect.Magnet),
+            new CardData("Bridge", "대지 정령의 징검다리", "다음 발판 방향으로 3개의 디딤돌을 생성합니다.", E_CardEffect.Bridge),
+            new CardData("Updraft", "하피의 돌개바람 기류", "상공에 부드러운 바람 기둥을 뿜어 활공을 돕습니다.", E_CardEffect.Updraft),
+            new CardData("SafetyNet", "수호 거미의 안전 그물망", "발판 아래에 거대 안전망을 설치해 1회 추락을 막습니다.", E_CardEffect.SafetyNet)
         };
     }
 }
