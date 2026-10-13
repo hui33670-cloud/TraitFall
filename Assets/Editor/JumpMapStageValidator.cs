@@ -22,6 +22,7 @@ public static class JumpMapStageValidator
         public string name;
         public Bounds bounds;
         public PuzzleInteractableObject puzzle;
+        public HPillar pillar;
         public float Top => bounds.max.y;
     }
 
@@ -82,6 +83,7 @@ public static class JumpMapStageValidator
         var goals = Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         var markers = Object.FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         var hazards = Object.FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var ladders = Object.FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         var platforms = CollectPlatforms(goals);
 
         var db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(JumpMapStageDatabase.ASSET_PATH);
@@ -108,7 +110,9 @@ public static class JumpMapStageValidator
             var goalPlat = FindBelow(stagePlatforms, stageGoals[0].transform.position);
             if (startPlat == null || goalPlat == null) { report.AppendLine("  [실패] 시작 또는 골 발판을 찾지 못했습니다."); isOk = false; continue; }
 
-            isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed);
+            var ladderPairs = new List<KeyValuePair<PlatformInfo, PlatformInfo>>();
+            isOk &= CollectLadderPairs(report, stagePlatforms, System.Array.FindAll(ladders, l => NearestStageIndex(db, l.transform.position) == db.stages.IndexOf(stage)), ladderPairs);
+            isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed, ladderPairs);
             isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
             isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat);
             isOk &= CheckHazards(report, System.Array.FindAll(hazards, h => NearestStageIndex(db, h.transform.position) == db.stages.IndexOf(stage)));
@@ -145,6 +149,10 @@ public static class JumpMapStageValidator
             var col = fire.GetComponent<Collider>();
             if (col != null && added.Add(col)) result.Add(new PlatformInfo { name = fire.name, bounds = col.bounds });
         }
+
+        // 기둥 윗면도 발판으로 포함 (사다리로 오르내림)
+        foreach (var pillar in Object.FindObjectsByType<HPillar>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            result.Add(new PlatformInfo { name = pillar.name, bounds = pillar.GetTopBounds(), pillar = pillar });
 
         // 골 발판(Plat_5_Goal 등)은 카드 대상이 아니라 PuzzleInteractableObject가 없을 수 있어 별도로 포함
         foreach (var goal in goals)
@@ -213,7 +221,7 @@ public static class JumpMapStageValidator
         return E_EdgeType.Impossible;
     }
 
-    private static bool CheckRoute(StringBuilder report, List<PlatformInfo> platforms, PlatformInfo start, PlatformInfo goal, float jumpHeight, float gravity, float moveSpeed)
+    private static bool CheckRoute(StringBuilder report, List<PlatformInfo> platforms, PlatformInfo start, PlatformInfo goal, float jumpHeight, float gravity, float moveSpeed, List<KeyValuePair<PlatformInfo, PlatformInfo>> ladderPairs)
     {
         int n = platforms.Count;
         int startIndex = platforms.IndexOf(start);
@@ -237,7 +245,7 @@ public static class JumpMapStageValidator
             for (int next = 0; next < n; next++)
             {
                 if (next == cur) continue;
-                var type = Classify(platforms[cur], platforms[next], jumpHeight, gravity, moveSpeed);
+                var type = IsLadderPair(ladderPairs, platforms[cur], platforms[next]) ? E_EdgeType.Free : Classify(platforms[cur], platforms[next], jumpHeight, gravity, moveSpeed);
                 if (type == E_EdgeType.Impossible) continue;
                 int add = type == E_EdgeType.Card ? 1 : 0;
                 if (cost[cur] + add < cost[next])
@@ -264,9 +272,12 @@ public static class JumpMapStageValidator
         {
             var a = platforms[path[i - 1]];
             var b = platforms[path[i]];
-            var type = Classify(a, b, jumpHeight, gravity, moveSpeed);
+            var type = IsLadderPair(ladderPairs, a, b) ? E_EdgeType.Free : Classify(a, b, jumpHeight, gravity, moveSpeed);
+            if (IsLadderPair(ladderPairs, a, b)) report.AppendLine($"    {a.name} -> {b.name}  [Ladder] 높이차 {b.Top - a.Top:+0.0;-0.0}m");
+            else
             if (type == E_EdgeType.Card) cardEdges++;
-            report.AppendLine($"    {a.name} -> {b.name}  간격 {HorizontalGap(a.bounds, b.bounds):F1}m / 높이차 {b.Top - a.Top:+0.0;-0.0}m  [{type}]");
+            if (!IsLadderPair(ladderPairs, a, b))
+                report.AppendLine($"    {a.name} -> {b.name}  간격 {HorizontalGap(a.bounds, b.bounds):F1}m / 높이차 {b.Top - a.Top:+0.0;-0.0}m  [{type}]");
         }
 
         if (cardEdges > PassiveCount)
@@ -277,6 +288,50 @@ public static class JumpMapStageValidator
         else
         {
             report.AppendLine($"  [통과] 경로 발판 {path.Count}개, 카드 필요 구간 {cardEdges}개 (지급 {PassiveCount}장)");
+        }
+        return isOk;
+    }
+
+    private static bool IsLadderPair(List<KeyValuePair<PlatformInfo, PlatformInfo>> pairs, PlatformInfo a, PlatformInfo b)
+    {
+        foreach (var pair in pairs)
+        {
+            if ((pair.Key == a && pair.Value == b) || (pair.Key == b && pair.Value == a)) return true;
+        }
+        return false;
+    }
+
+    // 사다리마다 [바닥에서 올라타는 발판 ↔ 기둥 윗면] 연결을 찾음. 못 찾으면 사다리가 허공에 놓인 것이므로 실패
+    private static bool CollectLadderPairs(StringBuilder report, List<PlatformInfo> platforms, HLadder[] ladders, List<KeyValuePair<PlatformInfo, PlatformInfo>> pairs)
+    {
+        bool isOk = true;
+        foreach (var ladder in ladders)
+        {
+            Vector3 basePoint = ladder.transform.position + ladder.Normal * 0.8f;
+            Vector3 topPoint = ladder.transform.position - ladder.Normal * 1.0f;
+
+            PlatformInfo bottom = null, top = null;
+            foreach (var p in platforms)
+            {
+                if (p.pillar == null && Mathf.Abs(p.Top - ladder.BottomFootY) <= 0.7f && p.bounds.SqrDistance(new Vector3(basePoint.x, p.bounds.center.y, basePoint.z)) <= 1.2f * 1.2f)
+                    bottom = p;
+                if (p.pillar != null && Mathf.Abs(p.Top - ladder.TopFootY) <= 0.5f && p.bounds.SqrDistance(new Vector3(topPoint.x, p.bounds.center.y, topPoint.z)) <= 0.3f * 0.3f)
+                    top = p;
+            }
+
+            if (bottom == null || top == null)
+            {
+                report.AppendLine($"  [실패] 사다리 '{ladder.name}'의 {(bottom == null ? "바닥 발판" : "기둥 윗면")}을 찾지 못했습니다(허공에 놓였거나 높이가 안 맞음).");
+                isOk = false;
+                continue;
+            }
+            if (top.pillar.width < 2.4f)
+            {
+                report.AppendLine($"  [실패] 기둥 '{top.name}'의 폭({top.pillar.width:F1}m)이 좁아 사다리 꼭대기에서 올라설 공간이 부족합니다.");
+                isOk = false;
+            }
+            pairs.Add(new KeyValuePair<PlatformInfo, PlatformInfo>(bottom, top));
+            report.AppendLine($"  [통과] 사다리 '{ladder.name}': {bottom.name} ↔ {top.name} (높이 {ladder.height:F1}m)");
         }
         return isOk;
     }

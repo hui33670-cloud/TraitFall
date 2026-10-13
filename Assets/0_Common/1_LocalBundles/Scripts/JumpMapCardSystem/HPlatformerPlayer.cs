@@ -94,6 +94,13 @@ public class HPlatformerPlayer : HRoot
     private static readonly RaycastHit[] _ledgeWallHitBuffer = new RaycastHit[8];
     private static readonly Collider[] _overlapColliderBuffer = new Collider[8];
     private bool _isLedgeClimbing = false;
+
+    // 사다리(HLadder) 오르기 상태 — 중력/일반 이동 정지, 이동 입력 앞/뒤로 상승/하강
+    private HLadder _activeLadder;
+    private float _ladderFootY;
+    private float _ladderInputGraceTimer;
+    private bool _ladderEnteredFromTop;
+    public bool IsLadderClimbing => _activeLadder != null;
     private Coroutine _ledgeClimbCoroutine = null;
     private Vector3 _originalLocalScale = Vector3.one;
 
@@ -718,6 +725,7 @@ public class HPlatformerPlayer : HRoot
         _isFrozen = freeze;
         if (freeze)
         {
+            ForceExitLadder();
             CancelLedgeClimb();
         }
 
@@ -766,6 +774,13 @@ public class HPlatformerPlayer : HRoot
             return;
         }
 
+        // 2-1. 사다리를 타는 중에는 전용 처리만 수행 (일반 이동/중력/낙하 판정 정지)
+        if (_activeLadder != null)
+        {
+            UpdateLadderClimb();
+            return;
+        }
+
         // 3. 렛지 그랩(기어오르기) 애니메이션 진행 중에는 일반 이동/중력/낙하 판정 전부 정지
         if (_isLedgeClimbing) return;
 
@@ -775,6 +790,130 @@ public class HPlatformerPlayer : HRoot
         UpdateLedgeDetectionAndPrompt();
         HandleMovement();
         CheckFallAndRespawn();
+    }
+
+    // =========================================================================
+    // 사다리 오르기 (HLadder)
+    // =========================================================================
+
+    /// <summary>사다리에 올라탑니다. startFootY는 올라탈 때 발 높이(월드 Y)입니다.</summary>
+    public bool EnterLadder(HLadder ladder, float startFootY)
+    {
+        if (ladder == null || _activeLadder != null || _isFrozen || _isLedgeClimbing) return false;
+
+        _activeLadder = ladder;
+        _ladderFootY = Mathf.Clamp(startFootY, ladder.BottomFootY, ladder.TopFootY);
+        // 승차에 쓴 이동 키가 곧바로 반대 방향(위/아래) 입력으로 읽혀 바로 내려버리지 않도록 잠깐 반대 입력을 무시
+        _ladderEnteredFromTop = _ladderFootY > ladder.BottomFootY + ladder.height * 0.5f;
+        _ladderInputGraceTimer = 0.4f;
+
+        _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
+        _externalVelocity = Vector3.zero;
+        _isGrounded = false;
+        _isJumping = false;
+        _isLaunched = false;
+        _canJumpCut = false;
+        _canDoubleJump = false;
+        _jumpBufferTimer = 0f;
+        _launchedDurationTimer = 0f;
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
+
+        if (_characterController != null) _characterController.enabled = false;
+        PlaceOnLadder();
+        return true;
+    }
+
+    private float GetFootToRootOffset()
+    {
+        return transform.position.y - GetFootPosition().y;
+    }
+
+    private void PlaceOnLadder()
+    {
+        Vector3 rail = _activeLadder.GetRailPoint(_ladderFootY);
+        transform.position = new Vector3(rail.x, rail.y + GetFootToRootOffset(), rail.z);
+
+        // 기둥(벽) 쪽을 바라보며 오름
+        Vector3 faceDir = -_activeLadder.Normal;
+        if (faceDir.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(faceDir, Vector3.up);
+    }
+
+    private float GetLadderVerticalInput()
+    {
+        float v = _playerInputs != null ? _playerInputs.move.y : 0f;
+        var kb = Keyboard.current;
+        if (kb != null)
+        {
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v = 1f;
+            else if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v = -1f;
+        }
+        return Mathf.Clamp(v, -1f, 1f);
+    }
+
+    private void UpdateLadderClimb()
+    {
+        var ladder = _activeLadder;
+
+        var kb = Keyboard.current;
+        if (kb != null && kb.spaceKey.wasPressedThisFrame)
+        {
+            LeaveLadder(ladder.GetRailPoint(_ladderFootY) + ladder.Normal * 0.4f, jumpAway: true);
+            return;
+        }
+
+        float v = GetLadderVerticalInput();
+        if (_ladderInputGraceTimer > 0f)
+        {
+            _ladderInputGraceTimer -= Time.deltaTime;
+            v = _ladderEnteredFromTop ? Mathf.Min(v, 0f) : Mathf.Max(v, 0f);
+        }
+        _ladderFootY += v * ladder.climbSpeed * Time.deltaTime;
+
+        if (_ladderFootY >= ladder.TopFootY)
+        {
+            LeaveLadder(ladder.GetTopExitPoint(), jumpAway: false);
+            return;
+        }
+        if (_ladderFootY <= ladder.BottomFootY && v < 0f)
+        {
+            LeaveLadder(ladder.GetBottomExitPoint(), jumpAway: false);
+            return;
+        }
+
+        _ladderFootY = Mathf.Max(_ladderFootY, ladder.BottomFootY);
+        PlaceOnLadder();
+    }
+
+    private void LeaveLadder(Vector3 footExitPoint, bool jumpAway)
+    {
+        var ladder = _activeLadder;
+        _activeLadder = null;
+
+        transform.position = new Vector3(footExitPoint.x, footExitPoint.y + GetFootToRootOffset() + 0.05f, footExitPoint.z);
+        _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
+
+        if (jumpAway && ladder != null)
+        {
+            _horizontalVelocity = ladder.Normal * 4f;
+            _velocity.y = 5f;
+            _isJumping = true;
+        }
+
+        if (_characterController != null) _characterController.enabled = true;
+        if (ladder != null) ladder.NotifyPlayerLeft();
+    }
+
+    /// <summary>리스폰/동결/순간이동 등으로 사다리 상태를 강제로 해제합니다(위치는 호출한 쪽에서 정함).</summary>
+    private void ForceExitLadder()
+    {
+        if (_activeLadder == null) return;
+        var ladder = _activeLadder;
+        _activeLadder = null;
+        ladder.NotifyPlayerLeft();
+        if (_characterController != null) _characterController.enabled = true;
     }
 
     /// <summary>
@@ -1623,6 +1762,7 @@ public class HPlatformerPlayer : HRoot
 
     public void Respawn()
     {
+        ForceExitLadder();
         CancelLedgeClimb();
 
         if (_characterController != null)
@@ -1673,6 +1813,7 @@ public class HPlatformerPlayer : HRoot
     public void ResetToInitialSpawn()
     {
         _hasStageCheckpoint = false;
+        ForceExitLadder();
         CancelLedgeClimb();
 
         if (_characterController != null)
@@ -1875,6 +2016,7 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void TeleportTo(Vector3 destination)
     {
+        ForceExitLadder();
         if (_characterController != null)
         {
             _characterController.enabled = false;
