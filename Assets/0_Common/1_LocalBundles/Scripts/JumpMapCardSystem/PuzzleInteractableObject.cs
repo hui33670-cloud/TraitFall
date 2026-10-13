@@ -153,7 +153,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (_renderer != null && _renderer.sharedMaterial != null)
         {
-            if (_renderer.sharedMaterial.HasProperty("_Color"))
+            if (_renderer.sharedMaterial.HasProperty("_BaseColor"))
+                normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
+            else if (_renderer.sharedMaterial.HasProperty("_Color"))
                 normalColor = _renderer.sharedMaterial.color;
         }
 
