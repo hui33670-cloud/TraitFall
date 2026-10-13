@@ -99,6 +99,10 @@ namespace kgsh.localization
             if (string.IsNullOrEmpty(_editorPreviewLocaleCode) || !LocalizationSettings.HasSettings)
                 return false;
 
+            // 테이블/키가 비어 있으면 조회 시 ArgumentException이 발생하므로(빌드 중 씬 로드 시에도 실패 원인) 건너뜁니다.
+            if (_stringReference == null || _stringReference.IsEmpty)
+                return false;
+
             var locale = LocalizationSettings.AvailableLocales.GetLocale(new LocaleIdentifier(_editorPreviewLocaleCode));
             if (locale == null)
                 return false;

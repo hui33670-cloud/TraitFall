@@ -43,13 +43,13 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("양 끝 슬롯이 중앙 대비 기울어지는 각도(도)")]
     public float fanRotationDegrees = 12f;
     [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
-    public float fanOverlapX = 76f;
+    public float fanOverlapX = 118f;
     [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
-    public float fanArcDropY = 24f;
+    public float fanArcDropY = 30f;
     [Tooltip("가운데(2번) 카드를 추가로 더 내리는 정도(px). 가운데 카드만 유독 위로 떠 보일 때 조절")]
-    public float centerCardExtraDropY = 12f;
+    public float centerCardExtraDropY = 16f;
     [Tooltip("카드 핸드 전체가 화면 맨 아래로부터 떨어지는 여백(px)")]
-    public float cardHandBottomMargin = 15f;
+    public float cardHandBottomMargin = 25f;
 
     private bool _fanLayoutApplied = false;
 
@@ -57,9 +57,9 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("슬롯을 실제 트레이딩 카드처럼 세로형 프레임으로 재구성합니다.")]
     public bool styleAsCard = true;
     [Tooltip("카드 한 장의 크기(px). 내부 아이콘/텍스트 배치는 전부 이 값에 비례해서 자동 계산됩니다.")]
-    public Vector2 cardSize = new Vector2(135f, 180f);
+    public Vector2 cardSize = new Vector2(195f, 260f);
     [Tooltip("등급 색상 테두리 두께(px)")]
-    public float cardBorderThickness = 4f;
+    public float cardBorderThickness = 5.5f;
     [Tooltip("테두리 안쪽 카드 배경색 (던전 돌 텍스처에 곱해지는 틴트 — 텍스처가 없으면 단색으로 표시)")]
     public Color cardFaceColor = new Color(0.588f, 0.518f, 0.431f);
     [Tooltip("카드 테두리·배경에 함께 쓰는 던전 돌벽 텍스처. 테두리는 등급색으로, 카드면은 cardFaceColor로 각각 틴트됩니다. 비워두면 기존처럼 단색 카드로 표시됩니다.")]
@@ -99,7 +99,7 @@ public class UICardInventoryHUD : MonoBehaviour
     // 카드 실물 드래그 상태
     [Header("[카드 드래그 연출]")]
     [Tooltip("카드를 드래그하는 동안 줄어드는 배율 (1 = 원래 크기)")]
-    public float dragScale = 0.9f;
+    public float dragScale = 0.95f;
 
     private int _draggingSlotIndex = -1;
     private Transform _dragStartParent;
@@ -108,7 +108,7 @@ public class UICardInventoryHUD : MonoBehaviour
     [Tooltip("마우스를 올렸을 때 카드가 커지는 배율")]
     public float hoverScale = 1.15f;
     [Tooltip("마우스를 올렸을 때 카드가 위로 떠오르는 정도(px)")]
-    public float hoverLiftY = 20f;
+    public float hoverLiftY = 32f;
 
     private Action<int, CardData> _onCardUseCallback;
     private bool _isInitialized = false;
@@ -118,18 +118,18 @@ public class UICardInventoryHUD : MonoBehaviour
         _parentCanvas = GetComponentInParent<Canvas>();
         EnsureKoreanFont();
 
-        // 이전 거대 카드 크기(265x360)가 씬 파일에 직렬화되어 남아있을 경우 반절 크기로 자동 보정
-        if (cardSize.x > 180f || cardSize.y > 250f)
+        // 모바일 터치 및 가독성에 최적화된 카드 크기 보정 (기존 135x180 -> 195x260)
+        if (cardSize.x < 160f || cardSize.y < 210f || cardSize.x > 260f || cardSize.y > 350f)
         {
-            cardSize = new Vector2(135f, 180f);
-            cardBorderThickness = 4f;
-            fanOverlapX = 76f;
-            fanArcDropY = 24f;
-            centerCardExtraDropY = 12f;
-            cardHandBottomMargin = 15f;
-            hoverLiftY = 20f;
+            cardSize = new Vector2(195f, 260f);
+            cardBorderThickness = 5.5f;
+            fanOverlapX = 118f;
+            fanArcDropY = 30f;
+            centerCardExtraDropY = 16f;
+            cardHandBottomMargin = 25f;
+            hoverLiftY = 32f;
             hoverScale = 1.15f;
-            dragScale = 0.9f;
+            dragScale = 0.95f;
         }
     }
 

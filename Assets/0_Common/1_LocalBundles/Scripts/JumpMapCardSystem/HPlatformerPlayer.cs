@@ -101,10 +101,28 @@ public class HPlatformerPlayer : HRoot
     private GameObject _ledgePromptObj;
     private TextMeshPro _ledgePromptText;
     private bool _hasLedgeTarget = false;
+    public bool HasLedgeTarget => _hasLedgeTarget;
     private Vector3 _currentClimbTargetPos;
     private Vector3 _currentLedgeEdgePos;
     private Vector3 _currentLedgeWallNormal = Vector3.forward;
     private float _ledgeForwardHoldTimer = 0f;
+
+    // 모바일 UI 점프/상호작용 버튼 입력 플래그
+    private bool _mobileJumpPressedThisFrame = false;
+    private bool _mobileJumpReleasedThisFrame = false;
+    private bool _mobileJumpHeld = false;
+
+    public void OnMobileJumpDown()
+    {
+        _mobileJumpPressedThisFrame = true;
+        _mobileJumpHeld = true;
+    }
+
+    public void OnMobileJumpUp()
+    {
+        _mobileJumpReleasedThisFrame = true;
+        _mobileJumpHeld = false;
+    }
 
     // 카드 스킬 상태 플래그
     private bool _canDoubleJump = false;
@@ -469,7 +487,7 @@ public class HPlatformerPlayer : HRoot
 
         if (_isGrounded && speedRatio > 0.05f)
         {
-            _walkCyclePhase += dt * Mathf.Lerp(7f, 15f, speedRatio);
+            _walkCyclePhase += dt * Mathf.Lerp(7.5f, 15.5f, speedRatio);
         }
         else
         {
@@ -482,37 +500,51 @@ public class HPlatformerPlayer : HRoot
         float swing = Mathf.Sin(_walkCyclePhase) * speedRatio;
         float idleBreath = Mathf.Sin(Time.time * 2.6f);
 
-        // 상체 및 머리
+        // 달리기 시 한 발 한 발 도약하는 경쾌한 수직 바운스(Bobbing)
+        float runBob = Mathf.Abs(Mathf.Sin(_walkCyclePhase)) * 0.045f * speedRatio;
+        _visualRoot.localPosition = new Vector3(0f, -1.269f + (_isGrounded ? runBob : 0f), 0.037f);
+
+        // 상체 및 머리: 전방 추진력(상체 숙임) 및 팔 스윙에 따른 역동적인 가슴 회전
         if (_boneSpine1 != null)
         {
-            float forwardLean = _isGrounded ? (speedRatio * 9f) : Mathf.Clamp(-_velocity.y * 0.5f, -8f, 10f);
-            Quaternion targetSpine1 = BindSpine1Rot * Quaternion.Euler(forwardLean + idleBreath * 1.0f, swing * 4f, 0f);
+            float forwardLean = _isGrounded ? (speedRatio * 13.5f) : Mathf.Clamp(-_velocity.y * 0.5f, -8f, 10f);
+            float torsoTwist = swing * 7.0f;
+            Quaternion targetSpine1 = BindSpine1Rot * Quaternion.Euler(forwardLean + idleBreath * 1.0f, torsoTwist, 0f);
             _boneSpine1.localRotation = Quaternion.Slerp(_boneSpine1.localRotation, targetSpine1, dt * 15f);
         }
         if (_boneSpine2 != null)
         {
-            float chestLean = _isGrounded ? (speedRatio * 4f) : 0f;
-            Quaternion targetSpine2 = BindSpine2Rot * Quaternion.Euler(chestLean, swing * 3f, 0f);
+            float chestLean = _isGrounded ? (speedRatio * 5.5f) : 0f;
+            float chestTwist = swing * 4.5f;
+            Quaternion targetSpine2 = BindSpine2Rot * Quaternion.Euler(chestLean, chestTwist, 0f);
             _boneSpine2.localRotation = Quaternion.Slerp(_boneSpine2.localRotation, targetSpine2, dt * 15f);
         }
         if (_boneHead != null)
         {
-            Quaternion targetHead = BindHeadRot * Quaternion.Euler(-idleBreath * 1.2f, -swing * 4f, 0f);
+            float headCounterTwist = -swing * 7.0f;
+            Quaternion targetHead = BindHeadRot * Quaternion.Euler(-idleBreath * 1.2f, headCounterTwist, 0f);
             _boneHead.localRotation = Quaternion.Slerp(_boneHead.localRotation, targetHead, dt * 14f);
         }
 
-        // 양팔 (T자가 되지 않도록 어깨와 상완을 몸통 옆으로 충분히 내린 상태에서 앞뒤 스윙)
+        // 양팔: 뛸 때 팔이 몸에 너무 붙어있지 않도록 외전(Flare) 각도를 확보하고,
+        // 팔꿈치를 역동적으로 굽혀(Elbow Bend 68~92도) 전방으로 찰지게 펌핑하는 달리기 모션
         if (_boneShoulderL != null && _boneShoulderR != null && _boneUpperArmL != null && _boneUpperArmR != null)
         {
-            float shoulderDownZ = _isGrounded ? 18f : 12f;
-            float upperArmDownZ = _isGrounded ? (44f - speedRatio * 5f) : 28f;
-            float armSwingX = _isGrounded ? (swing * 38f) : Mathf.Clamp(18f - _velocity.y * 1.2f, 6f, 28f);
+            // 어깨: 뛸 때 몸통 옆으로 살짝 들어 올려 활동적인 긴장감 부여
+            float shoulderDownZ = _isGrounded ? Mathf.Lerp(18f, 5f, speedRatio) : 10f;
+            // 상완(팔): 정지 시에는 몸 옆에 편안히 내리고(44도), 뛸 때는 팔이 몸통에 달라붙지 않게 바깥으로 시원하게 벌림(15도)
+            float upperArmDownZ = _isGrounded ? Mathf.Lerp(44f, 15f, speedRatio) : 20f;
+            // 앞뒤 스윙 각도: 기존 38도 -> 52도로 확대하여 시원시원한 도약 질주감 연출
+            float armSwingX = _isGrounded ? (swing * 52f) : Mathf.Clamp(18f - _velocity.y * 1.3f, 6f, 32f);
 
-            Quaternion targetShL = BindShoulderLRot * Quaternion.Euler(armSwingX * 0.2f, 0f, shoulderDownZ);
-            Quaternion targetShR = BindShoulderRRot * Quaternion.Euler(-armSwingX * 0.2f, 0f, -shoulderDownZ);
+            Quaternion targetShL = BindShoulderLRot * Quaternion.Euler(armSwingX * 0.22f, 0f, shoulderDownZ);
+            Quaternion targetShR = BindShoulderRRot * Quaternion.Euler(-armSwingX * 0.22f, 0f, -shoulderDownZ);
 
-            Quaternion targetUpL = BindUpperArmLRot * Quaternion.Euler(6f + armSwingX, 0f, upperArmDownZ + idleBreath * 1.2f);
-            Quaternion targetUpR = BindUpperArmRRot * Quaternion.Euler(6f - armSwingX, 0f, -upperArmDownZ - idleBreath * 1.2f);
+            // 상완 스윙 시 진행 방향 및 안쪽/바깥쪽 자연스러운 궤적
+            float armTwistL = -swing * 6f * speedRatio;
+            float armTwistR = swing * 6f * speedRatio;
+            Quaternion targetUpL = BindUpperArmLRot * Quaternion.Euler(8f + armSwingX, armTwistL, upperArmDownZ + idleBreath * 1.0f);
+            Quaternion targetUpR = BindUpperArmRRot * Quaternion.Euler(8f - armSwingX, armTwistR, -upperArmDownZ - idleBreath * 1.0f);
 
             _boneShoulderL.localRotation = Quaternion.Slerp(_boneShoulderL.localRotation, targetShL, dt * 16f);
             _boneShoulderR.localRotation = Quaternion.Slerp(_boneShoulderR.localRotation, targetShR, dt * 16f);
@@ -522,29 +554,41 @@ public class HPlatformerPlayer : HRoot
 
         if (_boneForearmL != null && _boneForearmR != null)
         {
-            float elbowBendL = _isGrounded ? (12f + Mathf.Max(0f, swing) * 22f) : 24f;
-            float elbowBendR = _isGrounded ? (12f + Mathf.Max(0f, -swing) * 22f) : 24f;
+            // 팔꿈치: 뛸 때 팔이 12도로 펴져서 굳어있던 문제를 완벽 해결!
+            // 평상시 대기(12도) -> 질주 시 육상 선수처럼 70~92도로 힘차게 굽히며, 뒤로 갈 때도 54도로 단단히 유지
+            float baseRunElbow = Mathf.Lerp(12f, 72f, speedRatio);
+            float elbowPumpL = swing * 22f;
+            float elbowPumpR = -swing * 22f;
+            float elbowBendL = _isGrounded ? Mathf.Clamp(baseRunElbow + elbowPumpL, 12f, 95f) : 38f;
+            float elbowBendR = _isGrounded ? Mathf.Clamp(baseRunElbow + elbowPumpR, 12f, 95f) : 38f;
 
-            Quaternion targetFoL = BindForearmLRot * Quaternion.Euler(elbowBendL, 0f, 10f);
-            Quaternion targetFoR = BindForearmRRot * Quaternion.Euler(elbowBendR, 0f, -10f);
+            // 전완 안쪽 모음 각도: 앞스윙 시 가슴 중앙 쪽으로 살짝 모으고 뒷스윙 시 팔꿈치가 바깥/뒤로 빠지는 자연스러운 궤적
+            float forearmAngleL = Mathf.Lerp(10f, 16f + swing * 5f, speedRatio);
+            float forearmAngleR = Mathf.Lerp(-10f, -(16f - swing * 5f), speedRatio);
+
+            Quaternion targetFoL = BindForearmLRot * Quaternion.Euler(elbowBendL, 0f, forearmAngleL);
+            Quaternion targetFoR = BindForearmRRot * Quaternion.Euler(elbowBendR, 0f, forearmAngleR);
 
             _boneForearmL.localRotation = Quaternion.Slerp(_boneForearmL.localRotation, targetFoL, dt * 16f);
             _boneForearmR.localRotation = Quaternion.Slerp(_boneForearmR.localRotation, targetFoR, dt * 16f);
         }
 
-        // 다리 스윙
+        // 다리 스윙: 뒤로 차는 다리의 무릎이 시원하게 굽혀지며 뒤꿈치를 들어 올리는 달리기 폼
         if (_boneThighL != null && _boneThighR != null)
         {
-            float thighSwingL = _isGrounded ? (-swing * 22f) : 14f;
-            float thighSwingR = _isGrounded ? (swing * 22f) : -10f;
+            float thighSwingL = _isGrounded ? (-swing * 36f) : 15f;
+            float thighSwingR = _isGrounded ? (swing * 36f) : -11f;
 
             _boneThighL.localRotation = Quaternion.Slerp(_boneThighL.localRotation, BindThighLRot * Quaternion.Euler(thighSwingL, 0f, 0f), dt * 16f);
             _boneThighR.localRotation = Quaternion.Slerp(_boneThighR.localRotation, BindThighRRot * Quaternion.Euler(thighSwingR, 0f, 0f), dt * 16f);
         }
         if (_boneShinL != null && _boneShinR != null)
         {
-            float legSwingL = _isGrounded ? (-swing * 28f) : -18f;
-            float legSwingR = _isGrounded ? (swing * 28f) : -14f;
+            // 뒤로 뻗는 다리의 무릎을 역동적으로 접어 뒤꿈치가 엉덩이 쪽으로 시원하게 차오름
+            float kneeBendBackL = _isGrounded ? Mathf.Max(0f, swing) * 44f : 0f;
+            float kneeBendBackR = _isGrounded ? Mathf.Max(0f, -swing) * 44f : 0f;
+            float legSwingL = _isGrounded ? (-swing * 30f + kneeBendBackL) : -18f;
+            float legSwingR = _isGrounded ? (swing * 30f + kneeBendBackR) : -14f;
 
             Quaternion targetShinL = BindShinLRot * Quaternion.Euler(legSwingL, 0f, 0f);
             Quaternion targetShinR = BindShinRRot * Quaternion.Euler(legSwingR, 0f, 0f);
@@ -945,14 +989,17 @@ public class HPlatformerPlayer : HRoot
 
     private void HandleJumpInput()
     {
-        // New Input System 키보드 스페이스바 입력 감지
-        bool jumpPressed = false;
-        bool jumpReleased = false;
+        // 키보드 스페이스바 및 모바일 점프/상호작용 버튼 입력 통합 감지
+        bool jumpPressed = _mobileJumpPressedThisFrame;
+        bool jumpReleased = _mobileJumpReleasedThisFrame;
+        _mobileJumpPressedThisFrame = false;
+        _mobileJumpReleasedThisFrame = false;
+
         var kb = Keyboard.current;
         if (kb != null)
         {
-            jumpPressed = kb.spaceKey.wasPressedThisFrame;
-            jumpReleased = kb.spaceKey.wasReleasedThisFrame;
+            jumpPressed |= kb.spaceKey.wasPressedThisFrame;
+            jumpReleased |= kb.spaceKey.wasReleasedThisFrame;
         }
 
         // 가변 점프 (Jump Cut): 일반 점프에서 점프 키를 짧게 뗐을 때만 상승 속도를 즉시 완화
@@ -968,20 +1015,20 @@ public class HPlatformerPlayer : HRoot
             _jumpBufferTimer = jumpBufferTime;
         }
 
-        // 점프 실행 판정
-        if (_jumpBufferTimer > 0f)
+        // 점프 및 렛지 상호작용 실행 판정
+        if (_jumpBufferTimer > 0f || (jumpPressed && !_isGrounded) || (_mobileJumpHeld && _hasLedgeTarget && !_isGrounded && _velocity.y <= 0.5f))
         {
             // 1. 지면 또는 코요테 타임 구간에서의 정규 점프
             // 점프 상승 중이거나 점프대 발사 중(_isLaunched)일 때는 지면 점프 발동 금지!
-            if (_coyoteTimer > 0f && !_isJumping && !_isLaunched && _velocity.y <= 0.05f)
+            if (_jumpBufferTimer > 0f && _coyoteTimer > 0f && !_isJumping && !_isLaunched && _velocity.y <= 0.05f)
             {
                 ExecuteJump(jumpHeight);
                 return;
             }
 
-            // 2. 공중에서 렛지 오르기 판정
+            // 2. 공중에서 렛지 오르기(상호작용) 판정
             // 단, 점프대 발사 중이거나 고속 상승 중(_velocity.y > 2.5f)일 때는 렛지가 점프를 삼키지 않도록 제외
-            if (jumpPressed && !_isGrounded && !_isLedgeClimbing && !_isLaunched && _velocity.y <= 2.5f &&
+            if ((jumpPressed || _mobileJumpHeld || _jumpBufferTimer > 0f) && !_isGrounded && !_isLedgeClimbing && !_isLaunched && _velocity.y <= 2.5f &&
                 (_hasLedgeTarget || TryDetectLedge(out _currentClimbTargetPos, out _currentLedgeEdgePos, out _currentLedgeWallNormal)))
             {
                 _jumpBufferTimer = 0f;
@@ -990,7 +1037,7 @@ public class HPlatformerPlayer : HRoot
             }
 
             // 3. 더블 점프 (카드 효과)
-            if (_canDoubleJump)
+            if (_jumpBufferTimer > 0f && _canDoubleJump)
             {
                 ExecuteJump(jumpHeight * 0.95f, isDoubleJump: true);
                 _canDoubleJump = false;
@@ -1013,7 +1060,7 @@ public class HPlatformerPlayer : HRoot
         _ledgePromptText.alignment = TextAlignmentOptions.Center;
         _ledgePromptText.fontSize = 4.4f;
         _ledgePromptText.richText = true;
-        _ledgePromptText.text = "<size=90%><color=#FFEE00>▲</color></size>\n<b><color=#00E5FF>[SPACE]</color></b> <color=#FFFFFF>오르기</color>";
+        _ledgePromptText.text = "<size=90%><color=#FFEE00>▲</color></size>\n<b><color=#00E5FF>[점프 / SPACE]</color></b> <color=#FFFFFF>오르기</color>";
 
         var font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
         if (font != null) _ledgePromptText.font = font;

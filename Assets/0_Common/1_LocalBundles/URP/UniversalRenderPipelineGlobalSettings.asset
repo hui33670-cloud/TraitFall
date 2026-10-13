@@ -29,6 +29,7 @@ MonoBehaviour:
   m_StripUnusedVariants: 1
   m_StripScreenCoordOverrideVariants: 1
   supportRuntimeDebugDisplay: 0
+  m_EnableRenderGraph: 0
   m_Settings:
     m_SettingsList:
       m_List:
@@ -68,7 +69,21 @@ MonoBehaviour:
       - rid: 5471176833823932452
       - rid: 5471176833823932453
     m_RuntimeSettings:
-      m_List: []
+      m_List:
+      - rid: 5471176833823932423
+      - rid: 5471176833823932426
+      - rid: 5471176833823932428
+      - rid: 5471176833823932429
+      - rid: 5471176833823932430
+      - rid: 5471176833823932432
+      - rid: 5471176833823932433
+      - rid: 5471176833823932435
+      - rid: 5471176833823932438
+      - rid: 5471176833823932441
+      - rid: 5471176833823932443
+      - rid: 5471176833823932445
+      - rid: 5471176833823932446
+      - rid: 5471176833823932449
   m_AssetVersion: 10
   m_ObsoleteDefaultVolumeProfile: {fileID: 0}
   m_RenderingLayerNames:
@@ -99,6 +114,8 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
     - rid: 5471176833823932419
       type: {class: RayTracingRenderPipelineResources, ns: UnityEngine.Rendering.UnifiedRayTracing, asm: Unity.UnifiedRayTracing.Runtime}
       data:
@@ -216,6 +233,7 @@ MonoBehaviour:
       type: {class: RenderGraphSettings, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:
         m_Version: 0
+        m_EnableRenderCompatibilityMode: 0
     - rid: 5471176833823932427
       type: {class: UniversalRenderPipelineEditorAssets, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:
