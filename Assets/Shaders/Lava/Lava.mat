@@ -72,30 +72,30 @@ Material:
     - _BottomPower: 0.89
     - _Frenselpower: 0.6
     - _LavaNormalSpeed: 0.05
-    - _Metallic: 0
+    - _Metallic: 0.05
     - _NoiseAmount: 1
-    - _NoiseScale: 30
-    - _Normal_Strength: 20
-    - _Power: 2
+    - _NoiseScale: 8
+    - _Normal_Strength: 1.5
+    - _Power: 2.2
     - _QueueControl: 0
     - _QueueOffset: 0
     - _Smoke_Int: 1
-    - _Smoothness: 0
-    - _VoronoiAO: 1
+    - _Smoothness: 0.35
+    - _VoronoiAO: 0.7
     - _VoronoiAmount: -0.05
-    - _VoronoiScale: 15
+    - _VoronoiScale: 5
     - _XRMotionVectorsPass: 1
     m_Colors:
     - _BottomRemap: {r: 0.5, g: 1, b: 0, a: 0}
-    - _FresnelColor: {r: 5.960785, g: 2.6527052, b: 1.46679, a: 0}
+    - _FresnelColor: {r: 1.8, g: 0.5, b: 0.06, a: 1}
     - _LavaBackground: {r: 7.958114, g: 7.958114, b: 7.958114, a: 0}
-    - _LavaColor: {r: 4.372362, g: 1.1458604, b: 0, a: 1}
-    - _LavaNormalSpeed: {r: 0.15, g: 0, b: 0, a: 0}
-    - _LavaScale: {r: 10, g: 10, b: 0, a: 0}
-    - _LavaScaleNormal: {r: 10, g: 10, b: 0, a: 0}
-    - _LavaSpeed: {r: 0.1, g: 0, b: 0, a: 0}
+    - _LavaColor: {r: 2.1, g: 0.65, b: 0.08, a: 1}
+    - _LavaNormalSpeed: {r: 0.018, g: -0.01, b: 0, a: 0}
+    - _LavaScale: {r: 2.5, g: 5, b: 0, a: 0}
+    - _LavaScaleNormal: {r: 2.5, g: 5, b: 0, a: 0}
+    - _LavaSpeed: {r: 0.015, g: 0.008, b: 0, a: 0}
     - _Lavaremap: {r: 0, g: 1.5, b: 0, a: 0}
-    - _NoiseSpeed: {r: 0, g: 0.05, b: 0, a: 0}
-    - _VoronoiSpeed: {r: 0, g: 0.01, b: 0, a: 0}
+    - _NoiseSpeed: {r: 0.003, g: 0.005, b: 0, a: 0}
+    - _VoronoiSpeed: {r: 0.002, g: 0.003, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
