@@ -24,6 +24,8 @@ public class HLadder : HStageObject
 
     /// <summary>사다리 바깥쪽(올라타는 쪽) 방향.</summary>
     public Vector3 Normal => new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
+    /// <summary>사다리 폭 방향(좌우).</summary>
+    public Vector3 Right => new Vector3(transform.right.x, 0f, transform.right.z).normalized;
     public float BottomFootY => transform.position.y;
     public float TopFootY => transform.position.y + height;
 
@@ -36,6 +38,12 @@ public class HLadder : HStageObject
         bottomZone.isTrigger = true;
         bottomZone.size = new Vector3(width + 0.8f, 1.8f, 1.6f);
         bottomZone.center = new Vector3(0f, 0.9f, 0.8f);
+
+        // 사다리 중간 어디서든 닿으면 그 높이에서 바로 붙을 수 있도록 전 구간을 덮는 감지 영역
+        var bodyZone = gameObject.AddComponent<BoxCollider>();
+        bodyZone.isTrigger = true;
+        bodyZone.size = new Vector3(width + 0.8f, height, 1.5f);
+        bodyZone.center = new Vector3(0f, height * 0.5f, 0.75f);
 
         var topZone = gameObject.AddComponent<BoxCollider>();
         topZone.isTrigger = true;
@@ -77,10 +85,19 @@ public class HLadder : HStageObject
         }
     }
 
-    /// <summary>사다리를 타는 플레이어 발 위치(중심선 기준, 사다리 바깥쪽으로 살짝 띄움).</summary>
-    public Vector3 GetRailPoint(float footY)
+    /// <summary>월드 위치가 사다리 중심선에서 좌우로 얼마나 벗어났는지(사다리 폭 안으로 제한).</summary>
+    public float GetLateral(Vector3 worldPosition)
     {
-        Vector3 p = transform.position + Normal * PlayerStandOffset;
+        float limit = MaxLateral;
+        return Mathf.Clamp(Vector3.Dot(worldPosition - transform.position, Right), -limit, limit);
+    }
+
+    public float MaxLateral => Mathf.Max(0.05f, width * 0.5f - 0.1f);
+
+    /// <summary>사다리를 타는 플레이어 발 위치(중심선 기준, 사다리 바깥쪽으로 살짝 띄움).</summary>
+    public Vector3 GetRailPoint(float footY, float lateral = 0f)
+    {
+        Vector3 p = transform.position + Normal * PlayerStandOffset + Right * lateral;
         p.y = footY;
         return p;
     }
@@ -113,23 +130,28 @@ public class HLadder : HStageObject
         if (!TryGetPlayer(other, out var player) || player.IsLadderClimbing) return;
 
         Vector3 move = player.GetInputMoveDirection();
-        if (move.sqrMagnitude < 0.3f) return;
         move.y = 0f;
-        move.Normalize();
+        bool hasInput = move.sqrMagnitude >= 0.3f;
+        if (hasInput) move.Normalize();
+        else move = Vector3.zero;
 
         float footY = player.GetFootPosition().y;
         // 사다리 면(기둥 옆면)에서 바깥쪽으로 얼마나 떨어져 있는지 — 내려선 직후 위치에서 곧바로 다시 타지 않도록 거리 조건 사용
         float along = Vector3.Dot(player.transform.position - transform.position, Normal);
+        bool towardLadder = Vector3.Dot(move, -Normal) > 0.35f;
 
-        // 아래쪽 승차: 사다리 앞(바닥 높이)에서 기둥 쪽으로 이동 입력
-        if (footY < BottomFootY + 1.0f && along < 1.1f && Vector3.Dot(move, -Normal) > 0.6f)
-        {
-            player.EnterLadder(this, BottomFootY);
-        }
         // 위쪽 승차: 기둥 윗면 가장자리에서 바깥쪽(사다리 쪽)으로 이동 입력
-        else if (footY > TopFootY - 0.7f && along > -0.8f && Vector3.Dot(move, Normal) > 0.6f)
+        if (footY > TopFootY - 0.7f)
         {
-            player.EnterLadder(this, TopFootY - 0.5f);
+            if (along > -0.8f && Vector3.Dot(move, Normal) > 0.6f)
+                player.EnterLadder(this, TopFootY - 0.5f);
+            return;
+        }
+
+        // 아래/중간 승차: 사다리에 닿은 높이 그대로, 사다리 쪽 입력이 있거나 공중에서 닿으면 바로 붙어 거기서부터 오름
+        if (along < 1.6f && (towardLadder || !player.IsGrounded))
+        {
+            player.EnterLadder(this, Mathf.Max(footY, BottomFootY));
         }
     }
 }

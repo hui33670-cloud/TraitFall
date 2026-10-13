@@ -18,9 +18,9 @@ public class HFirePlatform : HStageObject
     public float flameHeight = 2.2f;
 
     [Header("[주기(초)]")]
-    public float idleSeconds = 1.6f;
-    public float warningSeconds = 0.9f;
-    public float fireSeconds = 1.3f;
+    public float idleSeconds = 2.2f;
+    public float warningSeconds = 1.2f;
+    public float fireSeconds = 1.0f;
     [Tooltip("여러 개를 놓을 때 서로 타이밍이 어긋나도록 주는 시간 오프셋")]
     public float timeOffset = 0f;
 

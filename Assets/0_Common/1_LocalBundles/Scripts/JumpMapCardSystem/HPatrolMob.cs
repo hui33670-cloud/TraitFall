@@ -11,13 +11,13 @@ public class HPatrolMob : HStageObject
 {
     [Header("[순찰]")]
     [Tooltip("원점에서 좌우로 움직이는 거리(m)")]
-    public float patrolRange = 2.0f;
-    public float patrolSpeed = 1.8f;
+    public float patrolRange = 1.6f;
+    public float patrolSpeed = 1.4f;
     [Tooltip("여러 마리를 놓을 때 서로 위치가 어긋나도록 주는 시작 위상(초)")]
     public float timeOffset = 0f;
 
     [Header("[전투]")]
-    public float contactRadius = 0.75f;
+    public float contactRadius = 0.65f;
     [Tooltip("밟아서 처치했을 때 플레이어가 튕겨 오르는 힘")]
     public float stompBounce = 11f;
     public Color bodyColor = new Color(0.85f, 0.25f, 0.3f, 1f);

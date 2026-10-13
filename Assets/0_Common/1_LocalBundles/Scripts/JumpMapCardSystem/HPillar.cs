@@ -30,8 +30,7 @@ public class HPillar : HStageObject
         var shaft = CreatePart(PrimitiveType.Cube, "Shaft", transform, new Vector3(0f, -height * 0.5f, 0f), new Vector3(width, height, width), false);
         Paint(shaft, StoneColor, Color.black);
 
-        var cap = CreatePart(PrimitiveType.Cube, "Cap", transform, new Vector3(0f, -0.12f, 0f), new Vector3(width + 0.3f, 0.24f, width + 0.3f), false);
-        Paint(cap, TopColor, Color.black);
+        CreateAbilityPad();
 
         // 몸통을 따라 일정 간격으로 두른 띠 장식 (돌을 쌓은 듯한 질감)
         for (float y = -1.4f; y > -height + 0.5f; y -= 2.6f)
@@ -43,6 +42,32 @@ public class HPillar : HStageObject
         var body = gameObject.AddComponent<BoxCollider>();
         body.size = new Vector3(width, height, width);
         body.center = new Vector3(0f, -height * 0.5f, 0f);
+    }
+
+    /// <summary>
+    /// 기둥 윗면의 덮개 판. 카드 능력은 이 판에 부여됩니다(바운스/확장/회전/부유 등이 기둥 몸통이나 사다리를 망가뜨리지 않도록
+    /// 몸통은 그대로 두고 윗판만 변하는 구조). 윗면이 몸통보다 2cm 높아 서 있는 발판 판정이 항상 이 판으로 잡힙니다.
+    /// </summary>
+    public PuzzleInteractableObject AbilityPad { get; private set; }
+
+    private void CreateAbilityPad()
+    {
+        // 콜라이더를 남겨 두어야 하므로 CreatePart(콜라이더 제거)를 쓰지 않고 직접 생성
+        GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cap.name = "Cap";
+        cap.transform.SetParent(transform, false);
+        cap.transform.localPosition = new Vector3(0f, -0.18f, 0f);
+        cap.transform.localScale = new Vector3(width + 0.3f, 0.4f, width + 0.3f);
+
+        var rend = cap.GetComponent<Renderer>();
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        rend.receiveShadows = false;
+        if (solidMaterial != null) rend.sharedMaterial = solidMaterial;
+        Paint(rend, TopColor, Color.black);
+
+        AbilityPad = cap.AddComponent<PuzzleInteractableObject>();
+        AbilityPad.startWithTrait = false;
+        AbilityPad.normalColor = TopColor;
     }
 
     /// <summary>주어진 위치에서 수평으로 가장 가까운 기둥을 반환합니다(없으면 null).</summary>

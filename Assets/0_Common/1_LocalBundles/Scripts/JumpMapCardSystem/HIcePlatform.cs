@@ -9,7 +9,7 @@ public class HIcePlatform : HStageObject
     [Header("[빙판 설정]")]
     public Vector3 size = new Vector3(4f, 0.8f, 2.8f);
     [Tooltip("지면 그립 배율 (1 = 일반 바닥, 작을수록 더 미끄러움)")]
-    [Range(0.05f, 1f)] public float iceGrip = 0.2f;
+    [Range(0.05f, 1f)] public float iceGrip = 0.35f;
 
     private void Awake()
     {

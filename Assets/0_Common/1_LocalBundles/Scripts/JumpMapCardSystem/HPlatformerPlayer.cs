@@ -100,6 +100,9 @@ public class HPlatformerPlayer : HRoot
     private float _ladderFootY;
     private float _ladderInputGraceTimer;
     private bool _ladderEnteredFromTop;
+    private float _ladderLateral;
+    private Vector3 _ladderEnterPosition;
+    private float _ladderBlendTimer;
     public bool IsLadderClimbing => _activeLadder != null;
     private Coroutine _ledgeClimbCoroutine = null;
     private Vector3 _originalLocalScale = Vector3.one;
@@ -849,7 +852,12 @@ public class HPlatformerPlayer : HRoot
         _ladderFootY = Mathf.Clamp(startFootY, ladder.BottomFootY, ladder.TopFootY);
         // 승차에 쓴 이동 키가 곧바로 반대 방향(위/아래) 입력으로 읽혀 바로 내려버리지 않도록 잠깐 반대 입력을 무시
         _ladderEnteredFromTop = _ladderFootY > ladder.BottomFootY + ladder.height * 0.5f;
-        _ladderInputGraceTimer = 0.4f;
+        bool nearEnd = _ladderFootY < ladder.BottomFootY + 1.0f || _ladderFootY > ladder.TopFootY - 1.0f;
+        _ladderInputGraceTimer = nearEnd ? 0.4f : 0f;
+        // 닿은 자리의 좌우 위치와 현재 위치에서 시작해, 사다리 면으로 부드럽게 붙음(위치를 순간이동시키지 않음)
+        _ladderLateral = ladder.GetLateral(transform.position);
+        _ladderEnterPosition = transform.position;
+        _ladderBlendTimer = 0.15f;
 
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
@@ -875,8 +883,16 @@ public class HPlatformerPlayer : HRoot
 
     private void PlaceOnLadder()
     {
-        Vector3 rail = _activeLadder.GetRailPoint(_ladderFootY);
-        transform.position = new Vector3(rail.x, rail.y + GetFootToRootOffset(), rail.z);
+        Vector3 rail = _activeLadder.GetRailPoint(_ladderFootY, _ladderLateral);
+        Vector3 target = new Vector3(rail.x, rail.y + GetFootToRootOffset(), rail.z);
+        if (_ladderBlendTimer > 0f)
+        {
+            _ladderBlendTimer -= Time.deltaTime;
+            float t = Mathf.Clamp01(1f - _ladderBlendTimer / 0.15f);
+            Vector3 from = new Vector3(_ladderEnterPosition.x, target.y, _ladderEnterPosition.z);
+            target = Vector3.Lerp(from, target, t);
+        }
+        transform.position = target;
 
         // 기둥(벽) 쪽을 바라보며 오름
         Vector3 faceDir = -_activeLadder.Normal;
@@ -903,7 +919,7 @@ public class HPlatformerPlayer : HRoot
         var kb = Keyboard.current;
         if (kb != null && kb.spaceKey.wasPressedThisFrame)
         {
-            LeaveLadder(ladder.GetRailPoint(_ladderFootY) + ladder.Normal * 0.4f, jumpAway: true);
+            LeaveLadder(ladder.GetRailPoint(_ladderFootY, _ladderLateral) + ladder.Normal * 0.4f, jumpAway: true);
             return;
         }
 
@@ -914,6 +930,20 @@ public class HPlatformerPlayer : HRoot
             v = _ladderEnteredFromTop ? Mathf.Min(v, 0f) : Mathf.Max(v, 0f);
         }
         _ladderFootY += v * ladder.climbSpeed * Time.deltaTime;
+
+        // 좌우(A/D) 입력으로 사다리 폭 안에서 옆으로 이동 — 앞/뒤 입력은 상승/하강에만 쓰임
+        float x = _playerInputs != null ? _playerInputs.move.x : 0f;
+        var kbSide = Keyboard.current;
+        if (kbSide != null)
+        {
+            if (kbSide.dKey.isPressed || kbSide.rightArrowKey.isPressed) x = 1f;
+            else if (kbSide.aKey.isPressed || kbSide.leftArrowKey.isPressed) x = -1f;
+        }
+        if (Mathf.Abs(x) > 0.1f && HQuarterViewCamera.I != null)
+        {
+            float sideInput = Vector3.Dot(HQuarterViewCamera.I.FlatRight * x, ladder.Right);
+            _ladderLateral = Mathf.Clamp(_ladderLateral + sideInput * 1.8f * Time.deltaTime, -ladder.MaxLateral, ladder.MaxLateral);
+        }
 
         if (_ladderFootY >= ladder.TopFootY)
         {

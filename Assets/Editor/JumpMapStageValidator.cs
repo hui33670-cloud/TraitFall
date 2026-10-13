@@ -114,8 +114,9 @@ public static class JumpMapStageValidator
             isOk &= CollectLadderPairs(report, stagePlatforms, System.Array.FindAll(ladders, l => NearestStageIndex(db, l.transform.position) == db.stages.IndexOf(stage)), ladderPairs);
             isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed, ladderPairs);
             isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
-            isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat);
+            isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat, stageMarkers, System.Array.FindAll(hazards, h => NearestStageIndex(db, h.transform.position) == db.stages.IndexOf(stage)));
             isOk &= CheckHazards(report, System.Array.FindAll(hazards, h => NearestStageIndex(db, h.transform.position) == db.stages.IndexOf(stage)));
+            isOk &= CheckInsideWalls(report, db.stages.IndexOf(stage) + 1, stagePlatforms, stageGoals);
         }
 
         isOk &= CheckCheckpointRespawn(report, markers);
@@ -247,6 +248,8 @@ public static class JumpMapStageValidator
                 if (next == cur) continue;
                 var type = IsLadderPair(ladderPairs, platforms[cur], platforms[next]) ? E_EdgeType.Free : Classify(platforms[cur], platforms[next], jumpHeight, gravity, moveSpeed);
                 if (type == E_EdgeType.Impossible) continue;
+                // 출발 발판에 능력을 쓸 수 없으면(시작/끝/체크포인트/함정 발판) 카드 구간으로 쓸 수 없음
+                if (type == E_EdgeType.Card && (platforms[cur].puzzle == null || platforms[cur].puzzle.IsAbilityRestricted)) continue;
                 int add = type == E_EdgeType.Card ? 1 : 0;
                 if (cost[cur] + add < cost[next])
                 {
@@ -275,7 +278,16 @@ public static class JumpMapStageValidator
             var type = IsLadderPair(ladderPairs, a, b) ? E_EdgeType.Free : Classify(a, b, jumpHeight, gravity, moveSpeed);
             if (IsLadderPair(ladderPairs, a, b)) report.AppendLine($"    {a.name} -> {b.name}  [Ladder] 높이차 {b.Top - a.Top:+0.0;-0.0}m");
             else
-            if (type == E_EdgeType.Card) cardEdges++;
+            if (type == E_EdgeType.Card)
+            {
+                cardEdges++;
+                // 카드 구간의 출발 발판이 시작/끝/체크포인트/함정 발판이면 능력을 쓸 수 없어 막히므로 실패 처리
+                if (a.puzzle == null || a.puzzle.IsAbilityRestricted)
+                {
+                    report.AppendLine($"  [실패] 카드 구간 '{a.name} -> {b.name}'의 출발 발판에 능력을 쓸 수 없습니다(제한된 발판) — 사이에 일반 발판이 필요합니다.");
+                    isOk = false;
+                }
+            }
             if (!IsLadderPair(ladderPairs, a, b))
                 report.AppendLine($"    {a.name} -> {b.name}  간격 {HorizontalGap(a.bounds, b.bounds):F1}m / 높이차 {b.Top - a.Top:+0.0;-0.0}m  [{type}]");
         }
@@ -377,7 +389,7 @@ public static class JumpMapStageValidator
         return isOk;
     }
 
-    private static bool CheckCardRestriction(StringBuilder report, List<PlatformInfo> stagePlatforms, PlatformInfo start, PlatformInfo goal)
+    private static bool CheckCardRestriction(StringBuilder report, List<PlatformInfo> stagePlatforms, PlatformInfo start, PlatformInfo goal, HStageMarker[] stageMarkers, HStageObject[] stageHazards)
     {
         var card = CardData.CreateCard(E_CardEffect.Jump);
         bool isOk = true;
@@ -392,7 +404,38 @@ public static class JumpMapStageValidator
             }
         }
 
-        PlatformInfo normal = stagePlatforms.Find(p => p != start && p != goal && p.puzzle != null && p.puzzle.GetType() == typeof(PuzzleInteractableObject) && !p.puzzle.IsStageStartOrGoal);
+        // 체크포인트 발판 / 가시·불·빙판이 놓인 발판에도 카드 적용 불가
+        int restrictedExtra = 0;
+        foreach (var p in stagePlatforms)
+        {
+            if (p.puzzle == null) continue;
+            foreach (var m in stageMarkers)
+            {
+                if (m.markerType != E_StageMarkerType.Checkpoint) continue;
+                if (!IsOnPlatformTop(m.transform.position, p.bounds, 0.5f)) continue;
+                restrictedExtra++;
+                if (p.puzzle.CanAcceptCard(card))
+                {
+                    report.AppendLine($"  [실패] 체크포인트 발판 '{p.name}'에 카드를 적용할 수 있습니다.");
+                    isOk = false;
+                }
+            }
+            foreach (var h in stageHazards)
+            {
+                bool isTrap = (h is HSpikeHazard sp && !(sp.hasBaseSlab && sp.size.x >= 30f)) || h is HFirePlatform || h is HIcePlatform;
+                if (!isTrap || h.gameObject == p.puzzle.gameObject) continue;
+                if (!IsOnPlatformTop(h.transform.position, p.bounds, 1.0f)) continue;
+                restrictedExtra++;
+                if (p.puzzle.CanAcceptCard(card))
+                {
+                    report.AppendLine($"  [실패] 함정('{h.name}')이 놓인 발판 '{p.name}'에 카드를 적용할 수 있습니다.");
+                    isOk = false;
+                }
+            }
+        }
+        report.AppendLine($"  [정보] 체크포인트/함정 발판 제한 확인 {restrictedExtra}건");
+
+        PlatformInfo normal = stagePlatforms.Find(p => p != start && p != goal && p.puzzle != null && p.puzzle.GetType() == typeof(PuzzleInteractableObject) && !p.puzzle.IsAbilityRestricted);
         if (normal == null || !normal.puzzle.CanAcceptCard(card))
         {
             report.AppendLine("  [실패] 일반 발판에도 카드를 적용할 수 없습니다(시작/끝 제한이 과도하게 적용됨).");
@@ -401,6 +444,56 @@ public static class JumpMapStageValidator
 
         if (isOk) report.AppendLine($"  [통과] 시작/끝 지점은 카드 적용 불가, 일반 발판('{normal.name}')은 적용 가능");
         return isOk;
+    }
+
+    /// <summary>스테이지 발판과 골(문·기둥 포함)이 바깥 성벽 안쪽에 완전히 들어와 있는지 — 벽에 끼거나 맵 밖에 놓이는 것을 막습니다.</summary>
+    private static bool CheckInsideWalls(StringBuilder report, int stageNumber, List<PlatformInfo> stagePlatforms, HJumpMapGoal[] stageGoals)
+    {
+        var root = GameObject.Find($"[Stage_{stageNumber}_DungeonMap]");
+        if (root == null) { report.AppendLine("  [정보] 던전 성벽 루트를 찾지 못해 벽 안쪽 검사를 건너뜁니다."); return true; }
+
+        float north = float.MaxValue, south = float.MinValue, east = float.MaxValue, west = float.MinValue;
+        foreach (var c in root.GetComponentsInChildren<Collider>(true))
+        {
+            Bounds b = c.bounds;
+            if (c.name.StartsWith("Wall_North")) north = Mathf.Min(north, b.min.z);
+            else if (c.name.StartsWith("Wall_South")) south = Mathf.Max(south, b.max.z);
+            else if (c.name.StartsWith("Wall_East")) east = Mathf.Min(east, b.min.x);
+            else if (c.name.StartsWith("Wall_West")) west = Mathf.Max(west, b.max.x);
+        }
+        if (north == float.MaxValue || east == float.MaxValue) { report.AppendLine("  [정보] 성벽 충돌체를 찾지 못해 벽 안쪽 검사를 건너뜁니다."); return true; }
+
+        const float margin = 0.2f;
+        bool isOk = true;
+        void Verify(string label, Bounds b)
+        {
+            bool inside = b.max.z <= north - margin && b.max.x <= east - margin
+                && (south == float.MinValue || b.min.z >= south + margin) && (west == float.MinValue || b.min.x >= west + margin);
+            if (!inside)
+            {
+                report.AppendLine($"  [실패] '{label}'이(가) 성벽 밖이거나 벽에 걸쳐 있습니다 (x {b.min.x:F1}~{b.max.x:F1}, z {b.min.z:F1}~{b.max.z:F1} / 성벽 안쪽 z ≤ {north:F1}, x ≤ {east:F1}).");
+                isOk = false;
+            }
+        }
+
+        foreach (var p in stagePlatforms) Verify(p.name, p.bounds);
+        foreach (var g in stageGoals)
+        {
+            // 골 발판 전체(문/기둥/깃발 포함)
+            Transform top = g.transform.parent != null ? g.transform.parent : g.transform;
+            Bounds all = new Bounds(top.position, Vector3.zero);
+            foreach (var c in top.GetComponentsInChildren<Collider>(true)) if (!c.isTrigger) all.Encapsulate(c.bounds);
+            foreach (var r in top.GetComponentsInChildren<MeshRenderer>(true)) if (r.bounds.size.sqrMagnitude > 0.0001f) all.Encapsulate(r.bounds);
+            Verify(top.name + "(문/기둥 포함)", all);
+        }
+
+        if (isOk) report.AppendLine("  [통과] 모든 발판과 골이 성벽 안쪽에 있습니다.");
+        return isOk;
+    }
+
+    private static bool IsOnPlatformTop(Vector3 p, Bounds b, float yTolerance)
+    {
+        return Mathf.Abs(p.y - b.max.y) <= yTolerance && p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
     }
 
     private static bool CheckHazards(StringBuilder report, HStageObject[] stageHazards)

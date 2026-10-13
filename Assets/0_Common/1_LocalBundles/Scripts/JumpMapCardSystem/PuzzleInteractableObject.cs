@@ -253,7 +253,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         {
             _guideMarkerObj.SetActive(true);
 
-            if (_hasTrait || IsStageStartOrGoal)
+            if (_hasTrait || IsAbilityRestricted)
             {
                 // 이미 능력이 부여됐거나 시작/끝 지점인 경우 붉은색 화살표로 불가 표시
                 _guideTextMesh.text = "<color=#FF3333>▼</color>";
@@ -450,7 +450,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public virtual bool CanAcceptCard(CardData card)
     {
         if (card == null) return false;
-        if (IsStageStartOrGoal) return false;
+        if (IsAbilityRestricted) return false;
         if (_hasTrait || AssignedCard != null) return false;
         // 감속 카드는 항상 움직이는 블록(HMovingBlock) 전용
         if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock)) return false;
@@ -459,36 +459,62 @@ public class PuzzleInteractableObject : MonoBehaviour
         return true;
     }
 
-    // 시작/골 표식(HStageMarker)이 이 발판 위에 놓여 있는지 — 한 번만 계산해 캐시 (-1: 미계산, 0: 아니오, 1: 예)
-    private int _stageEndpointState = -1;
+    // 능력 제한 여부 캐시 (-1: 미계산, 0: 아니오, 1: 예)
+    private int _restrictionState = -1;
+    private string _restrictionReason;
 
-    /// <summary>스테이지의 시작 지점 또는 끝(골) 지점 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
-    public bool IsStageStartOrGoal
+    /// <summary>시작/끝/체크포인트 지점이거나 함정이 놓인 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
+    public bool IsAbilityRestricted
     {
         get
         {
-            if (_stageEndpointState < 0)
-                _stageEndpointState = CheckStageStartOrGoal() ? 1 : 0;
-            return _stageEndpointState == 1;
+            if (_restrictionState < 0)
+            {
+                _restrictionReason = FindRestrictionReason();
+                _restrictionState = _restrictionReason != null ? 1 : 0;
+            }
+            return _restrictionState == 1;
         }
     }
 
-    private bool CheckStageStartOrGoal()
+    /// <summary>제한 사유 문구 (예: "스테이지의 시작/끝 지점"). 제한이 없으면 null.</summary>
+    public string RestrictionReason
+    {
+        get
+        {
+            if (!IsAbilityRestricted) return null;
+            return _restrictionReason;
+        }
+    }
+
+    private string FindRestrictionReason()
     {
         var col = GetComponent<Collider>();
-        if (col == null) return false;
+        if (col == null) return null;
 
         Bounds b = col.bounds;
+
         foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            if (marker.markerType == E_StageMarkerType.Checkpoint) continue;
-
-            Vector3 p = marker.transform.position;
-            bool isOnTop = Mathf.Abs(p.y - b.max.y) <= 0.5f;
-            bool isInside = p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
-            if (isOnTop && isInside) return true;
+            if (IsOnTop(marker.transform.position, b, 0.5f))
+                return marker.markerType == E_StageMarkerType.Checkpoint ? "체크포인트 지점" : "스테이지의 시작/끝 지점";
         }
-        return false;
+
+        // 가시(바닥 가시 제외)·불·빙판이 놓인 발판 — 함정 위에는 능력을 쓸 수 없음
+        foreach (var trap in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!(trap is HSpikeHazard || trap is HFirePlatform || trap is HIcePlatform)) continue;
+            if (trap.gameObject == gameObject) continue;
+            if (IsOnTop(trap.transform.position, b, 1.0f)) return "함정이 설치된 발판";
+        }
+        return null;
+    }
+
+    private static bool IsOnTop(Vector3 p, Bounds b, float yTolerance)
+    {
+        bool isOnTop = Mathf.Abs(p.y - b.max.y) <= yTolerance;
+        bool isInside = p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
+        return isOnTop && isInside;
     }
 
     public void OnCardHoverEnter(CardData card)
@@ -520,8 +546,8 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (!CanAcceptCard(card))
         {
-            if (IsStageStartOrGoal)
-                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 스테이지의 시작/끝 지점이라 특성을 부여할 수 없습니다.");
+            if (IsAbilityRestricted)
+                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) {RestrictionReason}라 특성을 부여할 수 없습니다.");
             else if (this is HSinkingBlock)
                 Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 밟으면 가라앉는 블록이라 특성을 부여할 수 없습니다.");
             else if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock))

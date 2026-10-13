@@ -172,10 +172,10 @@ public class CardDragDropSlot : MonoBehaviour,
                 CardData card = hud.GetCardData(slotIndex);
                 if (card != null)
                 {
-                    // 시작/끝 지점 발판에는 능력 사용 불가
-                    if (finalTarget.IsStageStartOrGoal)
+                    // 시작/끝/체크포인트 지점과 함정 발판에는 능력 사용 불가
+                    if (finalTarget.IsAbilityRestricted)
                     {
-                        hud.ShowWarningNotice("시작/끝 지점에는 능력을 사용할 수 없습니다!");
+                        hud.ShowWarningNotice($"{finalTarget.RestrictionReason}에는 능력을 사용할 수 없습니다!");
                     }
                     // 이미 능력이 있는 발판이면 경고 문구 표시
                     else if (finalTarget.HasTrait)
@@ -251,6 +251,17 @@ public class CardDragDropSlot : MonoBehaviour,
     // GC 방지용 고정 레이캐스트 버퍼
     private static readonly RaycastHit[] _raycastBuffer = new RaycastHit[16];
 
+    /// <summary>충돌체에서 카드 대상 발판을 찾습니다. 기둥 몸통을 가리켜도 윗판(AbilityPad)이 대상이 됩니다.</summary>
+    private static PuzzleInteractableObject ResolvePuzzleObject(Collider col)
+    {
+        var pObj = col.GetComponent<PuzzleInteractableObject>();
+        if (pObj == null) pObj = col.GetComponentInParent<PuzzleInteractableObject>();
+        if (pObj != null) return pObj;
+
+        var pillar = col.GetComponent<HPillar>();
+        return pillar != null ? pillar.AbilityPad : null;
+    }
+
     /// <summary>
     /// 마우스 화면 좌표를 3D 공간으로 투사하여 가장 가까운 퍼즐 발판을 탐색합니다.
     /// </summary>
@@ -278,8 +289,7 @@ public class CardDragDropSlot : MonoBehaviour,
             if (hit.collider == null) continue;
 
             // 충돌체 본체 또는 부모에서 발판 컴포넌트 탐색
-            var pObj = hit.collider.GetComponent<PuzzleInteractableObject>();
-            if (pObj == null) pObj = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+            var pObj = ResolvePuzzleObject(hit.collider);
 
             if (pObj != null)
             {
@@ -317,8 +327,7 @@ public class CardDragDropSlot : MonoBehaviour,
             var hit = _raycastBuffer[i];
             if (hit.collider == null) continue;
 
-            var pObj = hit.collider.GetComponent<PuzzleInteractableObject>();
-            if (pObj == null) pObj = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+            var pObj = ResolvePuzzleObject(hit.collider);
 
             // 반경 1m 내 가장 가까운 발판 선택
             if (pObj != null && hit.distance < minDistance)

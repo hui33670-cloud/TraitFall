@@ -70,7 +70,7 @@ MonoBehaviour:
   beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
   size: {x: 4, y: 0.8, z: 2.8}
   flameHeight: 2.2
-  idleSeconds: 1.6
-  warningSeconds: 0.9
-  fireSeconds: 1.3
+  idleSeconds: 2.2
+  warningSeconds: 1.2
+  fireSeconds: 1.0
   timeOffset: 0
