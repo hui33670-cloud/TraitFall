@@ -147,21 +147,21 @@ public class GameScene : Singleton<GameScene>
     }
 
     /// <summary>
-    /// 조이스틱 OnOff
+    /// 모바일 가상 조이스틱 및 점프/상호작용 버튼 활성화 보장
     /// </summary>
     private void AutoJoystickOnoff()
     {
-        if (leftJoystick == null || leftJoystick.transform.parent == null) return;
-        if (HGameInstance.I == null) return;
-
-        switch (HGameInstance.I.controlType)
+        if (leftJoystick != null)
         {
-            case E_CONTROL.JOYSTICK:
+            leftJoystick.gameObject.SetActive(true);
+            if (leftJoystick.transform.parent != null)
                 leftJoystick.transform.parent.gameObject.SetActive(true);
-                break;
-            case E_CONTROL.KEYBOARD:
-                leftJoystick.transform.parent.gameObject.SetActive(false);
-                break;
+        }
+
+        var jumpBtn = FindFirstObjectByType<HMobileJumpButton>(FindObjectsInactive.Include);
+        if (jumpBtn != null)
+        {
+            jumpBtn.gameObject.SetActive(true);
         }
     }
 

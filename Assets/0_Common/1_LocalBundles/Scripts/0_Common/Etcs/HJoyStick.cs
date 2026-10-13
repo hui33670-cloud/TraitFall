@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
 
@@ -38,38 +38,90 @@ public class HJoyStick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
     /// 터치 중 여부
     /// </summary>
     private bool _isTouching = false;
+    private int _activePointerId = -999;
+    private HPlayerInputs _cachedPlayerInputs;
 
     void Start()
     {
-        _radius = backRect.rect.width * 0.5f;
+        if (backRect == null) backRect = GetComponent<RectTransform>();
+        UpdateRadius();
+        ResolvePlayerInputs();
+    }
+
+    private void UpdateRadius()
+    {
+        if (backRect != null && backRect.rect.width > 1f)
+            _radius = backRect.rect.width * 0.5f;
+        else if (_radius <= 1f)
+            _radius = 120f;
+    }
+
+    private void ResolvePlayerInputs()
+    {
+        if (_cachedPlayerInputs == null)
+            _cachedPlayerInputs = FindFirstObjectByType<HPlayerInputs>();
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (_isTouching && _activePointerId != eventData.pointerId) return;
+
         _isTouching = true;
+        _activePointerId = eventData.pointerId;
+        UpdateRadius();
         OnDrag(eventData);
     }
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (!_isTouching || eventData.pointerId != _activePointerId) return;
+        if (backRect == null) backRect = GetComponent<RectTransform>();
+        UpdateRadius();
+
         RectTransformUtility.ScreenPointToLocalPointInRectangle(
             backRect, eventData.position, eventData.pressEventCamera, out Vector2 localPoint);
 
-        Vector2 clampedPosition = Vector2.ClampMagnitude(localPoint / _radius, 1f);
+        Vector2 clampedPosition = Vector2.ClampMagnitude(localPoint / Mathf.Max(_radius, 1f), 1f);
 
         _moveVector = clampedPosition;
-        stickRect.anchoredPosition = clampedPosition * _radius;
+        if (stickRect != null)
+            stickRect.anchoredPosition = clampedPosition * _radius;
 
-        onMove.Invoke(clampedPosition * magnitudeMultiplier);
+        Vector2 finalMove = clampedPosition * magnitudeMultiplier;
+        onMove?.Invoke(finalMove);
+
+        // 인스펙터 이벤트가 비어있거나 끊어졌을 때에도 플레이어가 100% 이동하도록 안전 보장
+        ResolvePlayerInputs();
+        if (_cachedPlayerInputs != null)
+            _cachedPlayerInputs.MoveInput(finalMove);
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        _isTouching = false;
-        _moveVector = Vector3.zero;
-        stickRect.anchoredPosition = Vector2.zero;
+        if (!_isTouching || eventData.pointerId != _activePointerId) return;
+        ResetStick();
+    }
 
-        onMove.Invoke(Vector2.zero);
+    private void OnDisable()
+    {
+        if (_isTouching)
+        {
+            ResetStick();
+        }
+    }
+
+    private void ResetStick()
+    {
+        _isTouching = false;
+        _activePointerId = -999;
+        _moveVector = Vector3.zero;
+        if (stickRect != null)
+            stickRect.anchoredPosition = Vector2.zero;
+
+        onMove?.Invoke(Vector2.zero);
+        ResolvePlayerInputs();
+        if (_cachedPlayerInputs != null)
+            _cachedPlayerInputs.MoveInput(Vector2.zero);
     }
 
     /// <summary>
