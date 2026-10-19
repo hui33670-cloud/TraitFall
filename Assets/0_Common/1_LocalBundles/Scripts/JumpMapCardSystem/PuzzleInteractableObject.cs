@@ -332,9 +332,14 @@ public class PuzzleInteractableObject : MonoBehaviour
                 }
 
                 Vector3 targetFloatPos = _basePosition + Vector3.up * (floatHeight * floatProgress);
-                Vector3 floatDelta = targetFloatPos - transform.position;
                 transform.position = targetFloatPos;
-                if (ridingPlayer != null) ridingPlayer.ApplyExternalMotion(floatDelta);
+                if (ridingPlayer != null)
+                {
+                    Collider floatCol = GetComponent<Collider>();
+                    float topY = floatCol != null ? floatCol.bounds.max.y : targetFloatPos.y;
+                    // 상승 중 발판이 몸통을 파고들면 점프가 천장 충돌로 취소된다. 발바닥을 윗면에 붙인다.
+                    ridingPlayer.StickFeetToSurface(topY);
+                }
                 break;
 
             case E_CardEffect.Jump:
@@ -845,7 +850,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         // 1. 인스펙터에서 특정 타겟 발판이 1:1 수동 지정되어 있는 경우 최우선 사용
         if (targetTeleportPlatform != null)
         {
-            return targetTeleportPlatform.GetSafeStandingPosition() + Vector3.up * 0.15f;
+            return GetTeleportLandingPosition(targetTeleportPlatform, transform.position) + Vector3.up * 0.15f;
         }
 
         // 2. 동일 스테이지 내에서 다음 발판 또는 골 지점을 정밀 탐색
@@ -854,7 +859,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (nextPlat != null)
             {
                 Debug.Log($"<color=magenta>[스마트 워프]</color> '{gameObject.name}' -> 바로 다음 발판 '{nextPlat.name}'으로 안전하게 워프합니다.");
-                return nextPlat.GetSafeStandingPosition() + Vector3.up * 0.15f;
+                return GetTeleportLandingPosition(nextPlat, transform.position) + Vector3.up * 0.15f;
             }
 
             // 골 지점인 경우
@@ -871,6 +876,32 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         // 4. 안전 귀환
         return player != null ? player.spawnPosition + Vector3.up * 0.2f : transform.position;
+    }
+
+    /// <summary>
+    /// 워프 착지는 다음 발판 가운데가 아니라, 출발 발판 쪽 가장자리에서 한 걸음 안쪽이다.
+    /// 가운데에 가시가 깔린 발판(S2_B4 등)에 떨어져 즉사하지 않게 한다.
+    /// </summary>
+    private Vector3 GetTeleportLandingPosition(PuzzleInteractableObject platform, Vector3 fromPosition)
+    {
+        Vector3 standing = platform.GetSafeStandingPosition();
+        Collider col = platform.GetComponent<Collider>();
+        if (col == null) return standing;
+
+        Bounds bounds = col.bounds;
+        Vector3 towardSource = fromPosition - standing;
+        towardSource.y = 0f;
+        if (towardSource.sqrMagnitude < 0.04f)
+            towardSource = -GetCourseForwardDirection();
+
+        Vector3 dir = towardSource.normalized;
+        float halfExtent = Mathf.Abs(dir.x) * bounds.extents.x + Mathf.Abs(dir.z) * bounds.extents.z;
+        const float edgeInset = 1.25f;
+        float travel = Mathf.Max(0f, halfExtent - edgeInset);
+
+        Vector3 landed = standing + dir * travel;
+        landed.y = standing.y;
+        return landed;
     }
 
     /// <summary>
