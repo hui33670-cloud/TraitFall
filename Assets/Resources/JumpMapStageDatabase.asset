@@ -41,4 +41,34 @@ MonoBehaviour:
     passive2: 8
     passive3: 12
     stageGroupName: '[Stage_3_Platforms]'
+  - stageNumber: 4
+    stageName: "\uC2A4\uD14C\uC774\uC9C0 4"
+    stageSubtitle: "\uC11C\uB9AC\uC640 \uAC00\uC2DC\uC758 \uD68C\uB791 \u2014 \uBE59\uD310\uACFC
+      \uAC00\uC2DC, \uBD88\uAF43 \uBC1C\uD310\uC744 \uAC74\uB108 \uB192\uC774\uB97C
+      \uADF9\uBCF5\uD558\uC138\uC694!"
+    spawnPosition: {x: 210, y: 1, z: 0}
+    passive1: 3
+    passive2: 11
+    passive3: 4
+    stageGroupName: '[Stage_4_Platforms]'
+  - stageNumber: 5
+    stageName: "\uC2A4\uD14C\uC774\uC9C0 5"
+    stageSubtitle: "\uBD88\uAF43 \uD22C\uAE30\uC7A5 \u2014 \uC274 \uC0C8 \uC5C6\uB294
+      \uBD88\uAF43\uACFC \uBAB9 \uC0AC\uC774\uB97C \uC21C\uAC04\uC774\uB3D9\uACFC
+      \uBC1C\uC0AC\uB300\uB85C \uB3CC\uD30C\uD558\uC138\uC694!"
+    spawnPosition: {x: 280, y: 1, z: 0}
+    passive1: 7
+    passive2: 8
+    passive3: 12
+    stageGroupName: '[Stage_5_Platforms]'
+  - stageNumber: 6
+    stageName: "\uC2A4\uD14C\uC774\uC9C0 6"
+    stageSubtitle: "\uCD5C\uD6C4\uC758 \uD0D1 \u2014 \uBAA8\uB4E0 \uD568\uC815\uC774
+      \uBAA8\uC778 \uC815\uC0C1. \uBD80\uC720\xB7\uBE0C\uB9BF\uC9C0\xB7\uBC1C\uC0AC\uB300\uB97C
+      \uBAA8\uB450 \uD65C\uC6A9\uD558\uC138\uC694!"
+    spawnPosition: {x: 350, y: 1, z: 0}
+    passive1: 3
+    passive2: 11
+    passive3: 8
+    stageGroupName: '[Stage_6_Platforms]'
   activeStageIndex: 0

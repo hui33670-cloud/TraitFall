@@ -41,6 +41,48 @@
       "passive2": "Catapult",
       "passive3": "Updraft",
       "stageGroupName": "[Stage_3_Platforms]"
+    },
+    {
+      "stageNumber": 4,
+      "stageName": "스테이지 4",
+      "stageSubtitle": "서리와 가시의 회랑 — 빙판과 가시, 불꽃 발판을 건너 높이를 극복하세요!",
+      "spawnPosition": {
+        "x": 210.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "passive1": "Float",
+      "passive2": "Bridge",
+      "passive3": "SuperBounce",
+      "stageGroupName": "[Stage_4_Platforms]"
+    },
+    {
+      "stageNumber": 5,
+      "stageName": "스테이지 5",
+      "stageSubtitle": "불꽃 투기장 — 쉴 새 없는 불꽃과 몹 사이를 순간이동과 발사대로 돌파하세요!",
+      "spawnPosition": {
+        "x": 280.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "passive1": "Teleport",
+      "passive2": "Catapult",
+      "passive3": "Updraft",
+      "stageGroupName": "[Stage_5_Platforms]"
+    },
+    {
+      "stageNumber": 6,
+      "stageName": "스테이지 6",
+      "stageSubtitle": "최후의 탑 — 모든 함정이 모인 정상. 부유·브릿지·발사대를 모두 활용하세요!",
+      "spawnPosition": {
+        "x": 350.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "passive1": "Float",
+      "passive2": "Bridge",
+      "passive3": "Catapult",
+      "stageGroupName": "[Stage_6_Platforms]"
     }
   ]
 }

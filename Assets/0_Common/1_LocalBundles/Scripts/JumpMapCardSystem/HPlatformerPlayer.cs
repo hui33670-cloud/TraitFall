@@ -854,8 +854,8 @@ public class HPlatformerPlayer : HRoot
         _ladderEnteredFromTop = _ladderFootY > ladder.BottomFootY + ladder.height * 0.5f;
         bool nearEnd = _ladderFootY < ladder.BottomFootY + 1.0f || _ladderFootY > ladder.TopFootY - 1.0f;
         _ladderInputGraceTimer = nearEnd ? 0.4f : 0f;
-        // 닿은 자리의 좌우 위치와 현재 위치에서 시작해, 사다리 면으로 부드럽게 붙음(위치를 순간이동시키지 않음)
-        _ladderLateral = ladder.GetLateral(transform.position);
+        // 닿은 높이에서 시작해 사다리 중심선에 고정 — 현재 위치에서 0.15초 동안 부드럽게 붙음(순간이동 없음)
+        _ladderLateral = 0f;
         _ladderEnterPosition = transform.position;
         _ladderBlendTimer = 0.15f;
 
@@ -930,20 +930,6 @@ public class HPlatformerPlayer : HRoot
             v = _ladderEnteredFromTop ? Mathf.Min(v, 0f) : Mathf.Max(v, 0f);
         }
         _ladderFootY += v * ladder.climbSpeed * Time.deltaTime;
-
-        // 좌우(A/D) 입력으로 사다리 폭 안에서 옆으로 이동 — 앞/뒤 입력은 상승/하강에만 쓰임
-        float x = _playerInputs != null ? _playerInputs.move.x : 0f;
-        var kbSide = Keyboard.current;
-        if (kbSide != null)
-        {
-            if (kbSide.dKey.isPressed || kbSide.rightArrowKey.isPressed) x = 1f;
-            else if (kbSide.aKey.isPressed || kbSide.leftArrowKey.isPressed) x = -1f;
-        }
-        if (Mathf.Abs(x) > 0.1f && HQuarterViewCamera.I != null)
-        {
-            float sideInput = Vector3.Dot(HQuarterViewCamera.I.FlatRight * x, ladder.Right);
-            _ladderLateral = Mathf.Clamp(_ladderLateral + sideInput * 1.8f * Time.deltaTime, -ladder.MaxLateral, ladder.MaxLateral);
-        }
 
         if (_ladderFootY >= ladder.TopFootY)
         {
