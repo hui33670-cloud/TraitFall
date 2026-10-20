@@ -1,46 +1,452 @@
 {
-  "stages": [
-    {
-      "stageNumber": 1,
-      "stageName": "스테이지 1",
-      "stageSubtitle": "슬라임의 튕겨내기, 고블린의 돌진 가속, 킹 슬라임의 대도약으로 장애물을 돌파하세요!",
-      "spawnPosition": {
-        "x": 0.0,
-        "y": 1.0,
-        "z": 0.0
-      },
-      "passive1": "Jump",
-      "passive2": "Conveyor",
-      "passive3": "SuperBounce",
-      "stageGroupName": "[Stage_1_Platforms]"
-    },
-    {
-      "stageNumber": 2,
-      "stageName": "스테이지 2",
-      "stageSubtitle": "그림자 마귀의 공간 도약, 대지 정령의 징검다리, 바위 골렘의 거대화로 먼 거리를 건너세요!",
-      "spawnPosition": {
-        "x": 70.0,
-        "y": 1.0,
-        "z": 0.0
-      },
-      "passive1": "Teleport",
-      "passive2": "Bridge",
-      "passive3": "Scale",
-      "stageGroupName": "[Stage_2_Platforms]"
-    },
-    {
-      "stageNumber": 3,
-      "stageName": "스테이지 3",
-      "stageSubtitle": "유령의 공중 부유, 오우거의 투석 내던지기, 하피의 돌개바람 기류로 정상을 정복하세요!",
-      "spawnPosition": {
-        "x": 140.0,
-        "y": 1.0,
-        "z": 0.0
-      },
-      "passive1": "Float",
-      "passive2": "Catapult",
-      "passive3": "Updraft",
-      "stageGroupName": "[Stage_3_Platforms]"
-    }
-  ]
+    "stages": [
+        {
+            "stageNumber": 1,
+            "stageName": "1층: 잊혀진 회랑",
+            "stageSubtitle": "Jump, Conveyor, SuperBounce 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Jump",
+            "passive2": "Conveyor",
+            "passive3": "SuperBounce",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 2,
+            "stageName": "2층: 룬의 디딤돌",
+            "stageSubtitle": "Teleport, Bridge, Scale 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Teleport",
+            "passive2": "Bridge",
+            "passive3": "Scale",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 3,
+            "stageName": "3층: 부유하는 첨탑",
+            "stageSubtitle": "Float, Catapult, Updraft 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Float",
+            "passive2": "Catapult",
+            "passive3": "Updraft",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 4,
+            "stageName": "4층: 중력의 균열",
+            "stageSubtitle": "Magnet, Checkpoint, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Magnet",
+            "passive2": "Checkpoint",
+            "passive3": "Jump",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 5,
+            "stageName": "5층: 맹독의 나락",
+            "stageSubtitle": "SafetyNet, SuperBounce, Updraft 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "SafetyNet",
+            "passive2": "SuperBounce",
+            "passive3": "Updraft",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 6,
+            "stageName": "6층: 회전하는 칼날로",
+            "stageSubtitle": "Rotate, Conveyor, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Rotate",
+            "passive2": "Conveyor",
+            "passive3": "Teleport",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 7,
+            "stageName": "7층: 차원의 징검다리",
+            "stageSubtitle": "Catapult, Float, Bridge 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Catapult",
+            "passive2": "Float",
+            "passive3": "Bridge",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 8,
+            "stageName": "8층: 고블린 보루",
+            "stageSubtitle": "Scale, Magnet, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Scale",
+            "passive2": "Magnet",
+            "passive3": "Checkpoint",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 9,
+            "stageName": "9층: 암흑 대성당",
+            "stageSubtitle": "Teleport, Updraft, SuperBounce 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Teleport",
+            "passive2": "Updraft",
+            "passive3": "SuperBounce",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 10,
+            "stageName": "10층: 심연의 교차로",
+            "stageSubtitle": "Jump, Conveyor, SafetyNet 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Jump",
+            "passive2": "Conveyor",
+            "passive3": "SafetyNet",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 11,
+            "stageName": "11층: 폭풍의 활강로",
+            "stageSubtitle": "Updraft, Catapult, Float 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Updraft",
+            "passive2": "Catapult",
+            "passive3": "Float",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 12,
+            "stageName": "12층: 마력의 분수",
+            "stageSubtitle": "Bridge, Teleport, Magnet 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Bridge",
+            "passive2": "Teleport",
+            "passive3": "Magnet",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 13,
+            "stageName": "13층: 망자의 발코니",
+            "stageSubtitle": "SuperBounce, Rotate, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "SuperBounce",
+            "passive2": "Rotate",
+            "passive3": "Checkpoint",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 14,
+            "stageName": "14층: 용암 제단",
+            "stageSubtitle": "SafetyNet, Scale, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "SafetyNet",
+            "passive2": "Scale",
+            "passive3": "Jump",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 15,
+            "stageName": "15층: 거인의 묘지",
+            "stageSubtitle": "Catapult, Updraft, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Catapult",
+            "passive2": "Updraft",
+            "passive3": "Teleport",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 16,
+            "stageName": "16층: 공중 미궁",
+            "stageSubtitle": "Float, Bridge, Conveyor 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Float",
+            "passive2": "Bridge",
+            "passive3": "Conveyor",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 17,
+            "stageName": "17층: 영혼의 닻",
+            "stageSubtitle": "Jump, Conveyor, SuperBounce 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Jump",
+            "passive2": "Conveyor",
+            "passive3": "SuperBounce",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 18,
+            "stageName": "18층: 환영의 회랑",
+            "stageSubtitle": "Teleport, Bridge, Scale 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Teleport",
+            "passive2": "Bridge",
+            "passive3": "Scale",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 19,
+            "stageName": "19층: 고대의 관문",
+            "stageSubtitle": "Float, Catapult, Updraft 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Float",
+            "passive2": "Catapult",
+            "passive3": "Updraft",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 20,
+            "stageName": "20층: 지옥불 회랑",
+            "stageSubtitle": "Magnet, Checkpoint, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Magnet",
+            "passive2": "Checkpoint",
+            "passive3": "Jump",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 21,
+            "stageName": "21층: 침묵의 나락",
+            "stageSubtitle": "SafetyNet, SuperBounce, Updraft 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "SafetyNet",
+            "passive2": "SuperBounce",
+            "passive3": "Updraft",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 22,
+            "stageName": "22층: 룬 사원의 꼭대기",
+            "stageSubtitle": "Rotate, Conveyor, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Rotate",
+            "passive2": "Conveyor",
+            "passive3": "Teleport",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 23,
+            "stageName": "23층: 허공의 사다리",
+            "stageSubtitle": "Catapult, Float, Bridge 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Catapult",
+            "passive2": "Float",
+            "passive3": "Bridge",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 24,
+            "stageName": "24층: 흑마법사의 서재",
+            "stageSubtitle": "Scale, Magnet, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Scale",
+            "passive2": "Magnet",
+            "passive3": "Checkpoint",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 25,
+            "stageName": "25층: 별빛 바위길",
+            "stageSubtitle": "Teleport, Updraft, SuperBounce 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Teleport",
+            "passive2": "Updraft",
+            "passive3": "SuperBounce",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 26,
+            "stageName": "26층: 황혼의 계곡",
+            "stageSubtitle": "Jump, Conveyor, SafetyNet 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Jump",
+            "passive2": "Conveyor",
+            "passive3": "SafetyNet",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 27,
+            "stageName": "27층: 시간의 틈새",
+            "stageSubtitle": "Updraft, Catapult, Float 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Updraft",
+            "passive2": "Catapult",
+            "passive3": "Float",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 28,
+            "stageName": "28층: 붉은 수정동굴",
+            "stageSubtitle": "Bridge, Teleport, Magnet 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Bridge",
+            "passive2": "Teleport",
+            "passive3": "Magnet",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 29,
+            "stageName": "29층: 그림자 성채",
+            "stageSubtitle": "SuperBounce, Rotate, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "SuperBounce",
+            "passive2": "Rotate",
+            "passive3": "Checkpoint",
+            "stageGroupName": "[Stage_2_Platforms]"
+        },
+        {
+            "stageNumber": 30,
+            "stageName": "30층: 용의 안식처",
+            "stageSubtitle": "SafetyNet, Scale, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 140.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "SafetyNet",
+            "passive2": "Scale",
+            "passive3": "Jump",
+            "stageGroupName": "[Stage_3_Platforms]"
+        },
+        {
+            "stageNumber": 31,
+            "stageName": "31층: 파멸의 벼랑",
+            "stageSubtitle": "Catapult, Updraft, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Catapult",
+            "passive2": "Updraft",
+            "passive3": "Teleport",
+            "stageGroupName": "[CustomPuzzlePlatforms]"
+        },
+        {
+            "stageNumber": 32,
+            "stageName": "32층: 심연의 옥좌",
+            "stageSubtitle": "Float, Bridge, Conveyor 패시브 카드를 활용해 골 지점에 도달하세요!",
+            "spawnPosition": {
+                "x": 70.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            "passive1": "Float",
+            "passive2": "Bridge",
+            "passive3": "Conveyor",
+            "stageGroupName": "[Stage_2_Platforms]"
+        }
+    ]
 }

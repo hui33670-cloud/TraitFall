@@ -1,0 +1,476 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" style="background:#090A0D; font-family:'Pretendard', 'Cinzel', 'Noto Sans KR', sans-serif;">
+  <defs>
+    <!-- Background atmospheric lighting -->
+    <radialGradient id="spotlight2" cx="50%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#1A1B24" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#101117" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07080A" stop-opacity="1.0"/>
+    </radialGradient>
+    <radialGradient id="cyanPulse" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Gold Gradients -->
+    <linearGradient id="goldLinear2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF4CC"/>
+      <stop offset="50%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#8C6718"/>
+    </linearGradient>
+    <linearGradient id="goldLineH2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#D4AF37" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#FFF5D6" stop-opacity="1"/>
+      <stop offset="70%" stop-color="#D4AF37" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Slot Fills -->
+    <linearGradient id="slotCleared" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#241E15"/>
+      <stop offset="100%" stop-color="#120F0B"/>
+    </linearGradient>
+    <linearGradient id="slotActive" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#112936"/>
+      <stop offset="100%" stop-color="#09141B"/>
+    </linearGradient>
+    <linearGradient id="slotLocked" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#16181F"/>
+      <stop offset="100%" stop-color="#0D0E12"/>
+    </linearGradient>
+
+    <!-- Filters -->
+    <filter id="tileShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+    <filter id="glowCyan2" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#00E5FF" flood-opacity="0.7"/>
+    </filter>
+  </defs>
+
+  <!-- Ambient BG -->
+  <rect width="1920" height="1080" fill="url(#spotlight2)"/>
+
+  <!-- Subtle floor grid lines -->
+  <g stroke="#1F232D" stroke-width="0.8" opacity="0.3">
+    <line x1="160" y1="0" x2="160" y2="1080"/>
+    <line x1="1760" y1="0" x2="1760" y2="1080"/>
+    <line x1="0" y1="180" x2="1920" y2="180"/>
+    <line x1="0" y1="920" x2="1920" y2="920"/>
+  </g>
+
+  <!-- Header Section -->
+  <g transform="translate(960, 110)">
+    <text x="0" y="0" font-size="44" font-weight="900" fill="url(#goldLinear2)" text-anchor="middle" letter-spacing="6">STAGE SELECT</text>
+    <line x1="-240" y1="16" x2="240" y2="16" stroke="url(#goldLineH2)" stroke-width="1.8"/>
+    <polygon points="0,16 5,21 0,26 -5,21" fill="url(#goldLinear2)"/>
+    <text x="0" y="48" font-size="16" font-weight="500" fill="#A89265" text-anchor="middle" letter-spacing="1">클리어 시 다음 층이 개방됩니다. 도전할 던전 층을 선택하세요.</text>
+  </g>
+
+  <!-- 32-Stage Container Panel (1320 x 620) -->
+  <rect x="290" y="200" width="1340" height="630" rx="16" fill="#0C0D12" fill-opacity="0.85" stroke="#252A36" stroke-width="1.2" filter="url(#tileShadow)"/>
+
+  <!-- Grid of 32 Stages Start (4 Rows x 8 Columns) -->
+  <g id="Stage_Grid" transform="translate(325, 230)">
+    <!-- Stage 1: Cleared -->
+    <g transform="translate(0, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotCleared)" stroke="#D4AF37" stroke-width="1.8" filter="url(#tileShadow)"/>
+      <rect x="4" y="4" width="132" height="112" rx="9" fill="none" stroke="#FFEAA7" stroke-width="0.8" opacity="0.3"/>
+      <!-- Star Icon -->
+      <polygon points="70,22 73,29 80,29 74,33 76,40 70,36 64,40 66,33 60,29 67,29" fill="#FFD700"/>
+      <!-- Number -->
+      <text x="70" y="76" font-size="34" font-weight="800" fill="#FFF2CC" text-anchor="middle">01</text>
+      <!-- Cleared Pill Badge -->
+      <rect x="26" y="88" width="88" height="20" rx="10" fill="#3A2C10" stroke="#D4AF37" stroke-width="1"/>
+      <text x="70" y="102" font-size="11" font-weight="700" fill="#FFD000" text-anchor="middle">CLEARED</text>
+    </g>
+    <!-- Stage 2: Cleared -->
+    <g transform="translate(158, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotCleared)" stroke="#D4AF37" stroke-width="1.8" filter="url(#tileShadow)"/>
+      <rect x="4" y="4" width="132" height="112" rx="9" fill="none" stroke="#FFEAA7" stroke-width="0.8" opacity="0.3"/>
+      <!-- Star Icon -->
+      <polygon points="70,22 73,29 80,29 74,33 76,40 70,36 64,40 66,33 60,29 67,29" fill="#FFD700"/>
+      <!-- Number -->
+      <text x="70" y="76" font-size="34" font-weight="800" fill="#FFF2CC" text-anchor="middle">02</text>
+      <!-- Cleared Pill Badge -->
+      <rect x="26" y="88" width="88" height="20" rx="10" fill="#3A2C10" stroke="#D4AF37" stroke-width="1"/>
+      <text x="70" y="102" font-size="11" font-weight="700" fill="#FFD000" text-anchor="middle">CLEARED</text>
+    </g>
+    <!-- Stage 3: Cleared -->
+    <g transform="translate(316, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotCleared)" stroke="#D4AF37" stroke-width="1.8" filter="url(#tileShadow)"/>
+      <rect x="4" y="4" width="132" height="112" rx="9" fill="none" stroke="#FFEAA7" stroke-width="0.8" opacity="0.3"/>
+      <!-- Star Icon -->
+      <polygon points="70,22 73,29 80,29 74,33 76,40 70,36 64,40 66,33 60,29 67,29" fill="#FFD700"/>
+      <!-- Number -->
+      <text x="70" y="76" font-size="34" font-weight="800" fill="#FFF2CC" text-anchor="middle">03</text>
+      <!-- Cleared Pill Badge -->
+      <rect x="26" y="88" width="88" height="20" rx="10" fill="#3A2C10" stroke="#D4AF37" stroke-width="1"/>
+      <text x="70" y="102" font-size="11" font-weight="700" fill="#FFD000" text-anchor="middle">CLEARED</text>
+    </g>
+    <!-- Stage 4: Cleared -->
+    <g transform="translate(474, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotCleared)" stroke="#D4AF37" stroke-width="1.8" filter="url(#tileShadow)"/>
+      <rect x="4" y="4" width="132" height="112" rx="9" fill="none" stroke="#FFEAA7" stroke-width="0.8" opacity="0.3"/>
+      <!-- Star Icon -->
+      <polygon points="70,22 73,29 80,29 74,33 76,40 70,36 64,40 66,33 60,29 67,29" fill="#FFD700"/>
+      <!-- Number -->
+      <text x="70" y="76" font-size="34" font-weight="800" fill="#FFF2CC" text-anchor="middle">04</text>
+      <!-- Cleared Pill Badge -->
+      <rect x="26" y="88" width="88" height="20" rx="10" fill="#3A2C10" stroke="#D4AF37" stroke-width="1"/>
+      <text x="70" y="102" font-size="11" font-weight="700" fill="#FFD000" text-anchor="middle">CLEARED</text>
+    </g>
+    <!-- Stage 5: Active (Current) -->
+    <g transform="translate(632, 0)">
+      <circle cx="70" cy="60" r="70" fill="url(#cyanPulse)"/>
+      <rect width="140" height="120" rx="12" fill="url(#slotActive)" stroke="#00E5FF" stroke-width="2.2" filter="url(#glowCyan2)"/>
+      <rect x="4" y="4" width="132" height="112" rx="9" fill="none" stroke="#80F5FF" stroke-width="1" stroke-dasharray="6,4" opacity="0.7"/>
+      <!-- Active Marker Arrow -->
+      <polygon points="70,18 78,28 62,28" fill="#00E5FF"/>
+      <!-- Number -->
+      <text x="70" y="74" font-size="36" font-weight="900" fill="#E6FCFF" text-anchor="middle">05</text>
+      <!-- Active Pill Badge -->
+      <rect x="26" y="88" width="88" height="20" rx="10" fill="#003E5C" stroke="#00E5FF" stroke-width="1.2"/>
+      <text x="70" y="102" font-size="11" font-weight="800" fill="#A3F7FF" text-anchor="middle">도 전</text>
+    </g>
+    <!-- Stage 6: Locked -->
+    <g transform="translate(790, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">06</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 7: Locked -->
+    <g transform="translate(948, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">07</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 8: Locked -->
+    <g transform="translate(1106, 0)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">08</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 9: Locked -->
+    <g transform="translate(0, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">09</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 10: Locked -->
+    <g transform="translate(158, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">10</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 11: Locked -->
+    <g transform="translate(316, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">11</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 12: Locked -->
+    <g transform="translate(474, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">12</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 13: Locked -->
+    <g transform="translate(632, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">13</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 14: Locked -->
+    <g transform="translate(790, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">14</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 15: Locked -->
+    <g transform="translate(948, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">15</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 16: Locked -->
+    <g transform="translate(1106, 138)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">16</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 17: Locked -->
+    <g transform="translate(0, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">17</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 18: Locked -->
+    <g transform="translate(158, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">18</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 19: Locked -->
+    <g transform="translate(316, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">19</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 20: Locked -->
+    <g transform="translate(474, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">20</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 21: Locked -->
+    <g transform="translate(632, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">21</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 22: Locked -->
+    <g transform="translate(790, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">22</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 23: Locked -->
+    <g transform="translate(948, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">23</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 24: Locked -->
+    <g transform="translate(1106, 276)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">24</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 25: Locked -->
+    <g transform="translate(0, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">25</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 26: Locked -->
+    <g transform="translate(158, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">26</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 27: Locked -->
+    <g transform="translate(316, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">27</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 28: Locked -->
+    <g transform="translate(474, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">28</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 29: Locked -->
+    <g transform="translate(632, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">29</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 30: Locked -->
+    <g transform="translate(790, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">30</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 31: Locked -->
+    <g transform="translate(948, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">31</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+    <!-- Stage 32: Locked -->
+    <g transform="translate(1106, 414)">
+      <rect width="140" height="120" rx="12" fill="url(#slotLocked)" stroke="#232834" stroke-width="1.2"/>
+      <!-- Padlock Icon -->
+      <circle cx="70" cy="30" r="7" fill="none" stroke="#485063" stroke-width="1.8"/>
+      <rect x="64" y="28" width="12" height="10" rx="2" fill="#2E3444" stroke="#485063" stroke-width="1.2"/>
+      <!-- Number -->
+      <text x="70" y="72" font-size="28" font-weight="700" fill="#3E4554" text-anchor="middle">32</text>
+      <!-- Locked Pill Badge -->
+      <rect x="36" y="88" width="68" height="18" rx="9" fill="#181B22" stroke="#252A36" stroke-width="1"/>
+      <text x="70" y="101" font-size="10" font-weight="600" fill="#586072" text-anchor="middle">LOCKED</text>
+    </g>
+  </g>
+  <!-- End Stage_Grid -->
+
+  <!-- Footer Section -->
+  <!-- Back Button (Left) -->
+  <g transform="translate(290, 860)">
+    <rect width="200" height="50" rx="10" fill="url(#slotLocked)" stroke="#D4AF37" stroke-width="1.2" filter="url(#tileShadow)"/>
+    <text x="100" y="31" font-size="16" font-weight="700" fill="#FFF2CC" text-anchor="middle">← 타이틀로</text>
+  </g>
+
+  <!-- Progress Bar (Right) -->
+  <g transform="translate(1210, 860)">
+    <text x="420" y="16" font-size="15" font-weight="700" fill="#D4AF37" text-anchor="end">던전 제패 진행도: 4 / 32 (13%)</text>
+    <rect x="0" y="26" width="420" height="16" rx="8" fill="#141720" stroke="#282E3D" stroke-width="1"/>
+    <rect x="2" y="28" width="55" height="12" rx="6" fill="url(#goldLinear2)"/>
+  </g>
+</svg>

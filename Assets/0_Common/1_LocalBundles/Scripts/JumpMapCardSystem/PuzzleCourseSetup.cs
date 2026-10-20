@@ -162,8 +162,8 @@ public class PuzzleCourseSetup : MonoBehaviour
         CreatePuzzleBlock(
             root,
             "Puzzle_Step_2",
-            position: new Vector3(11.5f, 1.8f, 4.5f),
-            scale: new Vector3(2.5f, 0.6f, 2.5f),
+            position: new Vector3(11.8f, 1.90f, 4.00f),
+            scale: new Vector3(2.6f, 0.60f, 3.60f),
             defaultTrait: E_CardEffect.Jump,
             moveOffset: new Vector3(2.0f, 0.5f, 3.0f),
             floatHeight: 4.0f,
@@ -248,6 +248,9 @@ public class PuzzleCourseSetup : MonoBehaviour
         }
 
         var puzzle = cube.AddComponent<PuzzleInteractableObject>();
+#if UNITY_EDITOR
+        puzzle.slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Jong/MT_Slime.mat");
+#endif
         puzzle.startWithTrait = false;
         puzzle.defaultTrait = defaultTrait;
         puzzle.floatHeight = floatHeight;

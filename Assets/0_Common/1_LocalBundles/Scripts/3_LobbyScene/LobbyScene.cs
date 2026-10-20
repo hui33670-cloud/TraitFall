@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using KGSHLib;
 using UnityEngine.SceneManagement;
 using UnityEngine;
@@ -54,17 +54,22 @@ public class LobbyScene : Singleton<LobbyScene>
     /// </summary>
     public void Initialized()
     {
-        
+        if (FindFirstObjectByType<HDungeonStageSelectHUD>() == null)
+        {
+            gameObject.AddComponent<HDungeonStageSelectHUD>();
+        }
     }
 
 
     /// <summary>
-    /// 로고씬으로 이동합니다.
+    /// 로고씬으로 이동합니다 (빌드 환경에서만 강제).
     /// </summary>
     private void GotoLogoScene()
     {
+#if !UNITY_EDITOR
         if (GameObject.Find("HGameInstance") == null)
             SceneManager.LoadScene("1_LogoScene");
+#endif
     }
 
     public void Destroy()

@@ -68,8 +68,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uD655\uC778"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
-  m_sharedMaterial: {fileID: -8965012826007844878, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
+  m_sharedMaterial: {fileID: 5733243195091904634, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -150,7 +150,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 421d2714166b79d4da671fdbbb593d02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HLocalizedText
-  stringReference:
+  _stringReference:
     m_TableReference:
       m_TableCollectionName: 
     m_TableEntryReference:
@@ -159,6 +159,7 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
+  _editorPreviewLocaleCode: ko-KR
   references:
     version: 2
     RefIds: []
@@ -230,8 +231,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Title
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
-  m_sharedMaterial: {fileID: -8965012826007844878, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: d644ed1a715cbf346942262e910e893c, type: 2}
+  m_sharedMaterial: {fileID: 2147374, guid: d644ed1a715cbf346942262e910e893c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -312,7 +313,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 421d2714166b79d4da671fdbbb593d02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HLocalizedText
-  stringReference:
+  _stringReference:
     m_TableReference:
       m_TableCollectionName: 
     m_TableEntryReference:
@@ -321,6 +322,7 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
+  _editorPreviewLocaleCode: ko-KR
   references:
     version: 2
     RefIds: []
@@ -512,8 +514,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uB2E4\uC2DC\uBF51\uAE30"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
-  m_sharedMaterial: {fileID: -8965012826007844878, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
+  m_sharedMaterial: {fileID: 5733243195091904634, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1050,8 +1052,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uAC74\uB108\uB6F0\uAE30"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
-  m_sharedMaterial: {fileID: -8965012826007844878, guid: 2623ee42928aa224ab32a7625d75816f, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
+  m_sharedMaterial: {fileID: 5733243195091904634, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
