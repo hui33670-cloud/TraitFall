@@ -41,6 +41,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Vector3 teleportOffset = new Vector3(5.0f, 1.5f, 5.0f);
     private float _teleportCooldown = 0f;
     private float _catapultCooldown = 0f;
+    private float _bounceCooldown = 0f;
 
     [Header("[시각 피드백 색상]")]
     public Color normalColor = Color.white;
@@ -172,6 +173,8 @@ public class PuzzleInteractableObject : MonoBehaviour
             _teleportCooldown -= Time.deltaTime;
         if (_catapultCooldown > 0f)
             _catapultCooldown -= Time.deltaTime;
+        if (_bounceCooldown > 0f)
+            _bounceCooldown -= Time.deltaTime;
 
         UpdateActiveTraitBehavior();
         UpdateGuideMarkerAnimation();
@@ -652,6 +655,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         _squashTimer = 0f;
         _playerRiding = false;
         _teleportCooldown = 0f;
+        _bounceCooldown = 0f;
         _isHovered = false;
         _conveyorTargetPlatform = null;
 
@@ -706,11 +710,15 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (_currentTrait)
         {
             case E_CardEffect.SuperBounce:
+                if (_bounceCooldown > 0f) break;
+                _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
                 player.LaunchUpward(playerSuperBounceForce);
                 break;
 
             case E_CardEffect.Jump:
+                if (_bounceCooldown > 0f) break;
+                _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
                 player.LaunchUpward(playerBounceForce);
                 break;
@@ -729,13 +737,27 @@ public class PuzzleInteractableObject : MonoBehaviour
                 {
                     _catapultCooldown = 1.0f;
                     _squashTimer = 1.0f;
-                    Vector3 launchDir = GetCourseForwardDirection();
 
                     float targetDist = 7.0f;
-                    if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
+                    Vector3 launchDir = GetCourseForwardDirection();
+                    // 옆에 체크포인트 표식이 있으면 그 발판을 우선한다. 이미 지나쳐 뒤에 있는 표식은 제외한다.
+                    bool hasLaunchTarget = TryGetCheckpointLaunchPlatform(out PuzzleInteractableObject catapultTarget, out Vector3 catapultPos)
+                        || TryGetNearestForwardPlatform(out catapultTarget, out catapultPos);
+                    if (hasLaunchTarget)
+                    {
+                        Vector3 toNext = catapultPos - transform.position;
+                        toNext.y = 0f;
+                        if (toNext.sqrMagnitude > 0.01f)
+                        {
+                            launchDir = toNext.normalized;
+                            targetDist = toNext.magnitude;
+                        }
+                    }
+                    else if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
                     {
                         targetDist = Vector3.Distance(transform.position, nextTargetPos);
                     }
+
                     float speed = Mathf.Clamp(targetDist * 1.25f, 9.0f, 16.5f);
                     float upForce = Mathf.Clamp(catapultUpwardForce + (targetDist > 9.0f ? 2.0f : 0f), 13.0f, 19.0f);
 
@@ -902,6 +924,104 @@ public class PuzzleInteractableObject : MonoBehaviour
         Vector3 landed = standing + dir * travel;
         landed.y = standing.y;
         return landed;
+    }
+
+    /// <summary>
+    /// 같은 스테이지에서 옆·앞에 있는 체크포인트 표식의 발판. 직선 진행보다 우선해 발사대가 표식 쪽으로 가게 한다.
+    /// 이미 지나쳐 거의 정뒤에 있는 표식은 대상이 아니다.
+    /// </summary>
+    private bool TryGetCheckpointLaunchPlatform(out PuzzleInteractableObject platform, out Vector3 targetPos)
+    {
+        platform = null;
+        targetPos = Vector3.zero;
+
+        Vector3 current = transform.position;
+        HStageMarker bestMarker = null;
+        float bestDist = float.MaxValue;
+
+        HStageMarker[] markers = FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < markers.Length; i++)
+        {
+            HStageMarker marker = markers[i];
+            if (marker == null || marker.markerType != E_StageMarkerType.Checkpoint) continue;
+
+            Vector3 markerPos = marker.transform.position;
+            if (Mathf.Abs(markerPos.x - current.x) > 30f) continue;
+
+            float dx = markerPos.x - current.x;
+            float dz = markerPos.z - current.z;
+            float dist = Mathf.Sqrt(dx * dx + dz * dz);
+            if (dist < 2.5f || dist > 18f) continue;
+            if (dz < -4f && Mathf.Abs(dx) < Mathf.Abs(dz) * 0.75f) continue;
+
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                bestMarker = marker;
+            }
+        }
+
+        if (bestMarker == null) return false;
+
+        Vector3 anchor = bestMarker.transform.position;
+        PuzzleInteractableObject nearest = null;
+        float nearestDist = float.MaxValue;
+        var platforms = GetSameStagePlatforms();
+        for (int i = 0; i < platforms.Count; i++)
+        {
+            PuzzleInteractableObject plat = platforms[i];
+            if (plat == null || plat == this) continue;
+
+            Vector3 delta = plat.transform.position - anchor;
+            delta.y = 0f;
+            float dist = delta.magnitude;
+            if (dist < nearestDist && dist < 4f)
+            {
+                nearestDist = dist;
+                nearest = plat;
+            }
+        }
+
+        if (nearest == null) return false;
+        platform = nearest;
+        targetPos = nearest.GetSafeStandingPosition();
+        return true;
+    }
+
+    /// <summary>
+    /// 발사대가 노릴 다음 발판. 골까지 직선 거리가 더 짧아도, 진행 방향(Z가 뒤가 아닌)에서 가장 가까운 발판을 고른다.
+    /// </summary>
+    private bool TryGetNearestForwardPlatform(out PuzzleInteractableObject platform, out Vector3 targetPos)
+    {
+        platform = null;
+        targetPos = Vector3.zero;
+
+        Vector3 current = transform.position;
+        float bestDist = float.MaxValue;
+
+        var candidates = GetSameStagePlatforms();
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            PuzzleInteractableObject plat = candidates[i];
+            if (plat == null) continue;
+
+            Vector3 platPos = plat.transform.position;
+            if (platPos.z < current.z - 0.4f) continue;
+
+            float dx = platPos.x - current.x;
+            float dz = platPos.z - current.z;
+            float dist = Mathf.Sqrt(dx * dx + dz * dz);
+            if (dist < 1.5f || dist > 20f) continue;
+
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                platform = plat;
+                targetPos = plat.GetSafeStandingPosition();
+            }
+        }
+
+        return platform != null;
     }
 
     /// <summary>

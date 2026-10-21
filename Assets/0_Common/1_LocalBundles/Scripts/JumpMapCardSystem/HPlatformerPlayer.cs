@@ -2045,15 +2045,9 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void LaunchUpward(float force)
     {
-        // 점프대 착지 직전에 점프 키(선입력 버퍼)를 눌렀다면, 일반 점프로 도약력을 덮어써서 상쇄하는 대신
-        // 슈퍼 점프 보너스(+15%)로 승화시키고 점프 버퍼를 소모하여 점프 씹힘/상쇄 버그 완벽 해결!
-        if (_jumpBufferTimer > 0f)
-        {
-            force *= 1.15f;
-            _jumpBufferTimer = 0f;
-        }
-
-        _velocity.y = Mathf.Max(_velocity.y, force);
+        // 스페이스 연타는 높이를 올리지 않는다. 버퍼만 지워서 같은 프레임의 일반 점프가 바운스를 덮지 않게 한다.
+        _jumpBufferTimer = 0f;
+        _velocity.y = force;
         _coyoteTimer = 0f;
         _isGrounded = false;
         _isJumping = false;
