@@ -17,6 +17,10 @@ public class HLadder : HStageObject
     [Tooltip("이 반경 안의 기둥을 자동으로 찾아 옆면에 밀착")]
     public float pillarSnapRadius = 3.5f;
 
+    [Header("[모델]")]
+    [Tooltip("사다리 모델(ladder.fbx). 비워두면 코드로 만든 기본 사다리를 사용")]
+    public GameObject railModel;
+
     private const float PlayerStandOffset = 0.55f;
     private static readonly Color WoodColor = new Color(0.45f, 0.3f, 0.18f, 1f);
 
@@ -72,6 +76,8 @@ public class HLadder : HStageObject
     private void BuildVisuals()
     {
         float railLength = height + 0.9f;
+        if (TryBuildModelVisuals(railLength)) return;
+
         for (int side = -1; side <= 1; side += 2)
         {
             var rail = CreatePart(PrimitiveType.Cube, "Rail", transform, new Vector3(side * width * 0.5f, railLength * 0.5f, 0.12f), new Vector3(0.09f, railLength, 0.09f), false);
@@ -83,6 +89,34 @@ public class HLadder : HStageObject
             var rung = CreatePart(PrimitiveType.Cube, "Rung", transform, new Vector3(0f, y, 0.12f), new Vector3(width, 0.06f, 0.06f), false);
             Paint(rung, WoodColor * 0.85f, Color.black);
         }
+    }
+
+    /// <summary>FBX 모델의 사다리 메시를 사다리 길이/폭에 맞춰 붙입니다. 모델이 없으면 false.</summary>
+    private bool TryBuildModelVisuals(float railLength)
+    {
+        if (railModel == null) return false;
+
+        MeshFilter source = null;
+        foreach (var mf in railModel.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh != null && mf.name.StartsWith("Ladder")) { source = mf; break; }
+        }
+        if (source == null) return false;
+
+        Bounds b = source.sharedMesh.bounds;
+        var go = new GameObject("LadderModel");
+        go.transform.SetParent(transform, false);
+        // FBX 원본과 같은 회전(길이 방향 = 월드 Y). 회전 전 로컬축: x = 폭, y = 두께, z = 길이
+        go.transform.localRotation = Quaternion.Euler(90f, 180f, 0f);
+        go.transform.localScale = new Vector3(width / b.size.x, 2f, railLength / b.size.z);
+        go.transform.localPosition = new Vector3(0f, railLength * 0.5f, 0.12f);
+
+        go.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+        var rend = go.AddComponent<MeshRenderer>();
+        var srcRend = source.GetComponent<MeshRenderer>();
+        if (srcRend != null) rend.sharedMaterials = srcRend.sharedMaterials;
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return true;
     }
 
     /// <summary>월드 위치가 사다리 중심선에서 좌우로 얼마나 벗어났는지(사다리 폭 안으로 제한).</summary>
