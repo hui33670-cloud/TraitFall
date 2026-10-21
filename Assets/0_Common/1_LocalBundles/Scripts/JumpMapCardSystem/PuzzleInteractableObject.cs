@@ -170,17 +170,20 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (_renderer != null && _renderer.sharedMaterial != null)
         {
-            if (_originalMaterial == null) _originalMaterial = _renderer.sharedMaterial;
-            if (_renderer.sharedMaterial.HasProperty("_BaseColor"))
-                normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
-            else if (_renderer.sharedMaterial.HasProperty("_Color"))
-                normalColor = _renderer.sharedMaterial.color;
+            if (_originalMaterial == null)
+            {
+                _originalMaterial = _renderer.sharedMaterial;
+                if (_renderer.sharedMaterial.HasProperty("_BaseColor"))
+                    normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
+                else if (_renderer.sharedMaterial.HasProperty("_Color"))
+                    normalColor = _renderer.sharedMaterial.color;
+            }
         }
 
 #if UNITY_EDITOR
         if (slimeMaterial == null)
         {
-            slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Jong/MT_Slime.mat");
+            slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Materials/PassivePlatforms/M_Passive_Slime.mat");
         }
 #endif
     }
@@ -572,9 +575,30 @@ public class PuzzleInteractableObject : MonoBehaviour
         _isHovered = false;
 
         if (_hasTrait)
-            SetColor(GetTraitColor(_currentTrait));
+        {
+            Material monsterMat = GetPassiveMaterial(_currentTrait);
+            if (monsterMat != null && _renderer != null)
+            {
+                _renderer.sharedMaterial = monsterMat;
+                _renderer.SetPropertyBlock(null);
+            }
+            else
+            {
+                SetColor(GetTraitColor(_currentTrait));
+            }
+        }
         else
+        {
+            if (_originalMaterial != null && _renderer != null)
+            {
+                _renderer.sharedMaterial = _originalMaterial;
+            }
+            if (_renderer != null)
+            {
+                _renderer.SetPropertyBlock(null);
+            }
             SetColor(normalColor);
+        }
 
         UpdateGuideMarkerText();
     }
@@ -628,10 +652,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Jump:
             case E_CardEffect.SuperBounce:
                 _squashTimer = 1.0f;
-                if (slimeMaterial != null && _renderer != null)
-                {
-                    _renderer.sharedMaterial = slimeMaterial;
-                }
                 break;
 
             case E_CardEffect.Conveyor:
@@ -661,7 +681,18 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
         }
 
-        SetColor(GetTraitColor(trait));
+        // 몬스터 테마 전용 Toon 머티리얼 적용
+        Material monsterMat = GetPassiveMaterial(trait);
+        if (monsterMat != null && _renderer != null)
+        {
+            _renderer.sharedMaterial = monsterMat;
+            _renderer.SetPropertyBlock(null);
+        }
+        else
+        {
+            SetColor(GetTraitColor(trait));
+        }
+
         UpdateGuideMarkerText();
 
         // 카드를 부여하는 순간 플레이어가 이미 발판 위에 있다면 즉시 특성 발동!
@@ -704,6 +735,10 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (_originalMaterial != null && _renderer != null)
         {
             _renderer.sharedMaterial = _originalMaterial;
+        }
+        if (_renderer != null)
+        {
+            _renderer.SetPropertyBlock(null);
         }
 
         SetColor(normalColor);
@@ -1321,8 +1356,14 @@ public class PuzzleInteractableObject : MonoBehaviour
         // 평상시에는 은은한 자력 호흡(펄스), 플레이어가 흡착 범위에 들어오면 빠르고 눈부신 전자기 반응!
         float pulseSpeed = isAttracting ? 14.0f : 3.5f;
         float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * pulseSpeed);
-        Color glowColor = Color.Lerp(magnetColor, new Color(0.6f, 0.95f, 1.0f), wave * (isAttracting ? 0.7f : 0.35f));
-        SetColor(glowColor);
+        Color glowColor = Color.Lerp(new Color(0.08f, 0.18f, 0.40f), new Color(0.25f, 0.65f, 1.0f), wave * (isAttracting ? 0.85f : 0.4f));
+        if (_renderer != null)
+        {
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            _renderer.GetPropertyBlock(_propBlock);
+            _propBlock.SetColor("_EmissionColor", glowColor);
+            _renderer.SetPropertyBlock(_propBlock);
+        }
     }
 
     private void UpdateUpdraftVisual()
@@ -1331,8 +1372,14 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         // 발판 자체의 청록빛 바람 호흡 펄스 연출
         float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.0f);
-        Color glowColor = Color.Lerp(updraftColor, new Color(0.7f, 1.0f, 0.95f), wave * 0.35f);
-        SetColor(glowColor);
+        Color glowColor = Color.Lerp(new Color(0.06f, 0.22f, 0.28f), new Color(0.2f, 0.7f, 0.85f), wave * 0.4f);
+        if (_renderer != null)
+        {
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            _renderer.GetPropertyBlock(_propBlock);
+            _propBlock.SetColor("_EmissionColor", glowColor);
+            _renderer.SetPropertyBlock(_propBlock);
+        }
     }
 
     private void ClearSpawnedObjects()
@@ -1399,6 +1446,54 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
+    // 몬스터 테마 전용 Toon 머티리얼 캐시 (13종)
+    private static readonly Dictionary<E_CardEffect, Material> _passiveMaterialCache = new Dictionary<E_CardEffect, Material>();
+
+    public static Material GetPassiveMaterial(E_CardEffect effect)
+    {
+        if (_passiveMaterialCache.TryGetValue(effect, out var cachedMat) && cachedMat != null)
+        {
+            return cachedMat;
+        }
+
+        string matName = effect switch
+        {
+            E_CardEffect.Jump => "M_Passive_Slime",
+            E_CardEffect.SuperBounce => "M_Passive_KingSlime",
+            E_CardEffect.Conveyor => "M_Passive_Goblin",
+            E_CardEffect.Teleport => "M_Passive_ShadowFiend",
+            E_CardEffect.Catapult => "M_Passive_Ogre",
+            E_CardEffect.Float => "M_Passive_Ghost",
+            E_CardEffect.Scale => "M_Passive_RockGolem",
+            E_CardEffect.Rotate => "M_Passive_GearDemon",
+            E_CardEffect.SlowMovingBlock => "M_Passive_ToxicSpider",
+            E_CardEffect.Bridge => "M_Passive_EarthElemental",
+            E_CardEffect.Magnet => "M_Passive_BlackHole",
+            E_CardEffect.Updraft => "M_Passive_Harpy",
+            E_CardEffect.SafetyNet => "M_Passive_GuardianSpider",
+            _ => null
+        };
+
+        if (string.IsNullOrEmpty(matName)) return null;
+
+        Material loadedMat = Resources.Load<Material>("Materials/PassivePlatforms/" + matName);
+#if UNITY_EDITOR
+        if (loadedMat == null)
+        {
+            loadedMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Materials/PassivePlatforms/{matName}.mat");
+        }
+        if (loadedMat == null)
+        {
+            loadedMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/0_Common/1_LocalBundles/Materials/PassivePlatforms/{matName}.mat");
+        }
+#endif
+        if (loadedMat != null)
+        {
+            _passiveMaterialCache[effect] = loadedMat;
+        }
+        return loadedMat;
+    }
+
     private Color GetTraitColor(E_CardEffect trait)
     {
         switch (trait)
@@ -1441,7 +1536,31 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     public void ResetPlatformVisual()
     {
-        SetColor(normalColor);
+        if (_hasTrait)
+        {
+            Material monsterMat = GetPassiveMaterial(_currentTrait);
+            if (monsterMat != null && _renderer != null)
+            {
+                _renderer.sharedMaterial = monsterMat;
+                _renderer.SetPropertyBlock(null);
+            }
+            else
+            {
+                SetColor(GetTraitColor(_currentTrait));
+            }
+        }
+        else
+        {
+            if (_originalMaterial != null && _renderer != null)
+            {
+                _renderer.sharedMaterial = _originalMaterial;
+            }
+            if (_renderer != null)
+            {
+                _renderer.SetPropertyBlock(null);
+            }
+            SetColor(normalColor);
+        }
     }
 }
 
