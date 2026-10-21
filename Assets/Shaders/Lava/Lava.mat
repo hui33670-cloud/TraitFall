@@ -39,11 +39,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _LavaNormal:
-        m_Texture: {fileID: 2800000, guid: 916c270d6f104254faad8bd94c227304, type: 3}
+        m_Texture: {fileID: 2800000, guid: 81198413f27ead04baca09440f2cf9cd, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LavaTex:
-        m_Texture: {fileID: 2800000, guid: c9cddf36de4a01542866d59e7b126154, type: 3}
+        m_Texture: {fileID: 2800000, guid: 186e6d5562fd04445a606881f675ae77, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalFromTexture_baab837276c243419950343fa3f5c5bc_Texture_0:
@@ -69,30 +69,30 @@ Material:
     m_Ints: []
     m_Floats:
     - _BackGround_Strenght: 0
-    - _BottomPower: 0.89
+    - _BottomPower: 0
     - _Frenselpower: 0.6
     - _LavaNormalSpeed: 0.05
-    - _Metallic: 0.05
+    - _Metallic: 0
     - _NoiseAmount: 0
     - _NoiseScale: 8
-    - _Normal_Strength: 0.35
-    - _Power: 2.2
+    - _Normal_Strength: 0.15
+    - _Power: 1
     - _QueueControl: 0
     - _QueueOffset: 0
     - _Smoke_Int: 1
-    - _Smoothness: 0.05
+    - _Smoothness: 0.15
     - _VoronoiAO: 0.7
     - _VoronoiAmount: -0.05
     - _VoronoiScale: 5
     - _XRMotionVectorsPass: 1
     m_Colors:
     - _BottomRemap: {r: 0.5, g: 1, b: 0, a: 0}
-    - _FresnelColor: {r: 1.1, g: 0.3, b: 0.04, a: 1}
+    - _FresnelColor: {r: 0, g: 0, b: 0, a: 1}
     - _LavaBackground: {r: 7.958114, g: 7.958114, b: 7.958114, a: 0}
-    - _LavaColor: {r: 1.6, g: 0.45, b: 0.05, a: 1}
+    - _LavaColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
     - _LavaNormalSpeed: {r: 0.004, g: 0.002, b: 0, a: 0}
-    - _LavaScale: {r: 2.5, g: 5, b: 0, a: 0}
-    - _LavaScaleNormal: {r: 2.5, g: 5, b: 0, a: 0}
+    - _LavaScale: {r: 3, g: 6, b: 0, a: 0}
+    - _LavaScaleNormal: {r: 3, g: 6, b: 0, a: 0}
     - _LavaSpeed: {r: 0.005, g: 0.002, b: 0, a: 0}
     - _Lavaremap: {r: 0, g: 1.5, b: 0, a: 0}
     - _NoiseSpeed: {r: 0, g: 0, b: 0, a: 0}

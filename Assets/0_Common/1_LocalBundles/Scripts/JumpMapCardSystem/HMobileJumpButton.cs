@@ -5,8 +5,7 @@ using TMPro;
 
 /// <summary>
 /// 모바일 및 터치 환경용 우하단 점프 / 상호작용(렛지 오르기) 통합 버튼.
-/// 짧게 누르면 숏점프, 길게 누르면 하이점프가 발동하며,
-/// 기어오를 수 있는 턱(Ledge) 근처에서는 자동으로 [▲ 오르기] 상호작용 모드로 전환됩니다.
+/// 텍스트 없이 직관적인 황금 도약 아이콘과 다크 옵시디언 톤으로 단순하고 일관되게 렌더링됩니다.
 /// </summary>
 public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 {
@@ -14,23 +13,91 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
     public HPlatformerPlayer targetPlayer;
     public Image backgroundImage;
     public Image innerRingImage;
+    public Image iconImage;
     public TextMeshProUGUI labelText;
 
     private bool _isPressed = false;
     private int _activePointerId = -999;
     private bool _wasLedgeMode = false;
 
-    private static readonly Color NormalBgColor = new Color(0.10f, 0.16f, 0.26f, 0.78f);
-    private static readonly Color PressedBgColor = new Color(0.18f, 0.36f, 0.58f, 0.92f);
-    private static readonly Color InteractBgColor = new Color(0.08f, 0.34f, 0.44f, 0.88f);
-
-    private static readonly Color NormalRingColor = new Color(0.38f, 0.78f, 1.0f, 0.85f);
-    private static readonly Color InteractRingColor = new Color(1.0f, 0.88f, 0.22f, 0.95f);
-
     private void Start()
     {
         ResolvePlayer();
+        EnsureJumpIcon();
         UpdateVisualState(force: true);
+    }
+
+    public void EnsureJumpIcon()
+    {
+        // 1. 텍스트 완전 비활성화 (글씨 제거)
+        if (labelText != null)
+        {
+            labelText.gameObject.SetActive(false);
+        }
+
+        Transform labelChild = transform.Find("Label_TMP");
+        if (labelChild != null)
+        {
+            labelChild.gameObject.SetActive(false);
+        }
+
+        // 2. CenterFill 중복 레이어 비활성화 (심플화)
+        Transform centerFill = transform.Find("CenterFill");
+        if (centerFill != null)
+        {
+            centerFill.gameObject.SetActive(false);
+        }
+
+        // 3. 점프 아이콘 이미지 확보 및 설정
+        if (iconImage == null)
+        {
+            Transform existingIcon = transform.Find("JumpIcon");
+            if (existingIcon != null)
+            {
+                iconImage = existingIcon.GetComponent<Image>();
+            }
+            else
+            {
+                var iconObj = new GameObject("JumpIcon", typeof(RectTransform), typeof(Image));
+                iconObj.transform.SetParent(transform, false);
+                iconImage = iconObj.GetComponent<Image>();
+            }
+        }
+
+        if (iconImage != null)
+        {
+            var rt = iconImage.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(80f, 80f);
+
+            var spr = Resources.Load<Sprite>("UI/icon_jump_action");
+            if (spr != null)
+            {
+                iconImage.sprite = spr;
+            }
+            iconImage.color = Color.white;
+            iconImage.preserveAspect = true;
+            iconImage.raycastTarget = false;
+            iconImage.transform.SetAsLastSibling();
+        }
+
+        // 4. 어두운 던전 톤 스프라이트 적용
+        if (backgroundImage != null)
+        {
+            var baseSpr = Resources.Load<Sprite>("UI/btn_control_base");
+            if (baseSpr != null) backgroundImage.sprite = baseSpr;
+            backgroundImage.color = Color.white;
+        }
+
+        if (innerRingImage != null)
+        {
+            var knobSpr = Resources.Load<Sprite>("UI/btn_control_knob");
+            if (knobSpr != null) innerRingImage.sprite = knobSpr;
+            innerRingImage.color = Color.white;
+        }
     }
 
     private void ResolvePlayer()
@@ -51,24 +118,21 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
         if (!force && isLedgeMode == _wasLedgeMode) return;
         _wasLedgeMode = isLedgeMode;
 
-        if (labelText != null)
+        // 글씨는 항상 숨김
+        if (labelText != null && labelText.gameObject.activeSelf)
         {
-            if (isLedgeMode)
-            {
-                labelText.text = "<size=68%><color=#FFEE00>▲ INTERACT</color></size>\n<b>오르기</b>";
-            }
-            else
-            {
-                labelText.text = "<size=62%><color=#90CDF4>JUMP / 오르기</color></size>\n<b>점프</b>";
-            }
+            labelText.gameObject.SetActive(false);
+        }
+
+        if (iconImage != null)
+        {
+            iconImage.color = isLedgeMode ? new Color(1.0f, 0.88f, 0.35f, 1f) : Color.white;
         }
 
         if (!_isPressed)
         {
             if (backgroundImage != null)
-                backgroundImage.color = isLedgeMode ? InteractBgColor : NormalBgColor;
-            if (innerRingImage != null)
-                innerRingImage.color = isLedgeMode ? InteractRingColor : NormalRingColor;
+                backgroundImage.color = isLedgeMode ? new Color(1.15f, 1.15f, 1.15f, 1f) : Color.white;
         }
     }
 
@@ -81,7 +145,10 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
         transform.localScale = Vector3.one * 0.92f;
 
         if (backgroundImage != null)
-            backgroundImage.color = PressedBgColor;
+            backgroundImage.color = new Color(0.85f, 0.85f, 0.85f, 1f);
+
+        if (iconImage != null)
+            iconImage.rectTransform.localScale = Vector3.one * 0.92f;
 
         ResolvePlayer();
         if (targetPlayer != null)
@@ -99,9 +166,7 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
     private void OnDisable()
     {
         if (_isPressed)
-        {
             ReleaseJump();
-        }
     }
 
     private void ReleaseJump()
@@ -110,11 +175,11 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
         _activePointerId = -999;
         transform.localScale = Vector3.one;
 
-        bool isLedgeMode = targetPlayer != null && targetPlayer.HasLedgeTarget;
         if (backgroundImage != null)
-            backgroundImage.color = isLedgeMode ? InteractBgColor : NormalBgColor;
-        if (innerRingImage != null)
-            innerRingImage.color = isLedgeMode ? InteractRingColor : NormalRingColor;
+            backgroundImage.color = Color.white;
+
+        if (iconImage != null)
+            iconImage.rectTransform.localScale = Vector3.one;
 
         ResolvePlayer();
         if (targetPlayer != null)

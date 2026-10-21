@@ -22,7 +22,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     [Header("[점프 / 슈퍼 바운스 (Jump / SuperBounce)]")]
     public float playerBounceForce = 14.0f;
     public float playerSuperBounceForce = 24.0f;
-    public float visualSquashAmount = 0.35f;
+    public float visualSquashAmount = 0.42f;
 
     [Header("[확장 다리 (Scale)]")]
     public Vector3 scaleMultiplier = new Vector3(2.6f, 1.0f, 2.6f);
@@ -60,6 +60,11 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color updraftColor = new Color(0.7f, 0.95f, 1.0f, 1.0f);
     public Color safetyNetColor = new Color(1.0f, 0.92f, 0.15f, 1.0f);
     public Color slowColor = new Color(1.0f, 0.55f, 0.1f, 1.0f);
+    [Header("[슬라임 특성 머티리얼]")]
+    [Tooltip("슬라임 점프/슈퍼바운스 특성 적용 시 전환될 머티리얼")]
+    public Material slimeMaterial;
+    private Material _originalMaterial;
+    private MeshFilter _meshFilter;
 
     [Header("[신규 특성 설정]")]
     public float catapultForwardSpeed = 13.0f;
@@ -144,23 +149,40 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     protected void InitializePlatformBase()
     {
-        _basePosition = transform.position;
-        _initialScale = transform.localScale;
-        _initialRotation = transform.rotation;
-        _targetScale = _initialScale;
+        EnsureComponentsCached();
+        CreateWorldGuideMarker();
+    }
 
-        _renderer = GetComponentInChildren<Renderer>();
-        _propBlock = new MaterialPropertyBlock();
+    private void EnsureComponentsCached()
+    {
+        if (_initialScale == Vector3.zero)
+        {
+            _basePosition = transform.position;
+            _initialScale = transform.localScale;
+            _initialRotation = transform.rotation;
+            _targetScale = _initialScale;
+        }
+
+        if (_renderer == null) _renderer = GetComponentInChildren<Renderer>();
+        if (_meshFilter == null) _meshFilter = GetComponentInChildren<MeshFilter>();
+        if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+
 
         if (_renderer != null && _renderer.sharedMaterial != null)
         {
+            if (_originalMaterial == null) _originalMaterial = _renderer.sharedMaterial;
             if (_renderer.sharedMaterial.HasProperty("_BaseColor"))
                 normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
             else if (_renderer.sharedMaterial.HasProperty("_Color"))
                 normalColor = _renderer.sharedMaterial.color;
         }
 
-        CreateWorldGuideMarker();
+#if UNITY_EDITOR
+        if (slimeMaterial == null)
+        {
+            slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Jong/MT_Slime.mat");
+        }
+#endif
     }
 
     private void Update()
@@ -233,7 +255,8 @@ public class PuzzleInteractableObject : MonoBehaviour
         _guideTextMesh.fontSize = 5.8f;
         _guideTextMesh.color = new Color(1.0f, 0.9f, 0.1f, 1.0f);
 
-        var font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+        var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+        if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
         if (font != null) _guideTextMesh.font = font;
 
         // [중요] 평상시에는 텍스트를 완전히 꺼두어 시야를 깨끗하게 보장!
@@ -351,14 +374,20 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.SuperBounce:
                 if (_squashTimer > 0f)
                 {
-                    _squashTimer -= Time.deltaTime * 5f;
+                    _squashTimer -= Time.deltaTime * 4.5f;
                     float squash = Mathf.Sin(_squashTimer * Mathf.PI) * visualSquashAmount;
-                    transform.localScale = new Vector3(_initialScale.x * (1f + squash * 0.5f), _initialScale.y * (1f - squash), _initialScale.z * (1f + squash * 0.5f));
+                    transform.localScale = new Vector3(
+                        _initialScale.x * (1f + squash * 0.55f),
+                        _initialScale.y * Mathf.Max(0.15f, 1f - squash),
+                        _initialScale.z * (1f + squash * 0.55f)
+                    );
                 }
                 else
                 {
-                    float breath = 1f + Mathf.Sin(Time.time * 4f) * 0.04f;
-                    transform.localScale = new Vector3(_initialScale.x * breath, _initialScale.y, _initialScale.z * breath);
+                    // 볼륨 보존형 젤리 미세 호흡 (X/Z가 늘어날 때 Y는 살짝 낮아짐)
+                    float breathXZ = 1f + Mathf.Sin(Time.time * 3.2f) * 0.035f;
+                    float breathY = 1f - Mathf.Sin(Time.time * 3.2f) * 0.025f;
+                    transform.localScale = new Vector3(_initialScale.x * breathXZ, _initialScale.y * breathY, _initialScale.z * breathXZ);
                 }
                 // 발판 위에 서 있는 플레이어에게 지속 바운스 제공
                 if (ridingPlayer != null && _squashTimer <= 0.1f)
@@ -577,6 +606,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     public void ApplyTrait(E_CardEffect trait, CardData card)
     {
+        EnsureComponentsCached();
         _hasTrait = true;
         _currentTrait = trait;
         AssignedCard = card;
@@ -598,6 +628,10 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Jump:
             case E_CardEffect.SuperBounce:
                 _squashTimer = 1.0f;
+                if (slimeMaterial != null && _renderer != null)
+                {
+                    _renderer.sharedMaterial = slimeMaterial;
+                }
                 break;
 
             case E_CardEffect.Conveyor:
@@ -640,6 +674,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     public virtual CardData RemoveTrait()
     {
+        EnsureComponentsCached();
         if (!_hasTrait && AssignedCard == null) return null;
 
         CardData prev = AssignedCard;
@@ -649,10 +684,13 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         ClearSpawnedObjects();
 
-        transform.position = _basePosition;
-        transform.localScale = _initialScale;
-        transform.rotation = _initialRotation;
-        _targetScale = _initialScale;
+        if (_initialScale.sqrMagnitude > 0.001f)
+        {
+            transform.position = _basePosition;
+            transform.localScale = _initialScale;
+            transform.rotation = _initialRotation;
+            _targetScale = _initialScale;
+        }
         _floatCycleTimer = 0f;
         _squashTimer = 0f;
         _playerRiding = false;
@@ -662,6 +700,11 @@ public class PuzzleInteractableObject : MonoBehaviour
         _conveyorTargetPlatform = null;
 
         (this as HMovingBlock)?.ResetSlowdown();
+
+        if (_originalMaterial != null && _renderer != null)
+        {
+            _renderer.sharedMaterial = _originalMaterial;
+        }
 
         SetColor(normalColor);
         UpdateGuideMarkerText();
@@ -1381,6 +1424,11 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (_renderer == null) _renderer = GetComponent<Renderer>();
         if (_renderer == null) return;
+        // 슬라임 머티리얼 적용 상태에서는 슬라임 쉐이더의 고유 색상(Color Ramp)을 온전히 보존
+        if (_renderer.sharedMaterial != null && _renderer.sharedMaterial.shader != null && _renderer.sharedMaterial.shader.name.Contains("ProceduralSlime"))
+        {
+            return;
+        }
         if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
         _renderer.GetPropertyBlock(_propBlock);
         _propBlock.SetColor("_Color", color);
