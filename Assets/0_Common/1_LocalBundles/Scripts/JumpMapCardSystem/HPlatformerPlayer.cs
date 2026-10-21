@@ -87,6 +87,8 @@ public class HPlatformerPlayer : HRoot
     private float _coyoteTimer;
     private float _jumpBufferTimer;
     private bool _isGrounded;
+    private bool _carriedByPlatform;
+    private bool _blockedByRealCeiling;
     public bool IsGrounded => _isGrounded;
     public Vector3 Velocity => _horizontalVelocity + Vector3.up * _velocity.y;
     public Vector3 HorizontalVelocity => _horizontalVelocity;
@@ -100,6 +102,9 @@ public class HPlatformerPlayer : HRoot
     private float _ladderFootY;
     private float _ladderInputGraceTimer;
     private bool _ladderEnteredFromTop;
+    private float _ladderLateral;
+    private Vector3 _ladderEnterPosition;
+    private float _ladderBlendTimer;
     public bool IsLadderClimbing => _activeLadder != null;
     private Coroutine _ledgeClimbCoroutine = null;
     private Vector3 _originalLocalScale = Vector3.one;
@@ -849,7 +854,12 @@ public class HPlatformerPlayer : HRoot
         _ladderFootY = Mathf.Clamp(startFootY, ladder.BottomFootY, ladder.TopFootY);
         // 승차에 쓴 이동 키가 곧바로 반대 방향(위/아래) 입력으로 읽혀 바로 내려버리지 않도록 잠깐 반대 입력을 무시
         _ladderEnteredFromTop = _ladderFootY > ladder.BottomFootY + ladder.height * 0.5f;
-        _ladderInputGraceTimer = 0.4f;
+        bool nearEnd = _ladderFootY < ladder.BottomFootY + 1.0f || _ladderFootY > ladder.TopFootY - 1.0f;
+        _ladderInputGraceTimer = nearEnd ? 0.4f : 0f;
+        // 닿은 높이에서 시작해 사다리 중심선에 고정 — 현재 위치에서 0.15초 동안 부드럽게 붙음(순간이동 없음)
+        _ladderLateral = 0f;
+        _ladderEnterPosition = transform.position;
+        _ladderBlendTimer = 0.15f;
 
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
@@ -875,8 +885,16 @@ public class HPlatformerPlayer : HRoot
 
     private void PlaceOnLadder()
     {
-        Vector3 rail = _activeLadder.GetRailPoint(_ladderFootY);
-        transform.position = new Vector3(rail.x, rail.y + GetFootToRootOffset(), rail.z);
+        Vector3 rail = _activeLadder.GetRailPoint(_ladderFootY, _ladderLateral);
+        Vector3 target = new Vector3(rail.x, rail.y + GetFootToRootOffset(), rail.z);
+        if (_ladderBlendTimer > 0f)
+        {
+            _ladderBlendTimer -= Time.deltaTime;
+            float t = Mathf.Clamp01(1f - _ladderBlendTimer / 0.15f);
+            Vector3 from = new Vector3(_ladderEnterPosition.x, target.y, _ladderEnterPosition.z);
+            target = Vector3.Lerp(from, target, t);
+        }
+        transform.position = target;
 
         // 기둥(벽) 쪽을 바라보며 오름
         Vector3 faceDir = -_activeLadder.Normal;
@@ -903,7 +921,7 @@ public class HPlatformerPlayer : HRoot
         var kb = Keyboard.current;
         if (kb != null && kb.spaceKey.wasPressedThisFrame)
         {
-            LeaveLadder(ladder.GetRailPoint(_ladderFootY) + ladder.Normal * 0.4f, jumpAway: true);
+            LeaveLadder(ladder.GetRailPoint(_ladderFootY, _ladderLateral) + ladder.Normal * 0.4f, jumpAway: true);
             return;
         }
 
@@ -1034,13 +1052,17 @@ public class HPlatformerPlayer : HRoot
 
         bool wasGrounded = _isGrounded;
         float preLandVelocityY = _velocity.y;
+        bool carriedByPlatform = _carriedByPlatform;
+        _carriedByPlatform = false;
 
         // 상승 중(_velocity.y > 0.05f)이거나 점프/발사 중에는 지면 접지 판정을 엄격히 배제 (공중 오판정 및 더블 점프 방지)
         bool isRising = _velocity.y > 0.05f;
 
         bool controllerGrounded = !isRising && _characterController.isGrounded;
         bool edgeGrounded = !isRising && CheckEdgeGrounded();
-        _isGrounded = controllerGrounded || edgeGrounded;
+        // 부유 발판이 올라가는 프레임은 CharacterController 접지가 끊긴다. 직전 탑승이면 점프를 허용한다.
+        bool platformGrounded = carriedByPlatform && !isRising && !_isJumping && !_isLaunched;
+        _isGrounded = controllerGrounded || edgeGrounded || platformGrounded;
 
         if (_isGrounded)
         {
@@ -1790,10 +1812,11 @@ public class HPlatformerPlayer : HRoot
             return;
 
         Vector3 totalMovement = _horizontalVelocity + _externalVelocity + Vector3.up * _velocity.y;
+        _blockedByRealCeiling = false;
         CollisionFlags flags = _characterController.Move(totalMovement * Time.deltaTime);
 
-        // 머리 천장 충돌 시 상승 가속도 상쇄
-        if ((flags & CollisionFlags.Above) != 0 && _velocity.y > 0f)
+        // 머리 위 실제 천장만 상승을 끊는다. 올라가는 발판에 발이 살짝 파고든 경우는 점프를 유지한다.
+        if ((flags & CollisionFlags.Above) != 0 && _velocity.y > 0f && _blockedByRealCeiling)
         {
             _velocity.y = 0f;
         }
@@ -2059,6 +2082,34 @@ public class HPlatformerPlayer : HRoot
     }
 
     /// <summary>
+    /// 부유 발판 탑승 중 발바닥을 발판 윗면에 맞춘다.
+    /// 점프나 발사로 떠나고 있으면 끌어내리지 않는다.
+    /// </summary>
+    public void StickFeetToSurface(float platformTopY)
+    {
+        if (_characterController == null || !_characterController.enabled) return;
+        if (_isJumping || _isLaunched || _velocity.y > 1f || _isLedgeClimbing) return;
+
+        float lift = platformTopY + 0.03f - GetFootPosition().y;
+        if (lift < -0.2f || lift > 0.75f) return;
+
+        if (lift > 0.05f)
+        {
+            _characterController.enabled = false;
+            transform.position += Vector3.up * lift;
+            _characterController.enabled = true;
+        }
+        else if (lift < -0.001f || lift > 0.001f)
+        {
+            _characterController.Move(Vector3.up * lift);
+        }
+
+        if (_velocity.y < 0f)
+            _velocity.y = -2f;
+        _carriedByPlatform = true;
+    }
+
+    /// <summary>
     /// 포탈 발판 등에 의해 다른 지점으로 즉시 공간이동할 때 호출
     /// </summary>
     public void TeleportTo(Vector3 destination)
@@ -2191,6 +2242,10 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     private void OnControllerColliderHit(ControllerColliderHit hit)
     {
+        // 머리보다 위에서 아래로 누르는 면만 진짜 천장이다. 발밑 발판은 점프를 취소하지 않는다.
+        if (hit.normal.y < -0.45f && hit.point.y > transform.position.y + 0.2f)
+            _blockedByRealCeiling = true;
+
         // 벽면 충돌 시 벽 방향으로 밀리는 수평 관성 성분 소거 (벽 비비기 및 슬라이딩 처리)
         if (hit.normal.y < 0.5f && _horizontalVelocity.sqrMagnitude > 0.001f)
         {

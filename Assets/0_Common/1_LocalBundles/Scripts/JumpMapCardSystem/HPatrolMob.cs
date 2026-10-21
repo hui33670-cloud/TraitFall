@@ -11,19 +11,24 @@ public class HPatrolMob : HStageObject
 {
     [Header("[순찰]")]
     [Tooltip("원점에서 좌우로 움직이는 거리(m)")]
-    public float patrolRange = 2.0f;
-    public float patrolSpeed = 1.8f;
+    public float patrolRange = 1.6f;
+    public float patrolSpeed = 1.4f;
     [Tooltip("여러 마리를 놓을 때 서로 위치가 어긋나도록 주는 시작 위상(초)")]
     public float timeOffset = 0f;
 
     [Header("[전투]")]
-    public float contactRadius = 0.75f;
+    public float contactRadius = 0.65f;
     [Tooltip("밟아서 처치했을 때 플레이어가 튕겨 오르는 힘")]
     public float stompBounce = 11f;
     public Color bodyColor = new Color(0.85f, 0.25f, 0.3f, 1f);
 
-    private Vector3 _origin;
-    private Vector3 _axis;
+    private Vector3 _worldOrigin;
+    private Vector3 _worldAxis;
+    private PuzzleInteractableObject _ridePlatform;
+    private Vector3 _localOrigin;
+    private Vector3 _localAxis;
+    private bool _hasRidePlatform;
+    private float _bindSearchTimer;
     private Transform _visualRoot;
     private Collider _contact;
     private bool _isDefeated;
@@ -31,8 +36,9 @@ public class HPatrolMob : HStageObject
 
     private void Awake()
     {
-        _origin = transform.position;
-        _axis = transform.right;
+        _worldOrigin = transform.position;
+        _worldAxis = transform.right;
+        TryBindRidePlatform();
 
         _visualRoot = new GameObject("Visual").transform;
         _visualRoot.SetParent(transform, false);
@@ -66,6 +72,7 @@ public class HPatrolMob : HStageObject
     private void OnEnable()
     {
         HPlatformerPlayer.OnRespawned += HandlePlayerRespawned;
+        if (!_hasRidePlatform) _bindSearchTimer = 0f;
     }
 
     private void OnDisable()
@@ -78,20 +85,65 @@ public class HPatrolMob : HStageObject
         ResetObject();
     }
 
-    private void Update()
+    private void LateUpdate()
     {
-        if (_isDefeated || _visualRoot == null) return;
+        if (_visualRoot == null) return;
 
-        float range = Mathf.Max(0.1f, patrolRange);
-        float phase = (Time.time + timeOffset) * patrolSpeed / range;
-        float x = Mathf.Sin(phase) * range;
+        // 발판이 비활성으로 시작했다가 켜지는 경우를 위해 잠시 재시도한다.
+        if (!_hasRidePlatform && _bindSearchTimer < 2f)
+        {
+            _bindSearchTimer += Time.deltaTime;
+            TryBindRidePlatform();
+        }
 
-        transform.position = _origin + _axis * x;
+        float x = _lastX;
+        if (!_isDefeated)
+        {
+            float range = Mathf.Max(0.1f, patrolRange);
+            float phase = (Time.time + timeOffset) * patrolSpeed / range;
+            x = Mathf.Sin(phase) * range;
 
-        float deltaX = x - _lastX;
-        if (Mathf.Abs(deltaX) > 0.0001f)
-            _visualRoot.localRotation = Quaternion.Euler(0f, deltaX > 0f ? 90f : -90f, 0f);
-        _lastX = x;
+            float deltaX = x - _lastX;
+            if (Mathf.Abs(deltaX) > 0.0001f)
+                _visualRoot.localRotation = Quaternion.Euler(0f, deltaX > 0f ? 90f : -90f, 0f);
+            _lastX = x;
+        }
+
+        // 부유/이동 발판이 움직여도 순찰 원점이 발판을 따라간다.
+        transform.position = GetPatrolBase() + GetPatrolAxis() * x;
+    }
+
+    private void TryBindRidePlatform()
+    {
+        if (_hasRidePlatform) return;
+
+        // 순찰로 이미 벗어난 위치가 아니라, 배치된 원점 아래 발판에 붙인다.
+        Vector3 origin = _worldOrigin + Vector3.up * 0.25f;
+        if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 1.2f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            return;
+
+        var platform = hit.collider.GetComponent<PuzzleInteractableObject>();
+        if (platform == null) platform = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+        if (platform == null) return;
+
+        _ridePlatform = platform;
+        _localOrigin = platform.transform.InverseTransformPoint(_worldOrigin);
+        _localAxis = platform.transform.InverseTransformDirection(_worldAxis);
+        _hasRidePlatform = true;
+    }
+
+    private Vector3 GetPatrolBase()
+    {
+        if (_hasRidePlatform && _ridePlatform != null)
+            return _ridePlatform.transform.TransformPoint(_localOrigin);
+        return _worldOrigin;
+    }
+
+    private Vector3 GetPatrolAxis()
+    {
+        if (_hasRidePlatform && _ridePlatform != null)
+            return _ridePlatform.transform.TransformDirection(_localAxis);
+        return _worldAxis;
     }
 
     private void OnTriggerStay(Collider other)
@@ -127,7 +179,7 @@ public class HPatrolMob : HStageObject
         _isDefeated = false;
         _visualRoot.gameObject.SetActive(true);
         if (_contact != null) _contact.enabled = true;
-        transform.position = _origin;
         _lastX = 0f;
+        transform.position = GetPatrolBase();
     }
 }

@@ -46,9 +46,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
   solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
   beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
-  patrolRange: 2
-  patrolSpeed: 1.8
+  patrolRange: 1.6
+  patrolSpeed: 1.4
   timeOffset: 0
-  contactRadius: 0.75
+  contactRadius: 0.65
   stompBounce: 11
   bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
