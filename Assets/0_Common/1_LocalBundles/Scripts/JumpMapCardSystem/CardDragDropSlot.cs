@@ -18,20 +18,75 @@ public class CardDragDropSlot : MonoBehaviour,
 
     private PuzzleInteractableObject _currentHoveredTarget;
     private bool _isPointerHeld = false;
+    private int _activePointerId = -999;
     private bool _hasDragged = false;
     private Vector2 _pointerDownPos;
+    private Vector2 _currentPointerPos;
 
     private void Update()
     {
         if (!_isPointerHeld) return;
 
+        if (TryGetActivePointerPosition(_activePointerId, out Vector2 currentPos))
+        {
+            ProcessPointerDrag(currentPos);
+        }
+        else
+        {
+            // 창 밖으로 마우스/터치가 나가서 OnPointerUp이 누락됐을 때의 안전장치
+            FinishDragOrClick(_currentPointerPos);
+        }
+    }
+
+    private static bool TryGetActivePointerPosition(int pointerId, out Vector2 pos)
+    {
+        // 1. 모바일/터치스크린 멀티터치 지원
+        var ts = Touchscreen.current;
+        if (ts != null)
+        {
+            var touches = ts.touches;
+            for (int i = 0; i < touches.Count; i++)
+            {
+                var t = touches[i];
+                if (t.press.isPressed && t.touchId.ReadValue() == pointerId)
+                {
+                    pos = t.position.ReadValue();
+                    return true;
+                }
+            }
+            if (ts.primaryTouch.press.isPressed)
+            {
+                pos = ts.primaryTouch.position.ReadValue();
+                return true;
+            }
+        }
+
+        // 2. 마우스 좌클릭 지원
         var mouse = Mouse.current;
-        if (mouse == null) return;
+        if (mouse != null && mouse.leftButton.isPressed)
+        {
+            pos = mouse.position.ReadValue();
+            return true;
+        }
 
-        Vector2 currentPos = mouse.position.ReadValue();
+        // 3. 범용 Pointer 디바이스 폴백 (펜, 시뮬레이터 등)
+        var pointer = Pointer.current;
+        if (pointer != null && pointer.press.isPressed)
+        {
+            pos = pointer.position.ReadValue();
+            return true;
+        }
 
-        // 1px 이상 움직이면 드래그 시작으로 판정
-        if (!_hasDragged && Vector2.Distance(_pointerDownPos, currentPos) > 1.0f)
+        pos = Vector2.zero;
+        return false;
+    }
+
+    private void ProcessPointerDrag(Vector2 currentPos)
+    {
+        _currentPointerPos = currentPos;
+
+        // 2px 이상 움직이면 드래그 시작으로 판정
+        if (!_hasDragged && Vector2.Distance(_pointerDownPos, currentPos) > 2.0f)
         {
             _hasDragged = true;
             hud?.OnBeginDragCard(slotIndex, currentPos);
@@ -42,57 +97,74 @@ public class CardDragDropSlot : MonoBehaviour,
             hud.OnDragCard(slotIndex, currentPos);
             UpdateRaycastTarget(currentPos);
         }
-
-        // 창 밖으로 마우스가 나가서 OnPointerUp이 누락됐을 때의 안전장치
-        if (!mouse.leftButton.isPressed)
-        {
-            FinishDragOrClick(currentPos);
-        }
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (eventData.button != PointerEventData.InputButton.Left) return;
+        // 모바일 터치(pointerId >= 0) 또는 마우스 좌클릭 허용
+        if (eventData.pointerId < 0 && eventData.button != PointerEventData.InputButton.Left) return;
+        if (_isPointerHeld && _activePointerId != eventData.pointerId) return;
         if (hud == null || !hud.CanUseSlot(slotIndex)) return;
 
         _isPointerHeld = true;
+        _activePointerId = eventData.pointerId;
         _hasDragged = false;
         _pointerDownPos = eventData.position;
+        _currentPointerPos = eventData.position;
+
+        hud?.OnCardHoverEnterVisual(slotIndex);
     }
 
-    public void OnDrag(PointerEventData eventData) { }
-    public void OnBeginDrag(PointerEventData eventData) { }
-    public void OnEndDrag(PointerEventData eventData) { }
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        if (!_isPointerHeld || eventData.pointerId != _activePointerId) return;
+        ProcessPointerDrag(eventData.position);
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (!_isPointerHeld || eventData.pointerId != _activePointerId) return;
+        ProcessPointerDrag(eventData.position);
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (!_isPointerHeld || eventData.pointerId != _activePointerId) return;
+        FinishDragOrClick(eventData.position);
+    }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (!_isPointerHeld) return;
+        if (!_isPointerHeld || eventData.pointerId != _activePointerId) return;
         FinishDragOrClick(eventData.position);
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        hud?.OnCardHoverEnterVisual(slotIndex);
+        if (!_isPointerHeld)
+            hud?.OnCardHoverEnterVisual(slotIndex);
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        hud?.OnCardHoverExitVisual(slotIndex);
+        if (!_isPointerHeld)
+            hud?.OnCardHoverExitVisual(slotIndex);
     }
 
     /// <summary>
-    /// 마우스 버튼을 뗐을 때 드래그 완료 여부를 검사하고 발판에 카드를 적용합니다.
+    /// 마우스 또는 터치를 뗐을 때 드래그 완료 여부를 검사하고 발판에 카드를 적용합니다.
     /// </summary>
     private void FinishDragOrClick(Vector2 screenPos)
     {
         if (!_isPointerHeld) return;
         _isPointerHeld = false;
+        _activePointerId = -999;
 
-        // 드래그 없이 제자리에서 뗀 단순 클릭은 무시
+        // 드래그 없이 제자리에서 뗀 단순 클릭/터치는 호버만 해제하고 무시
         if (_hasDragged)
         {
             bool success = false;
-            // 마우스를 놓은 위치의 3D 퍼즐 발판 탐색
+            // 손가락/마우스를 놓은 위치의 3D 퍼즐 발판 탐색
             PuzzleInteractableObject finalTarget = FindPuzzleObjectUnderScreenPoint(screenPos);
 
             if (finalTarget != null && hud != null)
@@ -100,10 +172,10 @@ public class CardDragDropSlot : MonoBehaviour,
                 CardData card = hud.GetCardData(slotIndex);
                 if (card != null)
                 {
-                    // 시작/끝 지점 발판에는 능력 사용 불가
-                    if (finalTarget.IsStageStartOrGoal)
+                    // 시작/끝/체크포인트 지점과 함정 발판에는 능력 사용 불가
+                    if (finalTarget.IsAbilityRestricted)
                     {
-                        hud.ShowWarningNotice("시작/끝 지점에는 능력을 사용할 수 없습니다!");
+                        hud.ShowWarningNotice($"{finalTarget.RestrictionReason}에는 능력을 사용할 수 없습니다!");
                     }
                     // 이미 능력이 있는 발판이면 경고 문구 표시
                     else if (finalTarget.HasTrait)
@@ -132,6 +204,10 @@ public class CardDragDropSlot : MonoBehaviour,
                 hud.SetDragGhostHoverState(false);
                 hud.OnEndDragCard(slotIndex, success);
             }
+        }
+        else
+        {
+            hud?.OnCardHoverExitVisual(slotIndex);
         }
 
         _hasDragged = false;
@@ -175,6 +251,17 @@ public class CardDragDropSlot : MonoBehaviour,
     // GC 방지용 고정 레이캐스트 버퍼
     private static readonly RaycastHit[] _raycastBuffer = new RaycastHit[16];
 
+    /// <summary>충돌체에서 카드 대상 발판을 찾습니다. 기둥 몸통을 가리켜도 윗판(AbilityPad)이 대상이 됩니다.</summary>
+    private static PuzzleInteractableObject ResolvePuzzleObject(Collider col)
+    {
+        var pObj = col.GetComponent<PuzzleInteractableObject>();
+        if (pObj == null) pObj = col.GetComponentInParent<PuzzleInteractableObject>();
+        if (pObj != null) return pObj;
+
+        var pillar = col.GetComponent<HPillar>();
+        return pillar != null ? pillar.AbilityPad : null;
+    }
+
     /// <summary>
     /// 마우스 화면 좌표를 3D 공간으로 투사하여 가장 가까운 퍼즐 발판을 탐색합니다.
     /// </summary>
@@ -202,8 +289,7 @@ public class CardDragDropSlot : MonoBehaviour,
             if (hit.collider == null) continue;
 
             // 충돌체 본체 또는 부모에서 발판 컴포넌트 탐색
-            var pObj = hit.collider.GetComponent<PuzzleInteractableObject>();
-            if (pObj == null) pObj = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+            var pObj = ResolvePuzzleObject(hit.collider);
 
             if (pObj != null)
             {
@@ -232,8 +318,8 @@ public class CardDragDropSlot : MonoBehaviour,
             if (standingPlat != null) return standingPlat;
         }
 
-        // 3. 반경 1m SphereCast로 빗나간 조준 보정 (자석 효과)
-        int sphereHitCount = Physics.SphereCastNonAlloc(ray, 1.0f, _raycastBuffer, 300f);
+        // 3. 반경 1.4m SphereCast로 모바일 터치/마우스 빗나간 조준 보정 (자석 효과)
+        int sphereHitCount = Physics.SphereCastNonAlloc(ray, 1.4f, _raycastBuffer, 300f);
         minDistance = float.MaxValue;
 
         for (int i = 0; i < sphereHitCount; i++)
@@ -241,8 +327,7 @@ public class CardDragDropSlot : MonoBehaviour,
             var hit = _raycastBuffer[i];
             if (hit.collider == null) continue;
 
-            var pObj = hit.collider.GetComponent<PuzzleInteractableObject>();
-            if (pObj == null) pObj = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+            var pObj = ResolvePuzzleObject(hit.collider);
 
             // 반경 1m 내 가장 가까운 발판 선택
             if (pObj != null && hit.distance < minDistance)

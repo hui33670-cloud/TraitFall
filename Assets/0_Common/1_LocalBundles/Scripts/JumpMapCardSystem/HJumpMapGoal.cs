@@ -24,9 +24,15 @@ public class HJumpMapGoal : MonoBehaviour
         TryTriggerGoal(other.gameObject);
     }
 
+    private static bool _anyGoalClearedInStage = false;
+    private static float _lastResetTime = -10f;
+
     private void TryTriggerGoal(GameObject hitObj)
     {
-        if (_isCleared) return;
+        if (_isCleared || _anyGoalClearedInStage) return;
+
+        // 스테이지 전환 직후 0.5초 동안은 이전 골 잔여 물리 충돌 무시
+        if (Time.unscaledTime - _lastResetTime < 0.5f) return;
 
         // 게임이 시작되지 않았으면 무시
         if (HGameInstance.I != null && !HGameInstance.I.isGameStarted) return;
@@ -43,10 +49,11 @@ public class HJumpMapGoal : MonoBehaviour
             Vector3 playerPos = player != null ? player.transform.position : hitObj.transform.position;
             float dist = Vector3.Distance(transform.position, playerPos);
 
-            // 골 발판 중심 반경 4.2m 이내에 실제로 플레이어가 들어왔을 때만 클리어!
+            // 골 발판 중심 반경 이내에 실제로 플레이어가 들어왔을 때만 클리어!
             if (dist <= triggerRadius)
             {
                 _isCleared = true;
+                _anyGoalClearedInStage = true;
 
                 if (_clearParticle != null)
                     _clearParticle.Play();
@@ -64,6 +71,8 @@ public class HJumpMapGoal : MonoBehaviour
     public void ResetGoal()
     {
         _isCleared = false;
+        _anyGoalClearedInStage = false;
+        _lastResetTime = Time.unscaledTime;
     }
 
 #if UNITY_EDITOR

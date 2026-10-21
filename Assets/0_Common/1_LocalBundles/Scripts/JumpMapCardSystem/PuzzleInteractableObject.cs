@@ -154,7 +154,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (_renderer != null && _renderer.sharedMaterial != null)
         {
-            if (_renderer.sharedMaterial.HasProperty("_Color"))
+            if (_renderer.sharedMaterial.HasProperty("_BaseColor"))
+                normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
+            else if (_renderer.sharedMaterial.HasProperty("_Color"))
                 normalColor = _renderer.sharedMaterial.color;
         }
 
@@ -256,7 +258,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         {
             _guideMarkerObj.SetActive(true);
 
-            if (_hasTrait || IsStageStartOrGoal)
+            if (_hasTrait || IsAbilityRestricted)
             {
                 // 이미 능력이 부여됐거나 시작/끝 지점인 경우 붉은색 화살표로 불가 표시
                 _guideTextMesh.text = "<color=#FF3333>▼</color>";
@@ -335,9 +337,14 @@ public class PuzzleInteractableObject : MonoBehaviour
                 }
 
                 Vector3 targetFloatPos = _basePosition + Vector3.up * (floatHeight * floatProgress);
-                Vector3 floatDelta = targetFloatPos - transform.position;
                 transform.position = targetFloatPos;
-                if (ridingPlayer != null) ridingPlayer.ApplyExternalMotion(floatDelta);
+                if (ridingPlayer != null)
+                {
+                    Collider floatCol = GetComponent<Collider>();
+                    float topY = floatCol != null ? floatCol.bounds.max.y : targetFloatPos.y;
+                    // 상승 중 발판이 몸통을 파고들면 점프가 천장 충돌로 취소된다. 발바닥을 윗면에 붙인다.
+                    ridingPlayer.StickFeetToSurface(topY);
+                }
                 break;
 
             case E_CardEffect.Jump:
@@ -453,7 +460,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public virtual bool CanAcceptCard(CardData card)
     {
         if (card == null) return false;
-        if (IsStageStartOrGoal) return false;
+        if (IsAbilityRestricted) return false;
         if (_hasTrait || AssignedCard != null) return false;
         // 감속 카드는 항상 움직이는 블록(HMovingBlock) 전용
         if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock)) return false;
@@ -462,36 +469,62 @@ public class PuzzleInteractableObject : MonoBehaviour
         return true;
     }
 
-    // 시작/골 표식(HStageMarker)이 이 발판 위에 놓여 있는지 — 한 번만 계산해 캐시 (-1: 미계산, 0: 아니오, 1: 예)
-    private int _stageEndpointState = -1;
+    // 능력 제한 여부 캐시 (-1: 미계산, 0: 아니오, 1: 예)
+    private int _restrictionState = -1;
+    private string _restrictionReason;
 
-    /// <summary>스테이지의 시작 지점 또는 끝(골) 지점 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
-    public bool IsStageStartOrGoal
+    /// <summary>시작/끝/체크포인트 지점이거나 함정이 놓인 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
+    public bool IsAbilityRestricted
     {
         get
         {
-            if (_stageEndpointState < 0)
-                _stageEndpointState = CheckStageStartOrGoal() ? 1 : 0;
-            return _stageEndpointState == 1;
+            if (_restrictionState < 0)
+            {
+                _restrictionReason = FindRestrictionReason();
+                _restrictionState = _restrictionReason != null ? 1 : 0;
+            }
+            return _restrictionState == 1;
         }
     }
 
-    private bool CheckStageStartOrGoal()
+    /// <summary>제한 사유 문구 (예: "스테이지의 시작/끝 지점"). 제한이 없으면 null.</summary>
+    public string RestrictionReason
+    {
+        get
+        {
+            if (!IsAbilityRestricted) return null;
+            return _restrictionReason;
+        }
+    }
+
+    private string FindRestrictionReason()
     {
         var col = GetComponent<Collider>();
-        if (col == null) return false;
+        if (col == null) return null;
 
         Bounds b = col.bounds;
+
         foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            if (marker.markerType == E_StageMarkerType.Checkpoint) continue;
-
-            Vector3 p = marker.transform.position;
-            bool isOnTop = Mathf.Abs(p.y - b.max.y) <= 0.5f;
-            bool isInside = p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
-            if (isOnTop && isInside) return true;
+            if (IsOnTop(marker.transform.position, b, 0.5f))
+                return marker.markerType == E_StageMarkerType.Checkpoint ? "체크포인트 지점" : "스테이지의 시작/끝 지점";
         }
-        return false;
+
+        // 가시(바닥 가시 제외)·불·빙판이 놓인 발판 — 함정 위에는 능력을 쓸 수 없음
+        foreach (var trap in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!(trap is HSpikeHazard || trap is HFirePlatform || trap is HIcePlatform)) continue;
+            if (trap.gameObject == gameObject) continue;
+            if (IsOnTop(trap.transform.position, b, 1.0f)) return "함정이 설치된 발판";
+        }
+        return null;
+    }
+
+    private static bool IsOnTop(Vector3 p, Bounds b, float yTolerance)
+    {
+        bool isOnTop = Mathf.Abs(p.y - b.max.y) <= yTolerance;
+        bool isInside = p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
+        return isOnTop && isInside;
     }
 
     public void OnCardHoverEnter(CardData card)
@@ -523,8 +556,8 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (!CanAcceptCard(card))
         {
-            if (IsStageStartOrGoal)
-                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 스테이지의 시작/끝 지점이라 특성을 부여할 수 없습니다.");
+            if (IsAbilityRestricted)
+                Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) {RestrictionReason}라 특성을 부여할 수 없습니다.");
             else if (this is HSinkingBlock)
                 Debug.LogWarning($"<color=orange>[적용 불가]</color> '{gameObject.name}'은(는) 밟으면 가라앉는 블록이라 특성을 부여할 수 없습니다.");
             else if (card.effectType == E_CardEffect.SlowMovingBlock && !(this is HMovingBlock))
@@ -829,7 +862,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         // 1. 인스펙터에서 특정 타겟 발판이 1:1 수동 지정되어 있는 경우 최우선 사용
         if (targetTeleportPlatform != null)
         {
-            return targetTeleportPlatform.GetSafeStandingPosition() + Vector3.up * 0.15f;
+            return GetTeleportLandingPosition(targetTeleportPlatform, transform.position) + Vector3.up * 0.15f;
         }
 
         // 2. 동일 스테이지 내에서 다음 발판 또는 골 지점을 정밀 탐색
@@ -838,7 +871,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (nextPlat != null)
             {
                 Debug.Log($"<color=magenta>[스마트 워프]</color> '{gameObject.name}' -> 바로 다음 발판 '{nextPlat.name}'으로 안전하게 워프합니다.");
-                return nextPlat.GetSafeStandingPosition() + Vector3.up * 0.15f;
+                return GetTeleportLandingPosition(nextPlat, transform.position) + Vector3.up * 0.15f;
             }
 
             // 골 지점인 경우
@@ -855,6 +888,32 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         // 4. 안전 귀환
         return player != null ? player.spawnPosition + Vector3.up * 0.2f : transform.position;
+    }
+
+    /// <summary>
+    /// 워프 착지는 다음 발판 가운데가 아니라, 출발 발판 쪽 가장자리에서 한 걸음 안쪽이다.
+    /// 가운데에 가시가 깔린 발판(S2_B4 등)에 떨어져 즉사하지 않게 한다.
+    /// </summary>
+    private Vector3 GetTeleportLandingPosition(PuzzleInteractableObject platform, Vector3 fromPosition)
+    {
+        Vector3 standing = platform.GetSafeStandingPosition();
+        Collider col = platform.GetComponent<Collider>();
+        if (col == null) return standing;
+
+        Bounds bounds = col.bounds;
+        Vector3 towardSource = fromPosition - standing;
+        towardSource.y = 0f;
+        if (towardSource.sqrMagnitude < 0.04f)
+            towardSource = -GetCourseForwardDirection();
+
+        Vector3 dir = towardSource.normalized;
+        float halfExtent = Mathf.Abs(dir.x) * bounds.extents.x + Mathf.Abs(dir.z) * bounds.extents.z;
+        const float edgeInset = 1.25f;
+        float travel = Mathf.Max(0f, halfExtent - edgeInset);
+
+        Vector3 landed = standing + dir * travel;
+        landed.y = standing.y;
+        return landed;
     }
 
     /// <summary>

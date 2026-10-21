@@ -467,11 +467,50 @@ public static class SetupJumpMapGameScene
         GameObject playerObj = GameObject.Find("HPlayer");
         if (playerObj != null)
         {
-            playerObj.transform.position = new Vector3(0f, 1f, 0f);
+            playerObj.transform.position = new Vector3(0f, 1.5f, 0f);
             playerObj.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
 
             var capCol = playerObj.GetComponent<CapsuleCollider>();
             if (capCol != null) Object.DestroyImmediate(capCol);
+
+            var rootMr = playerObj.GetComponent<MeshRenderer>();
+            if (rootMr != null) Object.DestroyImmediate(rootMr);
+            var rootMf = playerObj.GetComponent<MeshFilter>();
+            if (rootMf != null) Object.DestroyImmediate(rootMf);
+
+            GameObject chPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ch.fbx");
+            if (chPrefab != null)
+            {
+                Transform existingCh = playerObj.transform.Find("ch");
+                if (existingCh != null) Object.DestroyImmediate(existingCh.gameObject);
+
+                GameObject chInst = (GameObject)PrefabUtility.InstantiatePrefab(chPrefab, playerObj.transform);
+                chInst.name = "ch";
+                chInst.transform.localPosition = new Vector3(0f, -1.269f, 0.037f);
+                chInst.transform.localRotation = Quaternion.identity;
+                chInst.transform.localScale = new Vector3(0.78f, 0.78f, 0.78f);
+
+                foreach (Transform b in chInst.GetComponentsInChildren<Transform>(true))
+                {
+                    switch (b.name)
+                    {
+                        case "Shoulder.L": b.localRotation = Quaternion.Euler(0f, 0f, 97.91f) * Quaternion.Euler(0f, 0f, 18f); break;
+                        case "UpperArm.L": b.localRotation = Quaternion.Euler(0f, 0f, 9.04f) * Quaternion.Euler(6f, 0f, 44f); break;
+                        case "Forearm.L":  b.localRotation = Quaternion.Euler(0f, 0f, 4.05f) * Quaternion.Euler(12f, 0f, 10f); break;
+                        case "Shoulder.R": b.localRotation = Quaternion.Euler(0f, 0f, 263.97f) * Quaternion.Euler(0f, 0f, -18f); break;
+                        case "UpperArm.R": b.localRotation = Quaternion.Euler(0f, 0f, 350.96f) * Quaternion.Euler(6f, 0f, -44f); break;
+                        case "Forearm.R":  b.localRotation = Quaternion.Euler(0f, 0f, 355.95f) * Quaternion.Euler(12f, 0f, -10f); break;
+                    }
+                }
+
+                var smr = chInst.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                if (smr != null)
+                {
+                    smr.updateWhenOffscreen = true;
+                    smr.enabled = false;
+                    smr.enabled = true;
+                }
+            }
 
             var oldRoot = playerObj.GetComponent<HRoot>();
             if (oldRoot != null && !(oldRoot is HPlatformerPlayer))
@@ -480,7 +519,7 @@ public static class SetupJumpMapGameScene
             var charCtrl = playerObj.GetComponent<CharacterController>();
             if (charCtrl == null)
                 charCtrl = playerObj.AddComponent<CharacterController>();
-            charCtrl.center = Vector3.zero; // 캐릭터 캡슐 메쉬(-1.0 ~ +1.0)에 맞춰 발바닥과 정렬
+            charCtrl.center = Vector3.zero; // 캐릭터 콜라이더(-1.0 ~ +1.0)에 맞춰 발바닥과 정렬
             charCtrl.radius = 0.5f;
             charCtrl.height = 2.0f;
             charCtrl.minMoveDistance = 0.001f;
@@ -500,7 +539,7 @@ public static class SetupJumpMapGameScene
             platformerPlayer.jumpHeight = 2.4f;
             platformerPlayer.gravity = -22.0f;
             platformerPlayer.fallThresholdY = -12.0f;
-            platformerPlayer.spawnPosition = new Vector3(0f, 1f, 0f);
+            platformerPlayer.spawnPosition = new Vector3(0f, 1.5f, 0f);
             platformerPlayer.tempPlatformPrefab = tempPlatPrefab;
         }
 

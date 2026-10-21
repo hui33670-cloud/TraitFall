@@ -8,10 +8,18 @@ using UnityEngine.InputSystem;
 public class HPlayerInputs : MonoBehaviour
 {
     public Vector2 move;
+    private Vector2 _joystickMove = Vector2.zero;
 
     private void Update()
     {
-        // 1. New Input System 키보드 직접 폴링 (WASD / 방향키)
+        // 1. 조이스틱(모바일 터치/마우스 드래그) 입력이 활성화되어 있으면 최우선 반영
+        if (_joystickMove.sqrMagnitude > 0.001f)
+        {
+            move = Vector2.ClampMagnitude(_joystickMove, 1f);
+            return;
+        }
+
+        // 2. New Input System 키보드 직접 폴링 (WASD / 방향키)
         var kb = Keyboard.current;
         if (kb != null)
         {
@@ -29,7 +37,7 @@ public class HPlayerInputs : MonoBehaviour
             }
         }
 
-        // 2. 게임패드 스틱 입력 폴링
+        // 3. 게임패드 스틱 입력 폴링
         var pad = Gamepad.current;
         if (pad != null)
         {
@@ -41,11 +49,8 @@ public class HPlayerInputs : MonoBehaviour
             }
         }
 
-        // 입력이 없을 때 이동 벡터 0으로 리셋 (터치 조이스틱 등 외부 입력 유지)
-        if (move.sqrMagnitude > 0f)
-        {
-            move = Vector2.zero;
-        }
+        // 모든 입력이 없을 때 이동 벡터 0으로 리셋
+        move = Vector2.zero;
     }
 
     /// <summary>
@@ -57,10 +62,11 @@ public class HPlayerInputs : MonoBehaviour
     }
 
     /// <summary>
-    /// HJoyStick 등 UI 입력이 직접 호출합니다.
+    /// HJoyStick 등 모바일/터치 UI 입력이 직접 호출합니다.
     /// </summary>
     public void MoveInput(Vector2 newMoveDirection)
     {
+        _joystickMove = newMoveDirection;
         move = newMoveDirection;
     }
 }
