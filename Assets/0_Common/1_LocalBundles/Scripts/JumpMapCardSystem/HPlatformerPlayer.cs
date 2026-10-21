@@ -1162,6 +1162,7 @@ public class HPlatformerPlayer : HRoot
         UpdateLedgeDetectionAndPrompt();
         HandleMovement();
         CheckFallAndRespawn();
+        ClampToMapBounds();
     }
 
     // =========================================================================
@@ -2166,6 +2167,29 @@ public class HPlatformerPlayer : HRoot
         {
             _velocity.y = 0f;
         }
+    }
+
+    /// <summary>플레이 중인 맵의 성벽 안쪽을 벗어나지 못하게 위치를 안으로 되돌리고, 바깥쪽 속도는 0으로 만듭니다.</summary>
+    private void ClampToMapBounds()
+    {
+        if (_activeLadder != null) return;
+        var scene = GameScene.I;
+        if (scene == null || !scene.HasMapBounds) return;
+
+        Bounds b = scene.MapBounds;
+        Vector3 p = transform.position;
+        Vector3 c = new Vector3(Mathf.Clamp(p.x, b.min.x, b.max.x), p.y, Mathf.Clamp(p.z, b.min.z, b.max.z));
+        c.y = Mathf.Min(p.y, b.max.y);
+        if ((c - p).sqrMagnitude < 0.000001f) return;
+
+        bool wasEnabled = _characterController != null && _characterController.enabled;
+        if (_characterController != null) _characterController.enabled = false;
+        transform.position = c;
+        if (_characterController != null) _characterController.enabled = wasEnabled;
+
+        if (!Mathf.Approximately(c.x, p.x)) { _horizontalVelocity.x = 0f; _externalVelocity.x = 0f; }
+        if (!Mathf.Approximately(c.z, p.z)) { _horizontalVelocity.z = 0f; _externalVelocity.z = 0f; }
+        if (c.y < p.y && _velocity.y > 0f) _velocity.y = 0f;
     }
 
     private void CheckFallAndRespawn()

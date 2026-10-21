@@ -16,6 +16,7 @@ public static class JumpMapStageValidator
 {
     private const string ScenePath = "Assets/Scenes/4_GameScene.unity";
     private const int PassiveCount = 3;
+    private const int MinCardEdges = 2;
 
     private class PlatformInfo
     {
@@ -98,6 +99,10 @@ public static class JumpMapStageValidator
 
         foreach (var stage in db.stages)
         {
+            // 여러 층이 같은 맵(같은 스폰 위치)을 재사용하는 경우, 첫 번째 층만 검증하고 나머지는 건너뜀
+            int firstSameSpawn = db.stages.FindIndex(o => Mathf.Approximately(o.spawnPosition.x, stage.spawnPosition.x) && Mathf.Approximately(o.spawnPosition.z, stage.spawnPosition.z));
+            if (firstSameSpawn != db.stages.IndexOf(stage)) continue;
+
             report.AppendLine($"=== {stage.stageName} (스폰 {stage.spawnPosition}) ===");
             var stagePlatforms = platforms.FindAll(p => NearestStageIndex(db, p.bounds.center) == db.stages.IndexOf(stage));
             var stageGoals = System.Array.FindAll(goals, g => NearestStageIndex(db, g.transform.position) == db.stages.IndexOf(stage));
@@ -249,7 +254,7 @@ public static class JumpMapStageValidator
                 var type = IsLadderPair(ladderPairs, platforms[cur], platforms[next]) ? E_EdgeType.Free : Classify(platforms[cur], platforms[next], jumpHeight, gravity, moveSpeed);
                 if (type == E_EdgeType.Impossible) continue;
                 // 출발 발판에 능력을 쓸 수 없으면(시작/끝/체크포인트/함정 발판) 카드 구간으로 쓸 수 없음
-                if (type == E_EdgeType.Card && (platforms[cur].puzzle == null || platforms[cur].puzzle.IsAbilityRestricted)) continue;
+                if (type == E_EdgeType.Card && !CanUseAbilityFrom(platforms[cur])) continue;
                 int add = type == E_EdgeType.Card ? 1 : 0;
                 if (cost[cur] + add < cost[next])
                 {
@@ -282,7 +287,7 @@ public static class JumpMapStageValidator
             {
                 cardEdges++;
                 // 카드 구간의 출발 발판이 시작/끝/체크포인트/함정 발판이면 능력을 쓸 수 없어 막히므로 실패 처리
-                if (a.puzzle == null || a.puzzle.IsAbilityRestricted)
+                if (!CanUseAbilityFrom(a))
                 {
                     report.AppendLine($"  [실패] 카드 구간 '{a.name} -> {b.name}'의 출발 발판에 능력을 쓸 수 없습니다(제한된 발판) — 사이에 일반 발판이 필요합니다.");
                     isOk = false;
@@ -292,7 +297,13 @@ public static class JumpMapStageValidator
                 report.AppendLine($"    {a.name} -> {b.name}  간격 {HorizontalGap(a.bounds, b.bounds):F1}m / 높이차 {b.Top - a.Top:+0.0;-0.0}m  [{type}]");
         }
 
-        if (cardEdges > PassiveCount)
+        // 지급된 능력 3개 중 최소 2개는 반드시 써야 클리어되도록(카드 필요 구간 2개 이상)
+        if (cardEdges < MinCardEdges)
+        {
+            report.AppendLine($"  [실패] 카드가 필요한 구간이 {cardEdges}개뿐입니다 — 최소 {MinCardEdges}개(능력 3개 중 2개 이상 사용)가 필요합니다.");
+            isOk = false;
+        }
+        else if (cardEdges > PassiveCount)
         {
             report.AppendLine($"  [실패] 카드가 필요한 구간이 {cardEdges}개로 지급 패시브({PassiveCount}장)보다 많습니다.");
             isOk = false;
@@ -302,6 +313,13 @@ public static class JumpMapStageValidator
             report.AppendLine($"  [통과] 경로 발판 {path.Count}개, 카드 필요 구간 {cardEdges}개 (지급 {PassiveCount}장)");
         }
         return isOk;
+    }
+
+    /// <summary>이 발판 위에서(또는 이 발판에) 능력을 쓸 수 있는지 — 기둥은 윗판(AbilityPad)이 카드를 받으므로 가능.</summary>
+    private static bool CanUseAbilityFrom(PlatformInfo p)
+    {
+        if (p.pillar != null) return true;
+        return p.puzzle != null && !p.puzzle.IsAbilityRestricted;
     }
 
     private static bool IsLadderPair(List<KeyValuePair<PlatformInfo, PlatformInfo>> pairs, PlatformInfo a, PlatformInfo b)
