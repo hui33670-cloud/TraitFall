@@ -188,27 +188,21 @@ Shader "Custom/ProceduralSlime"
                 return dMin;
             }
 
-            // Sample main slime cellular height with fluid caustics & organic liquid motion (World-Space scale invariant)
-            float SampleSlimeHeight(float3 p)
+            // Sample main slime cellular height
+            float SampleSlimeHeight(float3 objPos)
             {
                 float timeOffset = _Time.y * _FlowSpeed;
-                float3 flowP = p + float3(0.0, timeOffset * 0.3, 0.0);
+                float3 p = objPos + float3(0.0, timeOffset * 0.3, 0.0);
 
                 // 1. Noise Texture
-                float3 noiseCol = Noise3D(flowP * _NoiseScale);
+                float3 noiseCol = Noise3D(p * _NoiseScale);
 
                 // 2. Linear Light blend with coordinates
-                float3 warpedCoords = flowP + _WarpStrength * 2.0 * (noiseCol - 0.5);
+                float3 warpedCoords = p + _WarpStrength * 2.0 * (noiseCol - 0.5);
 
                 // 3. Smooth Voronoi
                 float vDist = SmoothVoronoi3D(warpedCoords * _VoronoiScale, _VoronoiRandomness);
-
-                // 4. Fluid Caustic Ripples (moving liquid wave bands across the surface!)
-                float wave1 = sin(p.x * 2.6 + _Time.y * (_FlowSpeed * 4.0)) * cos(p.z * 2.6 + _Time.y * (_FlowSpeed * 3.2));
-                float wave2 = sin((p.x + p.z) * 3.8 - _Time.y * (_FlowSpeed * 4.6));
-                float fluidRipples = (wave1 + wave2 * 0.5) * 0.14;
-
-                return saturate((vDist + fluidRipples) * 1.15);
+                return saturate(vDist * 1.15);
             }
 
             // Sample micro cellular displacement
@@ -279,7 +273,6 @@ Shader "Custom/ProceduralSlime"
             half4 frag(Varyings input) : SV_Target
             {
                 float3 objPos = input.positionOS;
-                float3 worldPos = input.positionWS;
 
                 // 1. Procedural Soft Beveled Normals (Turns sharp cube edges into soft gummy pillowy edges)
                 float3 baseNormalWS = normalize(input.normalWS);
@@ -287,24 +280,23 @@ Shader "Custom/ProceduralSlime"
                 {
                     float3 p = objPos * 2.0; // range [-1, 1] for unit cube
                     float maxCoord = max(max(abs(p.x), abs(p.y)), abs(p.z));
-                    float edgeBlend = smoothstep(0.60, 0.98, maxCoord) * _BevelRoundness;
+                    float edgeBlend = smoothstep(0.65, 0.98, maxCoord) * _BevelRoundness;
                     if (edgeBlend > 0.001)
                     {
                         float3 squircleNormOS = normalize(p * p * p);
                         float3 squircleNormWS = normalize(TransformObjectToWorldDir(squircleNormOS));
-                        baseNormalWS = normalize(lerp(baseNormalWS, squircleNormWS, edgeBlend * 0.85));
+                        baseNormalWS = normalize(lerp(baseNormalWS, squircleNormWS, edgeBlend * 0.75));
                     }
                 }
 
-                // 2. Procedural Slime Height Map in World Space (Scale Invariant on wide/long platforms)
-                float3 samplePos = worldPos;
-                float height = SampleSlimeHeight(samplePos);
+                // 2. Procedural Slime Height Map
+                float height = SampleSlimeHeight(objPos);
 
-                // 3. Procedural Bump Normal Mapping (Finite Differences in World Space)
+                // 3. Procedural Bump Normal Mapping (Finite Differences)
                 float eps = 0.02;
                 float hCenter = height;
-                float hT = SampleSlimeHeight(samplePos + input.tangentWS * eps);
-                float hB = SampleSlimeHeight(samplePos + input.bitangentWS * eps);
+                float hT = SampleSlimeHeight(objPos + input.tangentWS * eps);
+                float hB = SampleSlimeHeight(objPos + input.bitangentWS * eps);
 
                 float dHt = (hT - hCenter) / eps;
                 float dHb = (hB - hCenter) / eps;
@@ -313,8 +305,8 @@ Shader "Custom/ProceduralSlime"
 
                 // 4. Color Ramp & S-Curve Evaluation (Juicy Lime & Mint Gelatin)
                 float cellFactor = pow(height, _InnerGlowPower);
-                float curvedT = smoothstep(0.06, 0.94, cellFactor);
-                curvedT = pow(curvedT, 0.80);
+                float curvedT = smoothstep(0.08, 0.92, cellFactor);
+                curvedT = pow(curvedT, 0.82);
 
                 float3 baseCol;
                 if (curvedT < 0.5)
@@ -328,13 +320,13 @@ Shader "Custom/ProceduralSlime"
 
                 baseCol = lerp(baseCol, _ColorAccent.rgb, _AccentBlend);
 
-                // 5. View Direction & Fresnel Translucency (Glowing Jelly Rim)
+                // 5. View Direction & Fresnel Translucency
                 float3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float NdotV = saturate(dot(normalWS, viewDirWS));
-                float fresnel = pow(1.0 - NdotV, 2.2);
+                float fresnel = pow(1.0 - NdotV, 2.5);
 
-                // Bright translucent edge rim
-                float3 finalAlbedo = lerp(baseCol, _TransparentColor.rgb, fresnel * _TranslucencyFresnel * 0.45) * _BaseColor.rgb * _Color.rgb;
+                // Soft translucent tint at grazing angles
+                float3 finalAlbedo = lerp(baseCol, _TransparentColor.rgb, fresnel * _TranslucencyFresnel * 0.35) * _BaseColor.rgb * _Color.rgb;
 
                 // 6. Gelatinous Subsurface Scattering (Internal light diffusion)
                 InputData inputData = (InputData)0;
@@ -348,26 +340,20 @@ Shader "Custom/ProceduralSlime"
                 Light mainLight = GetMainLight(inputData.shadowCoord);
                 float3 backLightDir = -mainLight.direction;
                 // Soft wrap lighting / SSS for squishy translucency
-                float sssWrap = saturate((dot(normalWS, mainLight.direction) + 0.6) / 1.6);
-                float sssBack = pow(saturate(dot(viewDirWS, backLightDir) * 0.5 + 0.5), 2.2);
-                float sss = (sssWrap * 0.45 + sssBack * 0.65) * _SubsurfaceStrength;
-                float3 sssColor = _ColorBright.rgb * mainLight.color * (sss * 0.85);
-
-                // 7. Internal 3D Volumetric Suspended Parallax Bubbles
-                float3 parallaxPos = samplePos - viewDirWS * 0.12;
-                float innerBubbles = SmoothVoronoi3D(parallaxPos * (_VoronoiScale * 1.6), 1.0);
-                float bubbleGlow = pow(saturate(1.0 - innerBubbles * 1.15), 3.5) * 0.85;
+                float sssWrap = saturate((dot(normalWS, mainLight.direction) + 0.5) / 1.5);
+                float sssBack = pow(saturate(dot(viewDirWS, backLightDir) * 0.5 + 0.5), 2.0);
+                float sss = (sssWrap * 0.4 + sssBack * 0.6) * _SubsurfaceStrength;
+                float3 sssColor = _ColorBright.rgb * mainLight.color * (sss * 0.5);
 
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = finalAlbedo;
                 surfaceData.metallic = _Metallic;
-                surfaceData.specular = half3(0.14, 0.14, 0.14); // Wet liquid specular sheen
+                surfaceData.specular = half3(0.04, 0.04, 0.04);
                 surfaceData.smoothness = _Smoothness;
                 surfaceData.normalTS = half3(0, 0, 1);
-                // Glowing internal core + SSS + floating bubbles + neon fresnel rim
-                surfaceData.emission = baseCol * 0.28 + sssColor + _ColorBright.rgb * bubbleGlow + _ColorAccent.rgb * (fresnel * 0.65);
-                surfaceData.occlusion = lerp(0.75, 1.0, height);
-                surfaceData.alpha = saturate(_Alpha * lerp(0.85, 1.0, NdotV));
+                surfaceData.emission = baseCol * 0.12 + sssColor; // Rich glowing gelatinous core
+                surfaceData.occlusion = lerp(0.8, 1.0, height);
+                surfaceData.alpha = saturate(_Alpha * lerp(0.88, 1.0, NdotV));
 
                 half4 finalColor = UniversalFragmentPBR(inputData, surfaceData);
                 finalColor.rgb = MixFog(finalColor.rgb, input.fogFactor);

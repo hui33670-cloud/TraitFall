@@ -3,196 +3,58 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 패시브 카드 부여 시 블록의 고유 재질(Material/Texture), 상시 지속 이펙트(Ambient Multi-VFX),
-/// 카드 적용 순간의 임팩트 연출(Burst & Pop), 물리적 젤리 워블(Spring-Damper Jiggle),
-/// 그리고 풍성한 사운드와 게임 플레이 상호작용 피드백을 총괄하는 매니저.
+/// 패시브 카드 부여 시 블록의 고유 재질(Material/Texture), 상시 지속 이펙트(Ambient VFX),
+/// 카드 적용 순간의 임팩트 연출(Burst & Squash Pop), 플레이어 상호작용 피드백을 총괄하는 매니저.
 /// </summary>
 public static class PuzzleTraitVFXManager
 {
     private static readonly Dictionary<E_CardEffect, Material> _traitMaterialCache = new Dictionary<E_CardEffect, Material>();
     private static readonly Dictionary<string, Texture2D> _proceduralTextureCache = new Dictionary<string, Texture2D>();
-    private static readonly Dictionary<string, Material> _particleMaterialCache = new Dictionary<string, Material>();
-    private static readonly Dictionary<string, AudioClip> _audioClipCache = new Dictionary<string, AudioClip>();
+    private static Material _sharedParticleUnlitMat;
 
     // =========================================================================
-    // 1. 고해상도 절차적 파티클 텍스처 및 머티리얼 캐시
+    // 1. 공용 파티클 언릿 머티리얼
     // =========================================================================
-
-    public static Material GetParticleMaterial(string key, System.Func<Texture2D> textureGenerator)
+    public static Material GetParticleUnlitMaterial()
     {
-        if (_particleMaterialCache.TryGetValue(key, out var mat) && mat != null)
-            return mat;
+        if (_sharedParticleUnlitMat != null) return _sharedParticleUnlitMat;
 
-        Texture2D tex = GetOrCreateProceduralTexture($"Particle_{key}", textureGenerator);
+        Texture2D dotTex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                float dx = (x - 15.5f) / 15.5f;
+                float dy = (y - 15.5f) / 15.5f;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(1.0f - dist);
+                a = a * a * (3f - 2f * a); // smoothstep
+                dotTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        dotTex.Apply();
 
         var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
         if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
         if (shader == null) shader = Shader.Find("Mobile/Particles/Alpha Blended");
         if (shader == null) shader = Shader.Find("Sprites/Default");
 
-        mat = new Material(shader);
-        mat.name = $"MAT_Particle_{key}";
-        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
-        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
-        mat.SetColor("_BaseColor", Color.white);
-        mat.SetColor("_Color", Color.white);
-        mat.SetFloat("_Surface", 1f);
-        mat.SetFloat("_Blend", 0f);
-        mat.SetFloat("_ZWrite", 0f);
-        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        mat.renderQueue = 3000;
-
-        _particleMaterialCache[key] = mat;
-        return mat;
+        _sharedParticleUnlitMat = new Material(shader);
+        if (_sharedParticleUnlitMat.HasProperty("_BaseMap")) _sharedParticleUnlitMat.SetTexture("_BaseMap", dotTex);
+        if (_sharedParticleUnlitMat.HasProperty("_MainTex")) _sharedParticleUnlitMat.SetTexture("_MainTex", dotTex);
+        _sharedParticleUnlitMat.SetColor("_BaseColor", Color.white);
+        _sharedParticleUnlitMat.SetColor("_Color", Color.white);
+        _sharedParticleUnlitMat.SetFloat("_Surface", 1f);
+        _sharedParticleUnlitMat.SetFloat("_Blend", 0f);
+        _sharedParticleUnlitMat.SetFloat("_ZWrite", 0f);
+        _sharedParticleUnlitMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        _sharedParticleUnlitMat.renderQueue = 3000;
+        return _sharedParticleUnlitMat;
     }
-
-    // [Bubble] 젤리 슬라임 전용 입체 거품 텍스처 (투명 코어 + 림 프레넬 + 상단 초승달 광택 하이라이트)
-    public static Texture2D CreateBubbleTexture()
-    {
-        int size = 64;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float ny = (y - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-
-                if (r > 1.0f)
-                {
-                    tex.SetPixel(x, y, Color.clear);
-                    continue;
-                }
-
-                // 외곽 림 프레넬 발광 (r: 0.75 ~ 0.98)
-                float rim = Mathf.Exp(-Mathf.Pow((r - 0.88f) * 12f, 2f)) * 0.95f;
-                // 내부 부드러운 투명도 (중심부는 맑게 비쳐보임)
-                float centerTrans = Mathf.Clamp01(1.0f - r) * 0.25f;
-
-                // 좌상단 반짝이는 구면 유리/젤리 반사광 (Specular Glint)
-                float hx = nx - (-0.35f);
-                float hy = ny - (0.35f);
-                float highlight = Mathf.Exp(-Mathf.Pow(Mathf.Sqrt(hx * hx + hy * hy) * 6.5f, 2f)) * 1.4f;
-
-                // 우하단 은은한 2차 바운스 반사
-                float bx = nx - (0.28f);
-                float by = ny - (-0.28f);
-                float bounceRim = Mathf.Exp(-Mathf.Pow(Mathf.Sqrt(bx * bx + by * by) * 8.0f, 2f)) * 0.45f;
-
-                float alpha = Mathf.Clamp01(rim + centerTrans + highlight + bounceRim);
-                Color col = Color.Lerp(new Color(0.85f, 1.0f, 0.9f, alpha), Color.white, highlight);
-                col.a = alpha;
-                tex.SetPixel(x, y, col);
-            }
-        }
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.Apply();
-        return tex;
-    }
-
-    // [GlowOrb] 가우시안 소프트 라이트 글로우 구체
-    public static Texture2D CreateGlowOrbTexture()
-    {
-        int size = 64;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float ny = (y - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-
-                float alpha = Mathf.Exp(-Mathf.Pow(r * 2.6f, 2f));
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
-            }
-        }
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.Apply();
-        return tex;
-    }
-
-    // [ShockwaveRing] 선명한 수평 확산 충격파 링
-    public static Texture2D CreateShockwaveRingTexture()
-    {
-        int size = 64;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float ny = (y - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-
-                // r = 0.85 지점을 정점으로 안팎 부드러운 감쇠
-                float ring = Mathf.Exp(-Mathf.Pow((r - 0.82f) * 10f, 2f));
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, ring));
-            }
-        }
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.Apply();
-        return tex;
-    }
-
-    // [JetStreak] 초고속 추진 제트 스트림 화살표 라인
-    public static Texture2D CreateJetStreakTexture()
-    {
-        int size = 64;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        for (int y = 0; y < size; y++)
-        {
-            float v = (float)y / (size - 1);
-            for (int x = 0; x < size; x++)
-            {
-                float u = (float)x / (size - 1);
-                float core = Mathf.Exp(-Mathf.Pow(Mathf.Abs(v - 0.5f) * 8f, 2f));
-                float head = Mathf.Pow(u, 1.8f);
-                float alpha = Mathf.Clamp01(core * head);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
-            }
-        }
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.Apply();
-        return tex;
-    }
-
-    // [RuneGlyph] 차원 마법진 룬 기호
-    public static Texture2D CreateRuneGlyphTexture()
-    {
-        int size = 64;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float ny = (y - (size - 1) * 0.5f) / ((size - 1) * 0.5f);
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-
-                float ring = Mathf.Exp(-Mathf.Pow((r - 0.82f) * 14f, 2f));
-                float diamond = Mathf.Exp(-Mathf.Pow((Mathf.Abs(nx) + Mathf.Abs(ny) - 0.55f) * 12f, 2f));
-                float core = Mathf.Exp(-Mathf.Pow(r * 5f, 2f));
-                float alpha = Mathf.Clamp01(ring + diamond + core);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
-            }
-        }
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.Apply();
-        return tex;
-    }
-
-    public static Material GetBubbleMaterial() => GetParticleMaterial("Bubble", CreateBubbleTexture);
-    public static Material GetGlowOrbMaterial() => GetParticleMaterial("GlowOrb", CreateGlowOrbTexture);
-    public static Material GetShockwaveRingMaterial() => GetParticleMaterial("ShockwaveRing", CreateShockwaveRingTexture);
-    public static Material GetJetStreakMaterial() => GetParticleMaterial("JetStreak", CreateJetStreakTexture);
-    public static Material GetRuneGlyphMaterial() => GetParticleMaterial("RuneGlyph", CreateRuneGlyphTexture);
 
     // =========================================================================
-    // 2. 패시브별 고해상도 절차적 PBR 텍스처 (256x256, 세밀한 디테일)
+    // 2. 패시브별 고유 텍스처 생성기 (절차적 고해상도 패턴)
     // =========================================================================
-
     private static Texture2D GetOrCreateProceduralTexture(string key, System.Func<Texture2D> generator)
     {
         if (_proceduralTextureCache.TryGetValue(key, out var tex) && tex != null)
@@ -203,16 +65,50 @@ public static class PuzzleTraitVFXManager
         return tex;
     }
 
-    // [Conveyor] 고대비 하이테크 네온 쉐브론 부스터 트랙 (256x256)
+    // [Teleport] 차원 왜곡 마법진 텍스처 (동심원 룬 + 십자 포탈 글리프)
+    private static Texture2D CreateTeleportRuneTexture()
+    {
+        int size = 128;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color baseCol = new Color(0.08f, 0.04f, 0.16f, 1.0f);
+        Color runeViolet = new Color(0.70f, 0.35f, 0.98f, 1.0f);
+        Color runeCyan = new Color(0.15f, 0.90f, 0.95f, 1.0f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x - size * 0.5f) / (size * 0.5f);
+                float ny = (y - size * 0.5f) / (size * 0.5f);
+                float r = Mathf.Sqrt(nx * nx + ny * ny);
+
+                // 바깥 링 (r: 0.85 ~ 0.92) & 안쪽 링 (r: 0.45 ~ 0.52)
+                float ring1 = Mathf.Exp(-Mathf.Pow((r - 0.88f) * 16f, 2f));
+                float ring2 = Mathf.Exp(-Mathf.Pow((r - 0.48f) * 18f, 2f));
+                float centerCore = Mathf.Exp(-Mathf.Pow(r * 3.5f, 2f));
+
+                // 십자/대각선 룬 빔
+                float crossX = Mathf.Exp(-Mathf.Pow(nx * 18f, 2f)) * (1.0f - Mathf.Clamp01(r));
+                float crossY = Mathf.Exp(-Mathf.Pow(ny * 18f, 2f)) * (1.0f - Mathf.Clamp01(r));
+
+                float glow = Mathf.Clamp01(ring1 * 0.8f + ring2 * 0.9f + centerCore * 1.0f + (crossX + crossY) * 0.6f);
+                Color c = Color.Lerp(baseCol, Color.Lerp(runeViolet, runeCyan, r), glow);
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.Apply();
+        return tex;
+    }
+
+    // [Conveyor] 네온 고속 가속 화살표 텍스처 (>> >> >>)
     private static Texture2D CreateConveyorBoosterTexture()
     {
-        int size = 256;
+        int size = 128;
         Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        Color metalDark = new Color(0.08f, 0.09f, 0.12f, 1.0f);
-        Color metalPlate = new Color(0.14f, 0.16f, 0.20f, 1.0f);
-        Color neonGold = new Color(1.0f, 0.82f, 0.12f, 1.0f);
-        Color neonOrange = new Color(1.0f, 0.38f, 0.05f, 1.0f);
-        Color hazardCyan = new Color(0.12f, 0.88f, 1.0f, 1.0f);
+        Color baseDark = new Color(0.11f, 0.13f, 0.16f, 1.0f);
+        Color neonGold = new Color(1.0f, 0.72f, 0.05f, 1.0f);
+        Color neonOrange = new Color(1.0f, 0.38f, 0.12f, 1.0f);
 
         for (int y = 0; y < size; y++)
         {
@@ -220,81 +116,18 @@ public static class PuzzleTraitVFXManager
             for (int x = 0; x < size; x++)
             {
                 float u = (float)x / size;
+                // V자 형태의 쉐브론 화살표 계산
+                float chevron = Mathf.Abs(u - 0.5f) * 1.8f;
+                // Y축을 따라 3개의 반복 화살표
+                float arrowPattern = Mathf.Repeat(v * 3f + chevron, 1.0f);
+                float arrowLine = Mathf.Exp(-Mathf.Pow((arrowPattern - 0.45f) * 12f, 2f));
 
-                // 1. 카본 브러시드 메탈 격자 베이스
-                float grid = (Mathf.Repeat(u * 16f, 1.0f) < 0.1f || Mathf.Repeat(v * 16f, 1.0f) < 0.1f) ? 0.08f : 0.0f;
-                Color baseC = Color.Lerp(metalDark, metalPlate, grid);
+                // 외곽 사이드 가이드 라인
+                float edgeGuide = (u < 0.08f || u > 0.92f) ? 0.75f : 0.0f;
 
-                // 2. 좌우 사이드 고전압 사이버 해저드 라인 (u < 0.12 또는 u > 0.88)
-                float sideHazard = 0f;
-                if (u < 0.12f || u > 0.88f)
-                {
-                    float stripe = Mathf.Sin((u * 40f + v * 30f)) > 0f ? 1.0f : 0.15f;
-                    baseC = Color.Lerp(baseC, hazardCyan, stripe * 0.85f);
-                    sideHazard = 1.0f;
-                }
-
-                // 3. 중앙 3연속 V자 네온 쉐브론 화살표 (>> >> >>)
-                if (sideHazard < 0.5f)
-                {
-                    float chevron = Mathf.Abs(u - 0.5f) * 2.2f;
-                    float pattern = Mathf.Repeat(v * 3.0f + chevron, 1.0f);
-                    float arrowGlow = Mathf.Exp(-Mathf.Pow((pattern - 0.45f) * 14f, 2f));
-                    float arrowCore = Mathf.Exp(-Mathf.Pow((pattern - 0.45f) * 28f, 2f));
-
-                    // 중심 고속 에너지 코어 빔
-                    float centerBeam = Mathf.Exp(-Mathf.Pow((u - 0.5f) * 22f, 2f)) * 0.45f;
-
-                    float intensity = Mathf.Clamp01(arrowGlow * 0.9f + arrowCore * 1.0f + centerBeam);
-                    Color arrowCol = Color.Lerp(neonOrange, neonGold, pattern);
-                    baseC = Color.Lerp(baseC, arrowCol, intensity);
-                }
-
-                tex.SetPixel(x, y, baseC);
-            }
-        }
-        tex.wrapMode = TextureWrapMode.Repeat;
-        tex.Apply();
-        return tex;
-    }
-
-    // [Teleport] 차원 왜곡 마법진 & 별자리 룬 텍스처 (256x256)
-    private static Texture2D CreateTeleportRuneTexture()
-    {
-        int size = 256;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        Color voidDark = new Color(0.04f, 0.02f, 0.10f, 1.0f);
-        Color obsidian = new Color(0.09f, 0.06f, 0.18f, 1.0f);
-        Color runeViolet = new Color(0.78f, 0.32f, 1.0f, 1.0f);
-        Color runeCyan = new Color(0.18f, 0.92f, 1.0f, 1.0f);
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - size * 0.5f) / (size * 0.5f);
-                float ny = (y - size * 0.5f) / (size * 0.5f);
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-                float angle = Mathf.Atan2(ny, nx);
-
-                // 1. 삼중 동심원 룬 궤도링
-                float ring1 = Mathf.Exp(-Mathf.Pow((r - 0.90f) * 22f, 2f));
-                float ring2 = Mathf.Exp(-Mathf.Pow((r - 0.62f) * 20f, 2f));
-                float ring3 = Mathf.Exp(-Mathf.Pow((r - 0.35f) * 24f, 2f));
-
-                // 2. 8각 별자리 룬 살 (Spokes)
-                float spokes = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 4.0f)), 14f) * (1.0f - Mathf.Clamp01(r));
-
-                // 3. 중심 차원문 특이점 (Singularity Eye)
-                float centerVortex = Mathf.Exp(-Mathf.Pow(r * 4.2f, 2f));
-
-                // 4. 회전하는 나선형 성운 은하 아암
-                float spiral = Mathf.Sin(angle * 2.0f + r * 8.0f);
-                float spiralGlow = Mathf.Exp(-Mathf.Pow((spiral - 0.65f) * 8f, 2f)) * (1.0f - r * 0.6f);
-
-                float emission = Mathf.Clamp01(ring1 * 0.95f + ring2 * 0.9f + ring3 * 0.85f + spokes * 0.8f + centerVortex * 1.2f + spiralGlow * 0.5f);
-                Color runeCol = Color.Lerp(runeViolet, runeCyan, r * 0.8f + centerVortex * 0.5f);
-                Color pixel = Color.Lerp(Color.Lerp(voidDark, obsidian, r), runeCol, emission);
+                float intensity = Mathf.Clamp01(arrowLine + edgeGuide);
+                Color arrowCol = Color.Lerp(neonOrange, neonGold, v);
+                Color pixel = Color.Lerp(baseDark, arrowCol, intensity);
                 tex.SetPixel(x, y, pixel);
             }
         }
@@ -303,15 +136,14 @@ public static class PuzzleTraitVFXManager
         return tex;
     }
 
-    // [Catapult] 용암 화산석 균열 & 발사 타겟 텍스처 (256x256)
+    // [Catapult] 용암 화산석 균열 텍스처
     private static Texture2D CreateCatapultMagmaTexture()
     {
-        int size = 256;
+        int size = 128;
         Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        Color basaltDark = new Color(0.08f, 0.05f, 0.06f, 1.0f);
-        Color basaltRock = new Color(0.18f, 0.12f, 0.14f, 1.0f);
-        Color magmaDeep = new Color(1.0f, 0.18f, 0.05f, 1.0f);
-        Color magmaYellow = new Color(1.0f, 0.88f, 0.22f, 1.0f);
+        Color rockDark = new Color(0.12f, 0.07f, 0.09f, 1.0f);
+        Color magmaHot = new Color(1.0f, 0.28f, 0.18f, 1.0f);
+        Color magmaYellow = new Color(1.0f, 0.82f, 0.20f, 1.0f);
 
         for (int y = 0; y < size; y++)
         {
@@ -321,22 +153,17 @@ public static class PuzzleTraitVFXManager
                 float ny = (y - size * 0.5f) / (size * 0.5f);
                 float r = Mathf.Sqrt(nx * nx + ny * ny);
 
-                // 1. 거친 화산암 현무암 노이즈
-                float rockNoise = Mathf.Sin(x * 0.22f) * Mathf.Cos(y * 0.22f);
-                Color baseC = Color.Lerp(basaltDark, basaltRock, (rockNoise + 1f) * 0.5f);
+                // 중심 발사대 서클
+                float core = Mathf.Exp(-Mathf.Pow((r - 0.55f) * 10f, 2f));
+                float centerBullseye = Mathf.Exp(-Mathf.Pow(r * 4.5f, 2f));
 
-                // 2. 중심 기계식 피스톤 도약 타겟 링
-                float targetRing = Mathf.Exp(-Mathf.Pow((r - 0.55f) * 14f, 2f));
-                float targetBullseye = Mathf.Exp(-Mathf.Pow(r * 4.5f, 2f));
+                // 절차적 용암 노이즈 크랙
+                float noise = Mathf.Sin(x * 0.35f) * Mathf.Cos(y * 0.35f);
+                float crack = Mathf.Clamp01(Mathf.Abs(noise) > 0.65f ? 0.85f : 0f);
 
-                // 3. 방사형 유기적 용암 균열
-                float crackNoise = Mathf.Sin(x * 0.18f + y * 0.14f) * Mathf.Cos(x * 0.12f - y * 0.20f);
-                float crack = (Mathf.Abs(crackNoise) > 0.55f) ? 0.85f : 0.0f;
-
-                float emission = Mathf.Clamp01(targetRing * 0.9f + targetBullseye * 1.3f + crack * 0.9f);
-                Color magmaCol = Color.Lerp(magmaDeep, magmaYellow, targetBullseye * 0.8f + crack * 0.3f);
-                Color pixel = Color.Lerp(baseC, magmaCol, emission);
-                tex.SetPixel(x, y, pixel);
+                float emission = Mathf.Clamp01(core * 0.9f + centerBullseye * 1.0f + crack * 0.7f);
+                Color col = Color.Lerp(rockDark, Color.Lerp(magmaHot, magmaYellow, centerBullseye), emission);
+                tex.SetPixel(x, y, col);
             }
         }
         tex.wrapMode = TextureWrapMode.Repeat;
@@ -344,15 +171,14 @@ public static class PuzzleTraitVFXManager
         return tex;
     }
 
-    // [Float] 천상 윈드 크리스탈 소용돌이 텍스처 (256x256)
+    // [Float] 하늘빛 윈드 크리스탈 소용돌이 텍스처
     private static Texture2D CreateFloatWindTexture()
     {
-        int size = 256;
+        int size = 128;
         Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        Color airDark = new Color(0.05f, 0.16f, 0.24f, 1.0f);
-        Color airGlass = new Color(0.12f, 0.45f, 0.65f, 1.0f);
-        Color windCyan = new Color(0.15f, 0.92f, 1.0f, 1.0f);
-        Color windWhite = new Color(0.92f, 0.98f, 1.0f, 1.0f);
+        Color crystalBase = new Color(0.06f, 0.18f, 0.25f, 1.0f);
+        Color windCyan = new Color(0.0f, 0.85f, 0.95f, 1.0f);
+        Color windWhite = new Color(0.85f, 0.95f, 1.0f, 1.0f);
 
         for (int y = 0; y < size; y++)
         {
@@ -363,13 +189,13 @@ public static class PuzzleTraitVFXManager
                 float r = Mathf.Sqrt(nx * nx + ny * ny);
                 float angle = Mathf.Atan2(ny, nx);
 
-                // 4갈래 허리케인 소용돌이
-                float spiral = Mathf.Sin(angle * 4.0f + r * 7.0f);
-                float spiralGlow = Mathf.Exp(-Mathf.Pow((spiral - 0.7f) * 7f, 2f)) * (1.0f - r * 0.5f);
-                float rimGlow = Mathf.Exp(-Mathf.Pow((r - 0.88f) * 12f, 2f));
+                // 3갈래 소용돌이 스파이럴 패턴
+                float spiral = Mathf.Sin(angle * 3f + r * 6f);
+                float spiralGlow = Mathf.Clamp01(Mathf.Exp(-Mathf.Pow((spiral - 0.7f) * 6f, 2f)) * (1f - r * 0.7f));
+                float edgeRim = Mathf.Exp(-Mathf.Pow((r - 0.85f) * 8f, 2f));
 
-                float glow = Mathf.Clamp01(spiralGlow + rimGlow * 0.85f);
-                Color pixel = Color.Lerp(Color.Lerp(airDark, airGlass, r), Color.Lerp(windCyan, windWhite, glow), glow);
+                float glow = Mathf.Clamp01(spiralGlow + edgeRim * 0.75f);
+                Color pixel = Color.Lerp(crystalBase, Color.Lerp(windCyan, windWhite, glow), glow);
                 tex.SetPixel(x, y, pixel);
             }
         }
@@ -379,7 +205,7 @@ public static class PuzzleTraitVFXManager
     }
 
     // =========================================================================
-    // 3. 패시브별 고유 재질(Material) 생성 및 PBR 설정
+    // 3. 패시브별 고유 재질(Material) 캐시 및 생성
     // =========================================================================
     public static Material GetTraitMaterial(E_CardEffect trait)
     {
@@ -394,81 +220,96 @@ public static class PuzzleTraitVFXManager
 
         switch (trait)
         {
-            case E_CardEffect.Conveyor:
-                Texture2D convTex = GetOrCreateProceduralTexture("ConveyorBooster", CreateConveyorBoosterTexture);
-                mat.SetTexture("_BaseMap", convTex);
-                mat.SetTexture("_EmissionMap", convTex);
-                mat.SetColor("_BaseColor", new Color(0.22f, 0.24f, 0.28f, 1.0f));
-                mat.SetFloat("_Smoothness", 0.88f);
-                mat.SetFloat("_Metallic", 0.72f);
+            case E_CardEffect.Jump:
+            case E_CardEffect.SuperBounce:
+                // 슬라임 머티리얼 (초록색 반투명 젤리 질감)
+                mat.SetColor("_BaseColor", new Color(0.18f, 0.88f, 0.42f, 0.92f));
+                mat.SetFloat("_Smoothness", 0.92f);
+                mat.SetFloat("_Metallic", 0.05f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(1.0f, 0.65f, 0.08f) * 3.4f);
+                mat.SetColor("_EmissionColor", new Color(0.12f, 0.75f, 0.32f) * 1.6f);
                 break;
 
             case E_CardEffect.Teleport:
+                // 차원 포탈 머티리얼 (신비로운 흑요석 & 보라빛 룬 발광)
                 Texture2D teleTex = GetOrCreateProceduralTexture("TeleportRune", CreateTeleportRuneTexture);
                 mat.SetTexture("_BaseMap", teleTex);
                 mat.SetTexture("_EmissionMap", teleTex);
-                mat.SetColor("_BaseColor", new Color(0.10f, 0.06f, 0.18f, 1.0f));
-                mat.SetFloat("_Smoothness", 0.92f);
-                mat.SetFloat("_Metallic", 0.85f);
+                mat.SetColor("_BaseColor", new Color(0.12f, 0.06f, 0.22f, 1.0f));
+                mat.SetFloat("_Smoothness", 0.88f);
+                mat.SetFloat("_Metallic", 0.82f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(0.78f, 0.35f, 1.0f) * 3.2f);
+                mat.SetColor("_EmissionColor", new Color(0.72f, 0.35f, 0.98f) * 2.8f);
                 break;
 
-            case E_CardEffect.Catapult:
-                Texture2D cataTex = GetOrCreateProceduralTexture("CatapultMagma", CreateCatapultMagmaTexture);
-                mat.SetTexture("_BaseMap", cataTex);
-                mat.SetTexture("_EmissionMap", cataTex);
-                mat.SetColor("_BaseColor", new Color(0.18f, 0.08f, 0.10f, 1.0f));
-                mat.SetFloat("_Smoothness", 0.72f);
-                mat.SetFloat("_Metallic", 0.40f);
+            case E_CardEffect.Conveyor:
+                // 네온 가속 부스터 패드 (다크 스틸 & 주황 네온 쉐브론)
+                Texture2D convTex = GetOrCreateProceduralTexture("ConveyorBooster", CreateConveyorBoosterTexture);
+                mat.SetTexture("_BaseMap", convTex);
+                mat.SetTexture("_EmissionMap", convTex);
+                mat.SetColor("_BaseColor", new Color(0.15f, 0.18f, 0.22f, 1.0f));
+                mat.SetFloat("_Smoothness", 0.75f);
+                mat.SetFloat("_Metallic", 0.45f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(1.0f, 0.32f, 0.10f) * 3.8f);
+                mat.SetColor("_EmissionColor", new Color(1.0f, 0.65f, 0.08f) * 3.0f);
                 break;
 
             case E_CardEffect.Float:
+                // 천상 윈드 크리스탈 (하늘빛 청록 에어 글래스)
                 Texture2D floatTex = GetOrCreateProceduralTexture("FloatWind", CreateFloatWindTexture);
                 mat.SetTexture("_BaseMap", floatTex);
                 mat.SetTexture("_EmissionMap", floatTex);
-                mat.SetColor("_BaseColor", new Color(0.15f, 0.65f, 0.85f, 0.92f));
+                mat.SetColor("_BaseColor", new Color(0.15f, 0.65f, 0.85f, 0.9f));
                 mat.SetFloat("_Smoothness", 0.95f);
-                mat.SetFloat("_Metallic", 0.20f);
+                mat.SetFloat("_Metallic", 0.15f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(0.15f, 0.92f, 1.0f) * 2.5f);
+                mat.SetColor("_EmissionColor", new Color(0.10f, 0.88f, 0.98f) * 2.0f);
                 break;
 
-            case E_CardEffect.Magnet:
-                mat.SetColor("_BaseColor", new Color(0.10f, 0.22f, 0.48f, 1.0f));
-                mat.SetFloat("_Smoothness", 0.95f);
-                mat.SetFloat("_Metallic", 0.95f);
+            case E_CardEffect.Catapult:
+                // 오우거 화산 발사대 (타오르는 마그마 균열 현무암)
+                Texture2D cataTex = GetOrCreateProceduralTexture("CatapultMagma", CreateCatapultMagmaTexture);
+                mat.SetTexture("_BaseMap", cataTex);
+                mat.SetTexture("_EmissionMap", cataTex);
+                mat.SetColor("_BaseColor", new Color(0.22f, 0.08f, 0.10f, 1.0f));
+                mat.SetFloat("_Smoothness", 0.65f);
+                mat.SetFloat("_Metallic", 0.35f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(0.20f, 0.60f, 1.0f) * 3.6f);
+                mat.SetColor("_EmissionColor", new Color(1.0f, 0.28f, 0.15f) * 3.4f);
                 break;
 
             case E_CardEffect.Bridge:
-                mat.SetColor("_BaseColor", new Color(0.14f, 0.32f, 0.22f, 1.0f));
-                mat.SetFloat("_Smoothness", 0.65f);
+                // 고대 대지 룬스톤 (에메랄드 덩굴)
+                mat.SetColor("_BaseColor", new Color(0.18f, 0.26f, 0.22f, 1.0f));
+                mat.SetFloat("_Smoothness", 0.55f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(0.22f, 0.95f, 0.55f) * 2.2f);
+                mat.SetColor("_EmissionColor", new Color(0.15f, 0.85f, 0.45f) * 1.8f);
+                break;
+
+            case E_CardEffect.Magnet:
+                // 일렉트릭 코발트 메탈
+                mat.SetColor("_BaseColor", new Color(0.10f, 0.18f, 0.38f, 1.0f));
+                mat.SetFloat("_Smoothness", 0.92f);
+                mat.SetFloat("_Metallic", 0.95f);
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", new Color(0.25f, 0.55f, 1.0f) * 3.2f);
                 break;
 
             case E_CardEffect.SafetyNet:
+                // 황금빛 수호 방벽
                 mat.SetColor("_BaseColor", new Color(0.35f, 0.28f, 0.08f, 0.95f));
-                mat.SetFloat("_Smoothness", 0.90f);
-                mat.SetFloat("_Metallic", 0.65f);
+                mat.SetFloat("_Smoothness", 0.85f);
+                mat.SetFloat("_Metallic", 0.60f);
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(1.0f, 0.88f, 0.20f) * 3.0f);
+                mat.SetColor("_EmissionColor", new Color(1.0f, 0.85f, 0.20f) * 2.5f);
                 break;
 
-            case E_CardEffect.Jump:
-            case E_CardEffect.SuperBounce:
+            case E_CardEffect.Scale:
             default:
-                mat.SetColor("_BaseColor", new Color(0.15f, 0.90f, 0.45f, 0.92f));
-                mat.SetFloat("_Smoothness", 0.95f);
-                mat.SetFloat("_Metallic", 0.05f);
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(0.18f, 0.95f, 0.42f) * 2.0f);
+                // 묵직한 화강암 바위
+                mat.SetColor("_BaseColor", new Color(0.32f, 0.30f, 0.28f, 1.0f));
+                mat.SetFloat("_Smoothness", 0.45f);
+                mat.SetFloat("_Metallic", 0.10f);
                 break;
         }
 
@@ -487,6 +328,7 @@ public static class PuzzleTraitVFXManager
         var renderer = target.GetComponentInChildren<Renderer>();
         if (renderer != null)
         {
+            // Jump/SuperBounce의 경우 프로젝트의 MT_Slime.mat이 있으면 최우선 적용
             if (trait == E_CardEffect.Jump || trait == E_CardEffect.SuperBounce)
             {
                 if (target.slimeMaterial != null)
@@ -511,6 +353,7 @@ public static class PuzzleTraitVFXManager
                 renderer.sharedMaterial = GetTraitMaterial(trait);
             }
 
+            // MaterialPropertyBlock 플랫 컬러 초기화 (고유 텍스처와 PBR 광택이 선명하게 노출되도록 보장)
             renderer.SetPropertyBlock(null);
         }
 
@@ -525,6 +368,7 @@ public static class PuzzleTraitVFXManager
     {
         if (target == null) return;
 
+        // 앰비언트 이펙트 제거
         var ambientVfx = target.transform.Find("Trait_Ambient_VFX");
         if (ambientVfx != null)
         {
@@ -533,7 +377,7 @@ public static class PuzzleTraitVFXManager
     }
 
     // =========================================================================
-    // 5. 패시브별 고퀄리티 앰비언트 이펙트 (Ambient Multi-Layered VFX)
+    // 5. 패시브별 지속 앰비언트 이펙트 (Ambient VFX)
     // =========================================================================
     private static void CreateOrUpdateAmbientVFX(PuzzleInteractableObject target, E_CardEffect trait)
     {
@@ -546,390 +390,198 @@ public static class PuzzleTraitVFXManager
         float topY = col != null ? (col.bounds.extents.y / target.transform.localScale.y) + 0.05f : 0.55f;
         vfxRoot.transform.localPosition = new Vector3(0f, topY, 0f);
 
+        ParticleSystem ps = vfxRoot.AddComponent<ParticleSystem>();
+        Material unlitMat = GetParticleUnlitMaterial();
+
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.maxParticles = 60;
+
+        var emission = ps.emission;
+        emission.enabled = true;
+
+        var shape = ps.shape;
+        shape.enabled = true;
+
+        var psr = ps.GetComponent<ParticleSystemRenderer>();
+        psr.renderMode = ParticleSystemRenderMode.Billboard;
+        psr.sharedMaterial = unlitMat;
+        psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        psr.receiveShadows = false;
+
         switch (trait)
         {
-            case E_CardEffect.Jump:
-            case E_CardEffect.SuperBounce:
-                SetupSlimeAmbientVFX(vfxRoot);
+            case E_CardEffect.Teleport:
+                // [차원문 소용돌이]: 보라/청록 룬 파티클이 플랫폼 위를 공전하며 위로 부유
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.6f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
+                main.startColor = new Color(0.75f, 0.4f, 1.0f, 0.85f);
+                emission.rateOverTime = 16f;
+
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 1.2f;
+
+                var velOverLife = ps.velocityOverLifetime;
+                velOverLife.enabled = true;
+                velOverLife.orbitalZ = new ParticleSystem.MinMaxCurve(1.5f, 2.5f);
+                velOverLife.y = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
                 break;
 
             case E_CardEffect.Conveyor:
-                SetupConveyorAmbientVFX(vfxRoot);
-                break;
+                // [가속 윈드 스트림]: 플랫폼 상단에서 전방 방향으로 뿜어지는 네온 대시 라인
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 4.5f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.24f);
+                main.startColor = new Color(1.0f, 0.70f, 0.15f, 0.9f);
+                emission.rateOverTime = 22f;
 
-            case E_CardEffect.Teleport:
-                SetupTeleportAmbientVFX(vfxRoot);
-                break;
-
-            case E_CardEffect.Catapult:
-                SetupCatapultAmbientVFX(vfxRoot);
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(1.8f, 0.1f, 0.4f);
+                vfxRoot.transform.localRotation = Quaternion.Euler(0f, 0f, 0f); // 전방 Z축 분출
                 break;
 
             case E_CardEffect.Float:
-                SetupFloatAmbientVFX(vfxRoot);
+                // [상승 기류 볼텍스]: 하늘빛 바람 소용돌이가 위로 솟구침
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
+                main.startColor = new Color(0.10f, 0.85f, 0.95f, 0.75f);
+                emission.rateOverTime = 15f;
+
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.angle = 15f;
+                shape.radius = 1.0f;
+                break;
+
+            case E_CardEffect.Catapult:
+                // [화산 마그마 스파크]: 붉은 불꽃과 열기 스파크가 톡톡 튐
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.8f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
+                main.startColor = new Color(1.0f, 0.35f, 0.18f, 0.95f);
+                emission.rateOverTime = 18f;
+
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 0.8f;
+                break;
+
+            case E_CardEffect.Jump:
+            case E_CardEffect.SuperBounce:
+                // [슬라임 젤리 버블]: 연두빛 슬라임 방울이 위로 톡톡 피어오름
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.32f);
+                main.startColor = new Color(0.25f, 0.95f, 0.45f, 0.85f);
+                emission.rateOverTime = 14f;
+
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 1.2f;
                 break;
 
             case E_CardEffect.Magnet:
-                SetupMagnetAmbientVFX(vfxRoot);
+                // [일렉트릭 번개 아크]: 푸른 스파크
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.25f);
+                main.startColor = new Color(0.35f, 0.65f, 1.0f, 0.95f);
+                emission.rateOverTime = 15f;
+
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 1.5f;
                 break;
 
             case E_CardEffect.SafetyNet:
-                SetupSafetyNetAmbientVFX(vfxRoot);
+                // [황금빛 별빛 쉴드]
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.5f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.6f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.25f);
+                main.startColor = new Color(1.0f, 0.85f, 0.25f, 0.85f);
+                emission.rateOverTime = 12f;
+
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 1.8f;
                 break;
         }
-    }
 
-    // [Slime Ambient] 입체 투명 슬라임 거품 방울 + 유기적 바이오 포자 안개
-    private static void SetupSlimeAmbientVFX(GameObject root)
-    {
-        // 1. 입체 거품 파티클 (Bubble Emitter)
-        GameObject bubbleObj = new GameObject("Slime_Bubbles");
-        bubbleObj.transform.SetParent(root.transform, false);
-        ParticleSystem psBubble = bubbleObj.AddComponent<ParticleSystem>();
+        // 공통 컬러 & 크기 감쇠
+        var colOverLife = ps.colorOverLifetime;
+        colOverLife.enabled = true;
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new GradientColorKey[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new GradientAlphaKey[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.2f), new GradientAlphaKey(0.7f, 0.7f), new GradientAlphaKey(0f, 1f) }
+        );
+        colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
 
-        var mainB = psBubble.main;
-        mainB.loop = true;
-        mainB.playOnAwake = true;
-        mainB.simulationSpace = ParticleSystemSimulationSpace.World;
-        mainB.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
-        mainB.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
-        mainB.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
-        mainB.startColor = new Color(0.65f, 1.0f, 0.75f, 0.95f);
-        mainB.gravityModifier = -0.15f; // 부드러운 부력
-
-        var emitB = psBubble.emission;
-        emitB.rateOverTime = 14f;
-
-        var shapeB = psBubble.shape;
-        shapeB.shapeType = ParticleSystemShapeType.Box;
-        shapeB.scale = new Vector3(1.6f, 0.1f, 1.6f);
-
-        var psrB = psBubble.GetComponent<ParticleSystemRenderer>();
-        psrB.renderMode = ParticleSystemRenderMode.Billboard;
-        psrB.sharedMaterial = GetBubbleMaterial();
-        psrB.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        // 크기 곡선: 솟아오르며 팽창 후 "POP" 사라짐
-        var sizeB = psBubble.sizeOverLifetime;
-        sizeB.enabled = true;
-        AnimationCurve curveB = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.85f, 1.1f), new Keyframe(1f, 0f));
-        sizeB.size = new ParticleSystem.MinMaxCurve(1f, curveB);
-
-        // 2. 표면 형광 포자 미스트 (Spores Emitter)
-        GameObject sporeObj = new GameObject("Slime_Spores");
-        sporeObj.transform.SetParent(root.transform, false);
-        ParticleSystem psSpore = sporeObj.AddComponent<ParticleSystem>();
-
-        var mainS = psSpore.main;
-        mainS.loop = true;
-        mainS.playOnAwake = true;
-        mainS.simulationSpace = ParticleSystemSimulationSpace.Local;
-        mainS.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.0f);
-        mainS.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.35f);
-        mainS.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
-        mainS.startColor = new Color(0.35f, 1.0f, 0.25f, 0.75f);
-
-        var emitS = psSpore.emission;
-        emitS.rateOverTime = 10f;
-
-        var shapeS = psSpore.shape;
-        shapeS.shapeType = ParticleSystemShapeType.Circle;
-        shapeS.radius = 1.2f;
-
-        var psrS = psSpore.GetComponent<ParticleSystemRenderer>();
-        psrS.renderMode = ParticleSystemRenderMode.Billboard;
-        psrS.sharedMaterial = GetGlowOrbMaterial();
-        psrS.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psBubble.Play();
-        psSpore.Play();
-    }
-
-    // [Conveyor Ambient] 전방을 향해 쏜살같이 발사되는 네온 제트 스트림 & 코너 스파크
-    private static void SetupConveyorAmbientVFX(GameObject root)
-    {
-        // 1. 고속 제트 스트림 라인
-        GameObject jetObj = new GameObject("Conveyor_Jet");
-        jetObj.transform.SetParent(root.transform, false);
-        ParticleSystem psJet = jetObj.AddComponent<ParticleSystem>();
-
-        var mainJ = psJet.main;
-        mainJ.loop = true;
-        mainJ.playOnAwake = true;
-        mainJ.simulationSpace = ParticleSystemSimulationSpace.Local;
-        mainJ.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.45f);
-        mainJ.startSpeed = new ParticleSystem.MinMaxCurve(4.5f, 7.5f);
-        mainJ.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.32f);
-        mainJ.startColor = new Color(1.0f, 0.78f, 0.12f, 0.95f);
-
-        var emitJ = psJet.emission;
-        emitJ.rateOverTime = 25f;
-
-        var shapeJ = psJet.shape;
-        shapeJ.shapeType = ParticleSystemShapeType.Box;
-        shapeJ.scale = new Vector3(1.5f, 0.1f, 0.3f);
-        jetObj.transform.localRotation = Quaternion.Euler(0f, 0f, 0f); // 전방 Z축 분출
-
-        var psrJ = psJet.GetComponent<ParticleSystemRenderer>();
-        psrJ.renderMode = ParticleSystemRenderMode.Billboard;
-        psrJ.sharedMaterial = GetJetStreakMaterial();
-        psrJ.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        // 2. 전기 스파크 엠버
-        GameObject sparkObj = new GameObject("Conveyor_Sparks");
-        sparkObj.transform.SetParent(root.transform, false);
-        ParticleSystem psSpark = sparkObj.AddComponent<ParticleSystem>();
-
-        var mainS = psSpark.main;
-        mainS.loop = true;
-        mainS.playOnAwake = true;
-        mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
-        mainS.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 3.5f);
-        mainS.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.18f);
-        mainS.startColor = new Color(0.25f, 0.92f, 1.0f, 0.95f);
-
-        var emitS = psSpark.emission;
-        emitS.rateOverTime = 12f;
-
-        var shapeS = psSpark.shape;
-        shapeS.shapeType = ParticleSystemShapeType.Circle;
-        shapeS.radius = 1.0f;
-
-        var psrS = psSpark.GetComponent<ParticleSystemRenderer>();
-        psrS.renderMode = ParticleSystemRenderMode.Billboard;
-        psrS.sharedMaterial = GetGlowOrbMaterial();
-        psrS.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psJet.Play();
-        psSpark.Play();
-    }
-
-    // [Teleport Ambient] 원통형 나선 궤도 공전 차원문 보텍스 + 부유 룬 기호
-    private static void SetupTeleportAmbientVFX(GameObject root)
-    {
-        // 1. 공전하는 성운 스파클 보텍스
-        GameObject vortexObj = new GameObject("Teleport_Vortex");
-        vortexObj.transform.SetParent(root.transform, false);
-        ParticleSystem psVortex = vortexObj.AddComponent<ParticleSystem>();
-
-        var mainV = psVortex.main;
-        mainV.loop = true;
-        mainV.playOnAwake = true;
-        mainV.simulationSpace = ParticleSystemSimulationSpace.Local;
-        mainV.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 1.8f);
-        mainV.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
-        mainV.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
-        mainV.startColor = new Color(0.82f, 0.38f, 1.0f, 0.9f);
-
-        var emitV = psVortex.emission;
-        emitV.rateOverTime = 20f;
-
-        var shapeV = psVortex.shape;
-        shapeV.shapeType = ParticleSystemShapeType.Circle;
-        shapeV.radius = 1.25f;
-
-        var velV = psVortex.velocityOverLifetime;
-        velV.enabled = true;
-        velV.orbitalZ = new ParticleSystem.MinMaxCurve(2.0f, 3.2f);
-        velV.y = new ParticleSystem.MinMaxCurve(0.4f, 0.8f);
-
-        var psrV = psVortex.GetComponent<ParticleSystemRenderer>();
-        psrV.renderMode = ParticleSystemRenderMode.Billboard;
-        psrV.sharedMaterial = GetGlowOrbMaterial();
-        psrV.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        // 2. 부유 룬 글리프
-        GameObject runeObj = new GameObject("Teleport_Runes");
-        runeObj.transform.SetParent(root.transform, false);
-        ParticleSystem psRune = runeObj.AddComponent<ParticleSystem>();
-
-        var mainR = psRune.main;
-        mainR.loop = true;
-        mainR.playOnAwake = true;
-        mainR.startLifetime = new ParticleSystem.MinMaxCurve(1.5f, 2.2f);
-        mainR.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.5f);
-        mainR.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.45f);
-        mainR.startColor = new Color(0.25f, 0.95f, 1.0f, 0.85f);
-
-        var emitR = psRune.emission;
-        emitR.rateOverTime = 5f;
-
-        var shapeR = psRune.shape;
-        shapeR.shapeType = ParticleSystemShapeType.Circle;
-        shapeR.radius = 0.85f;
-
-        var psrR = psRune.GetComponent<ParticleSystemRenderer>();
-        psrR.renderMode = ParticleSystemRenderMode.Billboard;
-        psrR.sharedMaterial = GetRuneGlyphMaterial();
-        psrR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psVortex.Play();
-        psRune.Play();
-    }
-
-    // [Catapult Ambient] 타오르는 화산 마그마 불꽃 & 솟구치는 열기 엠버
-    private static void SetupCatapultAmbientVFX(GameObject root)
-    {
-        GameObject emberObj = new GameObject("Catapult_Embers");
-        emberObj.transform.SetParent(root.transform, false);
-        ParticleSystem psEmber = emberObj.AddComponent<ParticleSystem>();
-
-        var mainE = psEmber.main;
-        mainE.loop = true;
-        mainE.playOnAwake = true;
-        mainE.simulationSpace = ParticleSystemSimulationSpace.Local;
-        mainE.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
-        mainE.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.5f);
-        mainE.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.28f);
-        mainE.startColor = new Color(1.0f, 0.42f, 0.10f, 0.95f);
-        mainE.gravityModifier = -0.2f;
-
-        var emitE = psEmber.emission;
-        emitE.rateOverTime = 22f;
-
-        var shapeE = psEmber.shape;
-        shapeE.shapeType = ParticleSystemShapeType.Circle;
-        shapeE.radius = 0.9f;
-
-        var psrE = psEmber.GetComponent<ParticleSystemRenderer>();
-        psrE.renderMode = ParticleSystemRenderMode.Billboard;
-        psrE.sharedMaterial = GetGlowOrbMaterial();
-        psrE.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psEmber.Play();
-    }
-
-    // [Float Ambient] 나선형 상승 윈드 볼텍스
-    private static void SetupFloatAmbientVFX(GameObject root)
-    {
-        GameObject windObj = new GameObject("Float_Wind");
-        windObj.transform.SetParent(root.transform, false);
-        ParticleSystem psWind = windObj.AddComponent<ParticleSystem>();
-
-        var mainW = psWind.main;
-        mainW.loop = true;
-        mainW.playOnAwake = true;
-        mainW.simulationSpace = ParticleSystemSimulationSpace.Local;
-        mainW.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.5f);
-        mainW.startSpeed = new ParticleSystem.MinMaxCurve(1.0f, 2.2f);
-        mainW.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.40f);
-        mainW.startColor = new Color(0.18f, 0.90f, 1.0f, 0.80f);
-
-        var emitW = psWind.emission;
-        emitW.rateOverTime = 16f;
-
-        var shapeW = psWind.shape;
-        shapeW.shapeType = ParticleSystemShapeType.Cone;
-        shapeW.angle = 12f;
-        shapeW.radius = 1.0f;
-
-        var psrW = psWind.GetComponent<ParticleSystemRenderer>();
-        psrW.renderMode = ParticleSystemRenderMode.Billboard;
-        psrW.sharedMaterial = GetGlowOrbMaterial();
-        psrW.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psWind.Play();
-    }
-
-    // [Magnet Ambient] 번쩍이는 코발트 일렉트릭 아크
-    private static void SetupMagnetAmbientVFX(GameObject root)
-    {
-        GameObject magObj = new GameObject("Magnet_Arcs");
-        magObj.transform.SetParent(root.transform, false);
-        ParticleSystem psMag = magObj.AddComponent<ParticleSystem>();
-
-        var mainM = psMag.main;
-        mainM.loop = true;
-        mainM.playOnAwake = true;
-        mainM.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.45f);
-        mainM.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.8f);
-        mainM.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.30f);
-        mainM.startColor = new Color(0.35f, 0.70f, 1.0f, 0.95f);
-
-        var emitM = psMag.emission;
-        emitM.rateOverTime = 18f;
-
-        var shapeM = psMag.shape;
-        shapeM.shapeType = ParticleSystemShapeType.Circle;
-        shapeM.radius = 1.4f;
-
-        var psrM = psMag.GetComponent<ParticleSystemRenderer>();
-        psrM.renderMode = ParticleSystemRenderMode.Billboard;
-        psrM.sharedMaterial = GetGlowOrbMaterial();
-        psrM.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psMag.Play();
-    }
-
-    // [SafetyNet Ambient] 황금 수호 별빛 오라
-    private static void SetupSafetyNetAmbientVFX(GameObject root)
-    {
-        GameObject shieldObj = new GameObject("Shield_Stardust");
-        shieldObj.transform.SetParent(root.transform, false);
-        ParticleSystem psShield = shieldObj.AddComponent<ParticleSystem>();
-
-        var mainS = psShield.main;
-        mainS.loop = true;
-        mainS.playOnAwake = true;
-        mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
-        mainS.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.7f);
-        mainS.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
-        mainS.startColor = new Color(1.0f, 0.88f, 0.25f, 0.90f);
-
-        var emitS = psShield.emission;
-        emitS.rateOverTime = 14f;
-
-        var shapeS = psShield.shape;
-        shapeS.shapeType = ParticleSystemShapeType.Circle;
-        shapeS.radius = 1.6f;
-
-        var psrS = psShield.GetComponent<ParticleSystemRenderer>();
-        psrS.renderMode = ParticleSystemRenderMode.Billboard;
-        psrS.sharedMaterial = GetGlowOrbMaterial();
-        psrS.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        psShield.Play();
+        ps.Play();
     }
 
     // =========================================================================
-    // 6. 패시브 장착 순간의 임팩트 (Card Apply Impact)
+    // 6. 패시브 장착 순간의 임팩트 연출 (Card Apply Pop & Burst)
     // =========================================================================
     private static void TriggerCardApplyImpact(PuzzleInteractableObject target, E_CardEffect trait)
     {
         if (target == null) return;
 
+        // 1. 속성 색상 폭발 버스트 파티클
         Color traitColor = target.GetTraitColor(trait);
         Vector3 burstPos = target.transform.position + Vector3.up * 0.8f;
         SpawnBurstFX(burstPos, traitColor, 35);
 
-        // 물리적 젤리 탄성 팝 코루틴 실행
-        target.StartCoroutine(CoSlimeJellyWobble(target.transform, 0.35f, 18.0f, 6.0f));
+        // 2. 쫀득한 젤리 스쿼시 & 스트레치 펀치 코루틴 실행
+        target.StartCoroutine(CoJellyPopAnimation(target.transform));
     }
 
-    // [Spring-Damper Jiggle] 질량과 체적(Volume)이 보존되는 감쇠 조화 진동자 물리 워블
-    public static IEnumerator CoSlimeJellyWobble(Transform tr, float squashAmp, float frequency, float damping)
+    private static IEnumerator CoJellyPopAnimation(Transform tr)
     {
         if (tr == null) yield break;
         Vector3 baseScale = tr.localScale;
 
-        float elapsed = 0f;
-        float duration = 0.8f;
-
-        while (elapsed < duration)
+        // 1단계: 쿵 눌림 (Squash: 높이 0.65배, 가로 1.18배)
+        float t = 0f;
+        while (t < 0.08f)
         {
             if (tr == null) yield break;
-            elapsed += Time.deltaTime;
+            t += Time.deltaTime;
+            float p = t / 0.08f;
+            tr.localScale = new Vector3(
+                baseScale.x * Mathf.Lerp(1.0f, 1.18f, p),
+                baseScale.y * Mathf.Lerp(1.0f, 0.65f, p),
+                baseScale.z * Mathf.Lerp(1.0f, 1.18f, p)
+            );
+            yield return null;
+        }
 
-            // Damped harmonic oscillation: exp(-gamma * t) * cos(omega * t)
-            float envelope = Mathf.Exp(-damping * elapsed);
-            float osc = Mathf.Cos(frequency * elapsed);
-            float deform = -squashAmp * envelope * osc;
+        // 2단계: 펑 튀어오름 (Stretch: 높이 1.25배, 가로 0.88배)
+        t = 0f;
+        while (t < 0.12f)
+        {
+            if (tr == null) yield break;
+            t += Time.deltaTime;
+            float p = t / 0.12f;
+            tr.localScale = new Vector3(
+                baseScale.x * Mathf.Lerp(1.18f, 0.88f, p),
+                baseScale.y * Mathf.Lerp(0.65f, 1.25f, p),
+                baseScale.z * Mathf.Lerp(1.18f, 0.88f, p)
+            );
+            yield return null;
+        }
 
-            // 체적 보존 푸아송 비율: Y축이 압축(-deform)되면 X/Z축은 절반씩 팽창(+deform * 0.5)
-            float scaleY = baseScale.y * (1.0f + deform);
-            float scaleXZ = baseScale.x * (1.0f - deform * 0.45f);
-
-            tr.localScale = new Vector3(scaleXZ, Mathf.Max(baseScale.y * 0.25f, scaleY), scaleXZ);
+        // 3단계: 부드럽게 원복 (Settle)
+        t = 0f;
+        while (t < 0.15f)
+        {
+            if (tr == null) yield break;
+            t += Time.deltaTime;
+            float p = t / 0.15f;
+            tr.localScale = Vector3.Lerp(
+                new Vector3(baseScale.x * 0.88f, baseScale.y * 1.25f, baseScale.z * 0.88f),
+                baseScale,
+                Mathf.SmoothStep(0f, 1f, p)
+            );
             yield return null;
         }
 
@@ -937,7 +589,7 @@ public static class PuzzleTraitVFXManager
     }
 
     // =========================================================================
-    // 7. 실시간 텍스처 애니메이션 (Conveyor UV 스크롤 등)
+    // 7. 실시간 애니메이션 (Conveyor UV 스크롤 등)
     // =========================================================================
     public static void UpdateTraitAnimation(PuzzleInteractableObject target, E_CardEffect trait)
     {
@@ -948,7 +600,8 @@ public static class PuzzleTraitVFXManager
             var renderer = target.GetComponentInChildren<Renderer>();
             if (renderer != null && renderer.sharedMaterial != null)
             {
-                float scroll = -Time.time * 2.8f;
+                // Y축 오프셋을 매 프레임 스크롤하여 네온 화살표가 전방으로 질주하게 연출!
+                float scroll = -Time.time * 2.2f;
                 renderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(0f, scroll));
                 renderer.sharedMaterial.SetTextureOffset("_EmissionMap", new Vector2(0f, scroll));
             }
@@ -956,7 +609,7 @@ public static class PuzzleTraitVFXManager
     }
 
     // =========================================================================
-    // 8. 게임 플레이 상호작용 피드백 (Juice FX & Sound)
+    // 8. 게임 플레이 상호작용 피드백 (Juice FX)
     // =========================================================================
     public static void TriggerInteractionFX(PuzzleInteractableObject target, HPlatformerPlayer player, E_CardEffect trait)
     {
@@ -967,34 +620,14 @@ public static class PuzzleTraitVFXManager
         {
             case E_CardEffect.Jump:
             case E_CardEffect.SuperBounce:
-                // 1. 슬라임 물리 푸딩 워블 발동
-                float forceAmp = (trait == E_CardEffect.SuperBounce) ? 0.45f : 0.32f;
-                target.StartCoroutine(CoSlimeJellyWobble(target.transform, forceAmp, 16.0f, 5.0f));
-
-                // 2. 바닥 슬라임 스플래시 링 충격파 + 청키 젤리 파편 버스트
-                SpawnRingShockwave(contactPos, new Color(0.25f, 1.0f, 0.45f), 2.8f);
-                SpawnDropletSplatter(contactPos, new Color(0.35f, 1.0f, 0.50f), 28);
-
-                // 3. 쫀득한 슬라임 사운드 재생
-                PlaySoundEffect("etfx_explosion_slime.wav", contactPos);
-
-                if (HQuarterViewCamera.I != null)
-                {
-                    HQuarterViewCamera.I.TriggerLandingDip(0.35f);
-                }
-                break;
-
-            case E_CardEffect.Conveyor:
-                // 고속 대시 제트 버스트
-                SpawnBurstFX(contactPos + target.transform.forward * 0.5f, new Color(1.0f, 0.75f, 0.15f), 20);
-                PlaySoundEffect("etfx_shoot_energy01.wav", contactPos);
+                // 슬라임 젤리 스플래시 링 분출
+                SpawnRingShockwave(contactPos, new Color(0.2f, 0.95f, 0.4f), 2.2f);
+                SpawnBurstFX(contactPos, new Color(0.3f, 1.0f, 0.5f), 18);
                 break;
 
             case E_CardEffect.Teleport:
-                // 차원 임플로전 버스트 + 신비로운 워프 사운드
-                SpawnBurstFX(target.transform.position + Vector3.up * 0.5f, new Color(0.80f, 0.35f, 1.0f), 25);
-                PlaySoundEffect("etfx_explosion_mystic.wav", contactPos);
-
+                // 차원 포탈 붕괴 & 도착지 빛의 기둥 연출
+                SpawnBurstFX(target.transform.position + Vector3.up * 0.5f, new Color(0.75f, 0.35f, 1.0f), 25);
                 if (HQuarterViewCamera.I != null)
                 {
                     HQuarterViewCamera.I.TriggerLandingDip(0.35f);
@@ -1002,66 +635,31 @@ public static class PuzzleTraitVFXManager
                 break;
 
             case E_CardEffect.Catapult:
-                // 쾅! 화산 폭발 충격파 링 + 마그마 파편 분출 + 용암 폭발 사운드
-                SpawnRingShockwave(contactPos, new Color(1.0f, 0.35f, 0.10f), 3.5f);
-                SpawnBurstFX(contactPos, new Color(1.0f, 0.55f, 0.15f), 30);
-                PlaySoundEffect("etfx_explosion_lava.wav", contactPos);
-
+                // 쾅! 화산 발사 폭발 & 충격파
+                SpawnRingShockwave(contactPos, new Color(1.0f, 0.3f, 0.15f), 3.0f);
+                SpawnBurstFX(contactPos, new Color(1.0f, 0.5f, 0.2f), 24);
                 if (HQuarterViewCamera.I != null)
                 {
-                    HQuarterViewCamera.I.TriggerShake(0.30f, 0.22f);
-                    HQuarterViewCamera.I.TriggerFovPunch(5.5f);
+                    HQuarterViewCamera.I.TriggerLandingDip(0.45f);
                 }
                 break;
         }
     }
 
-    // 텔레포트 전용 워프 라이트 필러 (출발지 임플로전 + 도착지 빛의 기둥)
+    // 텔레포트 전용 워프 라이트 필러 (출발지 붕괴 + 도착지 기둥 솟구침)
     public static void PlayTeleportWarpFX(Vector3 fromPos, Vector3 toPos)
     {
-        SpawnBurstFX(fromPos + Vector3.up * 0.5f, new Color(0.85f, 0.40f, 1.0f), 25);
-        SpawnBurstFX(toPos + Vector3.up * 0.5f, new Color(0.20f, 0.92f, 1.0f), 32);
-        SpawnRingShockwave(toPos + Vector3.up * 0.05f, new Color(0.30f, 0.88f, 1.0f), 2.8f);
-        PlaySoundEffect("etfx_explosion_mystic.wav", toPos);
+        // 1. 출발지 임플로전
+        SpawnBurstFX(fromPos + Vector3.up * 0.5f, new Color(0.8f, 0.4f, 1.0f), 25);
+
+        // 2. 도착지 빛의 기둥 및 스타더스트 버스트
+        SpawnBurstFX(toPos + Vector3.up * 0.5f, new Color(0.2f, 0.9f, 1.0f), 30);
+        SpawnRingShockwave(toPos + Vector3.up * 0.05f, new Color(0.3f, 0.85f, 1.0f), 2.5f);
     }
 
     // =========================================================================
-    // 9. 원샷 파티클 유틸리티 (입체 물방울 버스트, 수평 충격파 링)
+    // 9. 원샷 파티클 유틸리티 (스폰 후 자동 소멸)
     // =========================================================================
-
-    // 포물선 호를 그리며 사방으로 튀는 청키 젤리 물방울 스플래터
-    private static void SpawnDropletSplatter(Vector3 pos, Color color, int count)
-    {
-        GameObject go = new GameObject("Slime_Splatter_VFX");
-        go.transform.position = pos;
-
-        ParticleSystem ps = go.AddComponent<ParticleSystem>();
-        var main = ps.main;
-        main.loop = false;
-        main.playOnAwake = true;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(3.0f, 6.5f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.38f);
-        main.startColor = color;
-        main.gravityModifier = 0.85f; // 중력에 의해 바닥으로 떨어짐
-
-        var emit = ps.emission;
-        emit.enabled = false;
-
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = 45f;
-        shape.radius = 0.3f;
-
-        var psr = ps.GetComponent<ParticleSystemRenderer>();
-        psr.renderMode = ParticleSystemRenderMode.Billboard;
-        psr.sharedMaterial = GetBubbleMaterial();
-        psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        ps.Emit(count);
-        Object.Destroy(go, 0.95f);
-    }
-
     private static void SpawnBurstFX(Vector3 pos, Color color, int count)
     {
         GameObject go = new GameObject("Burst_VFX");
@@ -1073,12 +671,12 @@ public static class PuzzleTraitVFXManager
         main.playOnAwake = true;
         main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.75f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 5.5f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.32f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.30f);
         main.startColor = color;
         main.gravityModifier = 0.35f;
 
-        var emit = ps.emission;
-        emit.enabled = false;
+        var emission = ps.emission;
+        emission.enabled = false;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
@@ -1086,7 +684,7 @@ public static class PuzzleTraitVFXManager
 
         var psr = ps.GetComponent<ParticleSystemRenderer>();
         psr.renderMode = ParticleSystemRenderMode.Billboard;
-        psr.sharedMaterial = GetGlowOrbMaterial();
+        psr.sharedMaterial = GetParticleUnlitMaterial();
         psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         ps.Emit(count);
@@ -1102,13 +700,13 @@ public static class PuzzleTraitVFXManager
         var main = ps.main;
         main.loop = false;
         main.playOnAwake = true;
-        main.startLifetime = 0.38f;
+        main.startLifetime = 0.35f;
         main.startSpeed = 0f;
         main.startSize = new ParticleSystem.MinMaxCurve(0.5f, maxRadius);
         main.startColor = color;
 
-        var emit = ps.emission;
-        emit.enabled = false;
+        var emission = ps.emission;
+        emission.enabled = false;
 
         var sizeOverLife = ps.sizeOverLifetime;
         sizeOverLife.enabled = true;
@@ -1120,36 +718,16 @@ public static class PuzzleTraitVFXManager
         Gradient grad = new Gradient();
         grad.SetKeys(
             new GradientColorKey[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
-            new GradientAlphaKey[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) }
+            new GradientAlphaKey[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) }
         );
         colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
 
         var psr = ps.GetComponent<ParticleSystemRenderer>();
-        psr.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
-        psr.sharedMaterial = GetShockwaveRingMaterial();
+        psr.renderMode = ParticleSystemRenderMode.HorizontalBillboard; // 수평 링
+        psr.sharedMaterial = GetParticleUnlitMaterial();
         psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         ps.Emit(1);
         Object.Destroy(go, 0.45f);
-    }
-
-    // =========================================================================
-    // 10. 사운드 이펙트 유틸리티 (3D 공간 음향 피드백)
-    // =========================================================================
-    private static void PlaySoundEffect(string soundFileName, Vector3 pos)
-    {
-        if (!_audioClipCache.TryGetValue(soundFileName, out var clip) || clip == null)
-        {
-#if UNITY_EDITOR
-            clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/0_Common/1_LocalBundles/Sounds/{soundFileName}");
-            if (clip != null)
-                _audioClipCache[soundFileName] = clip;
-#endif
-        }
-
-        if (clip != null)
-        {
-            AudioSource.PlayClipAtPoint(clip, pos, 0.85f);
-        }
     }
 }

@@ -378,17 +378,12 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.SuperBounce:
                 if (_squashTimer > 0f)
                 {
-                    _squashTimer -= Time.deltaTime * 1.35f;
-                    float t = 1.0f - Mathf.Clamp01(_squashTimer);
-                    // Damped harmonic oscillation (젤리 체적 보존 탄성 조화 진동 물리)
-                    float envelope = Mathf.Exp(-4.5f * t);
-                    float osc = Mathf.Cos(15.0f * t);
-                    float deform = -visualSquashAmount * envelope * osc;
-
+                    _squashTimer -= Time.deltaTime * 4.5f;
+                    float squash = Mathf.Sin(_squashTimer * Mathf.PI) * visualSquashAmount;
                     transform.localScale = new Vector3(
-                        _initialScale.x * (1f - deform * 0.48f),
-                        _initialScale.y * Mathf.Max(0.15f, 1f + deform),
-                        _initialScale.z * (1f - deform * 0.48f)
+                        _initialScale.x * (1f + squash * 0.55f),
+                        _initialScale.y * Mathf.Max(0.15f, 1f - squash),
+                        _initialScale.z * (1f + squash * 0.55f)
                     );
                 }
                 else
