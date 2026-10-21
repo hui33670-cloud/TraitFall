@@ -2465,7 +2465,6 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
     public void TeleportTo(Vector3 destination)
     {
-        Vector3 fromPos = transform.position;
         ForceExitLadder();
         if (_characterController != null)
         {
@@ -2485,8 +2484,6 @@ public class HPlatformerPlayer : HRoot
         {
             transform.position = destination;
         }
-
-        PuzzleTraitVFXManager.PlayTeleportWarpFX(fromPos, destination);
 
         if (HQuarterViewCamera.I != null)
         {

@@ -201,10 +201,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             _bounceCooldown -= Time.deltaTime;
 
         UpdateActiveTraitBehavior();
-        if (_hasTrait)
-        {
-            PuzzleTraitVFXManager.UpdateTraitAnimation(this, _currentTrait);
-        }
         UpdateGuideMarkerAnimation();
     }
 
@@ -576,13 +572,9 @@ public class PuzzleInteractableObject : MonoBehaviour
         _isHovered = false;
 
         if (_hasTrait)
-        {
-            if (_renderer != null) _renderer.SetPropertyBlock(null);
-        }
+            SetColor(GetTraitColor(_currentTrait));
         else
-        {
             SetColor(normalColor);
-        }
 
         UpdateGuideMarkerText();
     }
@@ -669,8 +661,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
         }
 
-        // [VFX & Material] 고유 질감(Material/Texture) + 상시 앰비언트 VFX + 카드 장착 팝 임팩트 적용
-        PuzzleTraitVFXManager.ApplyTraitVisuals(this, trait);
+        SetColor(GetTraitColor(trait));
         UpdateGuideMarkerText();
 
         // 카드를 부여하는 순간 플레이어가 이미 발판 위에 있다면 즉시 특성 발동!
@@ -692,7 +683,6 @@ public class PuzzleInteractableObject : MonoBehaviour
         AssignedCard = null;
 
         ClearSpawnedObjects();
-        PuzzleTraitVFXManager.RemoveTraitVisuals(this);
 
         if (_initialScale.sqrMagnitude > 0.001f)
         {
@@ -711,13 +701,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         (this as HMovingBlock)?.ResetSlowdown();
 
-        if (_renderer != null)
+        if (_originalMaterial != null && _renderer != null)
         {
-            _renderer.SetPropertyBlock(null);
-            if (_originalMaterial != null)
-            {
-                _renderer.sharedMaterial = _originalMaterial;
-            }
+            _renderer.sharedMaterial = _originalMaterial;
         }
 
         SetColor(normalColor);
@@ -773,7 +759,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                     break;
                 _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
-                PuzzleTraitVFXManager.TriggerInteractionFX(this, player, _currentTrait);
                 player.LaunchUpward(playerSuperBounceForce);
                 break;
 
@@ -782,7 +767,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                     break;
                 _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
-                PuzzleTraitVFXManager.TriggerInteractionFX(this, player, _currentTrait);
                 player.LaunchUpward(playerBounceForce);
                 break;
 
@@ -791,7 +775,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 {
                     _teleportCooldown = 1.5f;
                     Vector3 dest = GetSmartTeleportDestination(player);
-                    PuzzleTraitVFXManager.TriggerInteractionFX(this, player, _currentTrait);
                     player.TeleportTo(dest);
                 }
                 break;
@@ -811,7 +794,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                     float speed = Mathf.Clamp(targetDist * 1.25f, 9.0f, 16.5f);
                     float upForce = Mathf.Clamp(catapultUpwardForce + (targetDist > 9.0f ? 2.0f : 0f), 13.0f, 19.0f);
 
-                    PuzzleTraitVFXManager.TriggerInteractionFX(this, player, _currentTrait);
                     player.LaunchInDirection(launchDir, speed, upForce);
                     Debug.Log($"<color=orange>[대각 발사대]</color> '{gameObject.name}' -> {launchDir} 방향으로 포물선 발사! (거리: {targetDist:F1}m, 속도: {speed:F1}, 도약력: {upForce:F1})");
                 }
@@ -1417,7 +1399,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
-    public Color GetTraitColor(E_CardEffect trait)
+    private Color GetTraitColor(E_CardEffect trait)
     {
         switch (trait)
         {
