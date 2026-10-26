@@ -88,7 +88,7 @@ public class LobbyScene : Singleton<LobbyScene>
     {
         HSoundMng.I.Play("3 EatBullet");
         
-        SceneManager.LoadScene("4_GameScene");
+        HSceneLoadingOverlay.LoadScene("4_GameScene");
     }
 
     public void ExitBtn()

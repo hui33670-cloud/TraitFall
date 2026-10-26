@@ -49,6 +49,6 @@ public class LoginScene : Singleton<LoginScene>
     public void OnMainBtn()
     {
         HSoundMng.I.Play(SoundClipNames.EatBullet);
-        UnityEngine.SceneManagement.SceneManager.LoadScene("3_LobbyScene");
+        HSceneLoadingOverlay.LoadScene("3_LobbyScene");
     }
 }

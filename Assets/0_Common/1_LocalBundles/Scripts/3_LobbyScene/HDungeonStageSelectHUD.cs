@@ -790,8 +790,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         PlayerPrefs.SetInt("SelectedStage", stageNumber);
         PlayerPrefs.Save();
 
-        // 4_GameScene으로 전환
-        SceneManager.LoadScene("4_GameScene");
+        // 로딩 화면과 함께 4_GameScene으로 전환
+        HSceneLoadingOverlay.LoadScene("4_GameScene");
     }
 
     private void PlayButtonClickSound()
