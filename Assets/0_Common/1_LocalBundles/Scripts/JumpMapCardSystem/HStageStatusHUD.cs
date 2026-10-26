@@ -14,6 +14,13 @@ public class HStageStatusHUD : MonoBehaviour
     [Header("[폰트 에셋 설정 (TMP)]")]
     public TMP_FontAsset fontAsset;
 
+    [Header("[스탯 패널 위치 및 크기 설정 (노치 회피 좌상단 배치)]")]
+    public Vector2 statsPosition = new Vector2(30f, -24f);
+    public Vector2 cardSize = new Vector2(138f, 66f);
+    public float cardSpacing = 8f;
+    public float labelFontSize = 13.5f;
+    public float valueFontSize = 22f;
+
     private TextMeshProUGUI _stageText;
     private TextMeshProUGUI _timeText;
     private TextMeshProUGUI _deathText;
@@ -117,7 +124,7 @@ public class HStageStatusHUD : MonoBehaviour
 
     private void EnsureStageBannerUI()
     {
-        Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+        Transform canvasTrans = GetSafeUIParent();
         var existing = canvasTrans.Find("StageEnterBanner");
         if (existing != null)
         {
@@ -263,7 +270,7 @@ public class HStageStatusHUD : MonoBehaviour
     /// <summary>화면 상단 중앙에 스테이지 이름 배지를 생성합니다.</summary>
     private void CreateStageBadge()
     {
-        Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+        Transform canvasTrans = GetSafeUIParent();
         if (canvasTrans.Find("StageBadge") != null) return;
 
         GameObject badgeObj = new GameObject("StageBadge", typeof(RectTransform), typeof(Image));
@@ -310,25 +317,37 @@ public class HStageStatusHUD : MonoBehaviour
         if (fontAsset != null) _stageText.font = fontAsset;
     }
 
-    /// <summary>화면 좌측 중단에 시간·데스 수 스탯 패널을 생성합니다.</summary>
-    private void CreateStatsPanel()
+    private Transform GetSafeUIParent()
     {
         Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+        if (_parentCanvas != null)
+        {
+            var safeArea = _parentCanvas.transform.Find("UIRoot/SafeAreaPanel") ?? _parentCanvas.transform.Find("SafeAreaPanel");
+            if (safeArea != null) return safeArea;
+        }
+        return canvasTrans;
+    }
+
+    /// <summary>화면 좌측 상단(노치 회피 구역)에 시간·데스 수 스탯 패널을 생성합니다.</summary>
+    private void CreateStatsPanel()
+    {
+        Transform canvasTrans = GetSafeUIParent();
         if (canvasTrans.Find("StageStatsPanel") != null) return;
 
         GameObject groupObj = new GameObject("StageStatsPanel", typeof(RectTransform));
         groupObj.transform.SetParent(canvasTrans, false);
 
         var groupRect = groupObj.GetComponent<RectTransform>();
-        groupRect.anchorMin = new Vector2(0f, 0.5f);
-        groupRect.anchorMax = new Vector2(0f, 0.5f);
-        groupRect.pivot = new Vector2(0f, 0.5f);
-        groupRect.anchoredPosition = new Vector2(20f, 0f);
-        groupRect.sizeDelta = new Vector2(96f, 116f);
+        // 노치 회피: 화면 좌측 상단(Top-Left) 앵커링
+        groupRect.anchorMin = new Vector2(0f, 1f);
+        groupRect.anchorMax = new Vector2(0f, 1f);
+        groupRect.pivot = new Vector2(0f, 1f);
+        groupRect.anchoredPosition = statsPosition;
+        groupRect.sizeDelta = new Vector2(cardSize.x, cardSize.y * 2f + cardSpacing);
 
         var layout = groupObj.AddComponent<VerticalLayoutGroup>();
-        layout.spacing = 8f;
-        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.spacing = cardSpacing;
+        layout.childAlignment = TextAnchor.UpperLeft;
         layout.childControlWidth = false;
         layout.childControlHeight = false;
         layout.childForceExpandWidth = false;
@@ -344,7 +363,7 @@ public class HStageStatusHUD : MonoBehaviour
         cardObj.transform.SetParent(parent, false);
 
         var rect = cardObj.GetComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(104f, 54f);
+        rect.sizeDelta = cardSize;
 
         var img = cardObj.GetComponent<Image>();
         img.color = new Color(0.18f, 0.13f, 0.10f, 0.95f);
@@ -365,13 +384,13 @@ public class HStageStatusHUD : MonoBehaviour
         var labelObj = new GameObject("Label", typeof(RectTransform));
         labelObj.transform.SetParent(cardObj.transform, false);
         var labelRect = labelObj.GetComponent<RectTransform>();
-        labelRect.anchorMin = new Vector2(0f, 0.5f);
+        labelRect.anchorMin = new Vector2(0f, 0.52f);
         labelRect.anchorMax = new Vector2(1f, 1f);
-        labelRect.offsetMin = new Vector2(10f, 0f);
-        labelRect.offsetMax = new Vector2(-6f, -4f);
+        labelRect.offsetMin = new Vector2(14f, 0f);
+        labelRect.offsetMax = new Vector2(-8f, -4f);
         var labelText = labelObj.AddComponent<TextMeshProUGUI>();
         labelText.alignment = TextAlignmentOptions.MidlineLeft;
-        labelText.fontSize = 11f;
+        labelText.fontSize = labelFontSize;
         labelText.color = new Color(0.85f, 0.70f, 0.55f);
         labelText.text = label;
         if (fontAsset != null) labelText.font = fontAsset;
@@ -380,12 +399,12 @@ public class HStageStatusHUD : MonoBehaviour
         valueObj.transform.SetParent(cardObj.transform, false);
         var valueRect = valueObj.GetComponent<RectTransform>();
         valueRect.anchorMin = new Vector2(0f, 0f);
-        valueRect.anchorMax = new Vector2(1f, 0.5f);
-        valueRect.offsetMin = new Vector2(10f, 4f);
-        valueRect.offsetMax = new Vector2(-6f, 0f);
+        valueRect.anchorMax = new Vector2(1f, 0.54f);
+        valueRect.offsetMin = new Vector2(14f, 4f);
+        valueRect.offsetMax = new Vector2(-8f, 0f);
         var valueText = valueObj.AddComponent<TextMeshProUGUI>();
         valueText.alignment = TextAlignmentOptions.MidlineLeft;
-        valueText.fontSize = 16f;
+        valueText.fontSize = valueFontSize;
         valueText.fontStyle = FontStyles.Bold;
         valueText.color = valueColor;
         valueText.text = initialValue;
