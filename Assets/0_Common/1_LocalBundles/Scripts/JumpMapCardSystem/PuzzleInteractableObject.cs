@@ -67,8 +67,9 @@ public class PuzzleInteractableObject : MonoBehaviour
     private MeshFilter _meshFilter;
 
     [Header("[신규 특성 설정]")]
-    public float catapultForwardSpeed = 13.0f;
-    public float catapultUpwardForce = 15.0f;
+    public float catapultForwardSpeed = 16.5f;
+    public float catapultUpwardForce = 17.5f;
+    private Vector3 _catapultLaunchDir = Vector3.forward;
     public float magnetRadius = 6.0f;
     public float magnetPullSpeed = 9.0f;
     public float updraftHeight = 7.0f;
@@ -458,6 +459,36 @@ public class PuzzleInteractableObject : MonoBehaviour
                 }
                 break;
 
+            case E_CardEffect.Catapult:
+                if (_squashTimer > 0f)
+                {
+                    _squashTimer -= Time.deltaTime * 3.6f;
+                    float p = Mathf.Clamp01(_squashTimer);
+                    // 감쇠 조화 진동(Damped Harmonic Spring)으로 지렛대가 튕겨오르는 역동적 물리 반동 표현
+                    float springRecoil = Mathf.Sin((1f - p) * Mathf.PI * 3.5f) * Mathf.Exp(-(1f - p) * 2.8f);
+                    
+                    float scaleY = Mathf.Max(0.2f, 1f + springRecoil * 0.45f);
+                    float scaleXZ = Mathf.Max(0.5f, 1f - springRecoil * 0.20f);
+                    transform.localScale = new Vector3(_initialScale.x * scaleXZ, _initialScale.y * scaleY, _initialScale.z * scaleXZ);
+
+                    if (_catapultLaunchDir.sqrMagnitude > 0.01f)
+                    {
+                        Vector3 tiltAxis = Vector3.Cross(Vector3.up, _catapultLaunchDir);
+                        float tiltAngle = springRecoil * -18f;
+                        transform.localRotation = Quaternion.AngleAxis(tiltAngle, tiltAxis) * _initialRotation;
+                    }
+                }
+                else
+                {
+                    transform.localScale = _initialScale;
+                    transform.localRotation = _initialRotation;
+                }
+                if (ridingPlayer != null && _catapultCooldown <= 0f)
+                {
+                    TriggerTraitInteraction(ridingPlayer);
+                }
+                break;
+
             case E_CardEffect.Magnet:
                 UpdateMagnetBehavior();
                 UpdateMagnetVisual();
@@ -835,12 +866,11 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Catapult:
                 if (_catapultCooldown <= 0f)
                 {
-                    _catapultCooldown = 1.0f;
+                    _catapultCooldown = 0.85f;
                     _squashTimer = 1.0f;
 
-                    float targetDist = 7.0f;
+                    float targetDist = 9.0f;
                     Vector3 launchDir = GetCourseForwardDirection();
-                    // 옆에 체크포인트 표식이 있으면 그 발판을 우선한다. 이미 지나쳐 뒤에 있는 표식은 제외한다.
                     bool hasLaunchTarget = TryGetCheckpointLaunchPlatform(out PuzzleInteractableObject catapultTarget, out Vector3 catapultPos)
                         || TryGetNearestForwardPlatform(out catapultTarget, out catapultPos);
                     if (hasLaunchTarget)
@@ -858,11 +888,15 @@ public class PuzzleInteractableObject : MonoBehaviour
                         targetDist = Vector3.Distance(transform.position, nextTargetPos);
                     }
 
-                    float speed = Mathf.Clamp(targetDist * 1.25f, 9.0f, 16.5f);
-                    float upForce = Mathf.Clamp(catapultUpwardForce + (targetDist > 9.0f ? 2.0f : 0f), 13.0f, 19.0f);
+                    _catapultLaunchDir = launchDir;
+
+                    // 오우거의 투석기: 진짜 공성 투석기로 '튕겨 나가는' 짜릿한 발사 감각!
+                    // 기본 최소 수평 속도 16.0m/s 이상, 거리 비례 최대 23.5m/s까지 파워 발사
+                    float speed = Mathf.Clamp(Mathf.Max(catapultForwardSpeed, targetDist * 1.45f), 16.0f, 23.5f);
+                    float upForce = Mathf.Clamp(catapultUpwardForce + (targetDist > 8.0f ? (targetDist - 8.0f) * 0.45f : 0f), 16.0f, 22.0f);
 
                     player.LaunchInDirection(launchDir, speed, upForce);
-                    Debug.Log($"<color=orange>[대각 발사대]</color> '{gameObject.name}' -> {launchDir} 방향으로 포물선 발사! (거리: {targetDist:F1}m, 속도: {speed:F1}, 도약력: {upForce:F1})");
+                    Debug.Log($"<color=orange>[오우거 투석기 폭발 도약]</color> '{gameObject.name}' -> {launchDir} 방향 폭발 발사! (거리: {targetDist:F1}m, 속도: {speed:F1}m/s, 상향력: {upForce:F1})");
                 }
                 break;
         }

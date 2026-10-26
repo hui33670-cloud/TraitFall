@@ -154,6 +154,7 @@ public class HPlatformerPlayer : HRoot
     private bool _isLaunched = false;
     private bool _canJumpCut = false;
     private bool _isBounceJump = false;
+    private bool _isCatapultLaunch = false;
 
 
     [Header("[낙하 리스폰 안전 설정]")]
@@ -1596,7 +1597,8 @@ public class HPlatformerPlayer : HRoot
             _canDoubleJump = false; // 착지 시 2단 점프 리셋
             _isJumping = false;     // 착지 시 점프 상태 해제
             _isLaunched = false;    // 착지 시 발사 상태 해제
-            _isBounceJump = false;  // 착지 시 슬라임/바운스 점프 상태 해제
+            _isBounceJump = false;
+            _isCatapultLaunch = false;  // 착지 시 슬라임/바운스 점프 상태 해제
             _canJumpCut = false;
             _launchedDurationTimer = 0f; // 착지 시 발사 타이머 리셋
 
@@ -2271,29 +2273,40 @@ public class HPlatformerPlayer : HRoot
             if (_launchedDurationTimer > 0f)
             {
                 _launchedDurationTimer -= Time.deltaTime;
-                // 대각 발사대로 사출된 직후에는 플레이어 키 입력이 탄도 궤적을 깎지 않고 호를 그리며 날아가도록 보호
-                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, airDeceleration * 0.5f * Time.deltaTime);
+                if (_isCatapultLaunch)
+                {
+                    // [오우거의 투석기]: 공중 브레이킹(감속) 완전 면제! 튕겨나가는 쾌속 탄속 100% 보존
+                    // WASD 입력 시 궤적 미세 조향(Steering)만 허용하여 착지 지점 정밀 보정
+                    if (hasInput)
+                    {
+                        Vector3 steer = moveDir * 6.5f * Time.deltaTime;
+                        _horizontalVelocity = Vector3.ClampMagnitude(_horizontalVelocity + steer, 25.0f);
+                    }
+                }
+                else
+                {
+                    _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, airDeceleration * 0.35f * Time.deltaTime);
+                }
             }
-
             else if (hasInput)
             {
-                // 공중에서도 플레이어의 최대 달리기 속도(moveSpeed) 100%를 온전히 보장 (인위적 85% 감속 페널티 제거)
+                // 공중에서도 플레이어의 최대 달리기 속도(moveSpeed) 100%를 즉시 낼 수 있음
                 float maxAirSpeed = moveSpeed;
                 float currentSpeed = _horizontalVelocity.magnitude;
                 if (currentSpeed > maxAirSpeed && Vector3.Dot(_horizontalVelocity, moveDir) > 0f)
                 {
-                    maxAirSpeed = currentSpeed; // 더 빠른 속도로 진입했다면 감속 없이 속도 보존
+                    maxAirSpeed = currentSpeed; // 외력 등으로 얻은 속도가 빨랐다면 그 빠른 속도를 한도로 보존
                 }
 
                 Vector3 targetVelocity = moveDir * maxAirSpeed;
-                // 슬라임 점프 중에는 즉각적이고 시원한 공중 반응성을 위해 가속도 보장
                 float airAccel = _isBounceJump ? Mathf.Max(airAcceleration, 24.0f) : airAcceleration;
                 _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, airAccel * Time.deltaTime);
             }
             else
             {
-                // 공중에서 입력 키를 떼더라도 직전 점프 도약 관성을 유지하며 공기 저항(airDeceleration)으로 부드럽게 감속
-                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, airDeceleration * Time.deltaTime);
+                // 입력이 없을 때: 투석기 발사 직후면 탄속을 부드럽게 유지, 일반 점프면 서서히 감속
+                float decelRate = _isCatapultLaunch ? airDeceleration * 0.15f : airDeceleration;
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, decelRate * Time.deltaTime);
             }
         }
 
@@ -2751,7 +2764,7 @@ public class HPlatformerPlayer : HRoot
 
         if (_jumpBufferTimer > 0f)
         {
-            upwardForce *= 1.1f;
+            upwardForce *= 1.15f;
             _jumpBufferTimer = 0f;
         }
 
@@ -2763,15 +2776,23 @@ public class HPlatformerPlayer : HRoot
         _isGrounded = false;
         _isJumping = false;
         _isLaunched = true;
+        _isBounceJump = true; // Apex Hang/낙하 중력 급증을 우회하여 호쾌한 포물선 탄도 비행 보장
+        _isCatapultLaunch = true; // 공중 감속 브레이크 면제 및 시원한 탄속 보존
         _canJumpCut = false;
-        _launchedDurationTimer = 0.55f; // 대각 발사대 도약 중 포물선 궤도 보존
+        _launchedDurationTimer = 0.95f; // 투석 비행 구간 동안 탄속 완벽 보호
 
-        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.2f);
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 2.6f);
+
+        // 오우거 투석기 묵직하고 호쾌한 발사 타격음
+        if (HSoundMng.I != null)
+        {
+            HSoundMng.I.Play(SoundClipNames.LandMineShot);
+        }
 
         if (HQuarterViewCamera.I != null)
         {
-            HQuarterViewCamera.I.TriggerFovPunch(5.5f);
-            HQuarterViewCamera.I.TriggerShake(0.25f, 0.20f);
+            HQuarterViewCamera.I.TriggerFovPunch(11.5f);
+            HQuarterViewCamera.I.TriggerShake(0.36f, 0.28f);
         }
     }
 
