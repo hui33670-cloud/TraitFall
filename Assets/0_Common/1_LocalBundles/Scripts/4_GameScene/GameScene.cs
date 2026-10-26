@@ -476,7 +476,14 @@ public class GameScene : Singleton<GameScene>
 
         if (escPressed)
         {
-            GotoLobbySceneBtn();
+            if (UICardInventoryHUD.I != null)
+            {
+                UICardInventoryHUD.I.ToggleSettingsMenu();
+            }
+            else
+            {
+                GotoLobbySceneBtn();
+            }
         }
     }
 

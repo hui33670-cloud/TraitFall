@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 using System.Collections.Generic;
 
@@ -230,6 +230,11 @@ public class UICardInventoryHUD : MonoBehaviour
 
     private Action<int, CardData> _onCardUseCallback;
 
+    public static UICardInventoryHUD I { get; private set; }
+
+    private GameObject _settingsMenuRoot;
+    private int _lastMenuToggleFrame = -1;
+
     private bool _isInitialized = false;
 
 
@@ -238,6 +243,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
     {
 
+        I = this;
         _parentCanvas = GetComponentInParent<Canvas>();
 
         EnsureKoreanFont();
@@ -294,7 +300,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
 
-        CreateRetryButtons();
+        CreateSettingsGearButton();
 
     }
 
@@ -386,7 +392,7 @@ public class UICardInventoryHUD : MonoBehaviour
             }
             if (kb.escapeKey.wasPressedThisFrame)
             {
-                ExitToTitle();
+                ToggleSettingsMenu();
             }
         }
 
@@ -394,7 +400,7 @@ public class UICardInventoryHUD : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                ExitToTitle();
+                ToggleSettingsMenu();
             }
         }
         catch (System.InvalidOperationException) { }
@@ -2371,48 +2377,320 @@ public class UICardInventoryHUD : MonoBehaviour
         return canvasTrans;
     }
 
+private void OnDestroy()
+    {
+        if (I == this) I = null;
+    }
+
     /// <summary>
-    /// 화면 우상단에 직관적인 '다시 도전(R)' 및 '타이틀 나가기(ESC)' 버튼을 생성합니다.
+    /// 화면 우상단에 톱니바퀴 모양의 설정/메뉴 아이콘 버튼을 생성하고 분리된 이전 버튼들을 통합/정리합니다.
     /// </summary>
-    private void CreateRetryButtons()
+    public void CreateSettingsGearButton()
     {
         Transform canvasTrans = GetSafeUIParent();
-        if (canvasTrans.Find("RetryButtonGroup") != null) return;
+        if (canvasTrans == null) return;
 
-        GameObject groupObj = new GameObject("RetryButtonGroup", typeof(RectTransform));
-        groupObj.transform.SetParent(canvasTrans, false);
+        // 기존 분리형 버튼 그룹(재시작 / 타이틀 나가기)이 있다면 정리하여 통합
+        var oldGroup = canvasTrans.Find("RetryButtonGroup");
+        if (oldGroup != null) Destroy(oldGroup.gameObject);
 
-        var groupRect = groupObj.GetComponent<RectTransform>();
-        groupRect.anchorMin = new Vector2(1f, 1f);
-        groupRect.anchorMax = new Vector2(1f, 1f);
-        groupRect.pivot = new Vector2(1f, 1f);
-        groupRect.anchoredPosition = new Vector2(-28f, -24f);
-        groupRect.sizeDelta = new Vector2(340f, 46f);
+        var existingBtn = canvasTrans.Find("Btn_SettingsGear");
+        if (existingBtn != null) return;
 
-        var layout = groupObj.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 10f;
-        layout.childAlignment = TextAnchor.MiddleRight;
-        layout.childControlWidth = false;
-        layout.childControlHeight = false;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        GameObject btnObj = new GameObject("Btn_SettingsGear", typeof(RectTransform), typeof(Image), typeof(Button));
+        btnObj.transform.SetParent(canvasTrans, false);
 
-        // 1. 타이틀로 나가기 (ESC) 버튼
-        CreateSingleTopButton(groupObj.transform, "Btn_ExitToTitle", "<b><color=#F87171>나가기</color> 타이틀 <color=#94A3B8>(ESC)</color></b>",
-            new Color(0.18f, 0.10f, 0.11f, 0.94f), 150f, 44f, () =>
+        var rect = btnObj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(1f, 1f);
+        rect.anchoredPosition = new Vector2(-28f, -24f);
+        rect.sizeDelta = new Vector2(46f, 46f);
+
+        var img = btnObj.GetComponent<Image>();
+        img.color = new Color(0.10f, 0.13f, 0.18f, 0.94f);
+
+        var btn = btnObj.GetComponent<Button>();
+        var colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
+        colors.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(() =>
+        {
+            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+            ToggleSettingsMenu();
+        });
+
+        // 톱니바퀴 아이콘 스프라이트 적용
+        Sprite gearSprite = Resources.Load<Sprite>("UI/icon_gear_settings");
+        if (gearSprite != null)
+        {
+            GameObject iconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconObj.transform.SetParent(btnObj.transform, false);
+
+            var iconRect = iconObj.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = new Vector2(26f, 26f);
+
+            var iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = gearSprite;
+            iconImg.color = new Color(0.92f, 0.95f, 0.98f, 1f);
+            iconImg.raycastTarget = false;
+        }
+        else
+        {
+            // 폴백: 톱니바퀴 텍스트 심볼
+            GameObject textObj = new GameObject("IconText", typeof(RectTransform));
+            textObj.transform.SetParent(btnObj.transform, false);
+            var textRect = textObj.GetComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+
+            var tmp = textObj.AddComponent<TextMeshProUGUI>();
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.text = "⚙";
+            tmp.fontSize = 24f;
+            tmp.color = new Color(0.92f, 0.95f, 0.98f, 1f);
+            if (fontAsset != null) tmp.font = fontAsset;
+        }
+
+        // 인게임 메뉴 모달 선행 준비
+        EnsureSettingsMenuModal();
+    }
+
+    /// <summary>
+    /// 정갈하고 심플한 인게임 일시정지/설정 메뉴 모달을 준비합니다.
+    /// </summary>
+    public void EnsureSettingsMenuModal()
+    {
+        Transform canvasTrans = GetSafeUIParent();
+        if (canvasTrans == null) return;
+
+        if (_settingsMenuRoot != null) return;
+        var existingModal = canvasTrans.Find("SettingsMenuModal");
+        if (existingModal != null)
+        {
+            _settingsMenuRoot = existingModal.gameObject;
+            return;
+        }
+
+        // 전체 화면 딤(Dim) 배경 (배경 터치 시 닫기)
+        _settingsMenuRoot = new GameObject("SettingsMenuModal", typeof(RectTransform), typeof(Image), typeof(Button));
+        _settingsMenuRoot.transform.SetParent(canvasTrans, false);
+
+        var modalRect = _settingsMenuRoot.GetComponent<RectTransform>();
+        modalRect.anchorMin = Vector2.zero;
+        modalRect.anchorMax = Vector2.one;
+        modalRect.offsetMin = Vector2.zero;
+        modalRect.offsetMax = Vector2.zero;
+
+        var modalBg = _settingsMenuRoot.GetComponent<Image>();
+        modalBg.color = new Color(0.04f, 0.06f, 0.08f, 0.72f);
+        modalBg.raycastTarget = true;
+
+        var backdropBtn = _settingsMenuRoot.GetComponent<Button>();
+        backdropBtn.transition = Selectable.Transition.None;
+        backdropBtn.onClick.AddListener(CloseSettingsMenu);
+
+        // 중앙 메뉴 윈도우 패널
+        GameObject windowObj = new GameObject("MenuWindow", typeof(RectTransform), typeof(Image));
+        windowObj.transform.SetParent(_settingsMenuRoot.transform, false);
+
+        var windowRect = windowObj.GetComponent<RectTransform>();
+        windowRect.anchorMin = new Vector2(0.5f, 0.5f);
+        windowRect.anchorMax = new Vector2(0.5f, 0.5f);
+        windowRect.pivot = new Vector2(0.5f, 0.5f);
+        windowRect.anchoredPosition = Vector2.zero;
+        windowRect.sizeDelta = new Vector2(340f, 280f);
+
+        var windowImg = windowObj.GetComponent<Image>();
+        windowImg.color = new Color(0.08f, 0.11f, 0.16f, 0.98f);
+        windowImg.raycastTarget = true;
+
+        // 상단 골드 악센트 라인
+        GameObject accentObj = new GameObject("TopAccent", typeof(RectTransform), typeof(Image));
+        accentObj.transform.SetParent(windowObj.transform, false);
+        var accentRect = accentObj.GetComponent<RectTransform>();
+        accentRect.anchorMin = new Vector2(0f, 1f);
+        accentRect.anchorMax = new Vector2(1f, 1f);
+        accentRect.pivot = new Vector2(0.5f, 1f);
+        accentRect.anchoredPosition = Vector2.zero;
+        accentRect.sizeDelta = new Vector2(0f, 3.5f);
+        var accentImg = accentObj.GetComponent<Image>();
+        accentImg.color = new Color(0.96f, 0.62f, 0.07f, 1f); // #F59E0B
+
+        // 모달 타이틀
+        GameObject titleObj = new GameObject("TitleText", typeof(RectTransform));
+        titleObj.transform.SetParent(windowObj.transform, false);
+        var titleRect = titleObj.GetComponent<RectTransform>();
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.anchoredPosition = new Vector2(0f, -24f);
+        titleRect.sizeDelta = new Vector2(280f, 32f);
+
+        var titleTmp = titleObj.AddComponent<TextMeshProUGUI>();
+        titleTmp.alignment = TextAlignmentOptions.Center;
+        titleTmp.text = "<b>메뉴</b>";
+        titleTmp.fontSize = 19f;
+        titleTmp.color = Color.white;
+        if (fontAsset != null) titleTmp.font = fontAsset;
+
+        // 닫기 X 버튼
+        GameObject closeBtnObj = new GameObject("Btn_Close", typeof(RectTransform), typeof(Image), typeof(Button));
+        closeBtnObj.transform.SetParent(windowObj.transform, false);
+        var closeRect = closeBtnObj.GetComponent<RectTransform>();
+        closeRect.anchorMin = new Vector2(1f, 1f);
+        closeRect.anchorMax = new Vector2(1f, 1f);
+        closeRect.pivot = new Vector2(1f, 1f);
+        closeRect.anchoredPosition = new Vector2(-12f, -10f);
+        closeRect.sizeDelta = new Vector2(32f, 32f);
+
+        var closeImg = closeBtnObj.GetComponent<Image>();
+        closeImg.color = new Color(0f, 0f, 0f, 0f);
+
+        var closeBtn = closeBtnObj.GetComponent<Button>();
+        closeBtn.onClick.AddListener(CloseSettingsMenu);
+
+        GameObject closeTextObj = new GameObject("Text", typeof(RectTransform));
+        closeTextObj.transform.SetParent(closeBtnObj.transform, false);
+        var closeTextRect = closeTextObj.GetComponent<RectTransform>();
+        closeTextRect.anchorMin = Vector2.zero;
+        closeTextRect.anchorMax = Vector2.one;
+        closeTextRect.offsetMin = Vector2.zero;
+        closeTextRect.offsetMax = Vector2.zero;
+
+        var closeTmp = closeTextObj.AddComponent<TextMeshProUGUI>();
+        closeTmp.alignment = TextAlignmentOptions.Center;
+        closeTmp.text = "✕";
+        closeTmp.fontSize = 18f;
+        closeTmp.color = new Color(0.60f, 0.65f, 0.75f, 1f);
+        if (fontAsset != null) closeTmp.font = fontAsset;
+
+        // 3개 메뉴 버튼 컨테이너 (수직 정렬)
+        GameObject btnGroupObj = new GameObject("ButtonGroup", typeof(RectTransform));
+        btnGroupObj.transform.SetParent(windowObj.transform, false);
+        var btnGroupRect = btnGroupObj.GetComponent<RectTransform>();
+        btnGroupRect.anchorMin = new Vector2(0.5f, 0.5f);
+        btnGroupRect.anchorMax = new Vector2(0.5f, 0.5f);
+        btnGroupRect.pivot = new Vector2(0.5f, 0.5f);
+        btnGroupRect.anchoredPosition = new Vector2(0f, -22f);
+        btnGroupRect.sizeDelta = new Vector2(290f, 170f);
+
+        var vLayout = btnGroupObj.AddComponent<VerticalLayoutGroup>();
+        vLayout.spacing = 10f;
+        vLayout.childAlignment = TextAnchor.MiddleCenter;
+        vLayout.childControlWidth = true;
+        vLayout.childControlHeight = true;
+        vLayout.childForceExpandWidth = true;
+        vLayout.childForceExpandHeight = false;
+
+        // 1. 계속하기
+        CreateMenuActionButton(btnGroupObj.transform, "Btn_Resume", "<b><color=#38BDF8>▶</color>  계속하기</b>",
+            new Color(0.13f, 0.17f, 0.24f, 0.96f), () =>
             {
-                ExitToTitle();
+                CloseSettingsMenu();
             });
 
-        // 2. 다시 도전 (R) 버튼
-        CreateSingleTopButton(groupObj.transform, "Btn_RetryStage", "<b><color=#D4AF37>재시작</color> 다시 도전 <color=#A0AEC0>(R)</color></b>",
-            new Color(0.10f, 0.12f, 0.16f, 0.94f), 160f, 44f, () =>
+        // 2. 다시 도전 (R)
+        CreateMenuActionButton(btnGroupObj.transform, "Btn_Restart", "<b><color=#FBBF24>↺</color>  다시 도전 <color=#94A3B8>(R)</color></b>",
+            new Color(0.18f, 0.15f, 0.10f, 0.96f), () =>
             {
+                CloseSettingsMenu();
                 if (GameScene.I != null)
                 {
                     GameScene.I.RestartStage(keepCards: true);
                 }
             });
+
+        // 3. 타이틀로 (ESC)
+        CreateMenuActionButton(btnGroupObj.transform, "Btn_ToTitle", "<b><color=#F87171>⎋</color>  타이틀로 <color=#94A3B8>(ESC)</color></b>",
+            new Color(0.20f, 0.11f, 0.13f, 0.96f), () =>
+            {
+                CloseSettingsMenu();
+                ExitToTitle();
+            });
+
+        _settingsMenuRoot.SetActive(false);
+    }
+
+    private void CreateMenuActionButton(Transform parent, string name, string text, Color bgColor, Action onClick)
+    {
+        GameObject btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+        btnObj.transform.SetParent(parent, false);
+
+        var layoutElement = btnObj.GetComponent<LayoutElement>();
+        layoutElement.preferredHeight = 46f;
+        layoutElement.flexibleWidth = 1f;
+
+        var img = btnObj.GetComponent<Image>();
+        img.color = bgColor;
+
+        var btn = btnObj.GetComponent<Button>();
+        var colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
+        colors.pressedColor = new Color(0.80f, 0.80f, 0.80f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(() =>
+        {
+            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+            onClick?.Invoke();
+        });
+
+        GameObject textObj = new GameObject("Text", typeof(RectTransform));
+        textObj.transform.SetParent(btnObj.transform, false);
+        var textRect = textObj.GetComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+
+        var tmp = textObj.AddComponent<TextMeshProUGUI>();
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.text = text;
+        tmp.fontSize = 15f;
+        tmp.color = Color.white;
+        if (fontAsset != null) tmp.font = fontAsset;
+    }
+
+    public void ToggleSettingsMenu()
+    {
+        if (Time.frameCount == _lastMenuToggleFrame) return;
+        _lastMenuToggleFrame = Time.frameCount;
+
+        if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf)
+        {
+            CloseSettingsMenu();
+        }
+        else
+        {
+            OpenSettingsMenu();
+        }
+    }
+
+    public void OpenSettingsMenu()
+    {
+        EnsureSettingsMenuModal();
+        if (_settingsMenuRoot != null)
+        {
+            _settingsMenuRoot.SetActive(true);
+            _settingsMenuRoot.transform.SetAsLastSibling();
+        }
+    }
+
+    public void CloseSettingsMenu()
+    {
+        if (_settingsMenuRoot != null)
+        {
+            _settingsMenuRoot.SetActive(false);
+        }
     }
 
     public void ExitToTitle()
@@ -2426,78 +2704,4 @@ public class UICardInventoryHUD : MonoBehaviour
             HSceneLoadingOverlay.LoadScene("3_LobbyScene");
         }
     }
-
-
-
-    private void CreateSingleTopButton(Transform parent, string name, string text, Color bgColor, float width, float height, Action onClick)
-
-    {
-
-        GameObject btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-
-        btnObj.transform.SetParent(parent, false);
-
-
-
-        var rect = btnObj.GetComponent<RectTransform>();
-
-        rect.sizeDelta = new Vector2(width, height);
-
-
-
-        var img = btnObj.GetComponent<Image>();
-
-        img.color = bgColor;
-
-
-
-        var btn = btnObj.GetComponent<Button>();
-
-        var colors = btn.colors;
-
-        colors.normalColor = Color.white;
-
-        colors.highlightedColor = new Color(1.2f, 1.2f, 1.2f);
-
-        colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
-
-        btn.colors = colors;
-
-        btn.onClick.AddListener(() => onClick?.Invoke());
-
-
-
-        var textObj = new GameObject("Text", typeof(RectTransform));
-
-        textObj.transform.SetParent(btnObj.transform, false);
-
-
-
-        var textRect = textObj.GetComponent<RectTransform>();
-
-        textRect.anchorMin = Vector2.zero;
-
-        textRect.anchorMax = Vector2.one;
-
-        textRect.offsetMin = Vector2.zero;
-
-        textRect.offsetMax = Vector2.zero;
-
-
-
-        var tmp = textObj.AddComponent<TextMeshProUGUI>();
-
-        tmp.alignment = TextAlignmentOptions.Center;
-
-        tmp.text = text;
-
-        tmp.fontSize = 15f;
-
-        tmp.color = Color.white;
-
-        if (fontAsset != null) tmp.font = fontAsset;
-
-    }
-
 }
-
