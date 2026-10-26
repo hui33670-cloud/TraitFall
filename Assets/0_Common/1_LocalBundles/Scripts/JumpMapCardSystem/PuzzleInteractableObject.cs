@@ -873,17 +873,21 @@ public class PuzzleInteractableObject : MonoBehaviour
             Vector3 platPos = plat.transform.position;
             float dist = Vector3.Distance(currentPos, platPos);
 
-            // 너무 가깝거나(1.0m 이하: 겹침/자신), 너무 멀면(25m 초과: 다른 구간 건너뛰기) 제외
-            if (dist < 1.0f || dist > 25.0f) continue;
+            // 너무 가깝거나(1.0m 이하: 겹침/자신), 너무 멀면(30m 초과: 다른 구간 건너뛰기) 제외
+            if (dist < 1.0f || dist > 30.0f) continue;
+
+            // 같은 Z선상 이하이면서 높이가 더 낮은 옆 갈래 발판(역행) 제외
+            if (platPos.z <= currentPos.z + 0.5f && platPos.y < currentPos.y - 0.1f) continue;
 
             float platDistToGoal = Vector3.Distance(platPos, goalPos);
 
             // 골에 더 가까워지는 전진 방향 발판인지 검사
             bool isCloserToGoal = platDistToGoal < currentDistToGoal - 0.2f;
-            // 코스 진행 방향(+Z 방향 전진)인지 검사 (골 방향이 주로 +Z)
-            bool isForwardZ = platPos.z >= currentPos.z - 0.3f;
+            // 코스 진행 방향(+Z 방향 전진 또는 인접 상승 구간)인지 검사
+            bool isForwardZ = platPos.z >= currentPos.z - 0.3f || (isCloserToGoal && platPos.z >= currentPos.z - 1.5f && platPos.y >= currentPos.y + 0.2f);
+            bool isImmediateAscendingStep = platPos.z >= currentPos.z + 1.5f && platPos.y >= currentPos.y - 0.1f && platPos.y <= currentPos.y + 4.5f && dist <= 10.0f;
 
-            if (isCloserToGoal && isForwardZ)
+            if ((isCloserToGoal && isForwardZ) || isImmediateAscendingStep)
             {
                 if (dist < minForwardDist)
                 {
@@ -1069,6 +1073,19 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         string targetName = _conveyorTargetPlatform != null ? _conveyorTargetPlatform.name : "Goal";
         Debug.Log($"<color=cyan>[부스터 방향 자동 정렬]</color> '{gameObject.name}' → '{targetName}' / dir={conveyorDirection}");
+
+        if (_renderer != null && _hasTrait && _currentTrait == E_CardEffect.Conveyor)
+        {
+            Vector3 localDir = transform.InverseTransformDirection(conveyorDirection);
+            localDir.y = 0f;
+            if (localDir.sqrMagnitude < 0.01f) localDir = Vector3.forward;
+            else localDir.Normalize();
+
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            _propBlock.Clear();
+            _propBlock.SetVector("_ConveyorDir", new Vector4(localDir.x, 0f, localDir.z, 0f));
+            _renderer.SetPropertyBlock(_propBlock);
+        }
     }
 
     /// <summary>
@@ -1514,6 +1531,19 @@ public class PuzzleInteractableObject : MonoBehaviour
         {
             _renderer.sharedMaterial = traitMat;
             _renderer.SetPropertyBlock(null);
+            if (trait == E_CardEffect.Conveyor)
+            {
+                Vector3 worldDir = conveyorDirection.sqrMagnitude > 0.01f ? conveyorDirection.normalized : GetCourseForwardDirection();
+                Vector3 localDir = transform.InverseTransformDirection(worldDir);
+                localDir.y = 0f;
+                if (localDir.sqrMagnitude < 0.01f) localDir = Vector3.forward;
+                else localDir.Normalize();
+
+                if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+                _propBlock.Clear();
+                _propBlock.SetVector("_ConveyorDir", new Vector4(localDir.x, 0f, localDir.z, 0f));
+                _renderer.SetPropertyBlock(_propBlock);
+            }
             return;
         }
 

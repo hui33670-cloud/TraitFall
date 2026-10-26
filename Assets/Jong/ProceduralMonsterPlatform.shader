@@ -33,6 +33,7 @@ Shader "Custom/ProceduralMonsterPlatform"
         _SubsurfaceStrength ("Subsurface / Inner Glow", Range(0.0, 1.5)) = 0.55
         _FlowSpeed ("Animation / Flow Speed", Float) = 0.35
         _DisplacementStrength ("Vertex Pulse Strength", Range(0.0, 0.03)) = 0.005
+        _ConveyorDir ("Conveyor Local XZ Dir", Vector) = (0.0, 0.0, 1.0, 0.0)
     }
 
     SubShader
@@ -93,6 +94,7 @@ Shader "Custom/ProceduralMonsterPlatform"
                 float _SubsurfaceStrength;
                 float _FlowSpeed;
                 float _DisplacementStrength;
+                float4 _ConveyorDir;
             CBUFFER_END
 
             float3 Hash33(float3 p)
@@ -229,9 +231,12 @@ Shader "Custom/ProceduralMonsterPlatform"
                 else if (mType == 4)
                 {
                     float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
-                    float railMask = smoothstep(0.62, 0.68, abs(faceUV.x));
-                    float studs = smoothstep(0.35, 0.1, length(frac(faceUV * float2(4.0, 6.0)) - 0.5)) * railMask;
-                    float chevCoord = faceUV.y * 1.75 - abs(faceUV.x) * 0.9 - t * 3.5;
+                    float2 fwd2D = normalize(length(_ConveyorDir.xz) > 0.01 ? _ConveyorDir.xz : float2(0.0, 1.0));
+                    float2 right2D = float2(fwd2D.y, -fwd2D.x);
+                    float2 convUV = float2(dot(faceUV, right2D), dot(faceUV, fwd2D));
+                    float railMask = smoothstep(0.62, 0.68, abs(convUV.x));
+                    float studs = smoothstep(0.35, 0.1, length(frac(convUV * float2(4.0, 6.0)) - 0.5)) * railMask;
+                    float chevCoord = convUV.y * 1.75 + abs(convUV.x) * 0.9 - t * 3.5;
                     float chevWave = frac(chevCoord);
                     float chevron = smoothstep(0.28, 0.08, abs(chevWave - 0.5)) * (1.0 - railMask) * topDeck;
                     float sidePlates = (1.0 - topDeck) * (smoothV * 0.45 + smoothstep(0.08, 0.02, abs(objPos.y)) * 0.35);
