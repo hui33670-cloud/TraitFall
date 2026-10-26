@@ -17,6 +17,10 @@ public class HFirePlatform : HStageObject
     public Vector3 size = new Vector3(4f, 0.8f, 2.8f);
     public float flameHeight = 2.2f;
 
+    [Header("[모델]")]
+    [Tooltip("불 발판 모델(block-fire_trap.fbx). 비워두면 코드로 만든 기본 발판을 사용")]
+    public GameObject slabModel;
+
     [Header("[주기(초)]")]
     public float idleSeconds = 2.2f;
     public float warningSeconds = 1.2f;
@@ -27,14 +31,20 @@ public class HFirePlatform : HStageObject
     private Renderer _vent;
     private Renderer[] _flames;
     private E_FirePhase _phase = E_FirePhase.Idle;
+    private bool _useModel;
 
     private void Awake()
     {
-        var slab = CreatePart(PrimitiveType.Cube, "FireSlab", transform, Vector3.zero, size, false);
-        Paint(slab, new Color(0.17f, 0.14f, 0.14f, 1f), Color.black);
+        _useModel = TryBuildModelSlab();
+        if (!_useModel)
+        {
+            var slab = CreatePart(PrimitiveType.Cube, "FireSlab", transform, Vector3.zero, size, false);
+            Paint(slab, new Color(0.17f, 0.14f, 0.14f, 1f), Color.black);
+        }
 
         float topY = size.y * 0.5f;
-        _vent = CreatePart(PrimitiveType.Cube, "Vent", transform, new Vector3(0f, topY + 0.03f, 0f), new Vector3(size.x * 0.85f, 0.06f, size.z * 0.85f), false);
+        // 모델을 쓸 때는 통풍구 무늬가 보이도록 반투명 발광층만 얹음(대기 중에는 숨김)
+        _vent = CreatePart(PrimitiveType.Cube, "Vent", transform, new Vector3(0f, topY + 0.03f, 0f), new Vector3(size.x * 0.85f, 0.06f, size.z * 0.85f), _useModel);
 
         _flames = new Renderer[4];
         for (int i = 0; i < _flames.Length; i++)
@@ -52,6 +62,34 @@ public class HFirePlatform : HStageObject
         trigger.center = new Vector3(0f, topY + 0.9f, 0f);
 
         ApplyPhase(E_FirePhase.Idle, 0f);
+    }
+
+    /// <summary>FBX 모델 메시를 발판 크기(size)에 맞춰 늘려 붙입니다. 모델이 없으면 false.</summary>
+    private bool TryBuildModelSlab()
+    {
+        if (slabModel == null) return false;
+
+        MeshFilter source = null;
+        foreach (var mf in slabModel.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh != null) { source = mf; break; }
+        }
+        if (source == null) return false;
+
+        Bounds b = source.sharedMesh.bounds;
+        var go = new GameObject("FireSlab");
+        go.transform.SetParent(transform, false);
+        Vector3 scale = new Vector3(size.x / b.size.x, size.y / b.size.y, size.z / b.size.z);
+        go.transform.localScale = scale;
+        // 모델 윗면이 발판 윗면(size.y/2)에 오도록, 가로/세로는 중심이 원점에 오도록 배치
+        go.transform.localPosition = new Vector3(-b.center.x * scale.x, size.y * 0.5f - b.max.y * scale.y, -b.center.z * scale.z);
+
+        go.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+        var rend = go.AddComponent<MeshRenderer>();
+        var srcRend = source.GetComponent<MeshRenderer>();
+        if (srcRend != null) rend.sharedMaterials = srcRend.sharedMaterials;
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return true;
     }
 
     private void Update()
@@ -75,21 +113,34 @@ public class HFirePlatform : HStageObject
         switch (phase)
         {
             case E_FirePhase.Idle:
-                Paint(_vent, new Color(0.35f, 0.08f, 0.05f, 1f), new Color(0.12f, 0.02f, 0.01f, 1f));
+                if (_useModel) _vent.enabled = false;
+                else Paint(_vent, new Color(0.35f, 0.08f, 0.05f, 1f), new Color(0.12f, 0.02f, 0.01f, 1f));
                 foreach (var flame in _flames) flame.enabled = false;
                 break;
 
             case E_FirePhase.Warning:
             {
                 float pulse = 0.5f + 0.5f * Mathf.Sin(progress * Mathf.PI * 6f);
-                Paint(_vent, Color.Lerp(new Color(0.6f, 0.15f, 0.05f), new Color(1f, 0.55f, 0.1f), pulse), new Color(1.2f, 0.4f, 0.05f, 1f) * (0.4f + pulse));
+                if (_useModel)
+                {
+                    _vent.enabled = true;
+                    Paint(_vent, new Color(1f, 0.45f, 0.1f, 0.12f + 0.25f * pulse), new Color(1.2f, 0.4f, 0.05f, 1f) * (0.4f + pulse));
+                }
+                else
+                    Paint(_vent, Color.Lerp(new Color(0.6f, 0.15f, 0.05f), new Color(1f, 0.55f, 0.1f), pulse), new Color(1.2f, 0.4f, 0.05f, 1f) * (0.4f + pulse));
                 foreach (var flame in _flames) flame.enabled = false;
                 break;
             }
 
             default:
             {
-                Paint(_vent, new Color(1f, 0.7f, 0.2f, 1f), new Color(2.6f, 1.1f, 0.15f, 1f));
+                if (_useModel)
+                {
+                    _vent.enabled = true;
+                    Paint(_vent, new Color(1f, 0.7f, 0.2f, 0.5f), new Color(2.6f, 1.1f, 0.15f, 1f));
+                }
+                else
+                    Paint(_vent, new Color(1f, 0.7f, 0.2f, 1f), new Color(2.6f, 1.1f, 0.15f, 1f));
                 float grow = Mathf.Clamp01(progress * 6f) * (1f - Mathf.Clamp01((progress - 0.85f) / 0.15f));
                 for (int i = 0; i < _flames.Length; i++)
                 {

@@ -22,7 +22,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     [Header("[점프 / 슈퍼 바운스 (Jump / SuperBounce)]")]
     public float playerBounceForce = 14.0f;
     public float playerSuperBounceForce = 24.0f;
-    public float visualSquashAmount = 0.35f;
+    public float visualSquashAmount = 0.42f;
 
     [Header("[확장 다리 (Scale)]")]
     public Vector3 scaleMultiplier = new Vector3(2.6f, 1.0f, 2.6f);
@@ -60,6 +60,11 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color updraftColor = new Color(0.7f, 0.95f, 1.0f, 1.0f);
     public Color safetyNetColor = new Color(1.0f, 0.92f, 0.15f, 1.0f);
     public Color slowColor = new Color(1.0f, 0.55f, 0.1f, 1.0f);
+    [Header("[슬라임 특성 머티리얼]")]
+    [Tooltip("슬라임(Jump) 특성 적용 시 전환될 머티리얼 (비어있으면 Assets/Jong/MT_Slime.mat 자동 로드)")]
+    public Material slimeMaterial;
+    private Material _originalMaterial;
+    private MeshFilter _meshFilter;
 
     [Header("[신규 특성 설정]")]
     public float catapultForwardSpeed = 13.0f;
@@ -144,21 +149,43 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     protected void InitializePlatformBase()
     {
-        _basePosition = transform.position;
-        _initialScale = transform.localScale;
-        _initialRotation = transform.rotation;
-        _targetScale = _initialScale;
+        EnsureComponentsCached();
+        CreateWorldGuideMarker();
+    }
 
-        _renderer = GetComponentInChildren<Renderer>();
-        _propBlock = new MaterialPropertyBlock();
+    private void EnsureComponentsCached()
+    {
+        if (_initialScale == Vector3.zero)
+        {
+            _basePosition = transform.position;
+            _initialScale = transform.localScale;
+            _initialRotation = transform.rotation;
+            _targetScale = _initialScale;
+        }
+
+        if (_renderer == null) _renderer = GetComponentInChildren<Renderer>();
+        if (_meshFilter == null) _meshFilter = GetComponentInChildren<MeshFilter>();
+        if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+
 
         if (_renderer != null && _renderer.sharedMaterial != null)
         {
-            if (_renderer.sharedMaterial.HasProperty("_Color"))
-                normalColor = _renderer.sharedMaterial.color;
+            if (_originalMaterial == null)
+            {
+                _originalMaterial = _renderer.sharedMaterial;
+                if (_renderer.sharedMaterial.HasProperty("_BaseColor"))
+                    normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
+                else if (_renderer.sharedMaterial.HasProperty("_Color"))
+                    normalColor = _renderer.sharedMaterial.color;
+            }
         }
 
-        CreateWorldGuideMarker();
+#if UNITY_EDITOR
+        if (slimeMaterial == null)
+        {
+            slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(SlimeMaterialPath);
+        }
+#endif
     }
 
     private void Update()
@@ -231,7 +258,8 @@ public class PuzzleInteractableObject : MonoBehaviour
         _guideTextMesh.fontSize = 5.8f;
         _guideTextMesh.color = new Color(1.0f, 0.9f, 0.1f, 1.0f);
 
-        var font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+        var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+        if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
         if (font != null) _guideTextMesh.font = font;
 
         // [중요] 평상시에는 텍스트를 완전히 꺼두어 시야를 깨끗하게 보장!
@@ -349,14 +377,20 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.SuperBounce:
                 if (_squashTimer > 0f)
                 {
-                    _squashTimer -= Time.deltaTime * 5f;
+                    _squashTimer -= Time.deltaTime * 4.5f;
                     float squash = Mathf.Sin(_squashTimer * Mathf.PI) * visualSquashAmount;
-                    transform.localScale = new Vector3(_initialScale.x * (1f + squash * 0.5f), _initialScale.y * (1f - squash), _initialScale.z * (1f + squash * 0.5f));
+                    transform.localScale = new Vector3(
+                        _initialScale.x * (1f + squash * 0.55f),
+                        _initialScale.y * Mathf.Max(0.15f, 1f - squash),
+                        _initialScale.z * (1f + squash * 0.55f)
+                    );
                 }
                 else
                 {
-                    float breath = 1f + Mathf.Sin(Time.time * 4f) * 0.04f;
-                    transform.localScale = new Vector3(_initialScale.x * breath, _initialScale.y, _initialScale.z * breath);
+                    // 볼륨 보존형 젤리 미세 호흡 (X/Z가 늘어날 때 Y는 살짝 낮아짐)
+                    float breathXZ = 1f + Mathf.Sin(Time.time * 3.2f) * 0.035f;
+                    float breathY = 1f - Mathf.Sin(Time.time * 3.2f) * 0.025f;
+                    transform.localScale = new Vector3(_initialScale.x * breathXZ, _initialScale.y * breathY, _initialScale.z * breathXZ);
                 }
                 // 발판 위에 서 있는 플레이어에게 지속 바운스 제공
                 if (ridingPlayer != null && _squashTimer <= 0.1f)
@@ -541,9 +575,21 @@ public class PuzzleInteractableObject : MonoBehaviour
         _isHovered = false;
 
         if (_hasTrait)
-            SetColor(GetTraitColor(_currentTrait));
+        {
+            ApplyTraitVisual(_currentTrait);
+        }
         else
+        {
+            if (_originalMaterial != null && _renderer != null)
+            {
+                _renderer.sharedMaterial = _originalMaterial;
+            }
+            if (_renderer != null)
+            {
+                _renderer.SetPropertyBlock(null);
+            }
             SetColor(normalColor);
+        }
 
         UpdateGuideMarkerText();
     }
@@ -575,6 +621,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     public void ApplyTrait(E_CardEffect trait, CardData card)
     {
+        EnsureComponentsCached();
         _hasTrait = true;
         _currentTrait = trait;
         AssignedCard = card;
@@ -625,7 +672,9 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
         }
 
-        SetColor(GetTraitColor(trait));
+        // 슬라임(Jump) 패시브만 MT_Slime 머티리얼 적용, 나머지는 원본 머티리얼로 초기화
+        ApplyTraitVisual(trait);
+
         UpdateGuideMarkerText();
 
         // 카드를 부여하는 순간 플레이어가 이미 발판 위에 있다면 즉시 특성 발동!
@@ -638,6 +687,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     public virtual CardData RemoveTrait()
     {
+        EnsureComponentsCached();
         if (!_hasTrait && AssignedCard == null) return null;
 
         CardData prev = AssignedCard;
@@ -647,10 +697,13 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         ClearSpawnedObjects();
 
-        transform.position = _basePosition;
-        transform.localScale = _initialScale;
-        transform.rotation = _initialRotation;
-        _targetScale = _initialScale;
+        if (_initialScale.sqrMagnitude > 0.001f)
+        {
+            transform.position = _basePosition;
+            transform.localScale = _initialScale;
+            transform.rotation = _initialRotation;
+            _targetScale = _initialScale;
+        }
         _floatCycleTimer = 0f;
         _squashTimer = 0f;
         _playerRiding = false;
@@ -660,6 +713,15 @@ public class PuzzleInteractableObject : MonoBehaviour
         _conveyorTargetPlatform = null;
 
         (this as HMovingBlock)?.ResetSlowdown();
+
+        if (_originalMaterial != null && _renderer != null)
+        {
+            _renderer.sharedMaterial = _originalMaterial;
+        }
+        if (_renderer != null)
+        {
+            _renderer.SetPropertyBlock(null);
+        }
 
         SetColor(normalColor);
         UpdateGuideMarkerText();
@@ -710,14 +772,16 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (_currentTrait)
         {
             case E_CardEffect.SuperBounce:
-                if (_bounceCooldown > 0f) break;
+                if (_bounceCooldown > 0f)
+                    break;
                 _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
                 player.LaunchUpward(playerSuperBounceForce);
                 break;
 
             case E_CardEffect.Jump:
-                if (_bounceCooldown > 0f) break;
+                if (_bounceCooldown > 0f)
+                    break;
                 _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
                 player.LaunchUpward(playerBounceForce);
@@ -823,17 +887,21 @@ public class PuzzleInteractableObject : MonoBehaviour
             Vector3 platPos = plat.transform.position;
             float dist = Vector3.Distance(currentPos, platPos);
 
-            // 너무 가깝거나(1.0m 이하: 겹침/자신), 너무 멀면(25m 초과: 다른 구간 건너뛰기) 제외
-            if (dist < 1.0f || dist > 25.0f) continue;
+            // 너무 가깝거나(1.0m 이하: 겹침/자신), 너무 멀면(30m 초과: 다른 구간 건너뛰기) 제외
+            if (dist < 1.0f || dist > 30.0f) continue;
+
+            // 같은 Z선상 이하이면서 높이가 더 낮은 옆 갈래 발판(역행) 제외
+            if (platPos.z <= currentPos.z + 0.5f && platPos.y < currentPos.y - 0.1f) continue;
 
             float platDistToGoal = Vector3.Distance(platPos, goalPos);
 
             // 골에 더 가까워지는 전진 방향 발판인지 검사
             bool isCloserToGoal = platDistToGoal < currentDistToGoal - 0.2f;
-            // 코스 진행 방향(+Z 방향 전진)인지 검사 (골 방향이 주로 +Z)
-            bool isForwardZ = platPos.z >= currentPos.z - 0.3f;
+            // 코스 진행 방향(+Z 방향 전진 또는 인접 상승 구간)인지 검사
+            bool isForwardZ = platPos.z >= currentPos.z - 0.3f || (isCloserToGoal && platPos.z >= currentPos.z - 1.5f && platPos.y >= currentPos.y + 0.2f);
+            bool isImmediateAscendingStep = platPos.z >= currentPos.z + 1.5f && platPos.y >= currentPos.y - 0.1f && platPos.y <= currentPos.y + 4.5f && dist <= 10.0f;
 
-            if (isCloserToGoal && isForwardZ)
+            if ((isCloserToGoal && isForwardZ) || isImmediateAscendingStep)
             {
                 if (dist < minForwardDist)
                 {
@@ -1117,6 +1185,19 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         string targetName = _conveyorTargetPlatform != null ? _conveyorTargetPlatform.name : "Goal";
         Debug.Log($"<color=cyan>[부스터 방향 자동 정렬]</color> '{gameObject.name}' → '{targetName}' / dir={conveyorDirection}");
+
+        if (_renderer != null && _hasTrait && _currentTrait == E_CardEffect.Conveyor)
+        {
+            Vector3 localDir = transform.InverseTransformDirection(conveyorDirection);
+            localDir.y = 0f;
+            if (localDir.sqrMagnitude < 0.01f) localDir = Vector3.forward;
+            else localDir.Normalize();
+
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            _propBlock.Clear();
+            _propBlock.SetVector("_ConveyorDir", new Vector4(localDir.x, 0f, localDir.z, 0f));
+            _renderer.SetPropertyBlock(_propBlock);
+        }
     }
 
     /// <summary>
@@ -1386,8 +1467,14 @@ public class PuzzleInteractableObject : MonoBehaviour
         // 평상시에는 은은한 자력 호흡(펄스), 플레이어가 흡착 범위에 들어오면 빠르고 눈부신 전자기 반응!
         float pulseSpeed = isAttracting ? 14.0f : 3.5f;
         float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * pulseSpeed);
-        Color glowColor = Color.Lerp(magnetColor, new Color(0.6f, 0.95f, 1.0f), wave * (isAttracting ? 0.7f : 0.35f));
-        SetColor(glowColor);
+        Color glowColor = Color.Lerp(new Color(0.08f, 0.18f, 0.40f), new Color(0.25f, 0.65f, 1.0f), wave * (isAttracting ? 0.85f : 0.4f));
+        if (_renderer != null)
+        {
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            _renderer.GetPropertyBlock(_propBlock);
+            _propBlock.SetColor("_EmissionColor", glowColor);
+            _renderer.SetPropertyBlock(_propBlock);
+        }
     }
 
     private void UpdateUpdraftVisual()
@@ -1396,8 +1483,14 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         // 발판 자체의 청록빛 바람 호흡 펄스 연출
         float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.0f);
-        Color glowColor = Color.Lerp(updraftColor, new Color(0.7f, 1.0f, 0.95f), wave * 0.35f);
-        SetColor(glowColor);
+        Color glowColor = Color.Lerp(new Color(0.06f, 0.22f, 0.28f), new Color(0.2f, 0.7f, 0.85f), wave * 0.4f);
+        if (_renderer != null)
+        {
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            _renderer.GetPropertyBlock(_propBlock);
+            _propBlock.SetColor("_EmissionColor", glowColor);
+            _renderer.SetPropertyBlock(_propBlock);
+        }
     }
 
     private void ClearSpawnedObjects()
@@ -1464,6 +1557,113 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
+    private const string SlimeMaterialPath = "Assets/Jong/MT_Slime.mat";
+    private static readonly Dictionary<E_CardEffect, Material> _passiveMaterialCache = new Dictionary<E_CardEffect, Material>();
+
+    public static void ClearMaterialCache()
+    {
+        _passiveMaterialCache.Clear();
+    }
+
+    public static Material GetPassiveMaterial(E_CardEffect effect)
+    {
+        if (_passiveMaterialCache.TryGetValue(effect, out var cachedMat) && cachedMat != null)
+        {
+            return cachedMat;
+        }
+
+#if UNITY_EDITOR
+        if (effect == E_CardEffect.Jump)
+        {
+            Material origSlime = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(SlimeMaterialPath);
+            if (origSlime != null)
+            {
+                _passiveMaterialCache[effect] = origSlime;
+                return origSlime;
+            }
+        }
+#endif
+
+        string matName = effect switch
+        {
+            E_CardEffect.Jump => "M_Passive_Slime",
+            E_CardEffect.SuperBounce => "M_Passive_KingSlime",
+            E_CardEffect.Scale => "M_Passive_RockGolem",
+            E_CardEffect.Rotate => "M_Passive_GearDemon",
+            E_CardEffect.Conveyor => "M_Passive_Goblin",
+            E_CardEffect.Teleport => "M_Passive_ShadowFiend",
+            E_CardEffect.Catapult => "M_Passive_Ogre",
+            E_CardEffect.Float => "M_Passive_Ghost",
+            E_CardEffect.SlowMovingBlock => "M_Passive_ToxicSpider",
+            E_CardEffect.Bridge => "M_Passive_EarthElemental",
+            E_CardEffect.Magnet => "M_Passive_BlackHole",
+            E_CardEffect.Updraft => "M_Passive_Harpy",
+            E_CardEffect.SafetyNet => "M_Passive_GuardianSpider",
+            _ => null
+        };
+
+        if (string.IsNullOrEmpty(matName)) return null;
+
+        Material loadedMat = Resources.Load<Material>("Materials/PassivePlatforms/" + matName);
+#if UNITY_EDITOR
+        if (loadedMat == null)
+        {
+            loadedMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Materials/PassivePlatforms/{matName}.mat");
+        }
+        if (loadedMat == null)
+        {
+            loadedMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/0_Common/1_LocalBundles/Materials/PassivePlatforms/{matName}.mat");
+        }
+#endif
+        if (loadedMat != null)
+        {
+            _passiveMaterialCache[effect] = loadedMat;
+        }
+        return loadedMat;
+    }
+
+    private Material GetTraitMaterial(E_CardEffect trait)
+    {
+        if (trait == E_CardEffect.Jump && slimeMaterial != null)
+        {
+            return slimeMaterial;
+        }
+        return GetPassiveMaterial(trait);
+    }
+
+    /// <summary>
+    /// 패시브 시각 상태 적용: 각 몬스터의 절차적(Procedural) 전용 머티리얼을 적용하고 프로퍼티 블록을 초기화합니다.
+    /// </summary>
+    private void ApplyTraitVisual(E_CardEffect trait)
+    {
+        if (_renderer == null) return;
+
+        Material traitMat = GetTraitMaterial(trait);
+        if (traitMat != null)
+        {
+            _renderer.sharedMaterial = traitMat;
+            _renderer.SetPropertyBlock(null);
+            if (trait == E_CardEffect.Conveyor)
+            {
+                Vector3 worldDir = conveyorDirection.sqrMagnitude > 0.01f ? conveyorDirection.normalized : GetCourseForwardDirection();
+                Vector3 localDir = transform.InverseTransformDirection(worldDir);
+                localDir.y = 0f;
+                if (localDir.sqrMagnitude < 0.01f) localDir = Vector3.forward;
+                else localDir.Normalize();
+
+                if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+                _propBlock.Clear();
+                _propBlock.SetVector("_ConveyorDir", new Vector4(localDir.x, 0f, localDir.z, 0f));
+                _renderer.SetPropertyBlock(_propBlock);
+            }
+            return;
+        }
+
+        if (_originalMaterial != null) _renderer.sharedMaterial = _originalMaterial;
+        _renderer.SetPropertyBlock(null);
+        SetColor(GetTraitColor(trait));
+    }
+
     private Color GetTraitColor(E_CardEffect trait)
     {
         switch (trait)
@@ -1489,6 +1689,11 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (_renderer == null) _renderer = GetComponent<Renderer>();
         if (_renderer == null) return;
+        // 슬라임 머티리얼 적용 상태에서는 슬라임 쉐이더의 고유 색상(Color Ramp)을 온전히 보존
+        if (!_isHovered && _renderer.sharedMaterial != null && _renderer.sharedMaterial.shader != null && _renderer.sharedMaterial.shader.name.Contains("Procedural"))
+        {
+            return;
+        }
         if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
         _renderer.GetPropertyBlock(_propBlock);
         _propBlock.SetColor("_Color", color);
@@ -1501,7 +1706,22 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     public void ResetPlatformVisual()
     {
-        SetColor(normalColor);
+        if (_hasTrait)
+        {
+            ApplyTraitVisual(_currentTrait);
+        }
+        else
+        {
+            if (_originalMaterial != null && _renderer != null)
+            {
+                _renderer.sharedMaterial = _originalMaterial;
+            }
+            if (_renderer != null)
+            {
+                _renderer.SetPropertyBlock(null);
+            }
+            SetColor(normalColor);
+        }
     }
 }
 

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" style="background:#090A0D; font-family:'Cinzel', 'Pretendard', 'Noto Sans KR', sans-serif;">
+  <defs>
+    <!-- Background atmospheric lighting -->
+    <radialGradient id="spotlight" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#1E1915" stop-opacity="0.9"/>
+      <stop offset="45%" stop-color="#111216" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07080A" stop-opacity="1.0"/>
+    </radialGradient>
+    <radialGradient id="goldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD700" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#FFD700" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Metallic Gold Gradients -->
+    <linearGradient id="goldLinear" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF4CC"/>
+      <stop offset="30%" stop-color="#D4AF37"/>
+      <stop offset="70%" stop-color="#997314"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+    <linearGradient id="goldLineH" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0"/>
+      <stop offset="25%" stop-color="#D4AF37" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#FFF5D6" stop-opacity="1"/>
+      <stop offset="75%" stop-color="#D4AF37" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Sleek Button Fill Gradients -->
+    <linearGradient id="btnSlate" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1F232D"/>
+      <stop offset="50%" stop-color="#15171F"/>
+      <stop offset="100%" stop-color="#0E1015"/>
+    </linearGradient>
+    <linearGradient id="btnBorderGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E5C158"/>
+      <stop offset="50%" stop-color="#8C6718"/>
+      <stop offset="100%" stop-color="#4A370D"/>
+    </linearGradient>
+
+    <!-- Filters -->
+    <filter id="subtleShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity="0.7"/>
+    </filter>
+    <filter id="textShadow">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.9"/>
+    </filter>
+    <filter id="goldGlowFilter">
+      <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#D4AF37" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <!-- Ambient Vignette BG -->
+  <rect width="1920" height="1080" fill="url(#spotlight)"/>
+
+  <!-- Subtle Elegant Geometric Border Frame -->
+  <rect x="60" y="50" width="1800" height="980" rx="4" fill="none" stroke="#252A36" stroke-width="1" opacity="0.4"/>
+  <rect x="70" y="60" width="1780" height="960" rx="4" fill="none" stroke="#181B22" stroke-width="1" opacity="0.6"/>
+  <!-- 4 Corner Accents -->
+  <g stroke="#C5A059" stroke-width="1.5" fill="none" opacity="0.6">
+    <path d="M 50,75 L 50,50 L 75,50"/>
+    <path d="M 1870,75 L 1870,50 L 1845,50"/>
+    <path d="M 50,1005 L 50,1030 L 75,1030"/>
+    <path d="M 1870,1005 L 1870,1030 L 1845,1030"/>
+  </g>
+
+  <!-- Central Title Section -->
+  <g transform="translate(960, 290)">
+    <!-- Ambient Gold Glow behind Title -->
+    <circle cx="0" cy="0" r="280" fill="url(#goldGlow)"/>
+
+    <!-- Top Small Diamond Accent -->
+    <polygon points="0,-60 8,-50 0,-40 -8,-50" fill="url(#goldLinear)"/>
+    <line x1="-180" y1="-50" x2="-20" y2="-50" stroke="url(#goldLineH)" stroke-width="1.5"/>
+    <line x1="20" y1="-50" x2="180" y2="-50" stroke="url(#goldLineH)" stroke-width="1.5"/>
+
+    <!-- Main Title: TRAIT FALL -->
+    <text x="0" y="16" font-size="82" font-weight="900" fill="url(#goldLinear)" text-anchor="middle" letter-spacing="8" filter="url(#textShadow)">TRAIT FALL</text>
+
+    <!-- Bottom Divider Line -->
+    <line x1="-280" y1="46" x2="280" y2="46" stroke="url(#goldLineH)" stroke-width="2"/>
+    <polygon points="0,46 6,52 0,58 -6,52" fill="url(#goldLinear)"/>
+
+    <!-- Subtitle -->
+    <text x="0" y="90" font-size="20" font-weight="600" fill="#C5A059" text-anchor="middle" letter-spacing="4" opacity="0.9">THE RUNIC DUNGEON ABYSS</text>
+  </g>
+
+  <!-- Clean Menu Buttons Container (Centered) -->
+  <g transform="translate(960, 560)">
+    <!-- Button 1: Dungeon Exploration (Primary Gold) -->
+    <g transform="translate(-220, 0)">
+      <rect width="440" height="64" rx="10" fill="url(#btnSlate)" stroke="url(#btnBorderGold)" stroke-width="1.5" filter="url(#subtleShadow)"/>
+      <rect x="4" y="4" width="432" height="56" rx="7" fill="none" stroke="#D4AF37" stroke-width="0.8" opacity="0.3"/>
+      <!-- Left Diamond Icon -->
+      <polygon points="40,32 46,24 52,32 46,40" fill="url(#goldLinear)"/>
+      <text x="230" y="40" font-size="20" font-weight="700" fill="#FFF2CC" text-anchor="middle" letter-spacing="1">던전 탐험 (스테이지 선택)</text>
+    </g>
+
+    <!-- Button 2: Continue (Emerald / Subtle Accent) -->
+    <g transform="translate(-220, 84)">
+      <rect width="440" height="60" rx="10" fill="url(#btnSlate)" stroke="#387A54" stroke-width="1.5" filter="url(#subtleShadow)"/>
+      <rect x="4" y="4" width="432" height="52" rx="7" fill="none" stroke="#52B788" stroke-width="0.8" opacity="0.25"/>
+      <polygon points="40,30 46,22 52,30 46,38" fill="#52B788"/>
+      <text x="230" y="38" font-size="19" font-weight="700" fill="#E8F5E9" text-anchor="middle" letter-spacing="1">이어하기 (5층 도전)</text>
+    </g>
+
+    <!-- Button 3: Reset Progress -->
+    <g transform="translate(-220, 162)">
+      <rect width="440" height="54" rx="10" fill="url(#btnSlate)" stroke="#4A3434" stroke-width="1.2" filter="url(#subtleShadow)"/>
+      <text x="220" y="34" font-size="16" font-weight="600" fill="#D6A5A5" text-anchor="middle" letter-spacing="1">진행도 초기화 (1층부터)</text>
+    </g>
+
+    <!-- Button 4: Quit Game -->
+    <g transform="translate(-220, 232)">
+      <rect width="440" height="54" rx="10" fill="url(#btnSlate)" stroke="#323744" stroke-width="1.2" filter="url(#subtleShadow)"/>
+      <text x="220" y="34" font-size="16" font-weight="600" fill="#9AA3B8" text-anchor="middle" letter-spacing="1">게임 종료</text>
+    </g>
+  </g>
+</svg>

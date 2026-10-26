@@ -1,0 +1,616 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" style="background:#0a0807; font-family:'Pretendard', 'Apple SD Gothic Neo', sans-serif;">
+<defs>
+    <!-- Background Gradients -->
+    <linearGradient id="bgDungeon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14100D"/>
+      <stop offset="50%" stop-color="#0B0908"/>
+      <stop offset="100%" stop-color="#050403"/>
+    </linearGradient>
+    <radialGradient id="torchGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF7A00" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#FF4800" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyanRuneGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00F0FF" stop-opacity="0.5"/>
+      <stop offset="60%" stop-color="#0088FF" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Metal & Gold Gradients -->
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF3B0"/>
+      <stop offset="25%" stop-color="#D4AF37"/>
+      <stop offset="50%" stop-color="#AA7C11"/>
+      <stop offset="75%" stop-color="#E5C158"/>
+      <stop offset="100%" stop-color="#845908"/>
+    </linearGradient>
+    <linearGradient id="ironTrim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#555860"/>
+      <stop offset="50%" stop-color="#2D3037"/>
+      <stop offset="100%" stop-color="#181A1D"/>
+    </linearGradient>
+    <linearGradient id="stoneSlab" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2C2420"/>
+      <stop offset="100%" stop-color="#181310"/>
+    </linearGradient>
+    <linearGradient id="activeObsidian" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F1E26"/>
+      <stop offset="100%" stop-color="#060C10"/>
+    </linearGradient>
+    <linearGradient id="cyanBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A5F8FF"/>
+      <stop offset="50%" stop-color="#00D4FF"/>
+      <stop offset="100%" stop-color="#005B99"/>
+    </linearGradient>
+
+    <!-- Card Gradients -->
+    <linearGradient id="epicPurple" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0AAFF"/>
+      <stop offset="50%" stop-color="#9D4EDD"/>
+      <stop offset="100%" stop-color="#3C096C"/>
+    </linearGradient>
+    <linearGradient id="rareBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#90E0EF"/>
+      <stop offset="50%" stop-color="#0077B6"/>
+      <stop offset="100%" stop-color="#03045E"/>
+    </linearGradient>
+    <linearGradient id="legendGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE6A7"/>
+      <stop offset="50%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#6F1D1B"/>
+    </linearGradient>
+    <linearGradient id="commonBronze" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DDA15E"/>
+      <stop offset="50%" stop-color="#BC6C25"/>
+      <stop offset="100%" stop-color="#283618"/>
+    </linearGradient>
+
+    <!-- Drop Shadows & Glow Filters -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.8"/>
+    </filter>
+    <filter id="glowGold" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#D4AF37" flood-opacity="0.6"/>
+    </filter>
+    <filter id="glowCyan" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#00E5FF" flood-opacity="0.8"/>
+    </filter>
+  </defs>
+<g transform="translate(0, 0)">
+
+    <rect width="1920" height="1080" fill="url(#bgDungeon)"/>
+    <rect width="1920" height="1080" fill="#000000" opacity="0.5"/>
+
+    <!-- Floor Arcane Rune Circles -->
+    <circle cx="960" cy="540" r="420" fill="none" stroke="#00E5FF" stroke-width="1.5" stroke-dasharray="16,8" opacity="0.25"/>
+    <circle cx="960" cy="540" r="380" fill="none" stroke="#D4AF37" stroke-width="1" opacity="0.2"/>
+
+    <!-- Header Banner -->
+    <g transform="translate(960, 110)">
+      <path d="M -100,-8 C -180,-25 -260,-8 -320,18 C -280,26 -220,20 -160,10 Z" fill="url(#goldTrim)"/>
+      <path d="M 100,-8 C 180,-25 260,-8 320,18 C 280,26 220,20 160,10 Z" fill="url(#goldTrim)"/>
+      <rect x="-240" y="-38" width="480" height="76" rx="10" fill="url(#stoneSlab)" stroke="url(#goldTrim)" stroke-width="3" filter="url(#shadow)"/>
+      <circle cx="0" cy="-38" r="10" fill="#8B0000" stroke="url(#goldTrim)" stroke-width="2"/>
+      <text x="0" y="14" font-size="38" font-weight="900" fill="url(#goldTrim)" text-anchor="middle" letter-spacing="3" filter="url(#shadow)">STAGE SELECT</text>
+    </g>
+
+    <!-- Subtitle Guide -->
+    <text x="960" y="172" font-size="16" font-weight="600" fill="#D2B48C" text-anchor="middle">클리어 시 다음 층이 개방됩니다. 도전할 던전 층을 선택하세요.</text>
+
+    <!-- 4x8 Grid Container (1120 x 580) -->
+    <rect x="360" y="210" width="1200" height="570" rx="16" fill="#080706" fill-opacity="0.75" stroke="#2A221C" stroke-width="2"/>
+
+    <!-- Grid 32 Stages Start -->
+    <g id="Grid_32_Stages" transform="translate(400, 240)">
+      <!-- Stage 1 : CLEARED -->
+      <g id="Stage_Btn_1" transform="translate(0, 0)">
+        <rect width="118" height="114" rx="10" fill="url(#stoneSlab)" stroke="url(#goldTrim)" stroke-width="2.5" filter="url(#shadow)"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="url(#goldTrim)" stroke-width="1" opacity="0.6"/>
+        <circle cx="10" cy="10" r="3" fill="#D90429"/>
+        <circle cx="108" cy="10" r="3" fill="#D90429"/>
+        <circle cx="10" cy="104" r="3" fill="#0077B6"/>
+        <circle cx="108" cy="104" r="3" fill="#0077B6"/>
+        <text x="59" y="62" font-size="38" font-weight="900" fill="#FFF2B2" text-anchor="middle" filter="url(#glowGold)">1</text>
+        <rect x="16" y="82" width="86" height="20" rx="4" fill="#2E1C0C" stroke="url(#goldTrim)" stroke-width="1"/>
+        <text x="59" y="96" font-size="11" font-weight="800" fill="#FFD000" text-anchor="middle">★ 클리어</text>
+      </g>
+      <!-- Stage 2 : CLEARED -->
+      <g id="Stage_Btn_2" transform="translate(140, 0)">
+        <rect width="118" height="114" rx="10" fill="url(#stoneSlab)" stroke="url(#goldTrim)" stroke-width="2.5" filter="url(#shadow)"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="url(#goldTrim)" stroke-width="1" opacity="0.6"/>
+        <circle cx="10" cy="10" r="3" fill="#D90429"/>
+        <circle cx="108" cy="10" r="3" fill="#D90429"/>
+        <circle cx="10" cy="104" r="3" fill="#0077B6"/>
+        <circle cx="108" cy="104" r="3" fill="#0077B6"/>
+        <text x="59" y="62" font-size="38" font-weight="900" fill="#FFF2B2" text-anchor="middle" filter="url(#glowGold)">2</text>
+        <rect x="16" y="82" width="86" height="20" rx="4" fill="#2E1C0C" stroke="url(#goldTrim)" stroke-width="1"/>
+        <text x="59" y="96" font-size="11" font-weight="800" fill="#FFD000" text-anchor="middle">★ 클리어</text>
+      </g>
+      <!-- Stage 3 : CLEARED -->
+      <g id="Stage_Btn_3" transform="translate(280, 0)">
+        <rect width="118" height="114" rx="10" fill="url(#stoneSlab)" stroke="url(#goldTrim)" stroke-width="2.5" filter="url(#shadow)"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="url(#goldTrim)" stroke-width="1" opacity="0.6"/>
+        <circle cx="10" cy="10" r="3" fill="#D90429"/>
+        <circle cx="108" cy="10" r="3" fill="#D90429"/>
+        <circle cx="10" cy="104" r="3" fill="#0077B6"/>
+        <circle cx="108" cy="104" r="3" fill="#0077B6"/>
+        <text x="59" y="62" font-size="38" font-weight="900" fill="#FFF2B2" text-anchor="middle" filter="url(#glowGold)">3</text>
+        <rect x="16" y="82" width="86" height="20" rx="4" fill="#2E1C0C" stroke="url(#goldTrim)" stroke-width="1"/>
+        <text x="59" y="96" font-size="11" font-weight="800" fill="#FFD000" text-anchor="middle">★ 클리어</text>
+      </g>
+      <!-- Stage 4 : CLEARED -->
+      <g id="Stage_Btn_4" transform="translate(420, 0)">
+        <rect width="118" height="114" rx="10" fill="url(#stoneSlab)" stroke="url(#goldTrim)" stroke-width="2.5" filter="url(#shadow)"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="url(#goldTrim)" stroke-width="1" opacity="0.6"/>
+        <circle cx="10" cy="10" r="3" fill="#D90429"/>
+        <circle cx="108" cy="10" r="3" fill="#D90429"/>
+        <circle cx="10" cy="104" r="3" fill="#0077B6"/>
+        <circle cx="108" cy="104" r="3" fill="#0077B6"/>
+        <text x="59" y="62" font-size="38" font-weight="900" fill="#FFF2B2" text-anchor="middle" filter="url(#glowGold)">4</text>
+        <rect x="16" y="82" width="86" height="20" rx="4" fill="#2E1C0C" stroke="url(#goldTrim)" stroke-width="1"/>
+        <text x="59" y="96" font-size="11" font-weight="800" fill="#FFD000" text-anchor="middle">★ 클리어</text>
+      </g>
+      <!-- Stage 5 : ACTIVE (CURRENT) -->
+      <g id="Stage_Btn_5" transform="translate(560, 0)">
+        <circle cx="59" cy="57" r="70" fill="url(#cyanRuneGlow)"/>
+        <rect width="118" height="114" rx="10" fill="url(#activeObsidian)" stroke="url(#cyanBorder)" stroke-width="3" filter="url(#glowCyan)"/>
+        <!-- Arcane Runes Inscription -->
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#00E5FF" stroke-width="1" stroke-dasharray="6,4" opacity="0.8"/>
+        <polygon points="59,16 66,28 52,28" fill="#00E5FF" opacity="0.8"/>
+        <polygon points="59,98 66,86 52,86" fill="#00E5FF" opacity="0.8"/>
+        <text x="59" y="64" font-size="40" font-weight="900" fill="#E0FBFF" text-anchor="middle" filter="url(#glowCyan)">5</text>
+        <rect x="16" y="82" width="86" height="20" rx="4" fill="#00354E" stroke="#00E5FF" stroke-width="1.5"/>
+        <text x="59" y="96" font-size="11" font-weight="800" fill="#A0F0FF" text-anchor="middle">● 도전</text>
+      </g>
+      <!-- Stage 6 : LOCKED -->
+      <g id="Stage_Btn_6" transform="translate(700, 0)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">6</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 7 : LOCKED -->
+      <g id="Stage_Btn_7" transform="translate(840, 0)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">7</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 8 : LOCKED -->
+      <g id="Stage_Btn_8" transform="translate(980, 0)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">8</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 9 : LOCKED -->
+      <g id="Stage_Btn_9" transform="translate(0, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">9</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 10 : LOCKED -->
+      <g id="Stage_Btn_10" transform="translate(140, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">10</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 11 : LOCKED -->
+      <g id="Stage_Btn_11" transform="translate(280, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">11</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 12 : LOCKED -->
+      <g id="Stage_Btn_12" transform="translate(420, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">12</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 13 : LOCKED -->
+      <g id="Stage_Btn_13" transform="translate(560, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">13</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 14 : LOCKED -->
+      <g id="Stage_Btn_14" transform="translate(700, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">14</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 15 : LOCKED -->
+      <g id="Stage_Btn_15" transform="translate(840, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">15</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 16 : LOCKED -->
+      <g id="Stage_Btn_16" transform="translate(980, 132)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">16</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 17 : LOCKED -->
+      <g id="Stage_Btn_17" transform="translate(0, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">17</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 18 : LOCKED -->
+      <g id="Stage_Btn_18" transform="translate(140, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">18</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 19 : LOCKED -->
+      <g id="Stage_Btn_19" transform="translate(280, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">19</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 20 : LOCKED -->
+      <g id="Stage_Btn_20" transform="translate(420, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">20</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 21 : LOCKED -->
+      <g id="Stage_Btn_21" transform="translate(560, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">21</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 22 : LOCKED -->
+      <g id="Stage_Btn_22" transform="translate(700, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">22</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 23 : LOCKED -->
+      <g id="Stage_Btn_23" transform="translate(840, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">23</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 24 : LOCKED -->
+      <g id="Stage_Btn_24" transform="translate(980, 264)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">24</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 25 : LOCKED -->
+      <g id="Stage_Btn_25" transform="translate(0, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">25</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 26 : LOCKED -->
+      <g id="Stage_Btn_26" transform="translate(140, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">26</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 27 : LOCKED -->
+      <g id="Stage_Btn_27" transform="translate(280, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">27</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 28 : LOCKED -->
+      <g id="Stage_Btn_28" transform="translate(420, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">28</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 29 : LOCKED -->
+      <g id="Stage_Btn_29" transform="translate(560, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">29</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 30 : LOCKED -->
+      <g id="Stage_Btn_30" transform="translate(700, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">30</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 31 : LOCKED -->
+      <g id="Stage_Btn_31" transform="translate(840, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">31</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+      <!-- Stage 32 : LOCKED -->
+      <g id="Stage_Btn_32" transform="translate(980, 396)">
+        <rect width="118" height="114" rx="10" fill="#141110" stroke="url(#ironTrim)" stroke-width="2"/>
+        <rect x="6" y="6" width="106" height="102" rx="6" fill="none" stroke="#2E2824" stroke-width="1"/>
+        <!-- Chains -->
+        <line x1="8" y1="8" x2="110" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <line x1="110" y1="8" x2="8" y2="106" stroke="#3A322C" stroke-width="3" stroke-dasharray="8,4"/>
+        <!-- Center Padlock -->
+        <circle cx="59" cy="50" r="14" fill="#0A0807" stroke="#4A3F36" stroke-width="2"/>
+        <rect x="52" y="48" width="14" height="14" rx="2" fill="#25201C" stroke="#4A3F36" stroke-width="1.5"/>
+        <circle cx="59" cy="54" r="2" fill="#000"/>
+        <line x1="59" y1="56" x2="59" y2="60" stroke="#000" stroke-width="1.5"/>
+        <text x="59" y="38" font-size="20" font-weight="700" fill="#665A50" text-anchor="middle">32</text>
+        <rect x="24" y="82" width="70" height="18" rx="3" fill="#181412" stroke="#3A3028" stroke-width="1"/>
+        <text x="59" y="95" font-size="10" font-weight="600" fill="#7A6E64" text-anchor="middle">잠김</text>
+      </g>
+    </g>
+    <!-- End Grid_32_Stages -->
+
+    <!-- Footer Controls -->
+    <!-- Back to Title Button -->
+    <g id="Btn_Back" transform="translate(360, 810)">
+      <rect width="200" height="52" rx="8" fill="url(#stoneSlab)" stroke="url(#goldTrim)" stroke-width="2" filter="url(#shadow)"/>
+      <text x="100" y="32" font-size="18" font-weight="700" fill="#FFF2CC" text-anchor="middle">← 타이틀로</text>
+    </g>
+
+    <!-- Progress Bar (Right) -->
+    <g id="Progress_Widget" transform="translate(1120, 810)">
+      <text x="440" y="18" font-size="16" font-weight="700" fill="#FFD000" text-anchor="end">던전 제패 진행도: 4/32 (13%)</text>
+      <rect x="0" y="28" width="440" height="20" rx="6" fill="#141110" stroke="#3A322C" stroke-width="1.5"/>
+      <rect x="2" y="30" width="55" height="16" rx="4" fill="url(#goldTrim)"/>
+    </g>
+  
+</g>
+</svg>

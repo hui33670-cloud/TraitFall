@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -43,7 +43,6 @@ public class HStageStatusHUD : MonoBehaviour
     private void Update()
     {
         // 카드 드래프트 팝업이 떠 있거나 게임이 아직 시작되지 않았으면 시간 정지
-        if (UIPopupCardDraft.IsDraftActive) return;
         if (HGameInstance.I != null && !HGameInstance.I.isGameStarted) return;
 
         _elapsedTime += Time.deltaTime;
@@ -55,12 +54,12 @@ public class HStageStatusHUD : MonoBehaviour
     /// </summary>
     public void EnsureKoreanFont()
     {
-        if (fontAsset == null)
+        if (fontAsset == null || fontAsset.name.Contains("Maplestory"))
         {
-            fontAsset = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+            fontAsset = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
             if (fontAsset == null)
             {
-                fontAsset = Resources.Load<TMP_FontAsset>("Maplestory Bold SDF");
+                fontAsset = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
             }
         }
     }
@@ -142,7 +141,7 @@ public class HStageStatusHUD : MonoBehaviour
         _bannerRect.anchoredPosition = new Vector2(0f, 90f);
         _bannerRect.sizeDelta = new Vector2(460f, 130f);
 
-        // 배경 패널
+        // 배경 패널 (던전 돌 질감)
         GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image));
         bgObj.transform.SetParent(bannerObj.transform, false);
         var bgRect = bgObj.GetComponent<RectTransform>();
@@ -151,21 +150,27 @@ public class HStageStatusHUD : MonoBehaviour
         bgRect.offsetMin = Vector2.zero;
         bgRect.offsetMax = Vector2.zero;
         var bgImg = bgObj.GetComponent<Image>();
-        bgImg.color = new Color(0.06f, 0.09f, 0.15f, 0.94f);
+        bgImg.color = new Color(0.16f, 0.12f, 0.10f, 0.96f);
+        var stoneSprite = Resources.Load<Sprite>("T_DungeonStone");
+        if (stoneSprite != null)
+        {
+            bgImg.sprite = stoneSprite;
+            bgImg.type = Image.Type.Simple;
+        }
 
-        // 상단 포인트 라인
+        // 상단 포인트 골드 라인
         GameObject lineObj = new GameObject("TopAccentLine", typeof(RectTransform), typeof(Image));
         lineObj.transform.SetParent(bannerObj.transform, false);
         var lineRect = lineObj.GetComponent<RectTransform>();
-        lineRect.anchorMin = new Vector2(0.1f, 1f);
-        lineRect.anchorMax = new Vector2(0.9f, 1f);
+        lineRect.anchorMin = new Vector2(0.05f, 1f);
+        lineRect.anchorMax = new Vector2(0.95f, 1f);
         lineRect.pivot = new Vector2(0.5f, 1f);
         lineRect.anchoredPosition = new Vector2(0f, 0f);
         lineRect.sizeDelta = new Vector2(0f, 4f);
         var lineImg = lineObj.GetComponent<Image>();
-        lineImg.color = new Color(0.2f, 0.85f, 1.0f, 0.95f);
+        lineImg.color = new Color(1.0f, 0.65f, 0.25f, 0.95f);
 
-        // 타이틀 (예: "스테이지 1")
+        // 타이틀 (예: "1층: 잊혀진 회랑")
         GameObject titleObj = new GameObject("Title", typeof(RectTransform));
         titleObj.transform.SetParent(bannerObj.transform, false);
         var titleRect = titleObj.GetComponent<RectTransform>();
@@ -177,10 +182,10 @@ public class HStageStatusHUD : MonoBehaviour
         _bannerTitleText.alignment = TextAlignmentOptions.Center;
         _bannerTitleText.fontSize = 34f;
         _bannerTitleText.fontStyle = FontStyles.Bold;
-        _bannerTitleText.color = new Color(1.0f, 0.88f, 0.25f);
+        _bannerTitleText.color = new Color(1.0f, 0.88f, 0.45f);
         if (fontAsset != null) _bannerTitleText.font = fontAsset;
 
-        // 서브타이틀 (예: "지급 패시브 3종 장착 완료!")
+        // 서브타이틀
         GameObject subObj = new GameObject("Subtitle", typeof(RectTransform));
         subObj.transform.SetParent(bannerObj.transform, false);
         var subRect = subObj.GetComponent<RectTransform>();
@@ -191,7 +196,7 @@ public class HStageStatusHUD : MonoBehaviour
         _bannerSubtitleText = subObj.AddComponent<TextMeshProUGUI>();
         _bannerSubtitleText.alignment = TextAlignmentOptions.Center;
         _bannerSubtitleText.fontSize = 15f;
-        _bannerSubtitleText.color = new Color(0.85f, 0.92f, 1.0f);
+        _bannerSubtitleText.color = new Color(0.92f, 0.78f, 0.62f);
         if (fontAsset != null) _bannerSubtitleText.font = fontAsset;
     }
 
@@ -272,7 +277,21 @@ public class HStageStatusHUD : MonoBehaviour
         rect.sizeDelta = new Vector2(150f, 34f);
 
         var img = badgeObj.GetComponent<Image>();
-        img.color = new Color(0.08f, 0.11f, 0.17f, 0.92f);
+        img.color = new Color(0.18f, 0.13f, 0.11f, 0.95f);
+        var stone = Resources.Load<Sprite>("T_DungeonStone");
+        if (stone != null) { img.sprite = stone; img.type = Image.Type.Simple; }
+
+        // 테두리
+        var borderObj = new GameObject("Border", typeof(RectTransform), typeof(Image));
+        borderObj.transform.SetParent(badgeObj.transform, false);
+        var bRect = borderObj.GetComponent<RectTransform>();
+        bRect.anchorMin = Vector2.zero;
+        bRect.anchorMax = Vector2.one;
+        bRect.offsetMin = new Vector2(2f, 2f);
+        bRect.offsetMax = new Vector2(-2f, -2f);
+        var bImg = borderObj.GetComponent<Image>();
+        bImg.color = new Color(0.85f, 0.65f, 0.35f, 0.8f);
+        bImg.raycastTarget = false;
 
         var textObj = new GameObject("Text", typeof(RectTransform));
         textObj.transform.SetParent(badgeObj.transform, false);
@@ -286,7 +305,7 @@ public class HStageStatusHUD : MonoBehaviour
         _stageText.alignment = TextAlignmentOptions.Center;
         _stageText.fontSize = 16f;
         _stageText.fontStyle = FontStyles.Bold;
-        _stageText.color = Color.white;
+        _stageText.color = new Color(1.0f, 0.90f, 0.65f);
         _stageText.text = stageName;
         if (fontAsset != null) _stageText.font = fontAsset;
     }
@@ -315,8 +334,8 @@ public class HStageStatusHUD : MonoBehaviour
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
 
-        _timeText = CreateStatCard(groupObj.transform, "시간", "00:00", Color.white);
-        _deathText = CreateStatCard(groupObj.transform, "데스 수", "0", new Color(0.94f, 0.6f, 0.48f));
+        _timeText = CreateStatCard(groupObj.transform, "TIME 시간", "00:00", new Color(1.0f, 0.72f, 0.35f));
+        _deathText = CreateStatCard(groupObj.transform, "FALL 낙하", "0", new Color(0.95f, 0.45f, 0.40f));
     }
 
     private TextMeshProUGUI CreateStatCard(Transform parent, string label, string initialValue, Color valueColor)
@@ -325,10 +344,23 @@ public class HStageStatusHUD : MonoBehaviour
         cardObj.transform.SetParent(parent, false);
 
         var rect = cardObj.GetComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(96f, 54f);
+        rect.sizeDelta = new Vector2(104f, 54f);
 
         var img = cardObj.GetComponent<Image>();
-        img.color = new Color(0.08f, 0.11f, 0.17f, 0.92f);
+        img.color = new Color(0.18f, 0.13f, 0.10f, 0.95f);
+        var stone = Resources.Load<Sprite>("T_DungeonStone");
+        if (stone != null) { img.sprite = stone; img.type = Image.Type.Simple; }
+
+        var borderObj = new GameObject("Border", typeof(RectTransform), typeof(Image));
+        borderObj.transform.SetParent(cardObj.transform, false);
+        var bRect = borderObj.GetComponent<RectTransform>();
+        bRect.anchorMin = Vector2.zero;
+        bRect.anchorMax = Vector2.one;
+        bRect.offsetMin = new Vector2(2f, 2f);
+        bRect.offsetMax = new Vector2(-2f, -2f);
+        var bImg = borderObj.GetComponent<Image>();
+        bImg.color = new Color(0.75f, 0.55f, 0.35f, 0.65f);
+        bImg.raycastTarget = false;
 
         var labelObj = new GameObject("Label", typeof(RectTransform));
         labelObj.transform.SetParent(cardObj.transform, false);
@@ -339,8 +371,8 @@ public class HStageStatusHUD : MonoBehaviour
         labelRect.offsetMax = new Vector2(-6f, -4f);
         var labelText = labelObj.AddComponent<TextMeshProUGUI>();
         labelText.alignment = TextAlignmentOptions.MidlineLeft;
-        labelText.fontSize = 10f;
-        labelText.color = new Color(0.6f, 0.64f, 0.7f);
+        labelText.fontSize = 11f;
+        labelText.color = new Color(0.85f, 0.70f, 0.55f);
         labelText.text = label;
         if (fontAsset != null) labelText.font = fontAsset;
 

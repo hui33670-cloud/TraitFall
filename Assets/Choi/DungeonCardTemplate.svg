@@ -1,0 +1,50 @@
+<svg width="240" height="340" viewBox="0 0 240 340" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- 돌 질감 그라디언트 -->
+    <linearGradient id="stone_grad" x1="120" y1="0" x2="120" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2C211C"/>
+      <stop offset="0.5" stop-color="#181312"/>
+      <stop offset="1" stop-color="#0E0A09"/>
+    </linearGradient>
+    <!-- 금속 테두리 -->
+    <linearGradient id="border_metal" x1="0" y1="0" x2="240" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A8734C"/>
+      <stop offset="0.3" stop-color="#543A2A"/>
+      <stop offset="0.7" stop-color="#3A261A"/>
+      <stop offset="1" stop-color="#7A5237"/>
+    </linearGradient>
+    <!-- 횃불 광원 -->
+    <radialGradient id="torch_glow" cx="50%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#FF7A1A" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 카드 본체 외곽 -->
+  <rect x="2" y="2" width="236" height="336" rx="14" fill="url(#stone_grad)" stroke="url(#border_metal)" stroke-width="4"/>
+  <rect x="8" y="8" width="224" height="324" rx="10" stroke="#1D1410" stroke-width="2"/>
+  
+  <!-- 상단 횃불 조명 -->
+  <rect x="10" y="10" width="220" height="150" rx="8" fill="url(#torch_glow)"/>
+
+  <!-- 상단 이름 리본 영역 -->
+  <rect x="24" y="22" width="192" height="32" rx="6" fill="#150E0C" stroke="#684733" stroke-width="1.5"/>
+  <text x="120" y="44" fill="#FCEAD8" font-family="'Cinzel', serif, 'Noto Sans KR'" font-size="15" font-weight="bold" text-anchor="middle" letter-spacing="1.5">룬 도약</text>
+
+  <!-- 일러스트 프레임 -->
+  <rect x="24" y="66" width="192" height="130" rx="8" fill="#0A0807" stroke="#483225" stroke-width="2"/>
+  
+  <!-- 룬 심볼 (도약 화살표 & 룬) -->
+  <path d="M120 86L142 108H126V142H114V108H98L120 86Z" fill="#FF781E" fill-opacity="0.25" stroke="#FF8533" stroke-width="3"/>
+  <circle cx="120" cy="158" r="5" fill="#FF8533"/>
+  <path d="M102 158C102 148 138 148 138 158" stroke="#FF8533" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- 설명창 -->
+  <rect x="20" y="210" width="200" height="80" rx="6" fill="#140F0D" stroke="#3D291E" stroke-width="1.5"/>
+  <text x="120" y="240" fill="#EAD5C5" font-family="'Noto Sans KR', sans-serif" font-size="12" text-anchor="middle">발판 접촉 시 수직 도약력을</text>
+  <text x="120" y="262" fill="#FFA34D" font-family="'Noto Sans KR', sans-serif" font-size="13" font-weight="bold" text-anchor="middle">+150% 증폭</text>
+
+  <!-- 하단 쿨다운/키 정보 -->
+  <text x="32" y="314" fill="#997C6A" font-family="'Noto Sans KR', sans-serif" font-size="11">[1] 단일 사용</text>
+  <text x="208" y="314" fill="#997C6A" font-family="'Noto Sans KR', sans-serif" font-size="11" text-anchor="end">쿨다운 1.5s</text>
+</svg>

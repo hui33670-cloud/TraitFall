@@ -17,7 +17,7 @@ public class HPatrolMob : HStageObject
     public float timeOffset = 0f;
 
     [Header("[전투]")]
-    public float contactRadius = 0.65f;
+    public float contactRadius = 0.75f;
     [Tooltip("밟아서 처치했을 때 플레이어가 튕겨 오르는 힘")]
     public float stompBounce = 11f;
     public Color bodyColor = new Color(0.85f, 0.25f, 0.3f, 1f);

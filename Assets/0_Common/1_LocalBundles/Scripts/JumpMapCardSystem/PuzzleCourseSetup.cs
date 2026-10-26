@@ -68,11 +68,11 @@ public class PuzzleCourseSetup : MonoBehaviour
             p.teleportOffset = new Vector3(3.0f, 1.0f, 3.5f);
         }
 
-        // [Plat_2_Turn]: 북쪽(앞쪽) 90도 꺾임 외나무다리 (X: 14.0, Y: 2.6, Z: 8.0)
+        // [Plat_2_Turn]: 동쪽으로 멀리 떨어진 외나무다리 (X: 21.8, Y: 2.6, Z: 8.0) — Plat_1에서 약 9m라 카드(능력) 사용이 필수
         var plat2 = FindPlatformByKeyword("Plat_2");
         if (plat2 != null)
         {
-            plat2.transform.position = new Vector3(14.0f, 2.6f, 8.0f);
+            plat2.transform.position = new Vector3(21.8f, 2.6f, 8.0f);
             plat2.transform.localScale = new Vector3(2.2f, 0.7f, 4.5f);
             var p = EnsurePuzzleComponent(plat2);
             p.floatHeight = 4.0f;
@@ -162,8 +162,8 @@ public class PuzzleCourseSetup : MonoBehaviour
         CreatePuzzleBlock(
             root,
             "Puzzle_Step_2",
-            position: new Vector3(11.5f, 1.8f, 4.5f),
-            scale: new Vector3(2.5f, 0.6f, 2.5f),
+            position: new Vector3(11.8f, 1.90f, 4.00f),
+            scale: new Vector3(2.6f, 0.60f, 3.60f),
             defaultTrait: E_CardEffect.Jump,
             moveOffset: new Vector3(2.0f, 0.5f, 3.0f),
             floatHeight: 4.0f,
@@ -248,6 +248,9 @@ public class PuzzleCourseSetup : MonoBehaviour
         }
 
         var puzzle = cube.AddComponent<PuzzleInteractableObject>();
+#if UNITY_EDITOR
+        puzzle.slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Jong/MT_Slime.mat");
+#endif
         puzzle.startWithTrait = false;
         puzzle.defaultTrait = defaultTrait;
         puzzle.floatHeight = floatHeight;
