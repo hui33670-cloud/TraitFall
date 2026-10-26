@@ -465,8 +465,14 @@ public class GameScene : Singleton<GameScene>
         if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
             escPressed = true;
 #endif
-        if (!escPressed && Input.GetKeyDown(KeyCode.Escape))
-            escPressed = true;
+        if (!escPressed)
+        {
+            try
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) escPressed = true;
+            }
+            catch (System.InvalidOperationException) { }
+        }
 
         if (escPressed)
         {

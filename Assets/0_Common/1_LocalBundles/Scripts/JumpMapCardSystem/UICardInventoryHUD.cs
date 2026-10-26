@@ -390,10 +390,14 @@ public class UICardInventoryHUD : MonoBehaviour
             }
         }
 
-        if (Input.GetKeyDown(KeyCode.Escape))
+        try
         {
-            ExitToTitle();
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                ExitToTitle();
+            }
         }
+        catch (System.InvalidOperationException) { }
     }
 
 
