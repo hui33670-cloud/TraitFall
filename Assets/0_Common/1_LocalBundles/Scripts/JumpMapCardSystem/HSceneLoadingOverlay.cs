@@ -6,9 +6,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 씬 전환 시 부드러운 페이드 인/아웃, 다크 판타지 비주얼, 프로그레스 바,
-/// 그리고 유용한 던전 공략 팁을 제공하는 전역 비동기 로딩 화면 오버레이입니다.
-/// DontDestroyOnLoad로 유지되며 HSceneLoadingOverlay.LoadScene("씬이름")으로 간편하게 호출할 수 있습니다.
+/// FigCraft 디자인 시스템(Screen_Loading)을 기반으로 구현된 AAA급 고품질 비동기 로딩 화면 오버레이입니다.
+/// 중앙 피처 카드, 골드 룬 엠블럼, 캡슐형 TIP 박스, 헤드 스파크가 포함된 정밀 프로그레스 바를 제공합니다.
 /// </summary>
 public class HSceneLoadingOverlay : MonoBehaviour
 {
@@ -41,21 +40,24 @@ public class HSceneLoadingOverlay : MonoBehaviour
     private Canvas _canvas;
     private CanvasGroup _canvasGroup;
     private Image _progressBarFill;
-    private TextMeshProUGUI _progressText;
-    private TextMeshProUGUI _tipText;
-    private RectTransform _spinnerRect;
+    private RectTransform _progressBarTrackRect;
+    private RectTransform _sparkRect;
+    private TextMeshProUGUI _actionText;
+    private TextMeshProUGUI _percentText;
+    private TextMeshProUGUI _tipContentText;
+    private RectTransform _runeSpinnerRect;
     private bool _isLoading;
 
     private readonly string[] _gameplayTips = new string[]
     {
-        "<b><color=#4ADE80>슬라임 발판</color></b>은 고탄성을 지녀 점프 높이가 대폭 증가합니다. 높은 고지대를 오를 때 활용하세요.",
-        "<b><color=#F97316>고블린 발판</color></b>은 발판 위 화살표 방향으로 강력한 이동 가속을 부여합니다.",
-        "<b><color=#38BDF8>사다리 등반</color></b>: 사다리에 접촉하면 W/S 키로 균형을 잡으며 안정적으로 오르내릴 수 있습니다.",
-        "<b><color=#FCD34D>카드 특성 부여</color></b>: 화면 하단의 특성 카드를 목표 발판에 드래그하여 장애물을 공략하세요.",
-        "<b><color=#EF4444>위험 지대</color></b>: 붉은 가시 발판과 화염 함정에 접촉하면 즉시 시작 지점으로 리스폰됩니다.",
-        "<b><color=#A78BFA>시점 제어</color></b>: 마우스 우클릭 드래그로 쿼터뷰 카메라 각도를 자유롭게 회전할 수 있습니다.",
-        "<b><color=#FBBF24>빠른 재도전</color></b>: 진행이 꼬였을 때는 우상단 버튼 또는 <b>R 키</b>를 눌러 즉시 다시 도전할 수 있습니다.",
-        "<b><color=#EC4899>타이틀 나가기</color></b>: <b>ESC 키</b>를 누르면 언제든지 로비/타이틀로 나갈 수 있습니다."
+        "슬라임 발판은 탄성이 높아 점프 높이가 대폭 증가합니다. 높은 고지대를 오를 때 활용하세요.",
+        "고블린 발판의 화살표 방향을 확인하여 강력한 전방 가속 이동을 활용하세요.",
+        "사다리에 접촉하면 W/S(상하) 키로 균형을 잡으며 안정적으로 오르내릴 수 있습니다.",
+        "화면 하단의 특성 카드를 목표 발판에 드래그하여 까다로운 지형을 극복하세요.",
+        "붉은 가시 발판과 화염 함정에 접촉하면 즉시 이전 체크포인트로 리스폰됩니다.",
+        "마우스 우클릭 드래그로 쿼터뷰 카메라 각도를 자유롭게 회전할 수 있습니다.",
+        "진행이 꼬였을 때는 우상단 버튼 또는 R 키를 눌러 즉시 다시 도전할 수 있습니다.",
+        "ESC 키를 누르면 언제든지 로비/타이틀로 복귀할 수 있습니다."
     };
 
     private void Awake()
@@ -73,9 +75,6 @@ public class HSceneLoadingOverlay : MonoBehaviour
         BuildLoadingUI();
     }
 
-    /// <summary>
-    /// 전역 어디서나 비동기 씬 로딩을 시작할 수 있는 정적 호출 메서드입니다.
-    /// </summary>
     public static void LoadScene(string sceneName, string customTip = null)
     {
         Instance.StartLoading(sceneName, customTip);
@@ -118,7 +117,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
         _canvasGroup.blocksRaycasts = false;
         _canvas.enabled = false;
 
-        // 2. Background Panel (Dark Fantasy / Dungeon Stone)
+        // 2. Background Base Image
         GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image));
         bgObj.transform.SetParent(transform, false);
         var bgRect = bgObj.GetComponent<RectTransform>();
@@ -132,14 +131,14 @@ public class HSceneLoadingOverlay : MonoBehaviour
         if (bgSprite != null)
         {
             bgImg.sprite = bgSprite;
-            bgImg.color = new Color(0.12f, 0.13f, 0.16f, 1f);
+            bgImg.color = new Color(0.10f, 0.12f, 0.16f, 1f);
         }
         else
         {
-            bgImg.color = new Color(0.07f, 0.08f, 0.10f, 1f);
+            bgImg.color = new Color(0.06f, 0.08f, 0.12f, 1f);
         }
 
-        // Vignette Overlay (Gives depth and focus to center)
+        // Vignette Dark Gradient Overlay (#070A12DE)
         GameObject vigObj = new GameObject("Vignette", typeof(RectTransform), typeof(Image));
         vigObj.transform.SetParent(bgObj.transform, false);
         var vigRect = vigObj.GetComponent<RectTransform>();
@@ -148,189 +147,355 @@ public class HSceneLoadingOverlay : MonoBehaviour
         vigRect.offsetMin = Vector2.zero;
         vigRect.offsetMax = Vector2.zero;
         var vigImg = vigObj.GetComponent<Image>();
-        vigImg.color = new Color(0.02f, 0.02f, 0.04f, 0.65f);
+        vigImg.color = new Color(0.03f, 0.04f, 0.07f, 0.88f);
 
-        // Soft Torch Glow
+        // Ambient Torch Glow in Center
         GameObject glowObj = new GameObject("TorchGlow", typeof(RectTransform), typeof(Image));
         glowObj.transform.SetParent(bgObj.transform, false);
         var gRect = glowObj.GetComponent<RectTransform>();
         gRect.anchorMin = new Vector2(0.5f, 0.5f);
         gRect.anchorMax = new Vector2(0.5f, 0.5f);
         gRect.pivot = new Vector2(0.5f, 0.5f);
-        gRect.anchoredPosition = new Vector2(0f, 50f);
-        gRect.sizeDelta = new Vector2(900f, 600f);
+        gRect.anchoredPosition = new Vector2(0f, 60f);
+        gRect.sizeDelta = new Vector2(850f, 550f);
         var gImg = glowObj.GetComponent<Image>();
         var torchSprite = Resources.Load<Sprite>("T_TorchGlow");
-        if (torchSprite != null)
-        {
-            gImg.sprite = torchSprite;
-            gImg.color = new Color(1.0f, 0.55f, 0.15f, 0.18f);
-        }
-        else
-        {
-            gImg.color = new Color(1.0f, 0.55f, 0.15f, 0.06f);
-        }
+        if (torchSprite != null) { gImg.sprite = torchSprite; gImg.color = new Color(1.0f, 0.60f, 0.18f, 0.16f); }
+        else { gImg.color = new Color(1.0f, 0.60f, 0.18f, 0.05f); }
 
-        // 3. Center Title & Spinner Section
-        GameObject centerContainer = new GameObject("CenterContainer", typeof(RectTransform));
-        centerContainer.transform.SetParent(transform, false);
-        var ccRect = centerContainer.GetComponent<RectTransform>();
+        // 3. FigCraft Center Feature Card (id 249: Center_Card)
+        GameObject centerCardObj = new GameObject("Center_Card", typeof(RectTransform), typeof(Image));
+        centerCardObj.transform.SetParent(transform, false);
+        var ccRect = centerCardObj.GetComponent<RectTransform>();
         ccRect.anchorMin = new Vector2(0.5f, 0.5f);
         ccRect.anchorMax = new Vector2(0.5f, 0.5f);
         ccRect.pivot = new Vector2(0.5f, 0.5f);
-        ccRect.anchoredPosition = new Vector2(0f, 60f);
-        ccRect.sizeDelta = new Vector2(800f, 300f);
+        ccRect.anchoredPosition = new Vector2(0f, 75f);
+        ccRect.sizeDelta = new Vector2(580f, 270f);
+        var ccImg = centerCardObj.GetComponent<Image>();
+        ccImg.color = new Color(0.06f, 0.09f, 0.14f, 0.95f);
 
-        // Animated Spinner / Rune
-        GameObject spinnerObj = new GameObject("RuneSpinner", typeof(RectTransform), typeof(Image));
-        spinnerObj.transform.SetParent(centerContainer.transform, false);
-        _spinnerRect = spinnerObj.GetComponent<RectTransform>();
-        _spinnerRect.anchorMin = new Vector2(0.5f, 0.72f);
-        _spinnerRect.anchorMax = new Vector2(0.5f, 0.72f);
-        _spinnerRect.pivot = new Vector2(0.5f, 0.5f);
-        _spinnerRect.sizeDelta = new Vector2(84f, 84f);
-        var spImg = spinnerObj.GetComponent<Image>();
-        var runeSprite = Resources.Load<Sprite>("UI/icon_jump_action") ?? Resources.Load<Sprite>("UI/btn_control_knob");
-        if (runeSprite != null)
-        {
-            spImg.sprite = runeSprite;
-            spImg.color = new Color(1.0f, 0.82f, 0.35f, 0.95f);
-        }
-        else
-        {
-            spImg.color = new Color(1.0f, 0.75f, 0.25f, 0.85f);
-        }
+        // Center Card Outer Gold/Bronze Border
+        var borderObj = new GameObject("Border", typeof(RectTransform), typeof(Image));
+        borderObj.transform.SetParent(centerCardObj.transform, false);
+        var bRect = borderObj.GetComponent<RectTransform>();
+        bRect.anchorMin = Vector2.zero;
+        bRect.anchorMax = Vector2.one;
+        bRect.offsetMin = new Vector2(-1.5f, -1.5f);
+        bRect.offsetMax = new Vector2(1.5f, 1.5f);
+        var bImg = borderObj.GetComponent<Image>();
+        bImg.color = new Color(0.96f, 0.62f, 0.04f, 0.38f);
+        borderObj.transform.SetAsFirstSibling();
 
-        // Game Logo / Title
-        GameObject titleObj = new GameObject("TitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
-        titleObj.transform.SetParent(centerContainer.transform, false);
+        // Top Accent Line
+        var accentObj = new GameObject("Top_Accent", typeof(RectTransform), typeof(Image));
+        accentObj.transform.SetParent(centerCardObj.transform, false);
+        var aRect = accentObj.GetComponent<RectTransform>();
+        aRect.anchorMin = new Vector2(0.08f, 1f);
+        aRect.anchorMax = new Vector2(0.92f, 1f);
+        aRect.pivot = new Vector2(0.5f, 1f);
+        aRect.anchoredPosition = Vector2.zero;
+        aRect.sizeDelta = new Vector2(0f, 3.5f);
+        var aImg = accentObj.GetComponent<Image>();
+        aImg.color = new Color(0.96f, 0.65f, 0.12f, 0.95f);
+
+        // Rotating Rune Circle & Emblem
+        GameObject runeCircleObj = new GameObject("Rune_Circle", typeof(RectTransform), typeof(Image));
+        runeCircleObj.transform.SetParent(centerCardObj.transform, false);
+        var rcRect = runeCircleObj.GetComponent<RectTransform>();
+        rcRect.anchorMin = new Vector2(0.5f, 0.77f);
+        rcRect.anchorMax = new Vector2(0.5f, 0.77f);
+        rcRect.pivot = new Vector2(0.5f, 0.5f);
+        rcRect.sizeDelta = new Vector2(56f, 56f);
+        var rcImg = runeCircleObj.GetComponent<Image>();
+        rcImg.color = new Color(0.10f, 0.14f, 0.22f, 1f);
+
+        // Rotating Diamond Rune inside
+        GameObject runeSpinnerObj = new GameObject("Spinner_Rune", typeof(RectTransform), typeof(Image));
+        runeSpinnerObj.transform.SetParent(runeCircleObj.transform, false);
+        _runeSpinnerRect = runeSpinnerObj.GetComponent<RectTransform>();
+        _runeSpinnerRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _runeSpinnerRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _runeSpinnerRect.pivot = new Vector2(0.5f, 0.5f);
+        _runeSpinnerRect.sizeDelta = new Vector2(30f, 30f);
+        var rsImg = runeSpinnerObj.GetComponent<Image>();
+        var jumpIcon = Resources.Load<Sprite>("UI/icon_jump_action") ?? Resources.Load<Sprite>("UI/btn_control_knob");
+        if (jumpIcon != null) rsImg.sprite = jumpIcon;
+        rsImg.color = new Color(1.0f, 0.83f, 0.16f, 0.95f);
+
+        // Main Title (TRAIT FALL)
+        GameObject titleObj = new GameObject("Title_Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        titleObj.transform.SetParent(centerCardObj.transform, false);
         var tRect = titleObj.GetComponent<RectTransform>();
-        tRect.anchorMin = new Vector2(0f, 0.28f);
-        tRect.anchorMax = new Vector2(1f, 0.58f);
+        tRect.anchorMin = new Vector2(0f, 0.38f);
+        tRect.anchorMax = new Vector2(1f, 0.62f);
         tRect.offsetMin = Vector2.zero;
         tRect.offsetMax = Vector2.zero;
         var tText = titleObj.GetComponent<TextMeshProUGUI>();
-        tText.text = "<b><color=#F59E0B>TRAIT</color><color=#F8FAFC>FALL</color></b>";
-        tText.fontSize = 58f;
-        tText.characterSpacing = 4f;
+        tText.text = "<b><color=#FFD32A>TRAIT</color> <color=#F8FAFC>FALL</color></b>";
+        tText.fontSize = 42f;
+        tText.characterSpacing = 3f;
         tText.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) tText.font = fontAsset;
 
-        // Subtitle
-        GameObject subObj = new GameObject("SubtitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
-        subObj.transform.SetParent(centerContainer.transform, false);
-        var subRect = subObj.GetComponent<RectTransform>();
-        subRect.anchorMin = new Vector2(0f, 0.05f);
-        subRect.anchorMax = new Vector2(1f, 0.28f);
-        subRect.offsetMin = Vector2.zero;
-        subRect.offsetMax = Vector2.zero;
+        // Subtitle (지하 미궁 탈출기)
+        GameObject subObj = new GameObject("Subtitle_Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        subObj.transform.SetParent(centerCardObj.transform, false);
+        var sRect = subObj.GetComponent<RectTransform>();
+        sRect.anchorMin = new Vector2(0f, 0.22f);
+        sRect.anchorMax = new Vector2(1f, 0.36f);
+        sRect.offsetMin = Vector2.zero;
+        sRect.offsetMax = Vector2.zero;
         var sText = subObj.GetComponent<TextMeshProUGUI>();
         sText.text = "지 하   미 궁   탈 출 기";
-        sText.fontSize = 17f;
-        sText.characterSpacing = 3f;
+        sText.fontSize = 15f;
+        sText.characterSpacing = 4f;
         sText.alignment = TextAlignmentOptions.Center;
-        sText.color = new Color(0.80f, 0.72f, 0.60f, 0.85f);
+        sText.color = new Color(0.80f, 0.84f, 0.88f, 0.9f);
         if (fontAsset != null) sText.font = fontAsset;
 
-        // 4. Bottom Loading Bar & Tip Section
-        GameObject bottomContainer = new GameObject("BottomContainer", typeof(RectTransform));
-        bottomContainer.transform.SetParent(transform, false);
-        var bcRect = bottomContainer.GetComponent<RectTransform>();
-        bcRect.anchorMin = new Vector2(0.5f, 0f);
-        bcRect.anchorMax = new Vector2(0.5f, 0f);
-        bcRect.pivot = new Vector2(0.5f, 0f);
-        bcRect.anchoredPosition = new Vector2(0f, 60f);
-        bcRect.sizeDelta = new Vector2(960f, 160f);
+        // Status Badge Capsule (ENTERING DUNGEON)
+        GameObject badgeObj = new GameObject("Status_Badge", typeof(RectTransform), typeof(Image));
+        badgeObj.transform.SetParent(centerCardObj.transform, false);
+        var bdRect = badgeObj.GetComponent<RectTransform>();
+        bdRect.anchorMin = new Vector2(0.5f, 0.11f);
+        bdRect.anchorMax = new Vector2(0.5f, 0.11f);
+        bdRect.pivot = new Vector2(0.5f, 0.5f);
+        bdRect.sizeDelta = new Vector2(170f, 26f);
+        var bdImg = badgeObj.GetComponent<Image>();
+        bdImg.color = new Color(0.12f, 0.16f, 0.23f, 1f);
 
-        // Progress Bar Frame
-        GameObject barBgObj = new GameObject("ProgressBarBG", typeof(RectTransform), typeof(Image));
-        barBgObj.transform.SetParent(bottomContainer.transform, false);
-        var barBgRect = barBgObj.GetComponent<RectTransform>();
-        barBgRect.anchorMin = new Vector2(0.5f, 0.65f);
-        barBgRect.anchorMax = new Vector2(0.5f, 0.65f);
-        barBgRect.pivot = new Vector2(0.5f, 0.5f);
-        barBgRect.sizeDelta = new Vector2(880f, 22f);
-        var barBgImg = barBgObj.GetComponent<Image>();
-        barBgImg.color = new Color(0.10f, 0.11f, 0.15f, 0.95f);
+        GameObject badgeTextObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        badgeTextObj.transform.SetParent(badgeObj.transform, false);
+        var btRect = badgeTextObj.GetComponent<RectTransform>();
+        btRect.anchorMin = Vector2.zero;
+        btRect.anchorMax = Vector2.one;
+        btRect.offsetMin = Vector2.zero;
+        btRect.offsetMax = Vector2.zero;
+        var bt = badgeTextObj.GetComponent<TextMeshProUGUI>();
+        bt.text = "ENTERING DUNGEON";
+        bt.fontSize = 10.5f;
+        bt.fontStyle = FontStyles.Bold;
+        bt.characterSpacing = 1.5f;
+        bt.alignment = TextAlignmentOptions.Center;
+        bt.color = new Color(0.96f, 0.62f, 0.04f, 1f);
+        if (fontAsset != null) bt.font = fontAsset;
 
-        // Border Frame for Bar
-        GameObject barBorderObj = new GameObject("Border", typeof(RectTransform), typeof(Image));
-        barBorderObj.transform.SetParent(barBgObj.transform, false);
-        var bbRect = barBorderObj.GetComponent<RectTransform>();
-        bbRect.anchorMin = Vector2.zero;
-        bbRect.anchorMax = Vector2.one;
-        bbRect.offsetMin = new Vector2(-2f, -2f);
-        bbRect.offsetMax = new Vector2(2f, 2f);
-        var bbImg = barBorderObj.GetComponent<Image>();
-        bbImg.color = new Color(0.65f, 0.50f, 0.30f, 0.75f);
-        barBorderObj.transform.SetAsFirstSibling();
+        // 4. FigCraft Tip Container Panel (id 256: Tip_Container)
+        GameObject tipContainerObj = new GameObject("Tip_Container", typeof(RectTransform), typeof(Image));
+        tipContainerObj.transform.SetParent(transform, false);
+        var tcRect = tipContainerObj.GetComponent<RectTransform>();
+        tcRect.anchorMin = new Vector2(0.5f, 0f);
+        tcRect.anchorMax = new Vector2(0.5f, 0f);
+        tcRect.pivot = new Vector2(0.5f, 0f);
+        tcRect.anchoredPosition = new Vector2(0f, 175f);
+        tcRect.sizeDelta = new Vector2(960f, 64f);
+        var tcImg = tipContainerObj.GetComponent<Image>();
+        tcImg.color = new Color(0.07f, 0.10f, 0.15f, 0.95f);
 
-        // Progress Fill
-        GameObject fillObj = new GameObject("ProgressFill", typeof(RectTransform), typeof(Image));
-        fillObj.transform.SetParent(barBgObj.transform, false);
+        // Tip Container Border (#253348)
+        var tcBorder = new GameObject("Border", typeof(RectTransform), typeof(Image));
+        tcBorder.transform.SetParent(tipContainerObj.transform, false);
+        var tcbRect = tcBorder.GetComponent<RectTransform>();
+        tcbRect.anchorMin = Vector2.zero;
+        tcbRect.anchorMax = Vector2.one;
+        tcbRect.offsetMin = new Vector2(-1f, -1f);
+        tcbRect.offsetMax = new Vector2(1f, 1f);
+        var tcbImg = tcBorder.GetComponent<Image>();
+        tcbImg.color = new Color(0.15f, 0.20f, 0.28f, 0.8f);
+        tcBorder.transform.SetAsFirstSibling();
+
+        // Tip Tag Badge ([TIP])
+        GameObject tipTagObj = new GameObject("Tip_Tag", typeof(RectTransform), typeof(Image));
+        tipTagObj.transform.SetParent(tipContainerObj.transform, false);
+        var ttRect = tipTagObj.GetComponent<RectTransform>();
+        ttRect.anchorMin = new Vector2(0f, 0.5f);
+        ttRect.anchorMax = new Vector2(0f, 0.5f);
+        ttRect.pivot = new Vector2(0f, 0.5f);
+        ttRect.anchoredPosition = new Vector2(18f, 0f);
+        ttRect.sizeDelta = new Vector2(62f, 28f);
+        var ttImg = tipTagObj.GetComponent<Image>();
+        ttImg.color = new Color(0.96f, 0.62f, 0.04f, 0.18f);
+
+        GameObject tipTagTextObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        tipTagTextObj.transform.SetParent(tipTagObj.transform, false);
+        var tttRect = tipTagTextObj.GetComponent<RectTransform>();
+        tttRect.anchorMin = Vector2.zero;
+        tttRect.anchorMax = Vector2.one;
+        tttRect.offsetMin = Vector2.zero;
+        tttRect.offsetMax = Vector2.zero;
+        var ttt = tipTagTextObj.GetComponent<TextMeshProUGUI>();
+        ttt.text = "TIP";
+        ttt.fontSize = 12f;
+        ttt.fontStyle = FontStyles.Bold;
+        ttt.alignment = TextAlignmentOptions.Center;
+        ttt.color = new Color(0.96f, 0.62f, 0.04f, 1f);
+        if (fontAsset != null) ttt.font = fontAsset;
+
+        // Tip Content Text
+        GameObject tipContentObj = new GameObject("Tip_Content", typeof(RectTransform), typeof(TextMeshProUGUI));
+        tipContentObj.transform.SetParent(tipContainerObj.transform, false);
+        var tcoRect = tipContentObj.GetComponent<RectTransform>();
+        tcoRect.anchorMin = new Vector2(0f, 0f);
+        tcoRect.anchorMax = new Vector2(1f, 1f);
+        tcoRect.offsetMin = new Vector2(92f, 0f);
+        tcoRect.offsetMax = new Vector2(-18f, 0f);
+        _tipContentText = tipContentObj.GetComponent<TextMeshProUGUI>();
+        _tipContentText.fontSize = 14f;
+        _tipContentText.alignment = TextAlignmentOptions.MidlineLeft;
+        _tipContentText.color = new Color(0.88f, 0.91f, 0.94f, 0.95f);
+        if (fontAsset != null) _tipContentText.font = fontAsset;
+
+        // 5. FigCraft Progress Section (id 260: Progress_Section)
+        GameObject progSectionObj = new GameObject("Progress_Section", typeof(RectTransform));
+        progSectionObj.transform.SetParent(transform, false);
+        var psRect = progSectionObj.GetComponent<RectTransform>();
+        psRect.anchorMin = new Vector2(0.5f, 0f);
+        psRect.anchorMax = new Vector2(0.5f, 0f);
+        psRect.pivot = new Vector2(0.5f, 0f);
+        psRect.anchoredPosition = new Vector2(0f, 75f);
+        psRect.sizeDelta = new Vector2(960f, 75f);
+
+        // Action Label ("미궁으로 진입 중...")
+        GameObject actionTextObj = new GameObject("Loading_Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        actionTextObj.transform.SetParent(progSectionObj.transform, false);
+        var actRect = actionTextObj.GetComponent<RectTransform>();
+        actRect.anchorMin = new Vector2(0f, 1f);
+        actRect.anchorMax = new Vector2(0.5f, 1f);
+        actRect.pivot = new Vector2(0f, 1f);
+        actRect.anchoredPosition = new Vector2(0f, 0f);
+        actRect.sizeDelta = new Vector2(400f, 24f);
+        _actionText = actionTextObj.GetComponent<TextMeshProUGUI>();
+        _actionText.text = "미궁으로 진입 중...";
+        _actionText.fontSize = 15f;
+        _actionText.color = new Color(0.60f, 0.65f, 0.72f, 0.95f);
+        if (fontAsset != null) _actionText.font = fontAsset;
+
+        // Percent Label ("78%")
+        GameObject percentTextObj = new GameObject("Percent_Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        percentTextObj.transform.SetParent(progSectionObj.transform, false);
+        var pctRect = percentTextObj.GetComponent<RectTransform>();
+        pctRect.anchorMin = new Vector2(0.5f, 1f);
+        pctRect.anchorMax = new Vector2(1f, 1f);
+        pctRect.pivot = new Vector2(1f, 1f);
+        pctRect.anchoredPosition = new Vector2(0f, 0f);
+        pctRect.sizeDelta = new Vector2(400f, 24f);
+        _percentText = percentTextObj.GetComponent<TextMeshProUGUI>();
+        _percentText.text = "0%";
+        _percentText.fontSize = 16f;
+        _percentText.fontStyle = FontStyles.Bold;
+        _percentText.alignment = TextAlignmentOptions.Right;
+        _percentText.color = new Color(1.0f, 0.83f, 0.16f, 1f);
+        if (fontAsset != null) _percentText.font = fontAsset;
+
+        // Bar Track (#0E131E)
+        GameObject barTrackObj = new GameObject("Bar_Track", typeof(RectTransform), typeof(Image));
+        barTrackObj.transform.SetParent(progSectionObj.transform, false);
+        _progressBarTrackRect = barTrackObj.GetComponent<RectTransform>();
+        _progressBarTrackRect.anchorMin = new Vector2(0f, 0f);
+        _progressBarTrackRect.anchorMax = new Vector2(1f, 0f);
+        _progressBarTrackRect.pivot = new Vector2(0.5f, 0f);
+        _progressBarTrackRect.anchoredPosition = new Vector2(0f, 15f);
+        _progressBarTrackRect.sizeDelta = new Vector2(0f, 16f);
+        var btImg = barTrackObj.GetComponent<Image>();
+        btImg.color = new Color(0.05f, 0.08f, 0.12f, 1f);
+
+        // Track Border
+        var trackBorder = new GameObject("Border", typeof(RectTransform), typeof(Image));
+        trackBorder.transform.SetParent(barTrackObj.transform, false);
+        var tbRect = trackBorder.GetComponent<RectTransform>();
+        tbRect.anchorMin = Vector2.zero;
+        tbRect.anchorMax = Vector2.one;
+        tbRect.offsetMin = new Vector2(-1.5f, -1.5f);
+        tbRect.offsetMax = new Vector2(1.5f, 1.5f);
+        var tbImg = trackBorder.GetComponent<Image>();
+        tbImg.color = new Color(0.14f, 0.19f, 0.27f, 0.8f);
+        trackBorder.transform.SetAsFirstSibling();
+
+        // Bar Fill (#FFD32A)
+        GameObject fillObj = new GameObject("Bar_Fill", typeof(RectTransform), typeof(Image));
+        fillObj.transform.SetParent(barTrackObj.transform, false);
         var fRect = fillObj.GetComponent<RectTransform>();
         fRect.anchorMin = Vector2.zero;
         fRect.anchorMax = Vector2.one;
-        fRect.offsetMin = new Vector2(2f, 2f);
-        fRect.offsetMax = new Vector2(-2f, -2f);
+        fRect.offsetMin = Vector2.zero;
+        fRect.offsetMax = Vector2.zero;
         _progressBarFill = fillObj.GetComponent<Image>();
-        _progressBarFill.color = new Color(0.98f, 0.68f, 0.22f, 1f);
+        _progressBarFill.color = new Color(1.0f, 0.83f, 0.16f, 1f);
         _progressBarFill.type = Image.Type.Filled;
         _progressBarFill.fillMethod = Image.FillMethod.Horizontal;
         _progressBarFill.fillOrigin = 0;
         _progressBarFill.fillAmount = 0f;
 
-        // Progress Text ("로딩 중... 45%")
-        GameObject progTextObj = new GameObject("ProgressText", typeof(RectTransform), typeof(TextMeshProUGUI));
-        progTextObj.transform.SetParent(bottomContainer.transform, false);
-        var ptRect = progTextObj.GetComponent<RectTransform>();
-        ptRect.anchorMin = new Vector2(0.5f, 0.85f);
-        ptRect.anchorMax = new Vector2(0.5f, 0.85f);
-        ptRect.pivot = new Vector2(0.5f, 0.5f);
-        ptRect.sizeDelta = new Vector2(500f, 32f);
-        _progressText = progTextObj.GetComponent<TextMeshProUGUI>();
-        _progressText.text = "미궁으로 진입 중... 0%";
-        _progressText.fontSize = 17f;
-        _progressText.fontStyle = FontStyles.Bold;
-        _progressText.alignment = TextAlignmentOptions.Center;
-        _progressText.color = new Color(1.0f, 0.90f, 0.65f, 0.95f);
-        if (fontAsset != null) _progressText.font = fontAsset;
+        // Bar Head Spark (Glowing jewel on the progress head)
+        GameObject sparkObj = new GameObject("Bar_Spark", typeof(RectTransform), typeof(Image));
+        sparkObj.transform.SetParent(barTrackObj.transform, false);
+        _sparkRect = sparkObj.GetComponent<RectTransform>();
+        _sparkRect.anchorMin = new Vector2(0f, 0.5f);
+        _sparkRect.anchorMax = new Vector2(0f, 0.5f);
+        _sparkRect.pivot = new Vector2(0.5f, 0.5f);
+        _sparkRect.anchoredPosition = Vector2.zero;
+        _sparkRect.sizeDelta = new Vector2(18f, 18f);
+        var spkImg = sparkObj.GetComponent<Image>();
+        spkImg.color = new Color(1.0f, 0.97f, 0.76f, 1f);
 
-        // Tip Panel Container
-        GameObject tipContainer = new GameObject("TipContainer", typeof(RectTransform));
-        tipContainer.transform.SetParent(bottomContainer.transform, false);
-        var tcRect = tipContainer.GetComponent<RectTransform>();
-        tcRect.anchorMin = new Vector2(0.5f, 0.20f);
-        tcRect.anchorMax = new Vector2(0.5f, 0.20f);
-        tcRect.pivot = new Vector2(0.5f, 0.5f);
-        tcRect.sizeDelta = new Vector2(920f, 44f);
-
-        GameObject tipTextObj = new GameObject("TipText", typeof(RectTransform), typeof(TextMeshProUGUI));
-        tipTextObj.transform.SetParent(tipContainer.transform, false);
-        var ttRect = tipTextObj.GetComponent<RectTransform>();
-        ttRect.anchorMin = Vector2.zero;
-        ttRect.anchorMax = Vector2.one;
-        ttRect.offsetMin = Vector2.zero;
-        ttRect.offsetMax = Vector2.zero;
-        _tipText = tipTextObj.GetComponent<TextMeshProUGUI>();
-        _tipText.fontSize = 15f;
-        _tipText.alignment = TextAlignmentOptions.Center;
-        _tipText.color = new Color(0.88f, 0.82f, 0.72f, 0.90f);
-        if (fontAsset != null) _tipText.font = fontAsset;
+        // 6. Footer Text
+        GameObject footerObj = new GameObject("Footer_Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        footerObj.transform.SetParent(transform, false);
+        var ftRect = footerObj.GetComponent<RectTransform>();
+        ftRect.anchorMin = new Vector2(0.5f, 0f);
+        ftRect.anchorMax = new Vector2(0.5f, 0f);
+        ftRect.pivot = new Vector2(0.5f, 0f);
+        ftRect.anchoredPosition = new Vector2(0f, 22f);
+        ftRect.sizeDelta = new Vector2(600f, 20f);
+        var ft = footerObj.GetComponent<TextMeshProUGUI>();
+        ft.text = "TRAITFALL v1.0.4  •  DUNGEON CHALLENGE";
+        ft.fontSize = 11.5f;
+        ft.characterSpacing = 2f;
+        ft.alignment = TextAlignmentOptions.Center;
+        ft.color = new Color(0.39f, 0.45f, 0.55f, 0.85f);
+        if (fontAsset != null) ft.font = fontAsset;
     }
 
     private void PickRandomTip(string customTip)
     {
+        if (_tipContentText == null) return;
+
         if (!string.IsNullOrEmpty(customTip))
         {
-            _tipText.text = $"<b><color=#F59E0B>[안내]</color></b> {customTip}";
+            _tipContentText.text = customTip;
             return;
         }
 
-        if (_tipText != null && _gameplayTips != null && _gameplayTips.Length > 0)
+        if (_gameplayTips != null && _gameplayTips.Length > 0)
         {
             int randIndex = Random.Range(0, _gameplayTips.Length);
-            _tipText.text = $"<b><color=#F59E0B>[TIP]</color></b> {_gameplayTips[randIndex]}";
+            _tipContentText.text = _gameplayTips[randIndex];
+        }
+    }
+
+    private void UpdateProgress(float visualProgress, string actionTitle)
+    {
+        if (_progressBarFill != null)
+            _progressBarFill.fillAmount = visualProgress;
+
+        if (_progressBarTrackRect != null && _sparkRect != null)
+        {
+            float trackWidth = _progressBarTrackRect.rect.width;
+            float sparkX = trackWidth * visualProgress;
+            _sparkRect.anchoredPosition = new Vector2(sparkX, 0f);
+            _sparkRect.gameObject.SetActive(visualProgress > 0.01f && visualProgress < 0.99f);
+        }
+
+        if (_percentText != null)
+        {
+            int pct = Mathf.RoundToInt(visualProgress * 100f);
+            _percentText.text = $"{pct}%";
+        }
+
+        if (_actionText != null)
+        {
+            _actionText.text = actionTitle;
         }
     }
 
@@ -346,24 +511,24 @@ public class HSceneLoadingOverlay : MonoBehaviour
             _canvasGroup.alpha = 0f;
         }
 
+        string actionTitle = sceneName.Contains("Lobby") || sceneName.Contains("Login") ? "타이틀로 이동 중..." : "미궁으로 진입 중...";
         PickRandomTip(customTip);
-        if (_progressBarFill != null) _progressBarFill.fillAmount = 0f;
-        if (_progressText != null) _progressText.text = "미궁으로 진입 중... 0%";
+        UpdateProgress(0f, actionTitle);
 
-        // 1. 부드러운 페이드 인 (0.22초)
+        // 1. Fade In (0.24초)
         float elapsed = 0f;
-        float inDuration = 0.22f;
+        float inDuration = 0.24f;
         while (elapsed < inDuration)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / inDuration);
             if (_canvasGroup != null) _canvasGroup.alpha = Mathf.SmoothStep(0f, 1f, t);
-            UpdateSpinner();
+            UpdateRuneSpinner();
             yield return null;
         }
         if (_canvasGroup != null) _canvasGroup.alpha = 1f;
 
-        // 2. 비동기 씬 로딩 시작
+        // 2. Async Load
         AsyncOperation async = SceneManager.LoadSceneAsync(sceneName);
         if (async == null)
         {
@@ -375,50 +540,39 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         float visualProgress = 0f;
         float minTimer = 0f;
-        float minDuration = 0.55f; // 너무 순식간에 깜빡이지 않도록 최소 연출 시간 확보
+        float minDuration = 0.65f; // 프리미엄 로딩 경험을 위한 최적 노출 시간
 
         while (!async.isDone)
         {
             minTimer += Time.unscaledDeltaTime;
 
-            // async.progress는 0.0 ~ 0.9까지 채워지며, 0.9는 로딩 완료 대기 상태
             float targetProgress = Mathf.Clamp01(async.progress / 0.9f);
-            visualProgress = Mathf.MoveTowards(visualProgress, targetProgress, Time.unscaledDeltaTime * 1.6f);
+            visualProgress = Mathf.MoveTowards(visualProgress, targetProgress, Time.unscaledDeltaTime * 1.5f);
 
-            if (_progressBarFill != null) _progressBarFill.fillAmount = visualProgress;
-            if (_progressText != null)
-            {
-                int percent = Mathf.RoundToInt(visualProgress * 100f);
-                string sceneAction = sceneName.Contains("Lobby") || sceneName.Contains("Login") ? "타이틀로 이동 중..." : "미궁 진입 중...";
-                _progressText.text = $"{sceneAction} {percent}%";
-            }
+            UpdateProgress(visualProgress, actionTitle);
+            UpdateRuneSpinner();
 
-            UpdateSpinner();
-
-            // 백그라운드 로딩이 끝나고, 진행바가 100%에 도달했으며 최소 노출 시간을 충족했을 때 씬 활성화
             if (async.progress >= 0.9f && visualProgress >= 0.99f && minTimer >= minDuration)
             {
                 visualProgress = 1f;
-                if (_progressBarFill != null) _progressBarFill.fillAmount = 1f;
-                if (_progressText != null) _progressText.text = "완료!";
+                UpdateProgress(1f, "도착 완료!");
                 async.allowSceneActivation = true;
             }
 
             yield return null;
         }
 
-        // 새 씬이 로드된 후 1프레임 대기
         yield return null;
 
-        // 3. 부드러운 페이드 아웃 (0.32초)
+        // 3. Fade Out (0.35초)
         elapsed = 0f;
-        float outDuration = 0.32f;
+        float outDuration = 0.35f;
         while (elapsed < outDuration)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / outDuration);
             if (_canvasGroup != null) _canvasGroup.alpha = 1f - Mathf.SmoothStep(0f, 1f, t);
-            UpdateSpinner();
+            UpdateRuneSpinner();
             yield return null;
         }
 
@@ -432,11 +586,11 @@ public class HSceneLoadingOverlay : MonoBehaviour
         _isLoading = false;
     }
 
-    private void UpdateSpinner()
+    private void UpdateRuneSpinner()
     {
-        if (_spinnerRect != null)
+        if (_runeSpinnerRect != null)
         {
-            _spinnerRect.Rotate(0f, 0f, -180f * Time.unscaledDeltaTime);
+            _runeSpinnerRect.Rotate(0f, 0f, -220f * Time.unscaledDeltaTime);
         }
     }
 }
