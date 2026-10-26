@@ -32,6 +32,9 @@ public class HFirePlatform : HStageObject
     private Renderer[] _flames;
     private E_FirePhase _phase = E_FirePhase.Idle;
     private bool _useModel;
+    private float _currentFlameGrow = 0f;
+    private float _currentFlameHeight = 0f;
+    private float _playerContactTimer = 0f;
 
     private void Awake()
     {
@@ -55,11 +58,14 @@ public class HFirePlatform : HStageObject
             _flames[i].enabled = false;
         }
 
-        // 분출 구간에만 즉사시키는 감지 트리거 (발판 위 공간)
+        // 분출 구간에만 반응하는 감지 트리거 (실제 화염 분출구 영역에 정밀 정렬)
         var trigger = gameObject.AddComponent<BoxCollider>();
         trigger.isTrigger = true;
-        trigger.size = new Vector3(size.x * 0.9f, 1.8f, size.z * 0.9f);
-        trigger.center = new Vector3(0f, topY + 0.9f, 0f);
+        float trigWidth = size.x * 0.72f;
+        float trigDepth = Mathf.Min(size.z * 0.60f, 1.6f);
+        float trigHeight = 1.35f;
+        trigger.size = new Vector3(trigWidth, trigHeight, trigDepth);
+        trigger.center = new Vector3(0f, topY + trigHeight * 0.5f, 0f);
 
         ApplyPhase(E_FirePhase.Idle, 0f);
     }
@@ -142,15 +148,19 @@ public class HFirePlatform : HStageObject
                 else
                     Paint(_vent, new Color(1f, 0.7f, 0.2f, 1f), new Color(2.6f, 1.1f, 0.15f, 1f));
                 float grow = Mathf.Clamp01(progress * 6f) * (1f - Mathf.Clamp01((progress - 0.85f) / 0.15f));
+                _currentFlameGrow = grow;
+                float avgHeight = 0f;
                 for (int i = 0; i < _flames.Length; i++)
                 {
                     float flicker = 0.85f + 0.15f * Mathf.Sin(Time.time * 18f + i * 1.7f);
                     float height = Mathf.Max(0.01f, flameHeight * grow * flicker);
+                    avgHeight += height;
                     var t = _flames[i].transform;
                     t.localScale = new Vector3(0.7f, height, 0.7f);
                     t.localPosition = new Vector3(t.localPosition.x, size.y * 0.5f + height * 0.5f, 0f);
                     _flames[i].enabled = true;
                 }
+                _currentFlameHeight = avgHeight / _flames.Length;
                 break;
             }
         }
@@ -158,14 +168,56 @@ public class HFirePlatform : HStageObject
 
     private void OnTriggerStay(Collider other)
     {
-        if (_phase != E_FirePhase.Fire) return;
+        // 1. 화염 분출 단계 및 최소 성장치(25% 이상) 검증 - 초기 점화 및 잔불에서는 즉사하지 않음
+        if (_phase != E_FirePhase.Fire || _currentFlameGrow < 0.25f)
+        {
+            _playerContactTimer = 0f;
+            return;
+        }
+
         if (TryGetPlayer(other, out var player))
-            KillPlayer(player, "불길에 휩싸였습니다");
+        {
+            // 2. 점프 체공 높이 판정 (플레이어 발 높이가 실제 화염 꼭대기보다 높으면 안전하게 뛰어넘음)
+            float flameTopWorldY = transform.position.y + size.y * 0.5f + _currentFlameHeight * 0.85f;
+            if (player.transform.position.y > flameTopWorldY)
+            {
+                _playerContactTimer = 0f;
+                return;
+            }
+
+            // 3. 발판 로컬 좌표 기반 수평 안전 마진 체크 (가장자리 디딤 공간 보호)
+            Vector3 localPos = transform.InverseTransformPoint(player.transform.position);
+            if (Mathf.Abs(localPos.x) > size.x * 0.38f || Mathf.Abs(localPos.z) > 0.75f)
+            {
+                _playerContactTimer = 0f;
+                return;
+            }
+
+            // 4. 관용 판정 (Grace Buffer)
+            // - 점프/대시로 화염 경계면을 아슬아슬하게 통과할 때의 1프레임 억울한 즉사 방지 (0.12초 누적 접촉 필요)
+            _playerContactTimer += Time.deltaTime;
+            if (_playerContactTimer >= 0.12f)
+            {
+                KillPlayer(player, "불길에 휩싸였습니다");
+                _playerContactTimer = 0f;
+            }
+        }
+    }
+
+    private void OnTriggerExit(Collider other)
+    {
+        if (TryGetPlayer(other, out _))
+        {
+            _playerContactTimer = 0f;
+        }
     }
 
     public override void ResetObject()
     {
         _phase = E_FirePhase.Idle;
+        _currentFlameGrow = 0f;
+        _currentFlameHeight = 0f;
+        _playerContactTimer = 0f;
         if (_vent != null) ApplyPhase(E_FirePhase.Idle, 0f);
     }
 }

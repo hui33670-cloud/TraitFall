@@ -39,28 +39,28 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _AccentBlend: 1.25
+    - _AccentBlend: 1.35
     - _Alpha: 1.0
-    - _BevelRoundness: 0.48
-    - _BumpStrength: 0.10
-    - _DisplacementStrength: 0.003
-    - _FlowSpeed: 0.55
-    - _InnerGlowPower: 1.2
+    - _BevelRoundness: 0.45
+    - _BumpStrength: 0.16
+    - _DisplacementStrength: 0.004
+    - _FlowSpeed: 0.35
+    - _InnerGlowPower: 1.15
     - _Metallic: 0.55
-    - _MonsterType: 4
-    - _NoiseScale: 3.5
-    - _Smoothness: 0.58
-    - _SubsurfaceStrength: 0.35
-    - _TranslucencyFresnel: 0.70
-    - _VoronoiScale: 4.0
-    - _WarpStrength: 0.10
+    - _MonsterType: 16
+    - _NoiseScale: 3.0
+    - _Smoothness: 0.3
+    - _SubsurfaceStrength: 0.45
+    - _TranslucencyFresnel: 0.80
+    - _VoronoiScale: 3.4
+    - _WarpStrength: 0.18
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _ColorAccent: {r: 1.0, g: 0.92, b: 0.18, a: 1}
-    - _ColorBright: {r: 0.92, g: 0.52, b: 0.15, a: 1}
-    - _ColorDark: {r: 0.15, g: 0.09, b: 0.06, a: 1}
-    - _ColorMid: {r: 0.55, g: 0.26, b: 0.08, a: 1}
-    - _TransparentColor: {r: 1.0, g: 0.75, b: 0.30, a: 1}
+    - _ColorAccent: {r: 1.25, g: 0.92, b: 0.1, a: 1}
+    - _ColorBright: {r: 0.74, g: 0.56, b: 0.28, a: 1}
+    - _ColorDark: {r: 0.14, g: 0.09, b: 0.06, a: 1}
+    - _ColorMid: {r: 0.42, g: 0.26, b: 0.14, a: 1}
+    - _TransparentColor: {r: 0.9, g: 0.75, b: 0.3, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

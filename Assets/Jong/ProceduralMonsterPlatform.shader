@@ -3,7 +3,7 @@ Shader "Custom/ProceduralMonsterPlatform"
     Properties
     {
         [Header(Monster Archetype)]
-        [IntRange] _MonsterType ("Monster Type (1..12)", Range(1, 12)) = 1
+        [IntRange] _MonsterType ("Monster Type (1..16)", Range(1, 16)) = 1
 
         [Header(Monster Color Ramp)]
         _BaseColor ("Base Color Tint", Color) = (1.0, 1.0, 1.0, 1.0)
@@ -312,7 +312,7 @@ Shader "Custom/ProceduralMonsterPlatform"
                     return float2(h, accent);
                 }
                 // 12: GUARDIAN SPIDER (SafetyNet) - Golden Spiderweb Mandala + Amber Silk Pearls
-                else
+                else if (mType == 12)
                 {
                     float spokeWave = abs(sin(angle * 8.0)) * r;
                     float spokes = smoothstep(0.032, 0.006, spokeWave) * step(r, 0.92);
@@ -323,6 +323,84 @@ Shader "Custom/ProceduralMonsterPlatform"
                     float silkCushion = 1.0 - smoothV;
                     float h = saturate(silkCushion * 0.55 + webLattice * 0.45);
                     float accent = saturate(webLattice * 0.85 + dewPearls);
+                    return float2(h, accent);
+                }
+                // 13: OGRE ALT 1 (Catapult) - Heavy Siege War Timber & Forged Iron Reinforcement Brackets
+                else if (mType == 13)
+                {
+                    float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
+                    float plankCoord = objPos.z * 1.8;
+                    float plankSeam = smoothstep(0.04, 0.005, abs(frac(plankCoord) - 0.5));
+                    float woodGrain = ValueNoise3D(float3(objPos.x * 0.7, objPos.y * 3.0, objPos.z * 9.0) * _NoiseScale);
+                    float woodPlank = (1.0 - plankSeam * 0.45) * (0.55 + 0.35 * woodGrain + 0.1 * fbm);
+
+                    float bandL = smoothstep(0.18, 0.12, abs(objPos.x + 1.25));
+                    float bandR = smoothstep(0.18, 0.12, abs(objPos.x - 1.25));
+                    float bandC = smoothstep(0.15, 0.10, abs(objPos.x));
+                    float ironBands = saturate(bandL + bandR + bandC);
+
+                    float rivetZ = frac(objPos.z * 1.8 + 0.5) - 0.5;
+                    float rivets = smoothstep(0.08, 0.02, abs(rivetZ)) * ironBands;
+                    float launchChev = smoothstep(0.12, 0.02, abs(objPos.z * 1.5 + abs(objPos.x) * 1.2 - 0.25)) * step(abs(objPos.z), 0.7);
+
+                    float h = saturate(topDeck * (woodPlank * (1.0 - ironBands * 0.4) + ironBands * 0.65 + rivets * 0.35) + (1.0 - topDeck) * woodPlank);
+                    float accent = saturate(launchChev * (0.85 + 0.15 * sin(t * 5.0)) + rivets * 0.4);
+                    return float2(h, accent);
+                }
+                // 14: OGRE ALT 2 (Catapult) - Giant Projectile Boulder & Tensioned Leather Sling Straps
+                else if (mType == 14)
+                {
+                    float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
+                    float cradleR = length(float2(objPos.x * 0.8, objPos.z));
+                    float boulderRock = smoothstep(0.85, 0.45, cradleR) * (0.55 + 0.45 * (1.0 - sharpF1));
+                    
+                    float slingA = smoothstep(0.10, 0.02, abs(objPos.x * 0.7 + objPos.z - 0.1));
+                    float slingB = smoothstep(0.10, 0.02, abs(objPos.x * 0.7 - objPos.z + 0.1));
+                    float slingStraps = saturate(slingA + slingB) * step(cradleR, 1.1);
+
+                    float frameBevel = smoothstep(0.75, 0.95, cradleR);
+                    float woodFrame = (1.0 - frameBevel) * 0.4 + frameBevel * (0.6 + 0.4 * fbm);
+                    float tensionPulse = smoothstep(0.08, 0.01, abs(cradleR - 0.78)) * (0.7 + 0.3 * sin(t * 4.0));
+
+                    float h = saturate(topDeck * (woodFrame * 0.4 + boulderRock * 0.6 + slingStraps * 0.3) + (1.0 - topDeck) * (0.4 + 0.6 * fbm));
+                    float accent = saturate(tensionPulse + slingStraps * 0.5 * tensionPulse);
+                    return float2(h, accent);
+                }
+                // 15: OGRE ALT 3 (Catapult) - Brutal Spiked Iron Plate & Spring Catapult Trough
+                else if (mType == 15)
+                {
+                    float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
+                    float ironBase = 0.5 + 0.35 * fbm + 0.15 * cellId;
+
+                    float edgeX = abs(objPos.x) / 1.8;
+                    float edgeZ = abs(objPos.z) / 1.2;
+                    float rim = smoothstep(0.78, 0.95, max(edgeX, edgeZ));
+                    float spikePattern = abs(sin(atan2(objPos.z, objPos.x) * 14.0)) * rim;
+
+                    float trough = smoothstep(0.45, 0.35, abs(objPos.x));
+                    float springCoils = sin(objPos.z * 18.0 - t * 3.0) * 0.5 + 0.5;
+                    float springDeck = trough * (0.4 + springCoils * 0.4);
+
+                    float fwdArrow = smoothstep(0.12, 0.02, abs(objPos.z * 1.8 + abs(objPos.x) * 1.4 - 0.4)) * trough;
+
+                    float h = saturate(topDeck * (ironBase * (1.0 - rim * 0.3) + spikePattern * 0.5 + springDeck * 0.4) + (1.0 - topDeck) * ironBase);
+                    float accent = saturate(fwdArrow * (0.9 + 0.1 * sin(t * 6.0)) + spikePattern * 0.4);
+                    return float2(h, accent);
+                }
+                // 16: GOBLIN ALT (Conveyor) - Patchwork Scrap Iron Treadmill & Crude Hazard Chevrons
+                else
+                {
+                    float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
+                    float2 patchGrid = float2(objPos.x * 0.8, objPos.z * 1.2);
+                    float weldSeams = smoothstep(0.06, 0.01, abs(frac(patchGrid.x) - 0.5) * abs(frac(patchGrid.y) - 0.5));
+                    
+                    float chevCoord = objPos.z * 2.2 + abs(objPos.x) * 0.8 - t * 2.8;
+                    float hazardBand = smoothstep(0.40, 0.48, frac(chevCoord)) * (1.0 - smoothstep(0.52, 0.60, frac(chevCoord)));
+
+                    float rust = saturate(fbm * 1.4 - 0.2);
+
+                    float h = saturate(topDeck * ((1.0 - weldSeams * 0.3) * (0.5 + rust * 0.3) + hazardBand * 0.3) + (1.0 - topDeck) * (0.4 + 0.6 * fbm));
+                    float accent = saturate(hazardBand * 0.95);
                     return float2(h, accent);
                 }
             }
