@@ -68,11 +68,11 @@ public class PuzzleCourseSetup : MonoBehaviour
             p.teleportOffset = new Vector3(3.0f, 1.0f, 3.5f);
         }
 
-        // [Plat_2_Turn]: 북쪽(앞쪽) 90도 꺾임 외나무다리 (X: 14.0, Y: 2.6, Z: 8.0)
+        // [Plat_2_Turn]: 동쪽으로 멀리 떨어진 외나무다리 (X: 21.8, Y: 2.6, Z: 8.0) — Plat_1에서 약 9m라 카드(능력) 사용이 필수
         var plat2 = FindPlatformByKeyword("Plat_2");
         if (plat2 != null)
         {
-            plat2.transform.position = new Vector3(14.0f, 2.6f, 8.0f);
+            plat2.transform.position = new Vector3(21.8f, 2.6f, 8.0f);
             plat2.transform.localScale = new Vector3(2.2f, 0.7f, 4.5f);
             var p = EnsurePuzzleComponent(plat2);
             p.floatHeight = 4.0f;

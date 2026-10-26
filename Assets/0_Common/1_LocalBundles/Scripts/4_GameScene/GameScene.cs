@@ -466,7 +466,7 @@ public class GameScene : Singleton<GameScene>
 
         // 3-2. 플레이 중인 스테이지의 발판·골·표식·함정만 보이게 (이웃 스테이지는 숨김)
 
-        ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData));
+        ApplyStageVisibility(stageDatabase.stages.IndexOf(stageData)); RefreshMapBounds(stageDatabase.stages.IndexOf(stageData));
 
 
 
@@ -638,9 +638,9 @@ public class GameScene : Singleton<GameScene>
 
         // 스테이지별 던전 성벽 외벽 그룹([Stage_1_DungeonMap] 등)도 현재 코스에 맞춰 활성화
 
-        int baseCourseIndex = activeStageIndex % 3;
+        int baseCourseIndex = activeStageIndex % CourseCount;
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < CourseCount; i++)
 
         {
 
@@ -682,6 +682,70 @@ public class GameScene : Singleton<GameScene>
 
 
 
+    /// <summary>플레이 중인 맵의 성벽 안쪽 범위(플레이어가 맵 밖으로 나가지 못하게 막는 데 사용).</summary>
+    public bool HasMapBounds { get; private set; }
+    public Bounds MapBounds { get; private set; }
+
+    private void RefreshMapBounds(int activeStageIndex)
+    {
+        HasMapBounds = false;
+        int course = activeStageIndex % CourseCount;
+        string rootName = $"[Stage_{course + 1}_DungeonMap]";
+
+        GameObject root = null;
+        foreach (var r in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (r.name == rootName) { root = r; break; }
+        }
+        if (root == null || !root.activeInHierarchy) return;
+
+        float north = float.MaxValue, south = float.MinValue, east = float.MaxValue, west = float.MinValue, top = float.MinValue;
+        foreach (var c in root.GetComponentsInChildren<Collider>(false))
+        {
+            string n = c.name;
+            Bounds b = c.bounds;
+            if (n.StartsWith("Wall_North")) north = Mathf.Min(north, b.min.z);
+            else if (n.StartsWith("Wall_South")) south = Mathf.Max(south, b.max.z);
+            else if (n.StartsWith("Wall_East")) east = Mathf.Min(east, b.min.x);
+            else if (n.StartsWith("Wall_West")) west = Mathf.Max(west, b.max.x);
+            else continue;
+            top = Mathf.Max(top, b.max.y);
+        }
+        if (north == float.MaxValue || south == float.MinValue || east == float.MaxValue || west == float.MinValue) return;
+
+        const float margin = 0.5f; // 캐릭터 반경만큼 안쪽
+        float floorY = -50f;
+        var min = new Vector3(west + margin, floorY, south + margin);
+        var max = new Vector3(east - margin, top + 6f, north - margin);
+        var bounds = new Bounds();
+        bounds.SetMinMax(min, max);
+        MapBounds = bounds;
+        HasMapBounds = true;
+    }
+
+    /// <summary>
+    /// 층(스테이지) 데이터가 순환하며 쓰는 맵(코스) 개수 — 스폰 위치가 서로 다른 층의 수.
+    /// 층 i는 (i % CourseCount)번째 맵을 사용합니다.
+    /// </summary>
+    private int CourseCount
+    {
+        get
+        {
+            if (stageDatabase == null || stageDatabase.stages == null) return 1;
+            int count = 0;
+            for (int i = 0; i < stageDatabase.stages.Count; i++)
+            {
+                bool seen = false;
+                for (int j = 0; j < i; j++)
+                {
+                    if (Mathf.Approximately(stageDatabase.stages[j].spawnPosition.x, stageDatabase.stages[i].spawnPosition.x)) { seen = true; break; }
+                }
+                if (!seen) count++;
+            }
+            return Mathf.Max(1, count);
+        }
+    }
+
     private int GetStageIndexAt(float positionX)
 
     {
@@ -690,7 +754,7 @@ public class GameScene : Singleton<GameScene>
 
         float bestDx = float.MaxValue;
 
-        for (int i = 0; i < Mathf.Min(3, stageDatabase.stages.Count); i++)
+        for (int i = 0; i < Mathf.Min(CourseCount, stageDatabase.stages.Count); i++)
 
         {
 

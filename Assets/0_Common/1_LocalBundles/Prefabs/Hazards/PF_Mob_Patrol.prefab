@@ -49,6 +49,6 @@ MonoBehaviour:
   patrolRange: 1.6
   patrolSpeed: 1.4
   timeOffset: 0
-  contactRadius: 0.65
+  contactRadius: 0.75
   stompBounce: 11
   bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
