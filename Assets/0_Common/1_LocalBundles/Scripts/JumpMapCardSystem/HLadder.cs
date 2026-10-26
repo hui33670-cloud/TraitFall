@@ -73,8 +73,19 @@ public class HLadder : HStageObject
         height = Mathf.Max(1f, pillar.TopY - transform.position.y);
     }
 
+    private void Start()
+    {
+        BuildVisuals();
+    }
+
+    public override void ResetObject()
+    {
+        BuildVisuals();
+    }
+
     private void BuildVisuals()
     {
+        if (transform.Find("LadderModel") != null || transform.Find("Rail") != null) return;
         float railLength = height + 0.9f;
         if (TryBuildModelVisuals(railLength)) return;
 

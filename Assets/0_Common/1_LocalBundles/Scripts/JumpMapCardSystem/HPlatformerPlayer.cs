@@ -104,7 +104,11 @@ public class HPlatformerPlayer : HRoot
     private bool _ladderEnteredFromTop;
     private float _ladderLateral;
     private Vector3 _ladderEnterPosition;
-    private float _ladderBlendTimer;
+    private Quaternion _ladderEnterRotation;
+    private float _ladderAttachTimer;
+    private const float LadderAttachDuration = 0.28f;
+    private float _ladderClimbPhase = 0f;
+    private float _ladderMoveBlend = 0f;
     public bool IsLadderClimbing => _activeLadder != null;
     private Coroutine _ledgeClimbCoroutine = null;
     private Vector3 _originalLocalScale = Vector3.one;
@@ -489,9 +493,19 @@ public class HPlatformerPlayer : HRoot
         }
     }
 
+    private void OnEnable()
+    {
+        if (_visualRoot == null)
+            InitializeCharacterVisual();
+    }
+
     private void UpdateCharacterVisualAnimation()
     {
-        if (_visualRoot == null) return;
+        if (_visualRoot == null)
+        {
+            InitializeCharacterVisual();
+            if (_visualRoot == null) return;
+        }
 
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
@@ -500,6 +514,13 @@ public class HPlatformerPlayer : HRoot
         if (_isLedgeClimbing && _climbAnimStage > 0)
         {
             UpdateLedgeClimbBoneAnimation(dt);
+            return;
+        }
+
+        // 1.5 사다리(HLadder) 탑승 및 오르내리기 전용 절차적 본 애니메이션
+        if (_activeLadder != null)
+        {
+            UpdateLadderClimbBoneAnimation(dt);
             return;
         }
 
@@ -1178,11 +1199,15 @@ public class HPlatformerPlayer : HRoot
         // 승차에 쓴 이동 키가 곧바로 반대 방향(위/아래) 입력으로 읽혀 바로 내려버리지 않도록 잠깐 반대 입력을 무시
         _ladderEnteredFromTop = _ladderFootY > ladder.BottomFootY + ladder.height * 0.5f;
         bool nearEnd = _ladderFootY < ladder.BottomFootY + 1.0f || _ladderFootY > ladder.TopFootY - 1.0f;
-        _ladderInputGraceTimer = nearEnd ? 0.4f : 0f;
-        // 닿은 높이에서 시작해 사다리 중심선에 고정 — 현재 위치에서 0.15초 동안 부드럽게 붙음(순간이동 없음)
+        _ladderInputGraceTimer = nearEnd ? 0.35f : 0f;
+
+        // 닿은 위치/회전에서 0.28초 동안 유기적으로 사다리에 밀착 & 가로대 파지 모션(텔레포트 원천 차단)
         _ladderLateral = 0f;
         _ladderEnterPosition = transform.position;
-        _ladderBlendTimer = 0.15f;
+        _ladderEnterRotation = transform.rotation;
+        _ladderAttachTimer = LadderAttachDuration;
+        _ladderClimbPhase = 0f;
+        _ladderMoveBlend = 0f;
 
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
@@ -1208,21 +1233,26 @@ public class HPlatformerPlayer : HRoot
 
     private void PlaceOnLadder()
     {
+        if (_activeLadder == null) return;
+
         Vector3 rail = _activeLadder.GetRailPoint(_ladderFootY, _ladderLateral);
         Vector3 target = new Vector3(rail.x, rail.y + GetFootToRootOffset(), rail.z);
-        if (_ladderBlendTimer > 0f)
-        {
-            _ladderBlendTimer -= Time.deltaTime;
-            float t = Mathf.Clamp01(1f - _ladderBlendTimer / 0.15f);
-            Vector3 from = new Vector3(_ladderEnterPosition.x, target.y, _ladderEnterPosition.z);
-            target = Vector3.Lerp(from, target, t);
-        }
-        transform.position = target;
-
-        // 기둥(벽) 쪽을 바라보며 오름
         Vector3 faceDir = -_activeLadder.Normal;
-        if (faceDir.sqrMagnitude > 0.001f)
-            transform.rotation = Quaternion.LookRotation(faceDir, Vector3.up);
+        Quaternion targetRot = faceDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(faceDir, Vector3.up) : transform.rotation;
+
+        if (_ladderAttachTimer > 0f)
+        {
+            float progress = Mathf.Clamp01(1f - _ladderAttachTimer / LadderAttachDuration);
+            // 부드러운 스무스스텝 이징 곡선으로 위치 및 시선 회전 동시 보간
+            float ease = Mathf.SmoothStep(0f, 1f, progress);
+            transform.position = Vector3.Lerp(_ladderEnterPosition, target, ease);
+            transform.rotation = Quaternion.Slerp(_ladderEnterRotation, targetRot, ease);
+        }
+        else
+        {
+            transform.position = target;
+            transform.rotation = targetRot;
+        }
     }
 
     private float GetLadderVerticalInput()
@@ -1240,12 +1270,19 @@ public class HPlatformerPlayer : HRoot
     private void UpdateLadderClimb()
     {
         var ladder = _activeLadder;
+        if (ladder == null) return;
 
         var kb = Keyboard.current;
         if (kb != null && kb.spaceKey.wasPressedThisFrame)
         {
             LeaveLadder(ladder.GetRailPoint(_ladderFootY, _ladderLateral) + ladder.Normal * 0.4f, jumpAway: true);
             return;
+        }
+
+        if (_ladderAttachTimer > 0f)
+        {
+            _ladderAttachTimer -= Time.deltaTime;
+            if (_ladderAttachTimer < 0f) _ladderAttachTimer = 0f;
         }
 
         float v = GetLadderVerticalInput();
@@ -1275,6 +1312,7 @@ public class HPlatformerPlayer : HRoot
     {
         var ladder = _activeLadder;
         _activeLadder = null;
+        _ladderAttachTimer = 0f;
 
         transform.position = new Vector3(footExitPoint.x, footExitPoint.y + GetFootToRootOffset() + 0.05f, footExitPoint.z);
         _velocity = Vector3.zero;
@@ -1297,8 +1335,140 @@ public class HPlatformerPlayer : HRoot
         if (_activeLadder == null) return;
         var ladder = _activeLadder;
         _activeLadder = null;
+        _ladderAttachTimer = 0f;
         ladder.NotifyPlayerLeft();
         if (_characterController != null) _characterController.enabled = true;
+    }
+
+    /// <summary>
+    /// 사다리 탑승 및 오르내리기 전용 절차적 본 애니메이션.
+    /// - 사다리 부착 시(Attach): 손을 뻗어 사다리 가로대를 잡는 유기적 트랜지션
+    /// - 사다리 오를 때/내릴 때(Climbing): 양팔과 양다리가 번갈아 가로대를 짚고 끌어당기며 디디는 등반 모션
+    /// - 사다리 정지 시(Idle Grip): 가로대를 단단히 쥐고 안정적으로 지탱하는 대기 자세
+    /// </summary>
+    private void UpdateLadderClimbBoneAnimation(float dt)
+    {
+        if (_visualRoot == null || _activeLadder == null) return;
+
+        float v = GetLadderVerticalInput();
+        if (_ladderInputGraceTimer > 0f)
+        {
+            v = _ladderEnteredFromTop ? Mathf.Min(v, 0f) : Mathf.Max(v, 0f);
+        }
+
+        bool isMoving = Mathf.Abs(v) > 0.05f;
+        if (isMoving)
+        {
+            _ladderClimbPhase += v * dt * 7.5f;
+            _ladderMoveBlend = Mathf.MoveTowards(_ladderMoveBlend, 1f, dt * 10f);
+        }
+        else
+        {
+            _ladderMoveBlend = Mathf.MoveTowards(_ladderMoveBlend, 0f, dt * 6f);
+        }
+
+        float sinP = Mathf.Sin(_ladderClimbPhase);
+        float cosP = Mathf.Cos(_ladderClimbPhase);
+
+        // 부착 진행률 (0: 진입 직후 손 뻗기, 1: 사다리 완전 밀착)
+        float attachProgress = _ladderAttachTimer > 0f ? Mathf.Clamp01(1f - _ladderAttachTimer / LadderAttachDuration) : 1f;
+        float attachReach = 1f - attachProgress; // 부착 초기 손 뻗기 강조
+
+        // 1. 척추 & 머리 (기둥/벽 쪽으로 밀착하며 사다리 위를 응시)
+        float spinePitch = Mathf.Lerp(6f, 8.5f + Mathf.Abs(cosP) * 1.5f * _ladderMoveBlend, attachProgress);
+        float spineRoll = sinP * 3.2f * _ladderMoveBlend;
+        float spineTwist = sinP * 2.0f * _ladderMoveBlend;
+        float headPitch = Mathf.Lerp(-6f, -14f + (v > 0f ? -4f : 4f) * _ladderMoveBlend, attachProgress);
+
+        Quaternion targetSpine1 = BindSpine1Rot * Quaternion.Euler(spinePitch, spineTwist, spineRoll);
+        Quaternion targetSpine2 = BindSpine2Rot * Quaternion.Euler(spinePitch * 0.6f, spineTwist * 0.5f, spineRoll * 0.7f);
+        Quaternion targetHead = BindHeadRot * Quaternion.Euler(headPitch, -spineTwist * 0.8f, 0f);
+
+        // 2. 양팔 (Shoulders, UpperArms, Forearms)
+        // 기본 그립 자세 (정지 시 양손으로 가슴/어깨 높이 가로대를 쥐는 안정적인 자세)
+        float baseShX = 28f, baseShZ_L = -18f, baseShZ_R = 18f;
+        float baseUpX = 42f, baseUpY_L = -12f, baseUpY_R = 12f, baseUpZ_L = -12f, baseUpZ_R = 12f;
+        float baseFoX = 46f, baseFoZ_L = -8f, baseFoZ_R = 8f;
+
+        // 등반 시 번갈아 가로대를 짚고 당기는 모션
+        // sinP > 0: 왼손이 위 가로대를 뻗어 쥐고, 오른손은 아래 가로대를 당겨 가슴 쪽으로 밀착
+        // sinP < 0: 오른손이 위 가로대를 뻗어 쥐고, 왼손은 아래 가로대를 당겨 가슴 쪽으로 밀착
+        float armCycleL = sinP * _ladderMoveBlend;
+        float armCycleR = -sinP * _ladderMoveBlend;
+
+        // 부착 초기에 사다리를 향해 손을 활짝 뻗는 모션(Attach Reach)
+        float reachShX = attachReach * 15f;
+        float reachUpX = attachReach * 20f;
+        float reachFoX = -attachReach * 18f;
+
+        float shXL = baseShX + armCycleL * 18f + reachShX;
+        float shZL = baseShZ_L - armCycleL * 8f;
+        float upXL = baseUpX + armCycleL * 24f + reachUpX;
+        float upYL = baseUpY_L;
+        float upZL = baseUpZ_L - armCycleL * 12f;
+        float foXL = Mathf.Clamp(baseFoX - armCycleL * 14f + reachFoX, 15f, 75f);
+        float foZL = baseFoZ_L;
+
+        float shXR = baseShX + armCycleR * 18f + reachShX;
+        float shZR = baseShZ_R + armCycleR * 8f;
+        float upXR = baseUpX + armCycleR * 24f + reachUpX;
+        float upYR = baseUpY_R;
+        float upZR = baseUpZ_R + armCycleR * 12f;
+        float foXR = Mathf.Clamp(baseFoX - armCycleR * 14f + reachFoX, 15f, 75f);
+        float foZR = baseFoZ_R;
+
+        Quaternion targetShL = BindShoulderLRot * Quaternion.Euler(shXL, 0f, shZL);
+        Quaternion targetUpL = BindUpperArmLRot * Quaternion.Euler(upXL, upYL, upZL);
+        Quaternion targetFoL = BindForearmLRot * Quaternion.Euler(foXL, 0f, foZL);
+
+        Quaternion targetShR = BindShoulderRRot * Quaternion.Euler(shXR, 0f, shZR);
+        Quaternion targetUpR = BindUpperArmRRot * Quaternion.Euler(upXR, upYR, upZR);
+        Quaternion targetFoR = BindForearmRRot * Quaternion.Euler(foXR, 0f, foZR);
+
+        // 3. 양다리 (Thighs, Shins)
+        // 팔과 반대 위상으로 가로대를 디디며 밀어올림 (왼손 뻗을 때 오른발 디딤 & 왼무릎 접어 다음 가로대 디딤 준비)
+        float legCycleL = -sinP * _ladderMoveBlend;
+        float legCycleR = sinP * _ladderMoveBlend;
+
+        float baseThighX_L = 12f, baseShinX_L = -18f;
+        float baseThighX_R = 8f, baseShinX_R = -14f;
+
+        float thighXL = Mathf.Lerp(0f, baseThighX_L + legCycleL * 22f, attachProgress);
+        float shinXL = Mathf.Lerp(0f, baseShinX_L - Mathf.Max(0f, legCycleL * 22f), attachProgress);
+
+        float thighXR = Mathf.Lerp(0f, baseThighX_R + legCycleR * 22f, attachProgress);
+        float shinXR = Mathf.Lerp(0f, baseShinX_R - Mathf.Max(0f, legCycleR * 22f), attachProgress);
+
+        Quaternion targetThighL = BindThighLRot * Quaternion.Euler(thighXL, 0f, 0f);
+        Quaternion targetShinL = BindShinLRot * Quaternion.Euler(shinXL, 0f, 0f);
+
+        Quaternion targetThighR = BindThighRRot * Quaternion.Euler(thighXR, 0f, 0f);
+        Quaternion targetShinR = BindShinRRot * Quaternion.Euler(shinXR, 0f, 0f);
+
+        // 4. 로컬 스케일 & 바운스 정렬
+        _visualRoot.localScale = VisualBaseScale;
+        float climbBob = Mathf.Abs(sinP) * 0.024f * _ladderMoveBlend;
+        _visualRoot.localPosition = new Vector3(0f, VisualBasePosY + climbBob, 0.037f);
+
+        // 5. 부드러운 본 보간 적용
+        float blendSpeed = (_ladderAttachTimer > 0f) ? 22f : 16f;
+        if (_boneSpine1 != null) _boneSpine1.localRotation = Quaternion.Slerp(_boneSpine1.localRotation, targetSpine1, dt * blendSpeed);
+        if (_boneSpine2 != null) _boneSpine2.localRotation = Quaternion.Slerp(_boneSpine2.localRotation, targetSpine2, dt * blendSpeed);
+        if (_boneHead != null) _boneHead.localRotation = Quaternion.Slerp(_boneHead.localRotation, targetHead, dt * blendSpeed);
+
+        if (_boneShoulderL != null) _boneShoulderL.localRotation = Quaternion.Slerp(_boneShoulderL.localRotation, targetShL, dt * blendSpeed);
+        if (_boneUpperArmL != null) _boneUpperArmL.localRotation = Quaternion.Slerp(_boneUpperArmL.localRotation, targetUpL, dt * blendSpeed);
+        if (_boneForearmL != null) _boneForearmL.localRotation = Quaternion.Slerp(_boneForearmL.localRotation, targetFoL, dt * blendSpeed);
+
+        if (_boneShoulderR != null) _boneShoulderR.localRotation = Quaternion.Slerp(_boneShoulderR.localRotation, targetShR, dt * blendSpeed);
+        if (_boneUpperArmR != null) _boneUpperArmR.localRotation = Quaternion.Slerp(_boneUpperArmR.localRotation, targetUpR, dt * blendSpeed);
+        if (_boneForearmR != null) _boneForearmR.localRotation = Quaternion.Slerp(_boneForearmR.localRotation, targetFoR, dt * blendSpeed);
+
+        if (_boneThighL != null) _boneThighL.localRotation = Quaternion.Slerp(_boneThighL.localRotation, targetThighL, dt * blendSpeed);
+        if (_boneShinL != null) _boneShinL.localRotation = Quaternion.Slerp(_boneShinL.localRotation, targetShinL, dt * blendSpeed);
+
+        if (_boneThighR != null) _boneThighR.localRotation = Quaternion.Slerp(_boneThighR.localRotation, targetThighR, dt * blendSpeed);
+        if (_boneShinR != null) _boneShinR.localRotation = Quaternion.Slerp(_boneShinR.localRotation, targetShinR, dt * blendSpeed);
     }
 
     /// <summary>
