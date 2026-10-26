@@ -622,37 +622,7 @@ public class HStageMarker : MonoBehaviour
 
 
 
-            // 3. 좌우 던전 횃불 배치
-
-            var torchPrefab = Resources.Load<GameObject>("Prefabs/Torch.001");
-
-            if (torchPrefab != null)
-
-            {
-
-                var tL = Instantiate(torchPrefab, transform);
-
-                tL.name = "Torch_L";
-
-                tL.transform.localPosition = new Vector3(-2.3f, 0.6f, 0f);
-
-                tL.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-
-                tL.transform.localScale = Vector3.one * 1.3f;
-
-
-
-                var tR = Instantiate(torchPrefab, transform);
-
-                tR.name = "Torch_R";
-
-                tR.transform.localPosition = new Vector3(2.3f, 0.6f, 0f);
-
-                tR.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
-
-                tR.transform.localScale = Vector3.one * 1.3f;
-
-            }
+            // 시작 지점 이동 경로를 막던 좌우 횃불 제거 (제단 원반 + 룬 서클만 유지)
 
 
 

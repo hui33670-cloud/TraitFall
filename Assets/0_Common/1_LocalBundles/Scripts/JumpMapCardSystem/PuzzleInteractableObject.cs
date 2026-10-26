@@ -61,7 +61,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color safetyNetColor = new Color(1.0f, 0.92f, 0.15f, 1.0f);
     public Color slowColor = new Color(1.0f, 0.55f, 0.1f, 1.0f);
     [Header("[슬라임 특성 머티리얼]")]
-    [Tooltip("슬라임 점프/슈퍼바운스 특성 적용 시 전환될 머티리얼")]
+    [Tooltip("슬라임(Jump) 특성 적용 시 전환될 머티리얼 (비어있으면 Assets/Jong/MT_Slime.mat 자동 로드)")]
     public Material slimeMaterial;
     private Material _originalMaterial;
     private MeshFilter _meshFilter;
@@ -183,7 +183,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 #if UNITY_EDITOR
         if (slimeMaterial == null)
         {
-            slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Materials/PassivePlatforms/M_Passive_Slime.mat");
+            slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(SlimeMaterialPath);
         }
 #endif
     }
@@ -576,16 +576,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (_hasTrait)
         {
-            Material monsterMat = GetPassiveMaterial(_currentTrait);
-            if (monsterMat != null && _renderer != null)
-            {
-                _renderer.sharedMaterial = monsterMat;
-                _renderer.SetPropertyBlock(null);
-            }
-            else
-            {
-                SetColor(GetTraitColor(_currentTrait));
-            }
+            ApplyTraitVisual(_currentTrait);
         }
         else
         {
@@ -681,17 +672,8 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
         }
 
-        // 몬스터 테마 전용 Toon 머티리얼 적용
-        Material monsterMat = GetPassiveMaterial(trait);
-        if (monsterMat != null && _renderer != null)
-        {
-            _renderer.sharedMaterial = monsterMat;
-            _renderer.SetPropertyBlock(null);
-        }
-        else
-        {
-            SetColor(GetTraitColor(trait));
-        }
+        // 슬라임(Jump) 패시브만 MT_Slime 머티리얼 적용, 나머지는 원본 머티리얼로 초기화
+        ApplyTraitVisual(trait);
 
         UpdateGuideMarkerText();
 
@@ -1446,8 +1428,13 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
-    // 몬스터 테마 전용 Toon 머티리얼 캐시 (13종)
+    private const string SlimeMaterialPath = "Assets/Jong/MT_Slime.mat";
     private static readonly Dictionary<E_CardEffect, Material> _passiveMaterialCache = new Dictionary<E_CardEffect, Material>();
+
+    public static void ClearMaterialCache()
+    {
+        _passiveMaterialCache.Clear();
+    }
 
     public static Material GetPassiveMaterial(E_CardEffect effect)
     {
@@ -1456,16 +1443,28 @@ public class PuzzleInteractableObject : MonoBehaviour
             return cachedMat;
         }
 
+#if UNITY_EDITOR
+        if (effect == E_CardEffect.Jump)
+        {
+            Material origSlime = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(SlimeMaterialPath);
+            if (origSlime != null)
+            {
+                _passiveMaterialCache[effect] = origSlime;
+                return origSlime;
+            }
+        }
+#endif
+
         string matName = effect switch
         {
             E_CardEffect.Jump => "M_Passive_Slime",
             E_CardEffect.SuperBounce => "M_Passive_KingSlime",
+            E_CardEffect.Scale => "M_Passive_RockGolem",
+            E_CardEffect.Rotate => "M_Passive_GearDemon",
             E_CardEffect.Conveyor => "M_Passive_Goblin",
             E_CardEffect.Teleport => "M_Passive_ShadowFiend",
             E_CardEffect.Catapult => "M_Passive_Ogre",
             E_CardEffect.Float => "M_Passive_Ghost",
-            E_CardEffect.Scale => "M_Passive_RockGolem",
-            E_CardEffect.Rotate => "M_Passive_GearDemon",
             E_CardEffect.SlowMovingBlock => "M_Passive_ToxicSpider",
             E_CardEffect.Bridge => "M_Passive_EarthElemental",
             E_CardEffect.Magnet => "M_Passive_BlackHole",
@@ -1494,6 +1493,35 @@ public class PuzzleInteractableObject : MonoBehaviour
         return loadedMat;
     }
 
+    private Material GetTraitMaterial(E_CardEffect trait)
+    {
+        if (trait == E_CardEffect.Jump && slimeMaterial != null)
+        {
+            return slimeMaterial;
+        }
+        return GetPassiveMaterial(trait);
+    }
+
+    /// <summary>
+    /// 패시브 시각 상태 적용: 각 몬스터의 절차적(Procedural) 전용 머티리얼을 적용하고 프로퍼티 블록을 초기화합니다.
+    /// </summary>
+    private void ApplyTraitVisual(E_CardEffect trait)
+    {
+        if (_renderer == null) return;
+
+        Material traitMat = GetTraitMaterial(trait);
+        if (traitMat != null)
+        {
+            _renderer.sharedMaterial = traitMat;
+            _renderer.SetPropertyBlock(null);
+            return;
+        }
+
+        if (_originalMaterial != null) _renderer.sharedMaterial = _originalMaterial;
+        _renderer.SetPropertyBlock(null);
+        SetColor(GetTraitColor(trait));
+    }
+
     private Color GetTraitColor(E_CardEffect trait)
     {
         switch (trait)
@@ -1520,7 +1548,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (_renderer == null) _renderer = GetComponent<Renderer>();
         if (_renderer == null) return;
         // 슬라임 머티리얼 적용 상태에서는 슬라임 쉐이더의 고유 색상(Color Ramp)을 온전히 보존
-        if (_renderer.sharedMaterial != null && _renderer.sharedMaterial.shader != null && _renderer.sharedMaterial.shader.name.Contains("ProceduralSlime"))
+        if (!_isHovered && _renderer.sharedMaterial != null && _renderer.sharedMaterial.shader != null && _renderer.sharedMaterial.shader.name.Contains("Procedural"))
         {
             return;
         }
@@ -1538,16 +1566,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (_hasTrait)
         {
-            Material monsterMat = GetPassiveMaterial(_currentTrait);
-            if (monsterMat != null && _renderer != null)
-            {
-                _renderer.sharedMaterial = monsterMat;
-                _renderer.SetPropertyBlock(null);
-            }
-            else
-            {
-                SetColor(GetTraitColor(_currentTrait));
-            }
+            ApplyTraitVisual(_currentTrait);
         }
         else
         {
