@@ -276,23 +276,30 @@ public class PuzzleInteractableObject : MonoBehaviour
         _guideMarkerObj.transform.localPosition = _markerBaseLocalPos + Vector3.up * hoverFloat;
     }
 
-    private void UpdateGuideMarkerText()
+    private void UpdateGuideMarkerText(bool canAccept = true, bool isMoving = false)
     {
         if (_guideMarkerObj == null || _guideTextMesh == null) return;
 
         if (_isHovered)
         {
-            _guideMarkerObj.SetActive(true);
-
-            if (_hasTrait || IsAbilityRestricted)
+            if (!canAccept)
             {
-                // 이미 능력이 부여됐거나 시작/끝 지점인 경우 붉은색 화살표로 불가 표시
-                _guideTextMesh.text = "<color=#FF3333>▼</color>";
-                _guideTextMesh.fontSize = 5.0f;
+                // 움직이는 블럭에서만 붉은색 설치 불가 표시 허용, 스폰 및 일반 블럭에는 일절 표시하지 않음
+                if (isMoving)
+                {
+                    _guideMarkerObj.SetActive(true);
+                    _guideTextMesh.text = "<color=#FF3333>▼</color>";
+                    _guideTextMesh.fontSize = 5.0f;
+                }
+                else
+                {
+                    _guideMarkerObj.SetActive(false);
+                }
             }
             else
             {
-                // 카드를 넣을 수 있는 대상 발판: 밝은 골드 옐로우 화살표로 대상 위치 가리킴
+                // 카드를 넣을 수 있는 유효 발판: 밝은 골드 옐로우 화살표로 대상 위치 가리킴
+                _guideMarkerObj.SetActive(true);
                 _guideTextMesh.text = "<color=#FFEE00>▼</color>";
                 _guideTextMesh.fontSize = 5.6f;
             }
@@ -564,9 +571,25 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (_isHovered) return;
         _isHovered = true;
 
-        SetColor(CanAcceptCard(card) ? hoverValidColor : hoverDenyColor);
+        bool canAccept = CanAcceptCard(card);
+        bool isMoving = this is HMovingBlock || gameObject.name.ToLower().Contains("moving");
 
-        UpdateGuideMarkerText();
+        if (canAccept)
+        {
+            SetColor(hoverValidColor);
+            UpdateGuideMarkerText(canAccept: true, isMoving: isMoving);
+        }
+        else if (isMoving)
+        {
+            // 움직이는 블럭에서만 설치 불가(빨간색) 표시 허용
+            SetColor(hoverDenyColor);
+            UpdateGuideMarkerText(canAccept: false, isMoving: true);
+        }
+        else
+        {
+            // 움직이는 블럭이 아닌 스폰, 일반 블럭 등에는 설치 불가 표시를 일절 띄우지 않고 기존 색상 유지
+            if (_guideMarkerObj != null) _guideMarkerObj.SetActive(false);
+        }
     }
 
     public void OnCardHoverExit()

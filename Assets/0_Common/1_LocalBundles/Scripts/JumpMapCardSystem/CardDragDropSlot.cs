@@ -172,21 +172,28 @@ public class CardDragDropSlot : MonoBehaviour,
                 CardData card = hud.GetCardData(slotIndex);
                 if (card != null)
                 {
+                    bool isMoving = finalTarget is HMovingBlock || finalTarget.name.ToLower().Contains("moving");
                     // 시작/끝/체크포인트 지점과 함정 발판에는 능력 사용 불가
                     if (finalTarget.IsAbilityRestricted)
                     {
-                        hud.ShowWarningNotice($"{finalTarget.RestrictionReason}에는 능력을 사용할 수 없습니다!");
+                        if (isMoving)
+                            hud.ShowWarningNotice($"{finalTarget.RestrictionReason}에는 능력을 사용할 수 없습니다!");
                     }
                     // 이미 능력이 있는 발판이면 경고 문구 표시
                     else if (finalTarget.HasTrait)
                     {
-                        hud.ShowWarningNotice("이미 능력이 부여된 발판입니다!");
+                        if (isMoving)
+                            hud.ShowWarningNotice("이미 능력이 부여된 발판입니다!");
                     }
                     // 발판에 능력 부여 성공 시 카드 1회 소모
                     else if (finalTarget.ApplyCardTrait(card))
                     {
                         hud.ConsumeCardUse(slotIndex);
                         success = true;
+                    }
+                    else if (isMoving)
+                    {
+                        hud.ShowWarningNotice("움직이는 블록에는 감속 특성만 부여할 수 있습니다!");
                     }
                 }
             }
@@ -220,6 +227,16 @@ public class CardDragDropSlot : MonoBehaviour,
     {
         // 현재 커서 아래의 3D 퍼즐 발판 탐색
         PuzzleInteractableObject hitTarget = FindPuzzleObjectUnderScreenPoint(screenPos);
+        CardData card = hud != null ? hud.GetCardData(slotIndex) : null;
+
+        bool isMoving = hitTarget != null && (hitTarget is HMovingBlock || hitTarget.name.ToLower().Contains("moving"));
+        bool canAccept = hitTarget != null && hitTarget.CanAcceptCard(card);
+
+        // 움직이는 블럭이 아니면서 설치 불가인 발판(스폰, 체크포인트, 일반 바닥 등)은 타겟팅 및 금지 표시 대상에서 완전히 배제
+        if (hitTarget != null && !canAccept && !isMoving)
+        {
+            hitTarget = null;
+        }
 
         // 타겟팅 대상이 변경되었을 때만 갱신 (중복 연산 방지)
         if (hitTarget != _currentHoveredTarget)
@@ -227,8 +244,6 @@ public class CardDragDropSlot : MonoBehaviour,
             // 이전에 가리키던 발판 호버 해제
             if (_currentHoveredTarget != null)
                 _currentHoveredTarget.OnCardHoverExit();
-
-            CardData card = hud != null ? hud.GetCardData(slotIndex) : null;
 
             // 새로 가리킨 발판 호버 진입 (발판 머리 위 3D 화살표 표시)
             if (hitTarget != null && hud != null)
@@ -241,8 +256,8 @@ public class CardDragDropSlot : MonoBehaviour,
                 // 발판 위로 올라오면 카드를 반투명(고스트)하게 만들어 발판 시야 확보
                 hud.SetDragGhostHoverState(hitTarget != null);
 
-                // 이미 능력이 있거나 호환되지 않는 발판이면 카드 중앙에 금지 표시(🚫) 활성화
-                bool isForbidden = hitTarget != null && !hitTarget.CanAcceptCard(card);
+                // 움직이는 블럭에서만 카드 중앙 금지 표시(🚫) 활성화 허용
+                bool isForbidden = hitTarget != null && !canAccept && isMoving;
                 hud.SetForbiddenIndicator(slotIndex, isForbidden);
             }
         }
