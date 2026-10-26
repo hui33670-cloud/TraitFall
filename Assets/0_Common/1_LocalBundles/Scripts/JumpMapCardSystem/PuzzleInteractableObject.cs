@@ -138,6 +138,19 @@ public class PuzzleInteractableObject : MonoBehaviour
     private TextMeshPro _guideTextMesh;
     private Vector3 _markerBaseLocalPos;
 
+    public static readonly List<PuzzleInteractableObject> AllPlatforms = new List<PuzzleInteractableObject>();
+
+    protected virtual void OnEnable()
+    {
+        if (!AllPlatforms.Contains(this))
+            AllPlatforms.Add(this);
+    }
+
+    protected virtual void OnDisable()
+    {
+        AllPlatforms.Remove(this);
+    }
+
     private void Awake()
     {
         InitializePlatformBase();
@@ -1551,6 +1564,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private void OnDestroy()
     {
+        AllPlatforms.Remove(this);
         ClearSpawnedObjects();
     }
 

@@ -25,12 +25,17 @@ public class HStageStatusHUD : MonoBehaviour
     private TextMeshProUGUI _timeText;
     private TextMeshProUGUI _deathText;
 
+    public static HStageStatusHUD I { get; private set; }
+    public float ElapsedTime => _elapsedTime;
+    public int DeathCount => _deathCount;
+
     private float _elapsedTime;
     private int _deathCount;
     private Canvas _parentCanvas;
 
     private void Awake()
     {
+        I = this;
         _parentCanvas = GetComponentInParent<Canvas>();
         EnsureKoreanFont();
         CreateStageBadge();
@@ -45,6 +50,11 @@ public class HStageStatusHUD : MonoBehaviour
     private void OnDisable()
     {
         HPlatformerPlayer.OnRespawned -= HandlePlayerRespawned;
+    }
+
+    private void OnDestroy()
+    {
+        if (I == this) I = null;
     }
 
     private void Update()

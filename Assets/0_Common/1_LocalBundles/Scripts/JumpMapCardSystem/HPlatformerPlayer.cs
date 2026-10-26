@@ -224,10 +224,24 @@ public class HPlatformerPlayer : HRoot
     private const float VisualBasePosY = -1.269f;
 
     /// <summary>낙하/함정으로 인한 리스폰(Respawn())이 발생할 때마다 호출됩니다. 데스 수 집계용 (HStageStatusHUD).</summary>
+    public static HPlatformerPlayer I { get; private set; }
+
+    [Header("[Game Feel & Juice]")]
+    [Tooltip("슬라임/바운스 도약 시 타이밍 점프 보너스 활성화")]
+    public bool enablePerfectBounceBonus = true;
+    [Tooltip("착지 직후 연속 도약 시 수평 모멘텀 100% 보존 (버니합)")]
+    public bool enableMomentumChain = true;
+    [Tooltip("고속 체공 시 다이내믹 스피드 라인 이펙트 활성화")]
+    public bool enableSpeedLines = true;
+
+    private float _lastJumpPressTime = -10f;
+
     public static event System.Action OnRespawned;
 
     private void Awake()
     {
+        I = this;
+        EnsureSpeedLinesOverlay();
         _characterController = GetComponent<CharacterController>();
         _playerInputs = GetComponent<HPlayerInputs>();
 
@@ -1678,6 +1692,7 @@ public class HPlatformerPlayer : HRoot
 
         if (jumpPressed)
         {
+            _lastJumpPressTime = Time.time;
             _jumpBufferTimer = jumpBufferTime;
         }
 
@@ -2116,6 +2131,15 @@ public class HPlatformerPlayer : HRoot
     {
         _isBounceJump = false;
         float targetJumpVelocity = Mathf.Sqrt(targetHeight * -2f * gravity);
+
+        if (!isDoubleJump)
+        {
+            // 연속 도약(모멘텀 체인): 착지 직후 빠른 점프 시 지상 마찰 감속 없이 100% 모멘텀 보존
+            if (enableMomentumChain && _airborneTimer < 0.15f && _horizontalVelocity.sqrMagnitude > 9f)
+            {
+                _horizontalVelocity *= 1.05f;
+            }
+        }
 
         if (isDoubleJump)
         {
@@ -2609,9 +2633,37 @@ public class HPlatformerPlayer : HRoot
         _canJumpCut = false;
         _launchedDurationTimer = 0f; // 슬라임 점프는 수직 도약이므로 수평 조향/이동 입력을 차단하지 않고 즉시 100% 온전하게 허용
 
-        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.15f);
+        float finalForce = force;
+        bool isPerfect = false;
 
-        if (HQuarterViewCamera.I != null)
+        // 퍼펙트 바운스: 슬라임 닿기 직전(-0.25s) 또는 직후(+0.15s)에 점프 키를 누른 경우 리듬 액션 보너스!
+        if (enablePerfectBounceBonus && (Time.time - _lastJumpPressTime <= 0.25f))
+        {
+            isPerfect = true;
+            finalForce *= 1.20f; // +20% 도약력 증폭!
+            if (_horizontalVelocity.sqrMagnitude > 0.5f)
+            {
+                _horizontalVelocity *= 1.25f; // +25% 전방 가속!
+            }
+            else
+            {
+                _horizontalVelocity = transform.forward * 8.0f;
+            }
+
+            TriggerFloatingBonusText("<color=#FBBF24><b>★ PERFECT BOUNCE! ★</b></color>");
+            if (HQuarterViewCamera.I != null)
+            {
+                HQuarterViewCamera.I.TriggerFovPunch(7.0f);
+                HQuarterViewCamera.I.TriggerShake(0.20f, 0.25f);
+            }
+            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+        }
+
+        _velocity.y = finalForce;
+
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: isPerfect ? 1.6f : 1.15f);
+
+        if (HQuarterViewCamera.I != null && !isPerfect)
         {
             HQuarterViewCamera.I.TriggerFovPunch(4.5f);
             HQuarterViewCamera.I.TriggerLandingDip(0.35f);
@@ -2827,5 +2879,72 @@ public class HPlatformerPlayer : HRoot
             return p;
         }
         return null;
+    }
+
+    /// <summary>
+    /// 플레이어 머리 위에 화려한 3D 보너스 텍스트를 일시적으로 띄웁니다.
+    /// </summary>
+    public void TriggerFloatingBonusText(string text)
+    {
+        StartCoroutine(FloatingBonusTextRoutine(text));
+    }
+
+    private System.Collections.IEnumerator FloatingBonusTextRoutine(string text)
+    {
+        GameObject textObj = new GameObject("FloatingBonusText");
+        textObj.transform.position = transform.position + Vector3.up * 2.2f;
+
+        var tmp = textObj.AddComponent<TextMeshPro>();
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.fontSize = 5.0f;
+        tmp.richText = true;
+        tmp.text = text;
+
+        var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+        if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+        if (font != null) tmp.font = font;
+
+        Camera cam = Camera.main;
+        if (cam == null && HQuarterViewCamera.I != null) cam = HQuarterViewCamera.I.GetComponent<Camera>();
+
+        float duration = 0.7f;
+        float elapsed = 0f;
+        Vector3 startPos = textObj.transform.position;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float p = elapsed / duration;
+
+            if (textObj != null)
+            {
+                textObj.transform.position = startPos + Vector3.up * (p * 1.2f);
+                if (cam != null)
+                {
+                    textObj.transform.rotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
+                }
+                float alpha = Mathf.Clamp01((1f - p) * 1.5f);
+                tmp.color = new Color(tmp.color.r, tmp.color.g, tmp.color.b, alpha);
+            }
+            yield return null;
+        }
+
+        if (textObj != null) Destroy(textObj);
+    }
+
+    private void EnsureSpeedLinesOverlay()
+    {
+        if (!enableSpeedLines) return;
+        var hud = FindObjectOfType<UICardInventoryHUD>();
+        if (hud != null)
+        {
+            var canvas = hud.GetComponentInParent<Canvas>();
+            if (canvas != null && canvas.GetComponentInChildren<HSpeedLinesOverlay>() == null)
+            {
+                var overlayObj = new GameObject("HSpeedLinesOverlay");
+                overlayObj.transform.SetParent(canvas.transform, false);
+                overlayObj.AddComponent<HSpeedLinesOverlay>();
+            }
+        }
     }
 }

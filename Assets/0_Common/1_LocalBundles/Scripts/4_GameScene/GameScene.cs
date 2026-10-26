@@ -1589,33 +1589,52 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        var result = new PopupResultRequest
+                float clearTime = HStageStatusHUD.I != null ? HStageStatusHUD.I.ElapsedTime : 0f;
+        int deaths = HStageStatusHUD.I != null ? HStageStatusHUD.I.DeathCount : 0;
 
+        string rankTag = "S RANK";
+        string starStr = "★★★";
+        string rankColor = "#FBBF24";
 
-
+        if (deaths == 0 && clearTime < 35f)
         {
+            rankTag = "S+ LEGENDARY";
+            starStr = "★★★";
+            rankColor = "#F59E0B";
+        }
+        else if (deaths == 0)
+        {
+            rankTag = "S RANK";
+            starStr = "★★★";
+            rankColor = "#FBBF24";
+        }
+        else if (deaths <= 2)
+        {
+            rankTag = "A RANK";
+            starStr = "★★☆";
+            rankColor = "#38BDF8";
+        }
+        else if (deaths <= 5)
+        {
+            rankTag = "B RANK";
+            starStr = "★☆☆";
+            rankColor = "#A3E635";
+        }
+        else
+        {
+            rankTag = "C RANK";
+            starStr = "☆☆☆";
+            rankColor = "#94A3B8";
+        }
 
+        string timeStr = $"{Mathf.FloorToInt(clearTime / 60):00}:{clearTime % 60:00.0}";
 
-
-            title = !string.IsNullOrEmpty(clearTitle) ? clearTitle : "던전 층 클리어!",
-
-
-
-            summary = !string.IsNullOrEmpty(clearSummary) ? clearSummary : $"{currentStageNumber}층의 시련을 극복하고 다음 던전 층을 해금했습니다!",
-
-
-
+        var result = new PopupResultRequest
+        {
+            title = $"<color={rankColor}><b>[ {rankTag} ]</b></color>  {starStr}",
+            summary = $"<b>클리어 타임:</b> <color=#F8FAFC>{timeStr}</color>  |  <b>낙하:</b> <color=#F87171>{deaths}회</color>\n\n감각적인 플레이로 스테이지를 정복했습니다!",
             cancelable = false
-
-
-
         };
-
-
-
-
-
-
 
         // 다음 스테이지가 존재하면 [다음 스테이지] 버튼 추가
 

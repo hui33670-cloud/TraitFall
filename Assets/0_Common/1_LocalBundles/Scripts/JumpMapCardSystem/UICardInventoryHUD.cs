@@ -235,6 +235,13 @@ public class UICardInventoryHUD : MonoBehaviour
     private GameObject _settingsMenuRoot;
     private int _lastMenuToggleFrame = -1;
 
+    [Header("[스마트 퀵 캐스트 (Smart Quick Cast)]")]
+    [Tooltip("달리기를 멈추지 않고 E/F키 또는 마우스 우클릭으로 전방 발판에 즉시 투척하는 기능")]
+    public bool enableSmartQuickCast = true;
+    public float smartTargetMaxDistance = 26.0f;
+    private int _selectedSlotIndex = 0;
+    private PuzzleInteractableObject _currentSmartTarget = null;
+
     private bool _isInitialized = false;
 
 
@@ -363,17 +370,16 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
     private void Update()
-
     {
-
         if (!_isInitialized) return;
 
-
-
         HandleKeyboardInputs();
-
         UpdateCooldowns();
 
+        if (enableSmartQuickCast)
+        {
+            UpdateSmartTargeting();
+        }
     }
 
 
@@ -385,6 +391,10 @@ public class UICardInventoryHUD : MonoBehaviour
         {
             if (kb.rKey.wasPressedThisFrame)
             {
+                if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf)
+                {
+                    CloseSettingsMenu();
+                }
                 if (GameScene.I != null)
                 {
                     GameScene.I.RestartStage(keepCards: true);
@@ -393,6 +403,35 @@ public class UICardInventoryHUD : MonoBehaviour
             if (kb.escapeKey.wasPressedThisFrame)
             {
                 ToggleSettingsMenu();
+            }
+
+            if (enableSmartQuickCast && (_settingsMenuRoot == null || !_settingsMenuRoot.activeSelf))
+            {
+                // 숫자키 1, 2, 3으로 투척할 카드 즉시 선택
+                if (kb.digit1Key.wasPressedThisFrame) SelectSlot(0);
+                else if (kb.digit2Key.wasPressedThisFrame) SelectSlot(1);
+                else if (kb.digit3Key.wasPressedThisFrame) SelectSlot(2);
+
+                // 마우스 휠 스크롤로 카드 변경
+                var mouse = Mouse.current;
+                if (mouse != null)
+                {
+                    float scrollY = mouse.scroll.ReadValue().y;
+                    if (scrollY > 0.5f) SelectSlot((_selectedSlotIndex - 1 + _slots.Length) % _slots.Length);
+                    else if (scrollY < -0.5f) SelectSlot((_selectedSlotIndex + 1) % _slots.Length);
+
+                    // 마우스 우클릭 원터치 투척
+                    if (mouse.rightButton.wasPressedThisFrame)
+                    {
+                        ExecuteSmartQuickCast();
+                    }
+                }
+
+                // E키 또는 F키로 즉시 원터치 투척
+                if (kb.eKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame)
+                {
+                    ExecuteSmartQuickCast();
+                }
             }
         }
 
@@ -2703,5 +2742,257 @@ private void OnDestroy()
         {
             HSceneLoadingOverlay.LoadScene("3_LobbyScene");
         }
+    }
+
+    /// <summary>
+    /// 원터치 퀵캐스트용 활성 카드 슬롯을 선택합니다.
+    /// </summary>
+    public void SelectSlot(int index)
+    {
+        if (index < 0 || index >= _slots.Length) return;
+        _selectedSlotIndex = index;
+
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (i == _selectedSlotIndex)
+            {
+                OnCardHoverEnterVisual(i);
+            }
+            else
+            {
+                OnCardHoverExitVisual(i);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 플레이어 전방 시야 및 마우스 커서를 실시간 추적하여 최적의 스마트 타겟 발판을 감지하고 하이라이트합니다.
+    /// </summary>
+    private void UpdateSmartTargeting()
+    {
+        if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf)
+        {
+            ClearSmartTarget();
+            return;
+        }
+
+        CardData card = GetCardData(_selectedSlotIndex);
+        if (card == null || !CanUseSlot(_selectedSlotIndex))
+        {
+            // 다른 사용 가능한 슬롯 자동 탐색
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (CanUseSlot(i))
+                {
+                    card = GetCardData(i);
+                    break;
+                }
+            }
+        }
+
+        if (card == null)
+        {
+            ClearSmartTarget();
+            return;
+        }
+
+        PuzzleInteractableObject best = FindBestSmartTarget(card);
+        if (best != _currentSmartTarget)
+        {
+            ClearSmartTarget();
+            _currentSmartTarget = best;
+
+            if (_currentSmartTarget != null)
+            {
+                _currentSmartTarget.OnCardHoverEnter(card);
+            }
+        }
+    }
+
+    private void ClearSmartTarget()
+    {
+        if (_currentSmartTarget != null)
+        {
+            _currentSmartTarget.OnCardHoverExit();
+            _currentSmartTarget = null;
+        }
+    }
+
+    /// <summary>
+    /// 마우스 커서 위치 또는 플레이어가 달리고 바라보는 시야 전방에서 가장 적합한 발판을 정밀 산출합니다.
+    /// </summary>
+    public PuzzleInteractableObject FindBestSmartTarget(CardData card)
+    {
+        Camera cam = Camera.main;
+        if (cam == null && HQuarterViewCamera.I != null) cam = HQuarterViewCamera.I.GetComponent<Camera>();
+        if (cam == null) return null;
+
+        var player = HPlatformerPlayer.I;
+        Vector3 playerPos = player != null ? player.transform.position : cam.transform.position;
+        Vector3 viewForward = cam.transform.forward;
+
+        if (player != null && player.HorizontalVelocity.sqrMagnitude > 1.0f)
+        {
+            viewForward = (cam.transform.forward * 0.7f + player.HorizontalVelocity.normalized * 0.3f).normalized;
+        }
+
+        // 1. 마우스 커서 아래에 발판이 있다면 최우선 선택
+        var mouse = Mouse.current;
+        if (mouse != null)
+        {
+            Vector2 mousePos = mouse.position.ReadValue();
+            if (mousePos.x >= 0 && mousePos.x <= Screen.width && mousePos.y >= 0 && mousePos.y <= Screen.height)
+            {
+                Ray mouseRay = cam.ScreenPointToRay(mousePos);
+                if (Physics.Raycast(mouseRay, out RaycastHit hit, 50f))
+                {
+                    var p = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+                    if (p != null && !p.HasTrait && !p.IsAbilityRestricted)
+                    {
+                        return p;
+                    }
+                }
+            }
+        }
+
+        // 2. 마우스 아래에 없다면 플레이어 전방 시야의 발판 중 최적 후보 탐색
+        PuzzleInteractableObject bestTarget = null;
+        float bestScore = float.MinValue;
+
+        var all = PuzzleInteractableObject.AllPlatforms;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var p = all[i];
+            if (p == null || !p.gameObject.activeInHierarchy) continue;
+            if (p.HasTrait || p.IsAbilityRestricted) continue;
+
+            Vector3 toTarget = p.transform.position - playerPos;
+            float dist = toTarget.magnitude;
+            if (dist < 1.2f || dist > smartTargetMaxDistance) continue; // 발밑 바로 아래나 너무 먼 곳 제외
+
+            Vector3 dir = toTarget / dist;
+            float dot = Vector3.Dot(viewForward, dir);
+            if (dot < 0.25f) continue; // 뒤나 옆에 있는 발판 제외
+
+            // 전방 각도가 일치할수록 높고, 도약 적정 거리(5~12m)에 있을 때 최고 가중치
+            float distScore = 1.0f - Mathf.Abs(dist - 8.0f) / 18.0f;
+            float score = (dot * 2.5f) + distScore;
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestTarget = p;
+            }
+        }
+
+        return bestTarget;
+    }
+
+    /// <summary>
+    /// 현재 선택된 카드를 전방 스마트 타겟 발판에 즉시 투척하여 적용합니다. (달리기를 멈출 필요 없음!)
+    /// </summary>
+    public void ExecuteSmartQuickCast()
+    {
+        if (!enableSmartQuickCast) return;
+        if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf) return;
+
+        int targetSlot = _selectedSlotIndex;
+        if (!CanUseSlot(targetSlot))
+        {
+            targetSlot = -1;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (CanUseSlot(i))
+                {
+                    targetSlot = i;
+                    SelectSlot(i);
+                    break;
+                }
+            }
+        }
+
+        if (targetSlot < 0 || !CanUseSlot(targetSlot))
+        {
+            ShowWarningNotice("사용 가능한 카드가 없습니다!");
+            return;
+        }
+
+        CardData card = GetCardData(targetSlot);
+        if (card == null) return;
+
+        PuzzleInteractableObject target = _currentSmartTarget;
+        if (target == null || target.HasTrait || target.IsAbilityRestricted)
+        {
+            target = FindBestSmartTarget(card);
+        }
+
+        if (target == null)
+        {
+            ShowWarningNotice("전방에 적용할 수 있는 발판이 없습니다!");
+            return;
+        }
+
+        bool applied = target.ApplyCardTrait(card);
+        if (applied)
+        {
+            ConsumeCardUse(targetSlot);
+            ClearSmartTarget();
+
+            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+
+            Vector3 startPos = HPlatformerPlayer.I != null ? HPlatformerPlayer.I.transform.position + Vector3.up * 1.0f : Camera.main.transform.position;
+            SpawnCardProjectileVisual(startPos, target.transform.position + Vector3.up * 0.5f, new Color(0.2f, 0.85f, 0.35f, 1f));
+
+            ShowWarningNotice($"<b><color=#38BDF8>[원터치 투척!]</color></b> {card.cardName} 적용!");
+
+            if (HPlatformerPlayer.I != null)
+            {
+                HPlatformerPlayer.I.TriggerFloatingBonusText($"<b>{card.cardName} 투척!</b>");
+            }
+        }
+    }
+
+    private void SpawnCardProjectileVisual(Vector3 fromPos, Vector3 toPos, Color color)
+    {
+        StartCoroutine(CardProjectileRoutine(fromPos, toPos, color));
+    }
+
+    private System.Collections.IEnumerator CardProjectileRoutine(Vector3 fromPos, Vector3 toPos, Color color)
+    {
+        GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        orb.name = "CardThrowProjectile";
+        orb.transform.position = fromPos;
+        orb.transform.localScale = Vector3.one * 0.45f;
+
+        var col = orb.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+
+        var r = orb.GetComponent<Renderer>();
+        if (r != null)
+        {
+            r.material.color = color;
+            if (r.material.HasProperty("_EmissionColor"))
+            {
+                r.material.EnableKeyword("_EMISSION");
+                r.material.SetColor("_EmissionColor", color * 2.0f);
+            }
+        }
+
+        float duration = 0.12f;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float arc = Mathf.Sin(t * Mathf.PI) * 0.8f;
+            if (orb != null)
+            {
+                orb.transform.position = Vector3.Lerp(fromPos, toPos, t) + Vector3.up * arc;
+            }
+            yield return null;
+        }
+
+        if (orb != null) Destroy(orb);
     }
 }
