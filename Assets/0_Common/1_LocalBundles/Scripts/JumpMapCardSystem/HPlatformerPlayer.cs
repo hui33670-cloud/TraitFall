@@ -153,6 +153,7 @@ public class HPlatformerPlayer : HRoot
     private bool _isJumping = false;
     private bool _isLaunched = false;
     private bool _canJumpCut = false;
+    private bool _isBounceJump = false;
 
 
     [Header("[낙하 리스폰 안전 설정]")]
@@ -1216,6 +1217,7 @@ public class HPlatformerPlayer : HRoot
         _isGrounded = false;
         _isJumping = false;
         _isLaunched = false;
+        _isBounceJump = false;
         _canJumpCut = false;
         _canDoubleJump = false;
         _jumpBufferTimer = 0f;
@@ -1580,6 +1582,7 @@ public class HPlatformerPlayer : HRoot
             _canDoubleJump = false; // 착지 시 2단 점프 리셋
             _isJumping = false;     // 착지 시 점프 상태 해제
             _isLaunched = false;    // 착지 시 발사 상태 해제
+            _isBounceJump = false;  // 착지 시 슬라임/바운스 점프 상태 해제
             _canJumpCut = false;
             _launchedDurationTimer = 0f; // 착지 시 발사 타이머 리셋
 
@@ -2111,6 +2114,7 @@ public class HPlatformerPlayer : HRoot
 
     private void ExecuteJump(float targetHeight, bool isDoubleJump = false)
     {
+        _isBounceJump = false;
         float targetJumpVelocity = Mathf.Sqrt(targetHeight * -2f * gravity);
 
         if (isDoubleJump)
@@ -2249,17 +2253,18 @@ public class HPlatformerPlayer : HRoot
 
             else if (hasInput)
             {
-                // 공중 입력 방향으로 가속 (공중 제어력 airControl 반영)
-                float maxAirSpeed = moveSpeed * Mathf.Max(0.5f, airControl);
-                // 이미 도약 시 높은 속도를 가지고 전방으로 뛰는 중이면 공중 감속으로 깎지 않고 달리기 속도 유지
+                // 공중에서도 플레이어의 최대 달리기 속도(moveSpeed) 100%를 온전히 보장 (인위적 85% 감속 페널티 제거)
+                float maxAirSpeed = moveSpeed;
                 float currentSpeed = _horizontalVelocity.magnitude;
                 if (currentSpeed > maxAirSpeed && Vector3.Dot(_horizontalVelocity, moveDir) > 0f)
                 {
-                    maxAirSpeed = Mathf.Min(currentSpeed, moveSpeed);
+                    maxAirSpeed = currentSpeed; // 더 빠른 속도로 진입했다면 감속 없이 속도 보존
                 }
 
                 Vector3 targetVelocity = moveDir * maxAirSpeed;
-                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, airAcceleration * Time.deltaTime);
+                // 슬라임 점프 중에는 즉각적이고 시원한 공중 반응성을 위해 가속도 보장
+                float airAccel = _isBounceJump ? Mathf.Max(airAcceleration, 24.0f) : airAcceleration;
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, airAccel * Time.deltaTime);
             }
             else
             {
@@ -2284,15 +2289,18 @@ public class HPlatformerPlayer : HRoot
             {
                 appliedGravity *= 0.5f; // 모서리 이탈 직후 유예
             }
-            else if (Mathf.Abs(_velocity.y) < 2.5f)
+            else if (!_isBounceJump) // 슬라임/슈퍼바운스 등 고공 점프 시에는 정점 인위적 감속(Apex Hang) 및 급격한 낙하 가속을 배제하여 100% 매끄러운 자연 포물선 유지!
             {
-                // 1) 점프 정점(Apex Hang): 중력을 완화해 기분 좋은 체공감과 정밀 착지 조준 기회 부여
-                appliedGravity *= apexGravityMultiplier;
-            }
-            else if (_velocity.y < -2.5f)
-            {
-                // 2) 하강(Fall): 붕 뜨지 않고 경쾌하고 묵직하게 안정 착지
-                appliedGravity *= fallGravityMultiplier;
+                if (Mathf.Abs(_velocity.y) < 2.5f)
+                {
+                    // 1) 일반 점프 정점(Apex Hang): 중력을 완화해 기분 좋은 체공감과 정밀 착지 조준 기회 부여
+                    appliedGravity *= apexGravityMultiplier;
+                }
+                else if (_velocity.y < -2.5f)
+                {
+                    // 2) 일반 점프 하강(Fall): 붕 뜨지 않고 경쾌하고 묵직하게 안정 착지
+                    appliedGravity *= fallGravityMultiplier;
+                }
             }
         }
 
@@ -2597,8 +2605,9 @@ public class HPlatformerPlayer : HRoot
         _isGrounded = false;
         _isJumping = false;
         _isLaunched = true;
+        _isBounceJump = true;
         _canJumpCut = false;
-        _launchedDurationTimer = 0.4f; // 발판 도약 직후 최소 0.4초간은 점프키 떼기로 인한 속도 반감(JumpCut) 및 일반 점프 덮어쓰기 면역
+        _launchedDurationTimer = 0f; // 슬라임 점프는 수직 도약이므로 수평 조향/이동 입력을 차단하지 않고 즉시 100% 온전하게 허용
 
         EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.15f);
 
