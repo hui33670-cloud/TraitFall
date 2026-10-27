@@ -33,7 +33,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     [Header("[상태]")]
     public int totalStages = 32;
 
-    private Transform _canvasTransform;
+    private Transform _safeAreaContentTransform;
+    private Transform _fullscreenBgTransform;
+    private Image _fullscreenBgImage;
+    private HDungeonAtmosphereVFX _atmosphereVFX;
     private TextMeshProUGUI _progressText;
     private Image _progressBarFill;
     private List<Button> _stageButtons = new List<Button>();
@@ -88,31 +91,17 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     private void FindOrCreateCanvas()
     {
-        var frontField = GameObject.Find("FrontField");
-        if (frontField != null)
-        {
-            _canvasTransform = frontField.transform;
-            return;
-        }
-
-        var safeArea = GameObject.Find("SafeAreaPanel");
-        if (safeArea != null)
-        {
-            _canvasTransform = safeArea.transform;
-            return;
-        }
-
         var canvas = FindAnyObjectByType<Canvas>();
-        if (canvas != null)
+        Transform rootParent = null;
+
+        var uiRoot = GameObject.Find("UIRoot");
+        if (uiRoot != null)
         {
-            _canvasTransform = canvas.transform;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            if (scaler != null)
-            {
-                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new Vector2(1920, 1080);
-                scaler.matchWidthOrHeight = 0.5f;
-            }
+            rootParent = uiRoot.transform;
+        }
+        else if (canvas != null)
+        {
+            rootParent = canvas.transform;
         }
         else
         {
@@ -123,17 +112,105 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
-            _canvasTransform = canvasObj.transform;
+            rootParent = canvasObj.transform;
+        }
+
+        // 1. Fullscreen Background Root (노치 및 화면 전체 영역을 덮는 최하위 레이어)
+        var existingBgLayer = rootParent.Find("FullScreen_Background_Layer");
+        if (existingBgLayer != null)
+        {
+            _fullscreenBgTransform = existingBgLayer;
+        }
+        else
+        {
+            var bgRootObj = new GameObject("FullScreen_Background_Layer", typeof(RectTransform));
+            bgRootObj.transform.SetParent(rootParent, false);
+            bgRootObj.transform.SetAsFirstSibling(); // SafeAreaPanel보다 뒤에 렌더링되도록 최하단 형제로 배치
+
+            var bgRect = bgRootObj.GetComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+            _fullscreenBgTransform = bgRootObj.transform;
+        }
+
+        // 2. Safe Area Content Transform (노치 및 둥근 모서리에 침범되지 않는 안전 영역 레이어)
+        var frontField = GameObject.Find("FrontField");
+        if (frontField != null)
+        {
+            _safeAreaContentTransform = frontField.transform;
+        }
+        else
+        {
+            var safeArea = GameObject.Find("SafeAreaPanel");
+            if (safeArea != null)
+            {
+                _safeAreaContentTransform = safeArea.transform;
+            }
+            else
+            {
+                _safeAreaContentTransform = rootParent;
+            }
+        }
+    }
+
+    private void EnsureFullscreenBackground()
+    {
+        if (_fullscreenBgTransform == null) FindOrCreateCanvas();
+        if (_fullscreenBgTransform == null) return;
+
+        // 1. 배경 이미지 오브젝트 탐색 또는 생성
+        var bgObj = _fullscreenBgTransform.Find("DungeonFullscreenBG");
+        if (bgObj == null)
+        {
+            var go = new GameObject("DungeonFullscreenBG", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_fullscreenBgTransform, false);
+            go.transform.SetAsFirstSibling();
+            bgObj = go.transform;
+        }
+
+        var bgRect = bgObj.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        // 극단적인 노치 / 모바일 해상도에서도 외곽 공백이 생기지 않도록 살짝 오버스캔
+        bgRect.offsetMin = new Vector2(-30f, -30f);
+        bgRect.offsetMax = new Vector2(30f, 30f);
+
+        _fullscreenBgImage = bgObj.GetComponent<Image>();
+        _fullscreenBgImage.raycastTarget = false;
+        _fullscreenBgImage.type = Image.Type.Simple;
+        _fullscreenBgImage.sprite = bgTitleSprite;
+        _fullscreenBgImage.color = Color.white;
+
+        // 배경 서서히 살아 숨쉬는 듯한 미세 줌 펄스 (살아있는 지하 동굴 분위기)
+        bgObj.DOKill();
+        bgObj.localScale = Vector3.one;
+        bgObj.DOScale(1.032f, 7.5f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
+
+        // 2. 풀스크린 대기 파티클 효과 (Atmosphere VFX: 부유 먼지, 룬 불씨, 비네트, 안개)
+        if (_fullscreenBgTransform.GetComponent<HDungeonAtmosphereVFX>() == null)
+        {
+            _atmosphereVFX = _fullscreenBgTransform.gameObject.AddComponent<HDungeonAtmosphereVFX>();
         }
     }
 
     public void BuildDungeonUI()
     {
+        EnsureAssets();
+        FindOrCreateCanvas();
+        EnsureFullscreenBackground();
+
         if (titlePanel != null) DestroyImmediate(titlePanel);
         if (stageSelectPanel != null) DestroyImmediate(stageSelectPanel);
 
-        EnsureAssets();
-        if (_canvasTransform == null) FindOrCreateCanvas();
+        if (_safeAreaContentTransform != null)
+        {
+            var oldTitle = _safeAreaContentTransform.Find("Panel_DungeonTitle");
+            if (oldTitle != null) DestroyImmediate(oldTitle.gameObject);
+            var oldStages = _safeAreaContentTransform.Find("Panel_StageSelect");
+            if (oldStages != null) DestroyImmediate(oldStages.gameObject);
+        }
 
         // 레거시 UI 비활성화
         var fixedField = GameObject.Find("FixedField");
@@ -143,10 +220,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var oldExitBtn = GameObject.Find("ExitBtn");
         if (oldExitBtn != null) oldExitBtn.SetActive(false);
 
-        // 1. 타이틀 패널 생성
+        // 1. 타이틀 패널 생성 (SafeArea 내부의 투명 컨테이너)
         CreateTitlePanel();
 
-        // 2. 스테이지 선택 창 (4x8 그리드 = 32개 스테이지) 생성
+        // 2. 스테이지 선택 창 생성 (SafeArea 내부의 투명 컨테이너)
         CreateStageSelectPanel();
     }
 
@@ -156,7 +233,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateTitlePanel()
     {
         titlePanel = new GameObject("Panel_DungeonTitle", typeof(RectTransform));
-        titlePanel.transform.SetParent(_canvasTransform, false);
+        titlePanel.transform.SetParent(_safeAreaContentTransform, false);
 
         var rect = titlePanel.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero;
@@ -164,25 +241,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
 
-        // 배경
-        var bgObj = new GameObject("DungeonBG", typeof(RectTransform), typeof(Image));
-        bgObj.transform.SetParent(titlePanel.transform, false);
-        var bgRect = bgObj.GetComponent<RectTransform>();
-        bgRect.anchorMin = Vector2.zero;
-        bgRect.anchorMax = Vector2.one;
-        bgRect.offsetMin = Vector2.zero;
-        bgRect.offsetMax = Vector2.zero;
-        var bgImg = bgObj.GetComponent<Image>();
-        if (bgTitleSprite != null)
-        {
-            bgImg.sprite = bgTitleSprite;
-            bgImg.color = Color.white;
-            bgImg.type = Image.Type.Simple;
-        }
-        else
-        {
-            bgImg.color = new Color(0.04f, 0.04f, 0.05f, 1f);
-        }
+        // 배경은 SafeArea 밖의 _fullscreenBgTransform에 위치하므로 패널 내부는 투명하게 유지
 
         // 중앙 타이틀 헤더 구역 (150pt 특대형 글씨 및 1060px 디바이더로 압도적 존재감 부여)
         var headerObj = new GameObject("TitleHeaderSection", typeof(RectTransform));
@@ -210,6 +269,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         tText.color = new Color(0.98f, 0.90f, 0.70f, 1f);
         if (headerFont != null) tText.font = headerFont;
 
+        // [살아있는 게임성 연출] 타이틀 텍스트 부드러운 상하 부유 및 호흡 스케일
+        titleTextObj.transform.DOScale(1.025f, 2.8f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
+        titleTextObj.transform.DOLocalMoveY(tTextRect.localPosition.y + 6f, 3.2f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
+        tText.DOColor(new Color(1.0f, 0.95f, 0.80f, 1f), 2.5f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
+
         // 슬림 골드 디바이더 (1060px 대형 배너)
         if (bannerHeaderSprite != null)
         {
@@ -224,6 +288,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             dImg.sprite = bannerHeaderSprite;
             dImg.color = Color.white;
             dImg.raycastTarget = false;
+
+            // 디바이더 부드러운 빛 번짐 펄스
+            dImg.DOFade(0.78f, 2.4f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
         }
 
         // 서브타이틀 (26pt)
@@ -242,6 +309,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         subText.color = new Color(0.82f, 0.70f, 0.48f, 0.95f);
         if (headerFont != null) subText.font = headerFont;
 
+        // 서브타이틀 은은한 황금빛 룬 펄스
+        subText.DOColor(new Color(0.95f, 0.82f, 0.58f, 1f), 3.0f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
+
         // 메뉴 버튼 컨테이너 (폭 760px, 높이 440px - 타이틀과 환상적인 황금비 여백)
         var menuPanel = new GameObject("MenuContainer", typeof(RectTransform), typeof(VerticalLayoutGroup));
         menuPanel.transform.SetParent(titlePanel.transform, false);
@@ -258,11 +328,14 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         layout.childControlHeight = false;
 
         // 1. 던전 탐험 (스테이지 선택) - 메인 버튼 (폭 720, 높이 94, 폰트 30pt)
-        CreateCleanMenuButton(menuPanel.transform, "던전 탐험 (스테이지 선택)", () =>
+        var exploreBtn = CreateCleanMenuButton(menuPanel.transform, "던전 탐험 (스테이지 선택)", () =>
         {
             PlayButtonClickSound();
             ShowStageSelect();
         }, new Color(1.0f, 0.96f, 0.85f), width: 720f, height: 94f, fontSize: 30f);
+
+        // 플레이어 시선을 사로잡는 메인 액션 버튼 부드러운 유도 펄스
+        exploreBtn.transform.DOScale(1.026f, 1.25f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
         // 2. 이어하기 (폭 720, 높이 86, 폰트 27pt)
         int unlocked = PlayerPrefs.GetInt("UnlockedStage", 1);
@@ -363,7 +436,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateStageSelectPanel()
     {
         stageSelectPanel = new GameObject("Panel_StageSelect", typeof(RectTransform));
-        stageSelectPanel.transform.SetParent(_canvasTransform, false);
+        stageSelectPanel.transform.SetParent(_safeAreaContentTransform, false);
 
         var rect = stageSelectPanel.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero;
@@ -371,27 +444,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
 
-        // 1) 배경
-        var bgObj = new GameObject("DungeonBG", typeof(RectTransform), typeof(Image));
-        bgObj.transform.SetParent(stageSelectPanel.transform, false);
-        var bgRect = bgObj.GetComponent<RectTransform>();
-        bgRect.anchorMin = Vector2.zero;
-        bgRect.anchorMax = Vector2.one;
-        bgRect.offsetMin = Vector2.zero;
-        bgRect.offsetMax = Vector2.zero;
-        var bgImg = bgObj.GetComponent<Image>();
-        if (bgStagesSprite != null)
-        {
-            bgImg.sprite = bgStagesSprite;
-            bgImg.color = Color.white;
-            bgImg.type = Image.Type.Simple;
-        }
-        else
-        {
-            bgImg.color = new Color(0.04f, 0.04f, 0.05f, 1f);
-        }
+        // 배경은 SafeArea 밖의 _fullscreenBgTransform에 위치하므로 패널 내부는 투명하게 유지
 
-        // 2) 타이틀 헤더 섹션
+        // 1) 타이틀 헤더 섹션
         var headerSec = new GameObject("HeaderSection", typeof(RectTransform));
         headerSec.transform.SetParent(stageSelectPanel.transform, false);
         var hsRect = headerSec.GetComponent<RectTransform>();
@@ -738,6 +793,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     public void ShowTitle()
     {
         if (titlePanel == null || stageSelectPanel == null) BuildDungeonUI();
+        if (_fullscreenBgImage != null && bgTitleSprite != null)
+        {
+            _fullscreenBgImage.sprite = bgTitleSprite;
+        }
         if (titlePanel != null) titlePanel.SetActive(true);
         if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
     }
@@ -745,6 +804,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     public void ShowStageSelect()
     {
         if (titlePanel == null || stageSelectPanel == null) BuildDungeonUI();
+        if (_fullscreenBgImage != null && bgStagesSprite != null)
+        {
+            _fullscreenBgImage.sprite = bgStagesSprite;
+        }
         RefreshStageSelectButtons();
         if (titlePanel != null) titlePanel.SetActive(false);
         if (stageSelectPanel != null) stageSelectPanel.SetActive(true);
