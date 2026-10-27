@@ -11170,155 +11170,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 668735768885291391, guid: 91ad7bf144749b04ab484a680630a040, type: 3}
   m_PrefabInstance: {fileID: 151547234}
   m_PrefabAsset: {fileID: 0}
---- !u!21 &153263074
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: MT_JumpPlatform
-  m_Shader: {fileID: 4800000, guid: 1035ba4200ea08f41befac01b4c9d952, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses:
-  - MOTIONVECTORS
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailAlbedoMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailMask:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailNormalMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _OcclusionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ParallaxMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SmoothnessMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularOffsetNoiseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
-    - _AlphaToMask: 0
-    - _Blend: 0
-    - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
-    - _ClearCoatMask: 0
-    - _ClearCoatSmoothness: 0
-    - _ConvertFromRoughness: 0
-    - _Cull: 2
-    - _Cutoff: 0.5
-    - _DetailAlbedoMapScale: 1
-    - _DetailNormalMapScale: 1
-    - _DstBlend: 0
-    - _DstBlendAlpha: 0
-    - _EnvironmentReflections: 1
-    - _GIStrength: 1
-    - _GlossMapScale: 0
-    - _Glossiness: 0
-    - _GlossyReflections: 0
-    - _Metallic: 0
-    - _OcclusionStrength: 1
-    - _Parallax: 0.005
-    - _QueueOffset: 0
-    - _ReceiveShadows: 1
-    - _RimExtension: 0
-    - _Smoothness: 0.2
-    - _SmoothnessTextureChannel: 0
-    - _SpecularBoost: 1
-    - _SpecularHighlights: 1
-    - _SpecularOffsetNoiseStrength: 0.02
-    - _SrcBlend: 1
-    - _SrcBlendAlpha: 1
-    - _Surface: 0
-    - _UseSecondThreshold: 1
-    - _UseVertexColors: 0
-    - _WorkflowMode: 1
-    - _XRMotionVectorsPass: 1
-    - _ZWrite: 1
-    m_Colors:
-    - _BaseColor: {r: 0.35, g: 0.45, b: 0.6, a: 1}
-    - _Color: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
-    - _DiffuseThresholds: {r: -0.1, g: -0.08, b: 0.5, a: 0.55}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _LightTint: {r: 1, g: 1, b: 1, a: 1}
-    - _MiddleTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _RimColor: {r: 0.8, g: 0.9, b: 1, a: 0.5}
-    - _RimThresholds: {r: 0.65, g: 0.7, b: 0, a: 0}
-    - _ShadowThresholds: {r: 0.15, g: 0.18, b: 0, a: 0}
-    - _ShadowTint: {r: 0.18, g: 0.23, b: 0.35, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _SpecularColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-    - _SpecularThresholds: {r: 2, g: 3, b: 0, a: 0}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1001 &153323165
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14234,7 +14085,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -20958,15 +20809,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: teleportOffset.x
@@ -22287,7 +22138,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -28421,7 +28272,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.19999996, g: 0.75, b: 0.45, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -30458,7 +30309,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -39784,15 +39635,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aaae8b9876bf45e497160c3f8ef885a6, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aaae8b9876bf45e497160c3f8ef885a6, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aaae8b9876bf45e497160c3f8ef885a6, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -42536,155 +42387,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 668735768885291391, guid: 91ad7bf144749b04ab484a680630a040, type: 3}
   m_PrefabInstance: {fileID: 758892038}
   m_PrefabAsset: {fileID: 0}
---- !u!21 &760306869
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: MT_JumpPlatform (Instance)
-  m_Shader: {fileID: 4800000, guid: 1035ba4200ea08f41befac01b4c9d952, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses:
-  - MOTIONVECTORS
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailAlbedoMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailMask:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailNormalMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _OcclusionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ParallaxMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SmoothnessMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularOffsetNoiseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
-    - _AlphaToMask: 0
-    - _Blend: 0
-    - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
-    - _ClearCoatMask: 0
-    - _ClearCoatSmoothness: 0
-    - _ConvertFromRoughness: 0
-    - _Cull: 2
-    - _Cutoff: 0.5
-    - _DetailAlbedoMapScale: 1
-    - _DetailNormalMapScale: 1
-    - _DstBlend: 0
-    - _DstBlendAlpha: 0
-    - _EnvironmentReflections: 1
-    - _GIStrength: 1
-    - _GlossMapScale: 0
-    - _Glossiness: 0
-    - _GlossyReflections: 0
-    - _Metallic: 0
-    - _OcclusionStrength: 1
-    - _Parallax: 0.005
-    - _QueueOffset: 0
-    - _ReceiveShadows: 1
-    - _RimExtension: 0
-    - _Smoothness: 0.2
-    - _SmoothnessTextureChannel: 0
-    - _SpecularBoost: 1
-    - _SpecularHighlights: 1
-    - _SpecularOffsetNoiseStrength: 0.02
-    - _SrcBlend: 1
-    - _SrcBlendAlpha: 1
-    - _Surface: 0
-    - _UseSecondThreshold: 1
-    - _UseVertexColors: 0
-    - _WorkflowMode: 1
-    - _XRMotionVectorsPass: 1
-    - _ZWrite: 1
-    m_Colors:
-    - _BaseColor: {r: 0.35, g: 0.45, b: 0.6, a: 1}
-    - _Color: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
-    - _DiffuseThresholds: {r: -0.1, g: -0.08, b: 0.5, a: 0.55}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _LightTint: {r: 1, g: 1, b: 1, a: 1}
-    - _MiddleTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _RimColor: {r: 0.8, g: 0.9, b: 1, a: 0.5}
-    - _RimThresholds: {r: 0.65, g: 0.7, b: 0, a: 0}
-    - _ShadowThresholds: {r: 0.15, g: 0.18, b: 0, a: 0}
-    - _ShadowTint: {r: 0.18, g: 0.23, b: 0.35, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _SpecularColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-    - _SpecularThresholds: {r: 2, g: 3, b: 0, a: 0}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1001 &762311141
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -51758,7 +51460,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.19999996, g: 0.75, b: 0.45, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -54227,10 +53929,10 @@ MonoBehaviour:
   scaleSpeed: 4
   rotateSpeed: 35
   conveyorSpeed: 13
-  conveyorDirection: {x: -0.8, y: 0, z: 0.6}
+  conveyorDirection: {x: -0.78935224, y: 0, z: 0.6139406}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: -4.5, y: 1.5, z: 3.5}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -59385,7 +59087,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 935806930815462672, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1146490813}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
 --- !u!4 &1132362252 stripped
@@ -59776,7 +59481,7 @@ MonoBehaviour:
   conveyorDirection: {x: -0.78995246, y: 0.1579905, z: 0.5924643}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: -4, y: 2, z: 3}
-  normalColor: {r: 0.85, g: 0.4, b: 0.95, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -59826,7 +59531,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1950806887}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -62552,7 +62257,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 760306869}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -62631,7 +62336,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0.30113137, y: 0, z: 0.95358264}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 2.5, y: 1.5, z: 8}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -63477,7 +63182,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1218518632
 Transform:
   m_ObjectHideFlags: 0
@@ -65004,7 +64709,7 @@ MonoBehaviour:
   conveyorDirection: {x: 1, y: 0, z: 0}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 3.5, y: 1.2, z: 0}
-  normalColor: {r: 0.9, g: 0.8, b: 0.35, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -65054,7 +64759,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 153263074}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -67264,7 +66969,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1303783812
 Transform:
   m_ObjectHideFlags: 0
@@ -79312,7 +79017,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0.70710677, y: 0, z: 0.70710677}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 4.5, y: 4.8, z: 4}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -91646,155 +91351,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 668735768885291391, guid: 91ad7bf144749b04ab484a680630a040, type: 3}
   m_PrefabInstance: {fileID: 1632685969}
   m_PrefabAsset: {fileID: 0}
---- !u!21 &1633212269
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: MT_JumpPlatform
-  m_Shader: {fileID: 4800000, guid: 1035ba4200ea08f41befac01b4c9d952, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses:
-  - MOTIONVECTORS
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailAlbedoMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailMask:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailNormalMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _OcclusionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ParallaxMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SmoothnessMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularOffsetNoiseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
-    - _AlphaToMask: 0
-    - _Blend: 0
-    - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
-    - _ClearCoatMask: 0
-    - _ClearCoatSmoothness: 0
-    - _ConvertFromRoughness: 0
-    - _Cull: 2
-    - _Cutoff: 0.5
-    - _DetailAlbedoMapScale: 1
-    - _DetailNormalMapScale: 1
-    - _DstBlend: 0
-    - _DstBlendAlpha: 0
-    - _EnvironmentReflections: 1
-    - _GIStrength: 1
-    - _GlossMapScale: 0
-    - _Glossiness: 0
-    - _GlossyReflections: 0
-    - _Metallic: 0
-    - _OcclusionStrength: 1
-    - _Parallax: 0.005
-    - _QueueOffset: 0
-    - _ReceiveShadows: 1
-    - _RimExtension: 0
-    - _Smoothness: 0.2
-    - _SmoothnessTextureChannel: 0
-    - _SpecularBoost: 1
-    - _SpecularHighlights: 1
-    - _SpecularOffsetNoiseStrength: 0.02
-    - _SrcBlend: 1
-    - _SrcBlendAlpha: 1
-    - _Surface: 0
-    - _UseSecondThreshold: 1
-    - _UseVertexColors: 0
-    - _WorkflowMode: 1
-    - _XRMotionVectorsPass: 1
-    - _ZWrite: 1
-    m_Colors:
-    - _BaseColor: {r: 0.35, g: 0.45, b: 0.6, a: 1}
-    - _Color: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
-    - _DiffuseThresholds: {r: -0.1, g: -0.08, b: 0.5, a: 0.55}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _LightTint: {r: 1, g: 1, b: 1, a: 1}
-    - _MiddleTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _RimColor: {r: 0.8, g: 0.9, b: 1, a: 0.5}
-    - _RimThresholds: {r: 0.65, g: 0.7, b: 0, a: 0}
-    - _ShadowThresholds: {r: 0.15, g: 0.18, b: 0, a: 0}
-    - _ShadowTint: {r: 0.18, g: 0.23, b: 0.35, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _SpecularColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-    - _SpecularThresholds: {r: 2, g: 3, b: 0, a: 0}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1 &1633548480
 GameObject:
   m_ObjectHideFlags: 0
@@ -94584,15 +94140,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: teleportOffset.x
@@ -95581,7 +95137,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0.99503714, y: 0, z: 0.09950372}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 4.2, y: 1.2, z: 0.5}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -101774,7 +101330,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1768439373}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 8.5, y: 1.2, z: 1}
   m_LocalScale: {x: 4.5, y: 0.7, z: 2.5}
   m_ConstrainProportionsScale: 0
@@ -101882,10 +101438,10 @@ MonoBehaviour:
   scaleSpeed: 4
   rotateSpeed: 40
   conveyorSpeed: 12
-  conveyorDirection: {x: 0.50262046, y: 0, z: 0.8645072}
+  conveyorDirection: {x: 0.6178216, y: 0, z: 0.78631836}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 3, y: 1, z: 3.5}
-  normalColor: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -101901,7 +101457,7 @@ MonoBehaviour:
   updraftColor: {r: 0.7, g: 0.95, b: 1, a: 1}
   safetyNetColor: {r: 1, g: 0.92, b: 0.15, a: 1}
   slowColor: {r: 1, g: 0.55, b: 0.1, a: 1}
-  slimeMaterial: {fileID: 0}
+  slimeMaterial: {fileID: 2100000, guid: d5dd1bc8413c0854295ec991acbc8543, type: 2}
   catapultForwardSpeed: 13
   catapultUpwardForce: 15
   magnetRadius: 6
@@ -102628,6 +102184,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Start_StoneFloor
       objectReference: {fileID: 0}
+    - target: {fileID: 8328509268577167364, guid: e7a79a14190d3d34f93236ba7164d734, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
     - target: {fileID: 8378305016021551963, guid: e7a79a14190d3d34f93236ba7164d734, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.34
@@ -103063,7 +102623,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 935806930815462672, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1031326104}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
 --- !u!4 &1793166061 stripped
@@ -108187,15 +107750,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -108447,15 +108010,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -109268,15 +108831,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: teleportOffset.x
@@ -109528,7 +109091,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0.54944223, y: 0.13736056, z: 0.8241634}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 2, y: 1.7, z: 3}
-  normalColor: {r: 0.8, g: 0.85, b: 0.82, a: 0.72}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -109578,7 +109141,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1633212269}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -110630,155 +110193,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1950753718}
   m_CullTransparentMesh: 1
---- !u!21 &1950806887
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: MT_JumpPlatform
-  m_Shader: {fileID: 4800000, guid: 1035ba4200ea08f41befac01b4c9d952, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses:
-  - MOTIONVECTORS
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailAlbedoMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailMask:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailNormalMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _OcclusionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ParallaxMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SmoothnessMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecularOffsetNoiseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
-    - _AlphaToMask: 0
-    - _Blend: 0
-    - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
-    - _ClearCoatMask: 0
-    - _ClearCoatSmoothness: 0
-    - _ConvertFromRoughness: 0
-    - _Cull: 2
-    - _Cutoff: 0.5
-    - _DetailAlbedoMapScale: 1
-    - _DetailNormalMapScale: 1
-    - _DstBlend: 0
-    - _DstBlendAlpha: 0
-    - _EnvironmentReflections: 1
-    - _GIStrength: 1
-    - _GlossMapScale: 0
-    - _Glossiness: 0
-    - _GlossyReflections: 0
-    - _Metallic: 0
-    - _OcclusionStrength: 1
-    - _Parallax: 0.005
-    - _QueueOffset: 0
-    - _ReceiveShadows: 1
-    - _RimExtension: 0
-    - _Smoothness: 0.2
-    - _SmoothnessTextureChannel: 0
-    - _SpecularBoost: 1
-    - _SpecularHighlights: 1
-    - _SpecularOffsetNoiseStrength: 0.02
-    - _SrcBlend: 1
-    - _SrcBlendAlpha: 1
-    - _Surface: 0
-    - _UseSecondThreshold: 1
-    - _UseVertexColors: 0
-    - _WorkflowMode: 1
-    - _XRMotionVectorsPass: 1
-    - _ZWrite: 1
-    m_Colors:
-    - _BaseColor: {r: 0.35, g: 0.45, b: 0.6, a: 1}
-    - _Color: {r: 0.34999996, g: 0.45, b: 0.6, a: 1}
-    - _DiffuseThresholds: {r: -0.1, g: -0.08, b: 0.5, a: 0.55}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _LightTint: {r: 1, g: 1, b: 1, a: 1}
-    - _MiddleTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _RimColor: {r: 0.8, g: 0.9, b: 1, a: 0.5}
-    - _RimThresholds: {r: 0.65, g: 0.7, b: 0, a: 0}
-    - _ShadowThresholds: {r: 0.15, g: 0.18, b: 0, a: 0}
-    - _ShadowTint: {r: 0.18, g: 0.23, b: 0.35, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _SpecularColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-    - _SpecularThresholds: {r: 2, g: 3, b: 0, a: 0}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1001 &1952488428
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -110960,15 +110374,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
       propertyPath: normalColor.b
-      value: 0.6
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
       propertyPath: normalColor.g
-      value: 0.45
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
       propertyPath: normalColor.r
-      value: 0.34999996
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -111126,6 +110540,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -111257,6 +110683,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -111459,6 +110897,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -111744,6 +111194,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -111962,6 +111424,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -112171,6 +111645,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -143644,7 +143130,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1970000845
 Transform:
   m_ObjectHideFlags: 0
@@ -143723,7 +143209,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.85, g: 0.85, b: 0.9, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -143773,7 +143259,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -144169,7 +143655,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -144219,7 +143705,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: da7c36d19008b0b4abd32155be66e986, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -145016,6 +144502,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -145171,6 +144669,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -145382,6 +144892,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -145443,6 +144965,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -145568,6 +145102,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -145629,6 +145175,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -145766,6 +145324,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: f95c342419254c15ad73e7acb7a1debe, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: f95c342419254c15ad73e7acb7a1debe, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -145827,6 +145393,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -160675,10 +160253,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 935806930815462672, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1031326104}
+    m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
 --- !u!1001 &1970001228
@@ -177187,7 +176762,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1970001761
 Transform:
   m_ObjectHideFlags: 0
@@ -177266,7 +176841,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.85, g: 0.85, b: 0.9, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -177316,7 +176891,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -177592,10 +177167,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 935806930815462672, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1146490813}
+    m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
 --- !u!4 &1970001775
@@ -177715,7 +177287,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -177765,7 +177337,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: da7c36d19008b0b4abd32155be66e986, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -178717,6 +178289,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -178778,6 +178362,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -178997,6 +178593,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -179129,6 +178737,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -179190,6 +178810,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -179315,6 +178947,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -179376,6 +179020,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -179516,6 +179172,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -179722,6 +179390,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -211079,7 +210759,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1970002687
 Transform:
   m_ObjectHideFlags: 0
@@ -211158,7 +210838,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 0.85, g: 0.85, b: 0.9, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -211208,7 +210888,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 5daedae58977a4046b4d44670f81df78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -211604,7 +211284,7 @@ MonoBehaviour:
   conveyorDirection: {x: 0, y: 0, z: 1}
   targetTeleportPlatform: {fileID: 0}
   teleportOffset: {x: 5, y: 1.5, z: 5}
-  normalColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverValidColor: {r: 1, g: 1, b: 0.3, a: 1}
   hoverDenyColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   jumpColor: {r: 0.2, g: 0.85, b: 0.35, a: 1}
@@ -211654,7 +211334,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: da7c36d19008b0b4abd32155be66e986, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -212619,6 +212299,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -212750,6 +212442,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -212941,6 +212645,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -213081,6 +212797,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -213205,6 +212933,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -213266,6 +213006,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 5e4d331734844d1d84a3123626cecf46, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -213329,6 +213081,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 828a477f574745ff839846ec1c1dd96a, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 828a477f574745ff839846ec1c1dd96a, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 828a477f574745ff839846ec1c1dd96a, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -213391,6 +213155,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -213452,6 +213228,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -214943,6 +214731,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: cfbcb01e46a74de69b6d5df18da50cbc, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -215016,6 +214816,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -215223,6 +215035,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -215363,6 +215187,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -215424,6 +215260,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -215565,6 +215413,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -215638,6 +215498,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -215770,6 +215642,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: aff3fa9b94324f269f5af7beb6acee93, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -216137,6 +216021,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -216288,6 +216184,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -216503,6 +216411,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 7eebb3fc075243bea436454f85da2853, type: 3}
+      propertyPath: normalColor.r
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -216642,6 +216562,18 @@ PrefabInstance:
     - target: {fileID: 2000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.g
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6000000001, guid: 0c6cb4338f5d4c12acf4c73bd917f734, type: 3}
+      propertyPath: normalColor.r
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -218044,7 +217976,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2032532001
 Transform:
   m_ObjectHideFlags: 0
@@ -220282,7 +220214,7 @@ Transform:
   m_GameObject: {fileID: 2096002749}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.38268346, z: 0, w: 0.9238795}
-  m_LocalPosition: {x: 0, y: 1.5, z: 0}
+  m_LocalPosition: {x: 8.5, y: 1.8500001, z: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

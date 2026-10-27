@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -191,6 +191,23 @@ public class PuzzleInteractableObject : MonoBehaviour
                     normalColor = _renderer.sharedMaterial.GetColor("_BaseColor");
                 else if (_renderer.sharedMaterial.HasProperty("_Color"))
                     normalColor = _renderer.sharedMaterial.color;
+            }
+        }
+
+        if (_originalMaterial == null || (_originalMaterial != null && _originalMaterial.name == "Lit"))
+        {
+            Material defaultBrick = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+            if (defaultBrick == null)
+            {
+#if UNITY_EDITOR
+                defaultBrick = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat");
+#endif
+            }
+            if (defaultBrick != null)
+            {
+                _originalMaterial = defaultBrick;
+                if (_renderer != null) _renderer.sharedMaterial = defaultBrick;
+                normalColor = Color.white;
             }
         }
 
@@ -622,7 +639,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             {
                 _renderer.SetPropertyBlock(null);
             }
-            SetColor(normalColor);
         }
 
         UpdateGuideMarkerText();
@@ -757,8 +773,6 @@ public class PuzzleInteractableObject : MonoBehaviour
         {
             _renderer.SetPropertyBlock(null);
         }
-
-        SetColor(normalColor);
         UpdateGuideMarkerText();
         return prev;
     }
@@ -1749,7 +1763,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             {
                 _renderer.SetPropertyBlock(null);
             }
-            SetColor(normalColor);
         }
     }
 }
