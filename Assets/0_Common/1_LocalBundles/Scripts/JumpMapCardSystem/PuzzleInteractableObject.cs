@@ -453,13 +453,6 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Catapult:
-                if (ridingPlayer != null && _catapultCooldown <= 0f)
-                {
-                    TriggerTraitInteraction(ridingPlayer);
-                }
-                break;
-
-            case E_CardEffect.Catapult:
                 if (_squashTimer > 0f)
                 {
                     _squashTimer -= Time.deltaTime * 3.6f;
