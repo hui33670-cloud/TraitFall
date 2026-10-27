@@ -68,10 +68,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HFirePlatform
   solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
   beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  flameMaterial: {fileID: 2100000, guid: 3793f9292ea3b0d4b865bf0877f44ada, type: 2}
+  fireVfxPrefab: {fileID: 5866797894309309924, guid: 4daecac5922e4cf46914efecc3de4129, type: 3}
   slabModel: {fileID: 919132149155446097, guid: 89c48e1573f1b48df86517df7afcc6a4, type: 3}
   size: {x: 4, y: 0.8, z: 2.8}
-  flameHeight: 2.2
+  flameHeight: 2.4
   idleSeconds: 2.2
   warningSeconds: 1.2
-  fireSeconds: 1.0
+  fireSeconds: 1.2
   timeOffset: 0
