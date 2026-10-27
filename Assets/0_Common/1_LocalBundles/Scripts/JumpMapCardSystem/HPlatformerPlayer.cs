@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
@@ -155,6 +155,9 @@ public class HPlatformerPlayer : HRoot
     private bool _canJumpCut = false;
     private bool _isBounceJump = false;
     private bool _isCatapultLaunch = false;
+    private float _conveyorBoostTimer = 0f;
+    private Vector3 _lastConveyorBoostDir = Vector3.forward;
+    private float _lastConveyorBoostSpeed = 0f;
 
 
     [Header("[낙하 리스폰 안전 설정]")]
@@ -1248,6 +1251,7 @@ public class HPlatformerPlayer : HRoot
         _isBounceJump = false;
         _canJumpCut = false;
         _canDoubleJump = false;
+        _conveyorBoostTimer = 0f;
         _jumpBufferTimer = 0f;
         _launchedDurationTimer = 0f;
         if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
@@ -1614,6 +1618,7 @@ public class HPlatformerPlayer : HRoot
             _isCatapultLaunch = false;  // 착지 시 슬라임/바운스 점프 상태 해제
             _canJumpCut = false;
             _launchedDurationTimer = 0f; // 착지 시 발사 타이머 리셋
+            _conveyorBoostTimer = 0f;    // 착지 시 부스터 공중 유지 리셋
 
             if (_velocity.y < 0f && _respawnImmunityTimer <= 0f)
                 _velocity.y = -2.0f; // 접지 상태 유지용 미세 하강력
@@ -2149,8 +2154,27 @@ public class HPlatformerPlayer : HRoot
 
         if (!isDoubleJump)
         {
+            // 부스터 위에서 도약 시: 부스터 추진력을 온전히 점프 수평 모멘텀으로 이양하여 전방으로 시원하게 도약!
+            if (_conveyorBoostTimer > 0f)
+            {
+                Vector3 boostVel = _lastConveyorBoostDir * _lastConveyorBoostSpeed;
+                _horizontalVelocity += boostVel * 0.85f;
+                float proj = Vector3.Dot(_horizontalVelocity, _lastConveyorBoostDir);
+                if (proj < _lastConveyorBoostSpeed)
+                {
+                    _horizontalVelocity += _lastConveyorBoostDir * (_lastConveyorBoostSpeed - proj);
+                }
+                _conveyorBoostTimer = 0.65f;
+                _isBounceJump = true; // Apex Hang 급정지 우회 및 시원한 포물선 보존
+                EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.8f);
+                if (HSoundMng.I != null)
+                {
+                    HSoundMng.I.Play(SoundClipNames.ShotBullet);
+                }
+                Debug.Log($"<color=cyan>[부스터 도약]</color> 부스터 탄력을 받아 시원하게 점프! 속도={_horizontalVelocity.magnitude:F1}m/s");
+            }
             // 연속 도약(모멘텀 체인): 착지 직후 빠른 점프 시 지상 마찰 감속 없이 100% 모멘텀 보존
-            if (enableMomentumChain && _airborneTimer < 0.15f && _horizontalVelocity.sqrMagnitude > 9f)
+            else if (enableMomentumChain && _airborneTimer < 0.15f && _horizontalVelocity.sqrMagnitude > 9f)
             {
                 _horizontalVelocity *= 1.05f;
             }
@@ -2311,14 +2335,19 @@ public class HPlatformerPlayer : HRoot
                     maxAirSpeed = currentSpeed; // 외력 등으로 얻은 속도가 빨랐다면 그 빠른 속도를 한도로 보존
                 }
 
+                if (_conveyorBoostTimer > 0f)
+                {
+                    maxAirSpeed = Mathf.Max(maxAirSpeed, _lastConveyorBoostSpeed);
+                }
                 Vector3 targetVelocity = moveDir * maxAirSpeed;
-                float airAccel = _isBounceJump ? Mathf.Max(airAcceleration, 24.0f) : airAcceleration;
+                float airAccel = (_isBounceJump || _conveyorBoostTimer > 0f) ? Mathf.Max(airAcceleration, 24.0f) : airAcceleration;
                 _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, airAccel * Time.deltaTime);
             }
             else
             {
-                // 입력이 없을 때: 투석기 발사 직후면 탄속을 부드럽게 유지, 일반 점프면 서서히 감속
-                float decelRate = _isCatapultLaunch ? airDeceleration * 0.15f : airDeceleration;
+                // 입력이 없을 때: 투석기/바운스/부스터 점프 직후면 탄속을 부드럽게 유지, 일반 점프면 서서히 감속
+                bool preserveAirMomentum = _isCatapultLaunch || _isBounceJump || _conveyorBoostTimer > 0f;
+                float decelRate = preserveAirMomentum ? airDeceleration * 0.15f : airDeceleration;
                 _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, decelRate * Time.deltaTime);
             }
         }
@@ -2368,8 +2397,16 @@ public class HPlatformerPlayer : HRoot
             if (conveyorBoost.sqrMagnitude > 0.01f)
             {
                 _externalVelocity = conveyorBoost; // 이탈/점프 시 여운용 캐시
+                _lastConveyorBoostDir = conveyorBoost.normalized;
+                _lastConveyorBoostSpeed = conveyorBoost.magnitude;
+                _conveyorBoostTimer = 0.35f;
                 onConveyorNow = true;
             }
+        }
+
+        if (!onConveyorNow && _conveyorBoostTimer > 0f)
+        {
+            _conveyorBoostTimer -= Time.deltaTime;
         }
 
         // 외력(대각 발사대 / 부스터 이탈 여운 등)에 의한 수평 추진력 적용 및 완충

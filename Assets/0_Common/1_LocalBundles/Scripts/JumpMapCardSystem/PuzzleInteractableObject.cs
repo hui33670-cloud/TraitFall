@@ -689,6 +689,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.Catapult:
                 _squashTimer = 0.5f;
+                AlignCatapultDirectionTowardsNextPlatform();
                 break;
 
             case E_CardEffect.Bridge:
@@ -836,23 +837,18 @@ public class PuzzleInteractableObject : MonoBehaviour
                     _catapultCooldown = 0.85f;
                     _squashTimer = 1.0f;
 
-                    float targetDist = 9.0f;
                     Vector3 launchDir = GetCourseForwardDirection();
-                    bool hasLaunchTarget = TryGetCheckpointLaunchPlatform(out PuzzleInteractableObject catapultTarget, out Vector3 catapultPos)
-                        || TryGetNearestForwardPlatform(out catapultTarget, out catapultPos);
-                    if (hasLaunchTarget)
+                    float targetDist = 9.0f;
+
+                    if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
                     {
-                        Vector3 toNext = catapultPos - transform.position;
+                        Vector3 toNext = nextTargetPos - transform.position;
                         toNext.y = 0f;
                         if (toNext.sqrMagnitude > 0.01f)
                         {
                             launchDir = toNext.normalized;
                             targetDist = toNext.magnitude;
                         }
-                    }
-                    else if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
-                    {
-                        targetDist = Vector3.Distance(transform.position, nextTargetPos);
                     }
 
                     _catapultLaunchDir = launchDir;
@@ -900,72 +896,147 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
-    /// 현재 발판에서 코스 진행 방향(전방/골 방향)으로 이어지는 "바로 다음 발판" 또는 "최종 골 지점"을 정밀 탐색합니다.
-    /// - 이전 발판(역주행 방향) 완벽 제외
-    /// - 다른 스테이지 발판 완벽 제외
-    /// - 골 방향으로 전진하는 가장 가까운 다음 발판을 타겟팅
+    /// 현재 발판이 속한 스테이지의 디딤돌 계층 구조(Hierarchy Sibling Order) 및 코스 정의를 기반으로
+    /// 코스 진행 순서상 바로 다음 디딤돌(Transform)을 100% 정밀하게 산출합니다.
+    /// U턴(-Z 방향 헤어핀), 90도 회전, 지그재그 구간에서도 오차 없이 완벽한 다음 발판을 반환합니다.
+    /// </summary>
+    public Transform ResolveNextCourseSteppingStone()
+    {
+        Vector3 currentPos = transform.position;
+
+        // 1. 스테이지 번호 판별 (부모 계층 또는 X좌표 기준)
+        int stageNum = 1;
+        if (transform.parent != null && transform.parent.name.StartsWith("[Stage_"))
+        {
+            string pName = transform.parent.name;
+            int under = pName.IndexOf('_');
+            if (under >= 0 && under + 1 < pName.Length)
+            {
+                int.TryParse(pName.Substring(under + 1, 1), out stageNum);
+            }
+        }
+        else
+        {
+            float x = currentPos.x;
+            if (x > 320f) stageNum = 6;
+            else if (x > 250f) stageNum = 5;
+            else if (x > 180f) stageNum = 4;
+            else if (x > 110f) stageNum = 3;
+            else if (x > 45f) stageNum = 2;
+            else stageNum = 1;
+        }
+
+        List<Transform> stones = new List<Transform>();
+        Transform goal = null;
+
+        if (stageNum == 1)
+        {
+            string[] s1Names = new string[] {
+                "Plat_0_Start", "Plat_1_Basic", "Plat_2_Turn", "Plat_3_LongJump_Gap", "Plat_4_HighWall",
+                "S1_Hub", "S1_A1", "S1_A2_Ice", "S1_A3", "S1_A3b", "S1_A4", "S1_A5"
+            };
+            for (int i = 0; i < s1Names.Length; i++)
+            {
+                GameObject go = GameObject.Find(s1Names[i]);
+                if (go != null) stones.Add(go.transform);
+            }
+            GameObject g = GameObject.Find("Plat_5_Goal");
+            if (g != null) goal = g.transform;
+        }
+        else
+        {
+            GameObject root = GameObject.Find($"[Stage_{stageNum}_Platforms]");
+            if (root != null)
+            {
+                for (int i = 0; i < root.transform.childCount; i++)
+                {
+                    Transform ch = root.transform.GetChild(i);
+                    string chName = ch.name;
+                    if (chName.Contains("SpikeFloor") || chName.Contains("Mob") || chName.Contains("Spikes") ||
+                        chName.Contains("Marker") || chName.Contains("Ladder") || chName.Contains("DynamicPuzzleBlocks"))
+                        continue;
+                    if (chName.Contains("Start")) continue;
+                    if (chName.Contains("Goal")) { goal = ch; continue; }
+                    stones.Add(ch);
+                }
+            }
+        }
+
+        if (goal == null)
+        {
+            Vector3 goalPos = ResolveNearestGoalPosition();
+            Collider[] hits = Physics.OverlapSphere(goalPos, 2.5f);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].name.Contains("Goal") || hits[i].GetComponent<HJumpMapGoal>() != null)
+                {
+                    goal = hits[i].transform;
+                    break;
+                }
+            }
+        }
+
+        // 2. 현재 발판 위치를 stones 목록에서 검색
+        int idx = stones.IndexOf(transform);
+        if (idx < 0)
+        {
+            float minD = float.MaxValue;
+            for (int i = 0; i < stones.Count; i++)
+            {
+                float d = Vector3.Distance(currentPos, stones[i].position);
+                if (d < minD)
+                {
+                    minD = d;
+                    idx = i;
+                }
+            }
+        }
+
+        if (idx >= 0)
+        {
+            if (idx + 1 < stones.Count)
+                return stones[idx + 1];
+            return goal;
+        }
+
+        return goal;
+    }
+
+    /// <summary>
+    /// 현재 발판에서 코스 진행 순서에 따른 "바로 다음 발판" 또는 "최종 골 지점"을 정밀 탐색합니다.
+    /// 계층 구조([Stage_X_Platforms])의 형제 순서 및 Stage 1 시퀀스를 기반으로
+    /// U턴(-Z 헤어핀 구간), 급커브, 횡이동에 관계없이 100% 완벽한 진행 방향을 보장합니다.
     /// </summary>
     public bool FindNextCourseTarget(out Vector3 targetPos, out PuzzleInteractableObject nextPlatform)
     {
         targetPos = Vector3.zero;
         nextPlatform = null;
 
-        Vector3 currentPos = transform.position;
-        Vector3 goalPos = ResolveNearestGoalPosition();
-        float currentDistToGoal = Vector3.Distance(currentPos, goalPos);
-
-        var candidatePlatforms = GetSameStagePlatforms();
-
-        PuzzleInteractableObject bestPlat = null;
-        float minForwardDist = float.MaxValue;
-
-        foreach (var plat in candidatePlatforms)
+        Transform nextTargetTr = ResolveNextCourseSteppingStone();
+        if (nextTargetTr != null)
         {
-            Vector3 platPos = plat.transform.position;
-            float dist = Vector3.Distance(currentPos, platPos);
-
-            // 너무 가깝거나(1.0m 이하: 겹침/자신), 너무 멀면(30m 초과: 다른 구간 건너뛰기) 제외
-            if (dist < 1.0f || dist > 30.0f) continue;
-
-            // 같은 Z선상 이하이면서 높이가 더 낮은 옆 갈래 발판(역행) 제외
-            if (platPos.z <= currentPos.z + 0.5f && platPos.y < currentPos.y - 0.1f) continue;
-
-            float platDistToGoal = Vector3.Distance(platPos, goalPos);
-
-            // 골에 더 가까워지는 전진 방향 발판인지 검사
-            bool isCloserToGoal = platDistToGoal < currentDistToGoal - 0.2f;
-            // 코스 진행 방향(+Z 방향 전진 또는 인접 상승 구간)인지 검사
-            bool isForwardZ = platPos.z >= currentPos.z - 0.3f || (isCloserToGoal && platPos.z >= currentPos.z - 1.5f && platPos.y >= currentPos.y + 0.2f);
-            bool isImmediateAscendingStep = platPos.z >= currentPos.z + 1.5f && platPos.y >= currentPos.y - 0.1f && platPos.y <= currentPos.y + 4.5f && dist <= 10.0f;
-
-            if ((isCloserToGoal && isForwardZ) || isImmediateAscendingStep)
+            nextPlatform = nextTargetTr.GetComponent<PuzzleInteractableObject>();
+            if (nextPlatform != null)
             {
-                if (dist < minForwardDist)
+                targetPos = nextPlatform.GetSafeStandingPosition();
+            }
+            else
+            {
+                Collider col = nextTargetTr.GetComponent<Collider>();
+                if (col != null)
                 {
-                    minForwardDist = dist;
-                    bestPlat = plat;
+                    targetPos = new Vector3(col.bounds.center.x, col.bounds.max.y + 0.15f, col.bounds.center.z);
+                }
+                else
+                {
+                    targetPos = nextTargetTr.position + Vector3.up * 0.5f;
                 }
             }
-        }
-
-        // 만약 골 지점이 다음 발판보다 더 가깝거나, 다음 발판이 없다면 골을 최종 타겟으로 설정
-        float distToGoal = Vector3.Distance(currentPos, goalPos);
-        if (bestPlat == null || (distToGoal < minForwardDist && distToGoal <= 22.0f))
-        {
-            targetPos = goalPos;
-            nextPlatform = bestPlat;
-            return true;
-        }
-
-        if (bestPlat != null)
-        {
-            nextPlatform = bestPlat;
-            targetPos = bestPlat.GetSafeStandingPosition();
             return true;
         }
 
         // 폴백: 골 지점
-        targetPos = goalPos;
+        targetPos = ResolveNearestGoalPosition();
         return false;
     }
 
@@ -1032,101 +1103,21 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
-    /// 같은 스테이지에서 옆·앞에 있는 체크포인트 표식의 발판. 직선 진행보다 우선해 발사대가 표식 쪽으로 가게 한다.
-    /// 이미 지나쳐 거의 정뒤에 있는 표식은 대상이 아니다.
+    /// 투석기 카드가 배치될 때, 다음 전방 발판 또는 골을 향해 발사 방향을 정밀하게 정렬합니다.
     /// </summary>
-    private bool TryGetCheckpointLaunchPlatform(out PuzzleInteractableObject platform, out Vector3 targetPos)
+    public void AlignCatapultDirectionTowardsNextPlatform()
     {
-        platform = null;
-        targetPos = Vector3.zero;
-
-        Vector3 current = transform.position;
-        HStageMarker bestMarker = null;
-        float bestDist = float.MaxValue;
-
-        HStageMarker[] markers = FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        for (int i = 0; i < markers.Length; i++)
+        Vector3 currentPos = transform.position;
+        if (FindNextCourseTarget(out Vector3 targetPos, out _))
         {
-            HStageMarker marker = markers[i];
-            if (marker == null || marker.markerType != E_StageMarkerType.Checkpoint) continue;
-
-            Vector3 markerPos = marker.transform.position;
-            if (Mathf.Abs(markerPos.x - current.x) > 30f) continue;
-
-            float dx = markerPos.x - current.x;
-            float dz = markerPos.z - current.z;
-            float dist = Mathf.Sqrt(dx * dx + dz * dz);
-            if (dist < 2.5f || dist > 18f) continue;
-            if (dz < -4f && Mathf.Abs(dx) < Mathf.Abs(dz) * 0.75f) continue;
-
-            if (dist < bestDist)
-            {
-                bestDist = dist;
-                bestMarker = marker;
-            }
+            Vector3 dir = targetPos - currentPos;
+            dir.y = 0f;
+            _catapultLaunchDir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
         }
-
-        if (bestMarker == null) return false;
-
-        Vector3 anchor = bestMarker.transform.position;
-        PuzzleInteractableObject nearest = null;
-        float nearestDist = float.MaxValue;
-        var platforms = GetSameStagePlatforms();
-        for (int i = 0; i < platforms.Count; i++)
+        else
         {
-            PuzzleInteractableObject plat = platforms[i];
-            if (plat == null || plat == this) continue;
-
-            Vector3 delta = plat.transform.position - anchor;
-            delta.y = 0f;
-            float dist = delta.magnitude;
-            if (dist < nearestDist && dist < 4f)
-            {
-                nearestDist = dist;
-                nearest = plat;
-            }
+            _catapultLaunchDir = GetCourseForwardDirection();
         }
-
-        if (nearest == null) return false;
-        platform = nearest;
-        targetPos = nearest.GetSafeStandingPosition();
-        return true;
-    }
-
-    /// <summary>
-    /// 발사대가 노릴 다음 발판. 골까지 직선 거리가 더 짧아도, 진행 방향(Z가 뒤가 아닌)에서 가장 가까운 발판을 고른다.
-    /// </summary>
-    private bool TryGetNearestForwardPlatform(out PuzzleInteractableObject platform, out Vector3 targetPos)
-    {
-        platform = null;
-        targetPos = Vector3.zero;
-
-        Vector3 current = transform.position;
-        float bestDist = float.MaxValue;
-
-        var candidates = GetSameStagePlatforms();
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            PuzzleInteractableObject plat = candidates[i];
-            if (plat == null) continue;
-
-            Vector3 platPos = plat.transform.position;
-            if (platPos.z < current.z - 0.4f) continue;
-
-            float dx = platPos.x - current.x;
-            float dz = platPos.z - current.z;
-            float dist = Mathf.Sqrt(dx * dx + dz * dz);
-            if (dist < 1.5f || dist > 20f) continue;
-
-            if (dist < bestDist)
-            {
-                bestDist = dist;
-                platform = plat;
-                targetPos = plat.GetSafeStandingPosition();
-            }
-        }
-
-        return platform != null;
     }
 
     /// <summary>
@@ -1205,7 +1196,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// 부스터 카드가 배치될 때, 다음 전방 발판 또는 골을 향해 추진 방향을 정밀하게 정렬합니다.
     /// (이전 발판으로 역주행하거나 엉뚱한 방향으로 밀리는 버그 원천 해결)
     /// </summary>
-    private void AlignConveyorDirectionTowardsNextPlatform()
+    public void AlignConveyorDirectionTowardsNextPlatform()
     {
         Vector3 currentPos = transform.position;
 
