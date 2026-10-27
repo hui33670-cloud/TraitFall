@@ -201,16 +201,27 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         FindOrCreateCanvas();
         EnsureFullscreenBackground();
 
-        if (titlePanel != null) DestroyImmediate(titlePanel);
-        if (stageSelectPanel != null) DestroyImmediate(stageSelectPanel);
-
-        if (_safeAreaContentTransform != null)
+        // 기존에 씬에 저장되어 있거나 중복 생성된 모든 타이틀 및 스테이지 패널 완전 제거
+        var allTransforms = GameObject.FindObjectsOfType<Transform>(true);
+        var toDestroy = new System.Collections.Generic.List<GameObject>();
+        foreach (var t in allTransforms)
         {
-            var oldTitle = _safeAreaContentTransform.Find("Panel_DungeonTitle");
-            if (oldTitle != null) DestroyImmediate(oldTitle.gameObject);
-            var oldStages = _safeAreaContentTransform.Find("Panel_StageSelect");
-            if (oldStages != null) DestroyImmediate(oldStages.gameObject);
+            if (t != null && (t.name == "Panel_DungeonTitle" || t.name == "Panel_StageSelect"))
+            {
+                toDestroy.Add(t.gameObject);
+            }
         }
+        foreach (var go in toDestroy)
+        {
+            if (go != null)
+            {
+                go.transform.DOKill();
+                DestroyImmediate(go);
+            }
+        }
+
+        titlePanel = null;
+        stageSelectPanel = null;
 
         // 레거시 UI 비활성화
         var fixedField = GameObject.Find("FixedField");
@@ -220,10 +231,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var oldExitBtn = GameObject.Find("ExitBtn");
         if (oldExitBtn != null) oldExitBtn.SetActive(false);
 
-        // 1. 타이틀 패널 생성 (SafeArea 내부의 투명 컨테이너)
+        // 1. 타이틀 패널 생성 (SafeArea 내부의 단일 투명 컨테이너)
         CreateTitlePanel();
 
-        // 2. 스테이지 선택 창 생성 (SafeArea 내부의 투명 컨테이너)
+        // 2. 스테이지 선택 창 생성 (SafeArea 내부의 단일 투명 컨테이너)
         CreateStageSelectPanel();
     }
 
@@ -328,14 +339,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         layout.childControlHeight = false;
 
         // 1. 던전 탐험 (스테이지 선택) - 메인 버튼 (폭 720, 높이 94, 폰트 30pt)
-        var exploreBtn = CreateCleanMenuButton(menuPanel.transform, "던전 탐험 (스테이지 선택)", () =>
+        CreateCleanMenuButton(menuPanel.transform, "던전 탐험 (스테이지 선택)", () =>
         {
-            PlayButtonClickSound();
             ShowStageSelect();
         }, new Color(1.0f, 0.96f, 0.85f), width: 720f, height: 94f, fontSize: 30f);
-
-        // 플레이어 시선을 사로잡는 메인 액션 버튼 부드러운 유도 펄스
-        exploreBtn.transform.DOScale(1.026f, 1.25f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
         // 2. 이어하기 (폭 720, 높이 86, 폰트 27pt)
         int unlocked = PlayerPrefs.GetInt("UnlockedStage", 1);
@@ -390,7 +397,14 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         var btn = btnObj.GetComponent<Button>();
-        btn.onClick.AddListener(onClick);
+        btn.transition = Selectable.Transition.None;
+        btn.onClick.AddListener(() =>
+        {
+            rect.DOKill();
+            rect.DOPunchScale(new Vector3(0.05f, -0.05f, 0f), 0.22f, 8, 1f);
+            PlayButtonClickSound();
+            onClick?.Invoke();
+        });
 
         // 텍스트
         var tObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -409,23 +423,23 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         tm.color = textColor;
         if (koreanFont != null) tm.font = koreanFont;
 
-        // 호버 트윈
+        // 모바일 터치 이벤트 (마우스 호버 제거 -> 터치 누름/뗌 즉시 반응)
         var eventTrigger = btnObj.AddComponent<UnityEngine.EventSystems.EventTrigger>();
-        var entryEnter = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
-        entryEnter.callback.AddListener((_) => {
-            rect.DOScale(1.03f, 0.15f);
-            img.color = new Color(1.15f, 1.15f, 1.15f, 1f);
-            tm.color = Color.white;
+        var entryDown = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
+        entryDown.callback.AddListener((_) => {
+            rect.DOKill();
+            rect.DOScale(0.95f, 0.08f).SetEase(Ease.OutQuad);
+            img.color = new Color(0.85f, 0.85f, 0.85f, 1f);
         });
-        eventTrigger.triggers.Add(entryEnter);
+        eventTrigger.triggers.Add(entryDown);
 
-        var entryExit = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit };
-        entryExit.callback.AddListener((_) => {
-            rect.DOScale(1.0f, 0.15f);
+        var entryUp = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
+        entryUp.callback.AddListener((_) => {
+            rect.DOKill();
+            rect.DOScale(1.0f, 0.10f).SetEase(Ease.OutQuad);
             img.color = Color.white;
-            tm.color = textColor;
         });
-        eventTrigger.triggers.Add(entryExit);
+        eventTrigger.triggers.Add(entryUp);
 
         return btnObj;
     }
@@ -666,29 +680,34 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             if (headerFont != null) bdText.font = headerFont;
         }
 
-        // 버튼 상호작용
+        // 버튼 상호작용 (모바일 터치)
         btn.interactable = isUnlocked;
         if (isUnlocked)
         {
+            btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() =>
             {
+                rect.DOKill();
+                rect.DOPunchScale(new Vector3(0.08f, -0.08f, 0f), 0.22f, 8, 1f);
                 PlayButtonClickSound();
                 StartStage(stageNum);
             });
 
-            // 호버 연출
+            // 모바일 터치 누름/뗌 즉각 리액션
             var eventTrigger = btnObj.AddComponent<UnityEngine.EventSystems.EventTrigger>();
-            var entryEnter = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
-            entryEnter.callback.AddListener((_) => {
-                rect.DOScale(1.08f, 0.15f);
+            var entryDown = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
+            entryDown.callback.AddListener((_) => {
+                rect.DOKill();
+                rect.DOScale(0.94f, 0.08f).SetEase(Ease.OutQuad);
             });
-            eventTrigger.triggers.Add(entryEnter);
+            eventTrigger.triggers.Add(entryDown);
 
-            var entryExit = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit };
-            entryExit.callback.AddListener((_) => {
-                rect.DOScale(isCurrent ? 1.04f : 1.0f, 0.15f);
+            var entryUp = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
+            entryUp.callback.AddListener((_) => {
+                rect.DOKill();
+                rect.DOScale(isCurrent ? 1.04f : 1.0f, 0.10f).SetEase(Ease.OutQuad);
             });
-            eventTrigger.triggers.Add(entryExit);
+            eventTrigger.triggers.Add(entryUp);
         }
 
         return btnObj;
@@ -718,11 +737,31 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         var bBtn = backBtnObj.GetComponent<Button>();
+        bBtn.transition = Selectable.Transition.None;
         bBtn.onClick.AddListener(() =>
         {
+            bRect.DOKill();
+            bRect.DOPunchScale(new Vector3(0.06f, -0.06f, 0f), 0.2f, 8, 1f);
             PlayButtonClickSound();
             ShowTitle();
         });
+
+        var bEvent = backBtnObj.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+        var bDown = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
+        bDown.callback.AddListener((_) => {
+            bRect.DOKill();
+            bRect.DOScale(0.95f, 0.08f).SetEase(Ease.OutQuad);
+            bImg.color = new Color(0.85f, 0.85f, 0.85f, 1f);
+        });
+        bEvent.triggers.Add(bDown);
+
+        var bUp = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
+        bUp.callback.AddListener((_) => {
+            bRect.DOKill();
+            bRect.DOScale(1.0f, 0.10f).SetEase(Ease.OutQuad);
+            bImg.color = Color.white;
+        });
+        bEvent.triggers.Add(bUp);
 
         var bTextObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
         bTextObj.transform.SetParent(backBtnObj.transform, false);
