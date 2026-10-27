@@ -375,11 +375,6 @@ public class UICardInventoryHUD : MonoBehaviour
 
         HandleKeyboardInputs();
         UpdateCooldowns();
-
-        if (enableSmartQuickCast)
-        {
-            UpdateSmartTargeting();
-        }
     }
 
 
@@ -2796,17 +2791,8 @@ private void OnDestroy()
             return;
         }
 
-        PuzzleInteractableObject best = FindBestSmartTarget(card);
-        if (best != _currentSmartTarget)
-        {
-            ClearSmartTarget();
-            _currentSmartTarget = best;
-
-            if (_currentSmartTarget != null)
-            {
-                _currentSmartTarget.OnCardHoverEnter(card);
-            }
-        }
+        // [유저 요청]: 어디에 설치할지 자동 표시/자동 타겟팅 하이라이트 완전 제거
+        ClearSmartTarget();
     }
 
     private void ClearSmartTarget()

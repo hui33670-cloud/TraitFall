@@ -292,35 +292,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private void UpdateGuideMarkerText(bool canAccept = true, bool isMoving = false)
     {
-        if (_guideMarkerObj == null || _guideTextMesh == null) return;
-
-        if (_isHovered)
+        // [유저 요청]: 어디에 설치할지 자동 표시 및 3D 화살표/마커 완전 제거
+        if (_guideMarkerObj != null)
         {
-            if (!canAccept)
-            {
-                // 움직이는 블럭에서만 붉은색 설치 불가 표시 허용, 스폰 및 일반 블럭에는 일절 표시하지 않음
-                if (isMoving)
-                {
-                    _guideMarkerObj.SetActive(true);
-                    _guideTextMesh.text = "<color=#FF3333>▼</color>";
-                    _guideTextMesh.fontSize = 5.0f;
-                }
-                else
-                {
-                    _guideMarkerObj.SetActive(false);
-                }
-            }
-            else
-            {
-                // 카드를 넣을 수 있는 유효 발판: 밝은 골드 옐로우 화살표로 대상 위치 가리킴
-                _guideMarkerObj.SetActive(true);
-                _guideTextMesh.text = "<color=#FFEE00>▼</color>";
-                _guideTextMesh.fontSize = 5.6f;
-            }
-        }
-        else
-        {
-            // 호버가 벗어나면 화살표를 즉시 숨겨 깨끗한 화면 유지
             _guideMarkerObj.SetActive(false);
         }
     }
