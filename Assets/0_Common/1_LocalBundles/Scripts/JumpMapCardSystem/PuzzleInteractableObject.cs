@@ -250,7 +250,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private void LateUpdate()
     {
-        // 화살표 마커가 켜져 있을 때만 카메라 정면을 바라보도록 빌보드 회전 연산 (최적화)
+        // 화살표 마커가 켜져 있을 때만 카메라 정면을 바라보도록 빌보드 회전 및 크기/위치 연산
         if (_guideMarkerObj != null && _guideMarkerObj.activeSelf)
         {
             Camera cam = Camera.main;
@@ -261,6 +261,19 @@ public class PuzzleInteractableObject : MonoBehaviour
             {
                 _guideMarkerObj.transform.rotation = cam.transform.rotation;
             }
+
+            // 부모 발판의 불균일 스케일에 의해 화살표가 찌그러지지 않도록 역스케일 보정
+            Vector3 ps = transform.lossyScale;
+            _guideMarkerObj.transform.localScale = new Vector3(
+                Mathf.Abs(ps.x) > 0.001f ? 1f / ps.x : 1f,
+                Mathf.Abs(ps.y) > 0.001f ? 1f / ps.y : 1f,
+                Mathf.Abs(ps.z) > 0.001f ? 1f / ps.z : 1f
+            );
+
+            // 발판 윗면 높이에 맞춰 쫀득하게 둥실둥실 움직여 대상 위치를 직관적으로 가리킴
+            float hoverFloat = Mathf.Sin(Time.time * 7.0f) * 0.25f;
+            float topLocalY = 0.5f + ((1.6f + hoverFloat) / Mathf.Max(ps.y, 0.1f));
+            _guideMarkerObj.transform.localPosition = new Vector3(0f, topLocalY, 0f);
         }
     }
 
@@ -309,9 +322,32 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private void UpdateGuideMarkerText(bool canAccept = true, bool isMoving = false)
     {
-        // [유저 요청]: 어디에 설치할지 자동 표시 및 3D 화살표/마커 완전 제거
-        if (_guideMarkerObj != null)
+        if (_guideMarkerObj == null)
         {
+            CreateWorldGuideMarker();
+        }
+        if (_guideMarkerObj == null || _guideTextMesh == null) return;
+
+        // 카드를 발판 위로 올렸을 때만(호버 중일 때만) 명확하게 하향 타겟 화살표 표시!
+        if (_isHovered)
+        {
+            _guideMarkerObj.SetActive(true);
+            if (!canAccept)
+            {
+                // 설치 불가 시 붉은색 화살표
+                _guideTextMesh.text = "<size=150%><color=#FF4444>▼</color></size>";
+                _guideTextMesh.fontSize = 5.5f;
+            }
+            else
+            {
+                // 유효 설치 대상: 밝은 골드 옐로우 하향 지시 화살표
+                _guideTextMesh.text = "<size=160%><color=#FFEE00>▼</color></size>";
+                _guideTextMesh.fontSize = 6.0f;
+            }
+        }
+        else
+        {
+            // 호버가 벗어나면 화살표를 즉시 숨겨 평상시에는 화면을 깨끗하게 유지
             _guideMarkerObj.SetActive(false);
         }
     }
@@ -607,16 +643,10 @@ public class PuzzleInteractableObject : MonoBehaviour
             SetColor(hoverValidColor);
             UpdateGuideMarkerText(canAccept: true, isMoving: isMoving);
         }
-        else if (isMoving)
-        {
-            // 움직이는 블럭에서만 설치 불가(빨간색) 표시 허용
-            SetColor(hoverDenyColor);
-            UpdateGuideMarkerText(canAccept: false, isMoving: true);
-        }
         else
         {
-            // 움직이는 블럭이 아닌 스폰, 일반 블럭 등에는 설치 불가 표시를 일절 띄우지 않고 기존 색상 유지
-            if (_guideMarkerObj != null) _guideMarkerObj.SetActive(false);
+            SetColor(hoverDenyColor);
+            UpdateGuideMarkerText(canAccept: false, isMoving: isMoving);
         }
     }
 
