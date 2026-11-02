@@ -10,7 +10,16 @@ using DG.Tweening;
 /// </summary>
 public class HDungeonStageSelectHUD : MonoBehaviour
 {
-    public static HDungeonStageSelectHUD Instance { get; private set; }
+    private static HDungeonStageSelectHUD _instance;
+    public static HDungeonStageSelectHUD Instance
+    {
+        get
+        {
+            if (_instance == null) _instance = FindFirstObjectByType<HDungeonStageSelectHUD>();
+            return _instance;
+        }
+        private set { _instance = value; }
+    }
 
     [Header("[폰트 에셋]")]
     public TMP_FontAsset koreanFont;
@@ -52,6 +61,37 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     {
         BuildDungeonUI();
         ShowTitle();
+        HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 1.0f);
+
+        // [오프닝 스토리 컷씬]: 처음 타이틀 진입 시 스토리를 풀어주는 컷씬 자동 시작!
+        if (PlayerPrefs.GetInt("IntroStorySeen", 0) == 0)
+        {
+            PlayIntroCutscene();
+        }
+    }
+
+    public void PlayIntroCutscene()
+    {
+        if (titlePanel != null)
+        {
+            var cg = titlePanel.GetComponent<CanvasGroup>();
+            if (cg == null) cg = titlePanel.AddComponent<CanvasGroup>();
+            cg.DOKill();
+            cg.alpha = 0f;
+        }
+
+        HDungeonStoryIntroCutscene.ShowCutscene(() =>
+        {
+            if (titlePanel != null)
+            {
+                var cg = titlePanel.GetComponent<CanvasGroup>();
+                if (cg == null) cg = titlePanel.AddComponent<CanvasGroup>();
+                cg.DOKill();
+                cg.interactable = true;
+                cg.blocksRaycasts = true;
+                cg.DOFade(1f, 0.6f).SetUpdate(true);
+            }
+        });
     }
 
     public void EnsureAssets()
@@ -201,22 +241,17 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         FindOrCreateCanvas();
         EnsureFullscreenBackground();
 
-        // 기존에 씬에 저장되어 있거나 중복 생성된 모든 타이틀 및 스테이지 패널 완전 제거
-        var allTransforms = GameObject.FindObjectsOfType<Transform>(true);
-        var toDestroy = new System.Collections.Generic.List<GameObject>();
-        foreach (var t in allTransforms)
+        // 기존에 생성된 타이틀 및 스테이지 패널 정리 (FindObjectsOfType 씬 전수조사 배제)
+        if (_safeAreaContentTransform != null)
         {
-            if (t != null && (t.name == "Panel_DungeonTitle" || t.name == "Panel_StageSelect"))
+            for (int i = _safeAreaContentTransform.childCount - 1; i >= 0; i--)
             {
-                toDestroy.Add(t.gameObject);
-            }
-        }
-        foreach (var go in toDestroy)
-        {
-            if (go != null)
-            {
-                go.transform.DOKill();
-                DestroyImmediate(go);
+                var child = _safeAreaContentTransform.GetChild(i);
+                if (child != null && (child.name == "Panel_DungeonTitle" || child.name == "Panel_StageSelect"))
+                {
+                    child.DOKill();
+                    DestroyImmediate(child.gameObject);
+                }
             }
         }
 
@@ -254,26 +289,27 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
         // 배경은 SafeArea 밖의 _fullscreenBgTransform에 위치하므로 패널 내부는 투명하게 유지
 
-        // 중앙 타이틀 헤더 구역 (150pt 특대형 글씨 및 1060px 디바이더로 압도적 존재감 부여)
+        // 중앙 타이틀 헤더 구역 (적정 여백과 정돈된 비율)
         var headerObj = new GameObject("TitleHeaderSection", typeof(RectTransform));
         headerObj.transform.SetParent(titlePanel.transform, false);
         var hRect = headerObj.GetComponent<RectTransform>();
-        hRect.anchorMin = new Vector2(0.5f, 0.69f);
-        hRect.anchorMax = new Vector2(0.5f, 0.69f);
+        hRect.anchorMin = new Vector2(0.5f, 0.70f);
+        hRect.anchorMax = new Vector2(0.5f, 0.70f);
         hRect.pivot = new Vector2(0.5f, 0.5f);
-        hRect.sizeDelta = new Vector2(1400f, 280f);
+        hRect.sizeDelta = new Vector2(1400f, 260f);
 
-        // 메인 타이틀: TRAIT FALL (150pt 특대형 폰트와 16pt 문자 간격)
+        // 메인 타이틀: TRAIT FALL
         var titleTextObj = new GameObject("TitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
         titleTextObj.transform.SetParent(headerObj.transform, false);
         var tTextRect = titleTextObj.GetComponent<RectTransform>();
-        tTextRect.anchorMin = new Vector2(0.5f, 0.66f);
-        tTextRect.anchorMax = new Vector2(0.5f, 0.66f);
+        tTextRect.anchorMin = new Vector2(0.5f, 0.5f);
+        tTextRect.anchorMax = new Vector2(0.5f, 0.5f);
         tTextRect.pivot = new Vector2(0.5f, 0.5f);
-        tTextRect.sizeDelta = new Vector2(1400f, 180f);
+        tTextRect.anchoredPosition = new Vector2(0f, 52f);
+        tTextRect.sizeDelta = new Vector2(1400f, 150f);
         var tText = titleTextObj.GetComponent<TextMeshProUGUI>();
         tText.text = "TRAIT FALL";
-        tText.fontSize = 150f;
+        tText.fontSize = 135f;
         tText.fontStyle = FontStyles.Bold;
         tText.characterSpacing = 16f;
         tText.alignment = TextAlignmentOptions.Center;
@@ -282,21 +318,22 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
         // [살아있는 게임성 연출] 타이틀 텍스트 부드러운 상하 부유 및 호흡 스케일
         titleTextObj.transform.DOScale(1.025f, 2.8f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
-        titleTextObj.transform.DOLocalMoveY(tTextRect.localPosition.y + 6f, 3.2f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
         tText.DOColor(new Color(1.0f, 0.95f, 0.80f, 1f), 2.5f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
-        // 슬림 골드 디바이더 (1060px 대형 배너)
+        // 슬림 골드 디바이더 (기존 1060x50 눌림 해결 -> 800x85 & preserveAspect 적용)
         if (bannerHeaderSprite != null)
         {
             var divObj = new GameObject("TitleDivider", typeof(RectTransform), typeof(Image));
             divObj.transform.SetParent(headerObj.transform, false);
             var dRect = divObj.GetComponent<RectTransform>();
-            dRect.anchorMin = new Vector2(0.5f, 0.26f);
-            dRect.anchorMax = new Vector2(0.5f, 0.26f);
+            dRect.anchorMin = new Vector2(0.5f, 0.5f);
+            dRect.anchorMax = new Vector2(0.5f, 0.5f);
             dRect.pivot = new Vector2(0.5f, 0.5f);
-            dRect.sizeDelta = new Vector2(1060f, 50f);
+            dRect.anchoredPosition = new Vector2(0f, -32f);
+            dRect.sizeDelta = new Vector2(800f, 85f);
             var dImg = divObj.GetComponent<Image>();
             dImg.sprite = bannerHeaderSprite;
+            dImg.preserveAspect = true; // 중요: 중앙 룬/원형 문양이 찌그러지지 않고 본래 비율로 선명하게 표시
             dImg.color = Color.white;
             dImg.raycastTarget = false;
 
@@ -304,81 +341,82 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             dImg.DOFade(0.78f, 2.4f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
         }
 
-        // 서브타이틀 (26pt)
+        // 서브타이틀
         var subTextObj = new GameObject("SubtitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
         subTextObj.transform.SetParent(headerObj.transform, false);
         var subRect = subTextObj.GetComponent<RectTransform>();
-        subRect.anchorMin = new Vector2(0.5f, 0.04f);
-        subRect.anchorMax = new Vector2(0.5f, 0.04f);
+        subRect.anchorMin = new Vector2(0.5f, 0.5f);
+        subRect.anchorMax = new Vector2(0.5f, 0.5f);
         subRect.pivot = new Vector2(0.5f, 0.5f);
-        subRect.sizeDelta = new Vector2(1200f, 44f);
+        subRect.anchoredPosition = new Vector2(0f, -82f);
+        subRect.sizeDelta = new Vector2(1200f, 36f);
         var subText = subTextObj.GetComponent<TextMeshProUGUI>();
+        subText.raycastTarget = false;
         subText.text = "THE RUNIC DUNGEON ABYSS";
-        subText.fontSize = 26f;
+        subText.fontSize = 24f;
         subText.characterSpacing = 12f;
         subText.alignment = TextAlignmentOptions.Center;
-        subText.color = new Color(0.82f, 0.70f, 0.48f, 0.95f);
+        subText.color = new Color(0.85f, 0.75f, 0.55f, 0.95f);
         if (headerFont != null) subText.font = headerFont;
 
         // 서브타이틀 은은한 황금빛 룬 펄스
         subText.DOColor(new Color(0.95f, 0.82f, 0.58f, 1f), 3.0f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
-        // 메뉴 버튼 컨테이너 (폭 760px, 높이 440px - 타이틀과 환상적인 황금비 여백)
+        // 메뉴 버튼 컨테이너 (던전 탐험 / 조작 가이드 / 환경 설정 / 게임 종료)
         var menuPanel = new GameObject("MenuContainer", typeof(RectTransform), typeof(VerticalLayoutGroup));
         menuPanel.transform.SetParent(titlePanel.transform, false);
         var mpRect = menuPanel.GetComponent<RectTransform>();
-        mpRect.anchorMin = new Vector2(0.5f, 0.35f);
-        mpRect.anchorMax = new Vector2(0.5f, 0.35f);
+        mpRect.anchorMin = new Vector2(0.5f, 0.29f);
+        mpRect.anchorMax = new Vector2(0.5f, 0.29f);
         mpRect.pivot = new Vector2(0.5f, 0.5f);
-        mpRect.sizeDelta = new Vector2(760f, 440f);
+        mpRect.sizeDelta = new Vector2(680f, 340f);
 
         var layout = menuPanel.GetComponent<VerticalLayoutGroup>();
-        layout.spacing = 18f;
+        layout.spacing = 14f;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = false;
         layout.childControlHeight = false;
 
-        // 1. 던전 탐험 (스테이지 선택) - 메인 버튼 (폭 720, 높이 94, 폰트 30pt)
-        CreateCleanMenuButton(menuPanel.transform, "던전 탐험 (스테이지 선택)", () =>
+        // 1. 던전 탐험 (스테이지 선택)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FFF4D0>던전 탐험</color></b>", () =>
         {
             ShowStageSelect();
-        }, new Color(1.0f, 0.96f, 0.85f), width: 720f, height: 94f, fontSize: 30f);
+        }, Color.white, width: 620f, height: 74f, fontSize: 26f);
 
-        // 2. 이어하기 (폭 720, 높이 86, 폰트 27pt)
-        int unlocked = PlayerPrefs.GetInt("UnlockedStage", 1);
-        CreateCleanMenuButton(menuPanel.transform, $"이어하기 ({unlocked}층 도전)", () =>
+        // 2. 조작 가이드 (튜토리얼 팝업)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FDE68A>조작 가이드</color></b>", () =>
         {
-            PlayButtonClickSound();
-            StartStage(unlocked);
-        }, new Color(0.92f, 0.98f, 0.92f), width: 720f, height: 86f, fontSize: 27f);
+            HDungeonGuideDialogue.ShowTutorialPopup();
+        }, new Color(1.0f, 0.92f, 0.65f, 1f), width: 620f, height: 68f, fontSize: 23f);
 
-        // 3. 진행도 초기화 (폭 720, 높이 76, 폰트 23pt)
-        CreateCleanMenuButton(menuPanel.transform, "진행도 초기화 (1층부터)", () =>
+        // 3. 환경 설정 (사운드 / 오프닝 스토리 / 초기화)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#F5C98A>환경 설정</color></b>", () =>
         {
-            PlayButtonClickSound();
-            PlayerPrefs.SetInt("UnlockedStage", 1);
-            PlayerPrefs.SetInt("SelectedStage", 1);
-            PlayerPrefs.Save();
-            RefreshStageSelectButtons();
-            BuildDungeonUI();
-            ShowTitle();
-        }, new Color(0.92f, 0.72f, 0.72f), width: 720f, height: 76f, fontSize: 23f);
+            HDungeonSettingsModal.Open(isGameScene: false);
+        }, new Color(0.96f, 0.79f, 0.54f, 1f), width: 620f, height: 68f, fontSize: 23f);
 
-        // 4. 게임 종료 (폭 720, 높이 76, 폰트 23pt)
-        CreateCleanMenuButton(menuPanel.transform, "게임 종료", () =>
+        // 4. 게임 종료
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#C9B8A0>게임 종료</color></b>", () =>
         {
-            PlayButtonClickSound();
+            if (LobbyScene.I != null)
+            {
+                LobbyScene.I.ExitBtn();
+            }
+            else
+            {
 #if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
+                UnityEditor.EditorApplication.isPlaying = false;
 #else
-            Application.Quit();
+                Application.Quit();
 #endif
-        }, new Color(0.70f, 0.75f, 0.82f), width: 720f, height: 76f, fontSize: 23f);
+            }
+        }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 620f, height: 68f, fontSize: 23f);
     }
 
-    private GameObject CreateCleanMenuButton(Transform parent, string text, UnityEngine.Events.UnityAction onClick, Color textColor, float width = 440f, float height = 56f, float fontSize = 17f)
+    private GameObject CreateCleanMenuButton(Transform parent, string richText, UnityEngine.Events.UnityAction onClick, Color textColor, float width = 720f, float height = 90f, float fontSize = 26f)
     {
-        var btnObj = new GameObject("Btn_" + text, typeof(RectTransform), typeof(Image), typeof(Button));
+        string cleanName = System.Text.RegularExpressions.Regex.Replace(richText, "<.*?>", "").Trim();
+        var btnObj = new GameObject("Btn_" + cleanName, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         btnObj.transform.SetParent(parent, false);
 
         var rect = btnObj.GetComponent<RectTransform>();
@@ -389,21 +427,21 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             img.sprite = btnMenuSprite;
             img.color = Color.white;
-            img.type = Image.Type.Simple;
+            img.type = Image.Type.Sliced; // 9-슬라이스로 모서리/보석 눌림 방지
         }
         else
         {
             img.color = new Color(0.11f, 0.12f, 0.16f, 1f);
         }
 
+        var dungeonBtn = btnObj.GetComponent<HDungeonUIButton>();
+
         var btn = btnObj.GetComponent<Button>();
         btn.transition = Selectable.Transition.None;
         btn.onClick.AddListener(() =>
         {
-            rect.DOKill();
-            rect.DOPunchScale(new Vector3(0.05f, -0.05f, 0f), 0.22f, 8, 1f);
             PlayButtonClickSound();
-            onClick?.Invoke();
+            dungeonBtn.AnimateClick(() => onClick?.Invoke());
         });
 
         // 텍스트
@@ -412,34 +450,17 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var tRect = tObj.GetComponent<RectTransform>();
         tRect.anchorMin = Vector2.zero;
         tRect.anchorMax = Vector2.one;
-        tRect.offsetMin = Vector2.zero;
-        tRect.offsetMax = Vector2.zero;
+        tRect.offsetMin = new Vector2(30f, 0f);
+        tRect.offsetMax = new Vector2(-30f, 0f);
         var tm = tObj.GetComponent<TextMeshProUGUI>();
-        tm.text = text;
+        tm.raycastTarget = false;
+        tm.text = richText;
         tm.fontSize = fontSize;
         tm.fontStyle = FontStyles.Bold;
         tm.characterSpacing = 1f;
         tm.alignment = TextAlignmentOptions.Center;
         tm.color = textColor;
         if (koreanFont != null) tm.font = koreanFont;
-
-        // 모바일 터치 이벤트 (마우스 호버 제거 -> 터치 누름/뗌 즉시 반응)
-        var eventTrigger = btnObj.AddComponent<UnityEngine.EventSystems.EventTrigger>();
-        var entryDown = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
-        entryDown.callback.AddListener((_) => {
-            rect.DOKill();
-            rect.DOScale(0.95f, 0.08f).SetEase(Ease.OutQuad);
-            img.color = new Color(0.85f, 0.85f, 0.85f, 1f);
-        });
-        eventTrigger.triggers.Add(entryDown);
-
-        var entryUp = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
-        entryUp.callback.AddListener((_) => {
-            rect.DOKill();
-            rect.DOScale(1.0f, 0.10f).SetEase(Ease.OutQuad);
-            img.color = Color.white;
-        });
-        eventTrigger.triggers.Add(entryUp);
 
         return btnObj;
     }
@@ -486,7 +507,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         titleText.color = new Color(0.96f, 0.88f, 0.65f);
         if (headerFont != null) titleText.font = headerFont;
 
-        // 슬림 디바이더
+        // 슬림 디바이더 (preserveAspect 적용)
         if (bannerHeaderSprite != null)
         {
             var dObj = new GameObject("HeaderDivider", typeof(RectTransform), typeof(Image));
@@ -495,9 +516,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             dRect.anchorMin = new Vector2(0.5f, 0.40f);
             dRect.anchorMax = new Vector2(0.5f, 0.40f);
             dRect.pivot = new Vector2(0.5f, 0.5f);
-            dRect.sizeDelta = new Vector2(480f, 30f);
+            dRect.sizeDelta = new Vector2(500f, 55f);
             var dImg = dObj.GetComponent<Image>();
             dImg.sprite = bannerHeaderSprite;
+            dImg.preserveAspect = true;
             dImg.color = Color.white;
             dImg.raycastTarget = false;
         }
@@ -527,7 +549,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pRect.pivot = new Vector2(0.5f, 0.5f);
         pRect.sizeDelta = new Vector2(1340f, 610f);
         var pImg = panelObj.GetComponent<Image>();
-        pImg.color = new Color(0.05f, 0.05f, 0.07f, 0.88f);
+        pImg.color = new Color(0.035f, 0.027f, 0.02f, 0.93f);
+        var pOutline = panelObj.AddComponent<Outline>();
+        pOutline.effectColor = new Color(0.54f, 0.40f, 0.20f, 1f);
+        pOutline.effectDistance = new Vector2(2f, -2f);
 
         var gridObj = new GameObject("StageGrid_4x8", typeof(RectTransform), typeof(GridLayoutGroup));
         gridObj.transform.SetParent(panelObj.transform, false);
@@ -620,6 +645,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         nRect.anchorMax = Vector2.one;
 
         var nText = numObj.GetComponent<TextMeshProUGUI>();
+        nText.raycastTarget = false;
         nText.text = stageNum.ToString("D2");
         nText.fontStyle = FontStyles.Bold;
         nText.alignment = TextAlignmentOptions.Center;
@@ -634,6 +660,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bdRect.offsetMin = Vector2.zero;
         bdRect.offsetMax = Vector2.zero;
         var bdText = badgeObj.GetComponent<TextMeshProUGUI>();
+        bdText.raycastTarget = false;
         bdText.fontStyle = FontStyles.Bold;
         bdText.alignment = TextAlignmentOptions.Center;
 
@@ -655,12 +682,12 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             nRect.offsetMin = new Vector2(0f, 16f);
             nRect.offsetMax = new Vector2(0f, -4f);
             nText.fontSize = 38f;
-            nText.color = new Color(0.90f, 0.98f, 1.0f);
+            nText.color = new Color(1.0f, 0.95f, 0.80f);
 
             bdText.text = "도 전";
             bdText.fontSize = 12f;
             bdText.characterSpacing = 2f;
-            bdText.color = new Color(0.64f, 0.97f, 1.0f);
+            bdText.color = new Color(1.0f, 0.70f, 0.36f);
             if (koreanFont != null) bdText.font = koreanFont;
 
             // 활성 스테이지 부드러운 펄스 연출
@@ -671,43 +698,26 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             nRect.offsetMin = new Vector2(0f, 14f);
             nRect.offsetMax = new Vector2(0f, -4f);
             nText.fontSize = 28f;
-            nText.color = new Color(0.32f, 0.35f, 0.42f, 0.9f);
+            nText.color = new Color(0.42f, 0.40f, 0.36f, 0.9f);
 
             bdText.text = "LOCKED";
             bdText.fontSize = 10f;
             bdText.characterSpacing = 1f;
-            bdText.color = new Color(0.38f, 0.42f, 0.50f, 0.85f);
+            bdText.color = new Color(0.42f, 0.40f, 0.36f, 0.85f);
             if (headerFont != null) bdText.font = headerFont;
         }
 
-        // 버튼 상호작용 (모바일 터치)
+        // 버튼 상호작용 (안정적인 HDungeonUIButton 처리)
         btn.interactable = isUnlocked;
         if (isUnlocked)
         {
+            var dungeonBtn = btnObj.AddComponent<HDungeonUIButton>();
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() =>
             {
-                rect.DOKill();
-                rect.DOPunchScale(new Vector3(0.08f, -0.08f, 0f), 0.22f, 8, 1f);
                 PlayButtonClickSound();
-                StartStage(stageNum);
+                dungeonBtn.AnimateClick(() => StartStage(stageNum));
             });
-
-            // 모바일 터치 누름/뗌 즉각 리액션
-            var eventTrigger = btnObj.AddComponent<UnityEngine.EventSystems.EventTrigger>();
-            var entryDown = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
-            entryDown.callback.AddListener((_) => {
-                rect.DOKill();
-                rect.DOScale(0.94f, 0.08f).SetEase(Ease.OutQuad);
-            });
-            eventTrigger.triggers.Add(entryDown);
-
-            var entryUp = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
-            entryUp.callback.AddListener((_) => {
-                rect.DOKill();
-                rect.DOScale(isCurrent ? 1.04f : 1.0f, 0.10f).SetEase(Ease.OutQuad);
-            });
-            eventTrigger.triggers.Add(entryUp);
         }
 
         return btnObj;
@@ -716,52 +726,34 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateCleanFooterControls(Transform parent, int unlockedStage)
     {
         // 1. 뒤로가기 버튼
-        var backBtnObj = new GameObject("Btn_BackToTitle", typeof(RectTransform), typeof(Image), typeof(Button));
+        var backBtnObj = new GameObject("Btn_BackToTitle", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         backBtnObj.transform.SetParent(parent, false);
         var bRect = backBtnObj.GetComponent<RectTransform>();
         bRect.anchorMin = new Vector2(0.15f, 0.08f);
         bRect.anchorMax = new Vector2(0.15f, 0.08f);
         bRect.pivot = new Vector2(0f, 0.5f);
-        bRect.sizeDelta = new Vector2(200f, 50f);
+        bRect.sizeDelta = new Vector2(210f, 52f);
 
         var bImg = backBtnObj.GetComponent<Image>();
         if (btnBackSprite != null)
         {
             bImg.sprite = btnBackSprite;
             bImg.color = Color.white;
-            bImg.type = Image.Type.Simple;
+            bImg.type = Image.Type.Sliced;
         }
         else
         {
             bImg.color = new Color(0.11f, 0.12f, 0.16f, 1f);
         }
 
+        var dungeonBtn = backBtnObj.GetComponent<HDungeonUIButton>();
         var bBtn = backBtnObj.GetComponent<Button>();
         bBtn.transition = Selectable.Transition.None;
         bBtn.onClick.AddListener(() =>
         {
-            bRect.DOKill();
-            bRect.DOPunchScale(new Vector3(0.06f, -0.06f, 0f), 0.2f, 8, 1f);
             PlayButtonClickSound();
-            ShowTitle();
+            dungeonBtn.AnimateClick(() => ShowTitle());
         });
-
-        var bEvent = backBtnObj.AddComponent<UnityEngine.EventSystems.EventTrigger>();
-        var bDown = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
-        bDown.callback.AddListener((_) => {
-            bRect.DOKill();
-            bRect.DOScale(0.95f, 0.08f).SetEase(Ease.OutQuad);
-            bImg.color = new Color(0.85f, 0.85f, 0.85f, 1f);
-        });
-        bEvent.triggers.Add(bDown);
-
-        var bUp = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
-        bUp.callback.AddListener((_) => {
-            bRect.DOKill();
-            bRect.DOScale(1.0f, 0.10f).SetEase(Ease.OutQuad);
-            bImg.color = Color.white;
-        });
-        bEvent.triggers.Add(bUp);
 
         var bTextObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
         bTextObj.transform.SetParent(backBtnObj.transform, false);
@@ -771,12 +763,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         btRect.offsetMin = Vector2.zero;
         btRect.offsetMax = Vector2.zero;
         var bt = bTextObj.GetComponent<TextMeshProUGUI>();
-        bt.text = "← 타이틀로";
-        bt.fontSize = 16f;
+        bt.raycastTarget = false;
+        bt.text = "<b><color=#D9A440>←</color>  타이틀로</b>";
+        bt.fontSize = 17f;
         bt.fontStyle = FontStyles.Bold;
         bt.characterSpacing = 1f;
         bt.alignment = TextAlignmentOptions.Center;
-        bt.color = new Color(1.0f, 0.95f, 0.80f);
+        bt.color = new Color(0.98f, 0.90f, 0.70f, 1f);
         if (koreanFont != null) bt.font = koreanFont;
 
         // 2. 전체 클리어 진행도 바
@@ -815,7 +808,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bbRect.offsetMin = Vector2.zero;
         bbRect.offsetMax = Vector2.zero;
         var bbImg = barBg.GetComponent<Image>();
-        bbImg.color = new Color(0.08f, 0.09f, 0.12f, 1f);
+        bbImg.color = new Color(0.10f, 0.08f, 0.063f, 1f);
 
         // 프로그레스 바 채우기
         var barFill = new GameObject("BarFill", typeof(RectTransform), typeof(Image));
@@ -826,7 +819,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bfRect.offsetMin = Vector2.zero;
         bfRect.offsetMax = Vector2.zero;
         _progressBarFill = barFill.GetComponent<Image>();
-        _progressBarFill.color = new Color(0.96f, 0.78f, 0.28f, 1f);
+        _progressBarFill.color = new Color(1.0f, 0.60f, 0.24f, 1f);
     }
 
     public void ShowTitle()
@@ -836,7 +829,18 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             _fullscreenBgImage.sprite = bgTitleSprite;
         }
-        if (titlePanel != null) titlePanel.SetActive(true);
+        ResetAllButtons(titlePanel);
+        if (titlePanel != null)
+        {
+            var cg = titlePanel.GetComponent<CanvasGroup>();
+            if (cg != null && !HDungeonStoryIntroCutscene.IsPlaying)
+            {
+                cg.alpha = 1f;
+                cg.interactable = true;
+                cg.blocksRaycasts = true;
+            }
+            titlePanel.SetActive(true);
+        }
         if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
     }
 
@@ -848,8 +852,19 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             _fullscreenBgImage.sprite = bgStagesSprite;
         }
         RefreshStageSelectButtons();
+        ResetAllButtons(stageSelectPanel);
         if (titlePanel != null) titlePanel.SetActive(false);
         if (stageSelectPanel != null) stageSelectPanel.SetActive(true);
+    }
+
+    private void ResetAllButtons(GameObject panel)
+    {
+        if (panel == null) return;
+        var dButtons = panel.GetComponentsInChildren<HDungeonUIButton>(true);
+        foreach (var b in dButtons)
+        {
+            if (b != null) b.ResetToRestState();
+        }
     }
 
     public void RefreshStageSelectButtons()
@@ -860,7 +875,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             for (int i = grid.childCount - 1; i >= 0; i--)
             {
-                DestroyImmediate(grid.GetChild(i).gameObject);
+                var childGo = grid.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(childGo);
+                else DestroyImmediate(childGo);
             }
 
             int unlockedStage = PlayerPrefs.GetInt("UnlockedStage", 1);
@@ -898,6 +915,6 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     private void PlayButtonClickSound()
     {
-        // Optional button click audio hook
+        HSoundMng.PlayButtonClick();
     }
 }

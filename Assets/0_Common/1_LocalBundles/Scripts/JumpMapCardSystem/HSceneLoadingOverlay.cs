@@ -5,9 +5,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 정갈하고 군더더기 없는 미니멀 비동기 로딩 화면 오버레이입니다.
-/// 거추장스러운 장식이나 복잡한 박스들을 모두 배제하고,
-/// 깊이감 있는 배경과 슬림한 프로그레스 바, 간결한 타이틀 및 퍼센트만으로 깔끔하게 표현합니다.
+/// 품격 있는 다크 판타지 테마의 비동기 로딩 화면 오버레이입니다.
+/// 좌측 영웅 기사와 우측 던전 수호자(골렘 보스)의 웅장한 대치 구도와 정돈된 슬림 프로그레스 바를 제공합니다.
 /// </summary>
 public class HSceneLoadingOverlay : MonoBehaviour
 {
@@ -27,7 +26,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
                 {
                     var go = new GameObject("[HSceneLoadingOverlay]");
                     _instance = go.AddComponent<HSceneLoadingOverlay>();
-                    DontDestroyOnLoad(go);
+                    if (Application.isPlaying) DontDestroyOnLoad(go);
                 }
             }
             return _instance;
@@ -36,12 +35,29 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
     [Header("[폰트 설정]")]
     public TMP_FontAsset fontAsset;
+    public TMP_FontAsset headerFont;
 
     private Canvas _canvas;
     private CanvasGroup _canvasGroup;
-    private Image _progressBarFill;
+    private RectTransform _progressBarFillRect;
     private TextMeshProUGUI _loadingText;
+    private TextMeshProUGUI _tipText;
+    private RectTransform _leftCharRect;
+    private RectTransform _rightCharRect;
     private bool _isLoading;
+
+    private static readonly string[] DungeonTips = new string[]
+    {
+        "불 발판은 매우 뜨겁습니다. 밟으면 즉사하니 카드로 상태를 바꾸거나 피해 가세요!",
+        "빙판길에서는 브레이크가 안 듣습니다. 미끄러지기 전에 타이밍을 맞춰 점프하세요.",
+        "점프 카드를 바닥에 쓰면 높이 솟구칩니다. 천장에 부딪히지 않게 조심하세요.",
+        "움직이는 블록에는 '감속' 특성을 부여해 천천히 다가오게 만들 수 있습니다.",
+        "포기하거나 길을 잘못 들었을 땐 우측 상단 [다시도전(↺)] 버튼이나 R키로 즉시 재도전하세요.",
+        "특성 카드는 터치 드래그로 원하는 발판 위에 올려놓아야 효과가 발동합니다. (설치된 발판 터치 시 카드 회수)",
+        "사다리에 가까이 접근하면 자동으로 붙잡고 오르내릴 수 있습니다.",
+        "낙하 시 가장 최근에 안전하게 통과한 체크포인트에서 부활합니다.",
+        "던전의 목표 지점은 황금빛으로 빛나는 결계문입니다. 침착하게 경로를 찾아보세요."
+    };
 
     private void Awake()
     {
@@ -52,24 +68,42 @@ public class HSceneLoadingOverlay : MonoBehaviour
         }
 
         _instance = this;
-        DontDestroyOnLoad(gameObject);
+        if (Application.isPlaying) DontDestroyOnLoad(gameObject);
 
-        EnsureKoreanFont();
-        BuildMinimalLoadingUI();
+        EnsureFonts();
+        BuildDungeonLoadingUI();
+    }
+
+    private void Update()
+    {
+        if (!_isLoading) return;
+
+        // 양측 일러스트의 품격 있고 고요한 미세 호흡 (과도한 상하 흔들림 완전 배제)
+        float t = Time.unscaledTime;
+        float pulse = 1f + Mathf.Sin(t * 1.5f) * 0.006f;
+
+        if (_leftCharRect != null)
+        {
+            _leftCharRect.localScale = new Vector3(pulse, pulse, 1f);
+        }
+        if (_rightCharRect != null)
+        {
+            _rightCharRect.localScale = new Vector3(pulse, pulse, 1f);
+        }
     }
 
     public static void LoadScene(string sceneName, string customTip = null)
     {
-        Instance.StartLoading(sceneName);
+        Instance.StartLoading(sceneName, customTip);
     }
 
-    public void StartLoading(string sceneName)
+    public void StartLoading(string sceneName, string customTip = null)
     {
         if (_isLoading) return;
-        StartCoroutine(LoadSceneRoutine(sceneName));
+        StartCoroutine(LoadSceneRoutine(sceneName, customTip));
     }
 
-    public void EnsureKoreanFont()
+    public void EnsureFonts()
     {
         if (fontAsset == null || fontAsset.name.Contains("Maplestory"))
         {
@@ -79,28 +113,51 @@ public class HSceneLoadingOverlay : MonoBehaviour
                 fontAsset = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
             }
         }
+
+        if (headerFont == null)
+        {
+            headerFont = Resources.Load<TMP_FontAsset>("Fonts/Oswald_Bold_SDF");
+            if (headerFont == null)
+            {
+                headerFont = fontAsset;
+            }
+        }
     }
 
-    private void BuildMinimalLoadingUI()
+    public void BuildDungeonLoadingUI()
     {
+        EnsureFonts();
+
+        // 기존 자식 정리
+        for (int i = transform.childCount - 1; i >= 0; i--)
+        {
+            var c = transform.GetChild(i);
+            if (Application.isPlaying) Destroy(c.gameObject);
+            else DestroyImmediate(c.gameObject);
+        }
+
         // 1. Root Canvas
-        _canvas = gameObject.AddComponent<Canvas>();
+        _canvas = GetComponent<Canvas>();
+        if (_canvas == null) _canvas = gameObject.AddComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 9999;
 
-        var scaler = gameObject.AddComponent<CanvasScaler>();
+        var scaler = GetComponent<CanvasScaler>();
+        if (scaler == null) scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        gameObject.AddComponent<GraphicRaycaster>();
+        if (GetComponent<GraphicRaycaster>() == null)
+            gameObject.AddComponent<GraphicRaycaster>();
 
-        _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+        _canvasGroup = GetComponent<CanvasGroup>();
+        if (_canvasGroup == null) _canvasGroup = gameObject.AddComponent<CanvasGroup>();
         _canvasGroup.alpha = 0f;
         _canvasGroup.blocksRaycasts = false;
         _canvas.enabled = false;
 
-        // 2. Pure, Clean Deep Dark Background (#0A0D14)
+        // 2. 심연의 다크 던전 배경 (#05070B)
         GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image));
         bgObj.transform.SetParent(transform, false);
         var bgRect = bgObj.GetComponent<RectTransform>();
@@ -110,99 +167,249 @@ public class HSceneLoadingOverlay : MonoBehaviour
         bgRect.offsetMax = Vector2.zero;
 
         var bgImg = bgObj.GetComponent<Image>();
-        bgImg.color = new Color(0.04f, 0.05f, 0.08f, 1f);
+        bgImg.color = new Color(0.05f, 0.035f, 0.025f, 1f);
+        bgImg.raycastTarget = false;
 
-        // 3. Center Minimalist Container (정갈한 중앙 그룹)
-        GameObject centerObj = new GameObject("Center_MinimalGroup", typeof(RectTransform));
-        centerObj.transform.SetParent(transform, false);
-        var cRect = centerObj.GetComponent<RectTransform>();
-        cRect.anchorMin = new Vector2(0.5f, 0.5f);
-        cRect.anchorMax = new Vector2(0.5f, 0.5f);
-        cRect.pivot = new Vector2(0.5f, 0.5f);
-        cRect.anchoredPosition = new Vector2(0f, 0f);
-        cRect.sizeDelta = new Vector2(400f, 120f);
+        // 비네트 오버레이
+        var vigSprite = Resources.Load<Sprite>("UI/tex_vignette_overlay");
+        if (vigSprite != null)
+        {
+            GameObject vigObj = new GameObject("Vignette", typeof(RectTransform), typeof(Image));
+            vigObj.transform.SetParent(transform, false);
+            var vigRect = vigObj.GetComponent<RectTransform>();
+            vigRect.anchorMin = Vector2.zero;
+            vigRect.anchorMax = Vector2.one;
+            vigRect.offsetMin = Vector2.zero;
+            vigRect.offsetMax = Vector2.zero;
 
-        // Minimal Title ("TRAITFALL")
+            var vImg = vigObj.GetComponent<Image>();
+            vImg.sprite = vigSprite;
+            vImg.color = new Color(0f, 0f, 0f, 0.70f);
+            vImg.raycastTarget = false;
+        }
+
+        // 3. 좌측 영웅 기사 일러스트 (Hero Knight)
+        _leftCharRect = CreateHeroIllustration(
+            name: "HeroKnight_Left",
+            spritePath: "UI/Loading_Hero_Knight",
+            isLeft: true,
+            anchoredPos: new Vector2(30f, 0f),
+            size: new Vector2(560f, 850f));
+
+        // 4. 우측 던전 수호자 보스 일러스트 (Dungeon Guardian)
+        _rightCharRect = CreateHeroIllustration(
+            name: "DungeonGuardian_Right",
+            spritePath: "UI/Loading_Dungeon_Guardian",
+            isLeft: false,
+            anchoredPos: new Vector2(-30f, 0f),
+            size: new Vector2(560f, 850f));
+
+        // 5. 상단 헤더 타이틀 (은은하고 정갈한 던전 타이틀)
+        CreateTopHeader();
+
+        // 6. 하단 중앙 로딩 정보 HUD (팁, 슬림 프로그레스 바, 퍼센트)
+        CreateBottomLoadingHUD();
+    }
+
+    private RectTransform CreateHeroIllustration(string name, string spritePath, bool isLeft, Vector2 anchoredPos, Vector2 size)
+    {
+        GameObject root = new GameObject(name, typeof(RectTransform));
+        root.transform.SetParent(transform, false);
+
+        var rRect = root.GetComponent<RectTransform>();
+        rRect.anchorMin = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+        rRect.anchorMax = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+        rRect.pivot = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+        rRect.anchoredPosition = anchoredPos;
+        rRect.sizeDelta = size;
+
+        GameObject imgObj = new GameObject("Illustration", typeof(RectTransform), typeof(Image));
+        imgObj.transform.SetParent(root.transform, false);
+        var iRect = imgObj.GetComponent<RectTransform>();
+        iRect.anchorMin = Vector2.zero;
+        iRect.anchorMax = Vector2.one;
+        iRect.offsetMin = Vector2.zero;
+        iRect.offsetMax = Vector2.zero;
+
+        var img = imgObj.GetComponent<Image>();
+        var spr = Resources.Load<Sprite>(spritePath);
+        if (spr != null) img.sprite = spr;
+        img.preserveAspect = true;
+        img.color = new Color(0.96f, 0.96f, 0.98f, 0.95f);
+        img.raycastTarget = false;
+
+        return rRect;
+    }
+
+    private void CreateTopHeader()
+    {
+        GameObject headerObj = new GameObject("HeaderGroup", typeof(RectTransform));
+        headerObj.transform.SetParent(transform, false);
+        var hRect = headerObj.GetComponent<RectTransform>();
+        hRect.anchorMin = new Vector2(0.5f, 1f);
+        hRect.anchorMax = new Vector2(0.5f, 1f);
+        hRect.pivot = new Vector2(0.5f, 1f);
+        hRect.anchoredPosition = new Vector2(0f, -42f);
+        hRect.sizeDelta = new Vector2(500f, 65f);
+
+        // 타이틀
         GameObject titleObj = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
-        titleObj.transform.SetParent(centerObj.transform, false);
+        titleObj.transform.SetParent(headerObj.transform, false);
         var tRect = titleObj.GetComponent<RectTransform>();
         tRect.anchorMin = new Vector2(0.5f, 1f);
         tRect.anchorMax = new Vector2(0.5f, 1f);
         tRect.pivot = new Vector2(0.5f, 1f);
-        tRect.anchoredPosition = new Vector2(0f, 0f);
-        tRect.sizeDelta = new Vector2(400f, 44f);
+        tRect.anchoredPosition = Vector2.zero;
+        tRect.sizeDelta = new Vector2(500f, 36f);
 
         var tText = titleObj.GetComponent<TextMeshProUGUI>();
-        tText.text = "<b>TRAITFALL</b>";
-        tText.fontSize = 32f;
-        tText.characterSpacing = 6f;
+        tText.raycastTarget = false;
+        tText.text = "<b><color=#FFF4D0>TRAIT FALL</color></b>";
+        tText.fontSize = 28f;
+        tText.characterSpacing = 10f;
         tText.alignment = TextAlignmentOptions.Center;
-        tText.color = new Color(0.90f, 0.93f, 0.96f, 0.90f);
-        if (fontAsset != null) tText.font = fontAsset;
+        if (headerFont != null) tText.font = headerFont;
 
-        // Slim Progress Bar Track (두께 3.5px의 얇고 섬세한 바)
-        GameObject trackObj = new GameObject("Bar_Track", typeof(RectTransform), typeof(Image));
-        trackObj.transform.SetParent(centerObj.transform, false);
-        var trackRect = trackObj.GetComponent<RectTransform>();
-        trackRect.anchorMin = new Vector2(0.5f, 0.42f);
-        trackRect.anchorMax = new Vector2(0.5f, 0.42f);
-        trackRect.pivot = new Vector2(0.5f, 0.5f);
-        trackRect.anchoredPosition = Vector2.zero;
-        trackRect.sizeDelta = new Vector2(300f, 3.5f);
+        // 서브타이틀
+        GameObject subObj = new GameObject("Subtitle", typeof(RectTransform), typeof(TextMeshProUGUI));
+        subObj.transform.SetParent(headerObj.transform, false);
+        var sRect = subObj.GetComponent<RectTransform>();
+        sRect.anchorMin = new Vector2(0.5f, 0f);
+        sRect.anchorMax = new Vector2(0.5f, 0f);
+        sRect.pivot = new Vector2(0.5f, 0f);
+        sRect.anchoredPosition = new Vector2(0f, 4f);
+        sRect.sizeDelta = new Vector2(500f, 20f);
 
-        var trackImg = trackObj.GetComponent<Image>();
-        trackImg.color = new Color(0.12f, 0.15f, 0.22f, 1f);
+        var sText = subObj.GetComponent<TextMeshProUGUI>();
+        sText.raycastTarget = false;
+        sText.text = "<color=#A8977E>THE RUNIC DUNGEON ABYSS</color>";
+        sText.fontSize = 12f;
+        sText.characterSpacing = 6f;
+        sText.alignment = TextAlignmentOptions.Center;
+        if (headerFont != null) sText.font = headerFont;
+    }
 
-        // Slim Progress Bar Fill (골드 앰버)
-        GameObject fillObj = new GameObject("Bar_Fill", typeof(RectTransform), typeof(Image));
+    private void CreateBottomLoadingHUD()
+    {
+        GameObject hudObj = new GameObject("LoadingHUD", typeof(RectTransform));
+        hudObj.transform.SetParent(transform, false);
+        var hRect = hudObj.GetComponent<RectTransform>();
+        hRect.anchorMin = new Vector2(0.5f, 0f);
+        hRect.anchorMax = new Vector2(0.5f, 0f);
+        hRect.pivot = new Vector2(0.5f, 0f);
+        hRect.anchoredPosition = new Vector2(0f, 42f);
+        hRect.sizeDelta = new Vector2(720f, 105f);
+
+        // 1. 던전 생존 팁 카드 (반투명 슬레이트 카드)
+        GameObject tipCardObj = new GameObject("TipCard", typeof(RectTransform), typeof(Image));
+        tipCardObj.transform.SetParent(hudObj.transform, false);
+        var tcRect = tipCardObj.GetComponent<RectTransform>();
+        tcRect.anchorMin = new Vector2(0.5f, 1f);
+        tcRect.anchorMax = new Vector2(0.5f, 1f);
+        tcRect.pivot = new Vector2(0.5f, 1f);
+        tcRect.anchoredPosition = new Vector2(0f, 0f);
+        tcRect.sizeDelta = new Vector2(700f, 46f);
+
+        var tcImg = tipCardObj.GetComponent<Image>();
+        HDungeonUITheme.StylePanel(tcImg, 3f);
+        tcImg.raycastTarget = false;
+
+        // 팁 텍스트
+        GameObject tipTextObj = new GameObject("TipText", typeof(RectTransform), typeof(TextMeshProUGUI));
+        tipTextObj.transform.SetParent(tipCardObj.transform, false);
+        var ttRect = tipTextObj.GetComponent<RectTransform>();
+        ttRect.anchorMin = Vector2.zero;
+        ttRect.anchorMax = Vector2.one;
+        ttRect.offsetMin = new Vector2(16f, 0f);
+        ttRect.offsetMax = new Vector2(-16f, 0f);
+
+        _tipText = tipTextObj.GetComponent<TextMeshProUGUI>();
+        _tipText.raycastTarget = false;
+        _tipText.text = "<b><color=#F59E0B>TIP</color></b>   <color=#EADBC0>불 발판은 매우 뜨겁습니다. 밟으면 즉사하니 피해 가세요!</color>";
+        _tipText.fontSize = 14f;
+        _tipText.characterSpacing = 0.5f;
+        _tipText.alignment = TextAlignmentOptions.Center;
+        if (fontAsset != null) _tipText.font = fontAsset;
+
+        // 2. 프로그레스 바 트랙 (슬림하고 정돈된 6px 라인)
+        GameObject trackObj = new GameObject("ProgressBarTrack", typeof(RectTransform), typeof(Image));
+        trackObj.transform.SetParent(hudObj.transform, false);
+        var trRect = trackObj.GetComponent<RectTransform>();
+        trRect.anchorMin = new Vector2(0.5f, 0f);
+        trRect.anchorMax = new Vector2(0.5f, 0f);
+        trRect.pivot = new Vector2(0.5f, 0f);
+        trRect.anchoredPosition = new Vector2(0f, 26f);
+        trRect.sizeDelta = new Vector2(700f, 6f);
+
+        var trImg = trackObj.GetComponent<Image>();
+        trImg.color = HDungeonUITheme.Track;
+        trImg.raycastTarget = false;
+
+        // 프로그레스 바 필 (anchorMax.x 비례 채우기 방식으로 스프라이트 없이 100% 안정적 동작)
+        GameObject fillObj = new GameObject("ProgressBarFill", typeof(RectTransform), typeof(Image));
         fillObj.transform.SetParent(trackObj.transform, false);
-        var fRect = fillObj.GetComponent<RectTransform>();
-        fRect.anchorMin = Vector2.zero;
-        fRect.anchorMax = Vector2.one;
-        fRect.offsetMin = Vector2.zero;
-        fRect.offsetMax = Vector2.zero;
+        _progressBarFillRect = fillObj.GetComponent<RectTransform>();
+        _progressBarFillRect.anchorMin = Vector2.zero;
+        _progressBarFillRect.anchorMax = new Vector2(0f, 1f);
+        _progressBarFillRect.offsetMin = Vector2.zero;
+        _progressBarFillRect.offsetMax = Vector2.zero;
 
-        _progressBarFill = fillObj.GetComponent<Image>();
-        _progressBarFill.color = new Color(0.96f, 0.65f, 0.15f, 1f);
-        _progressBarFill.type = Image.Type.Filled;
-        _progressBarFill.fillMethod = Image.FillMethod.Horizontal;
-        _progressBarFill.fillOrigin = 0;
-        _progressBarFill.fillAmount = 0f;
+        var fillImg = fillObj.GetComponent<Image>();
+        fillImg.color = HDungeonUITheme.Ember;
+        fillImg.raycastTarget = false;
 
-        // Simple Loading Text ("로딩 중... 70%")
-        GameObject textObj = new GameObject("Loading_Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-        textObj.transform.SetParent(centerObj.transform, false);
-        var txtRect = textObj.GetComponent<RectTransform>();
-        txtRect.anchorMin = new Vector2(0.5f, 0f);
-        txtRect.anchorMax = new Vector2(0.5f, 0f);
-        txtRect.pivot = new Vector2(0.5f, 0f);
-        txtRect.anchoredPosition = new Vector2(0f, 0f);
-        txtRect.sizeDelta = new Vector2(400f, 26f);
+        // 3. 로딩 상태 및 퍼센트 텍스트
+        GameObject loadTextObj = new GameObject("LoadingStatusText", typeof(RectTransform), typeof(TextMeshProUGUI));
+        loadTextObj.transform.SetParent(hudObj.transform, false);
+        var ltRect = loadTextObj.GetComponent<RectTransform>();
+        ltRect.anchorMin = new Vector2(0.5f, 0f);
+        ltRect.anchorMax = new Vector2(0.5f, 0f);
+        ltRect.pivot = new Vector2(0.5f, 0f);
+        ltRect.anchoredPosition = new Vector2(0f, 2f);
+        ltRect.sizeDelta = new Vector2(700f, 20f);
 
-        _loadingText = textObj.GetComponent<TextMeshProUGUI>();
-        _loadingText.text = "로딩 중... 0%";
-        _loadingText.fontSize = 13.5f;
+        _loadingText = loadTextObj.GetComponent<TextMeshProUGUI>();
+        _loadingText.raycastTarget = false;
+        _loadingText.text = "던전으로 진입하는 중... 0%";
+        _loadingText.fontSize = 13f;
+        _loadingText.characterSpacing = 1f;
         _loadingText.alignment = TextAlignmentOptions.Center;
-        _loadingText.color = new Color(0.55f, 0.60f, 0.68f, 0.85f);
+        _loadingText.color = HDungeonUITheme.Muted;
         if (fontAsset != null) _loadingText.font = fontAsset;
     }
 
-    private void UpdateProgress(float visualProgress)
+    public void UpdateProgress(float visualProgress)
     {
-        if (_progressBarFill != null)
-            _progressBarFill.fillAmount = visualProgress;
+        if (_progressBarFillRect != null)
+        {
+            _progressBarFillRect.anchorMax = new Vector2(Mathf.Clamp01(visualProgress), 1f);
+        }
 
         if (_loadingText != null)
         {
             int pct = Mathf.RoundToInt(visualProgress * 100f);
-            _loadingText.text = $"로딩 중... {pct}%";
+            _loadingText.text = $"던전으로 진입하는 중... {pct}%";
         }
     }
 
-    private IEnumerator LoadSceneRoutine(string sceneName)
+    private IEnumerator LoadSceneRoutine(string sceneName, string customTip = null)
     {
         _isLoading = true;
-        EnsureKoreanFont();
+        EnsureFonts();
+
+        // 팁 텍스트 갱신
+        if (_tipText != null)
+        {
+            if (!string.IsNullOrEmpty(customTip))
+            {
+                _tipText.text = $"<b><color=#F59E0B>TIP</color></b>   <color=#EADBC0>{customTip}</color>";
+            }
+            else
+            {
+                int tipIndex = Random.Range(0, DungeonTips.Length);
+                _tipText.text = $"<b><color=#F59E0B>TIP</color></b>   <color=#EADBC0>{DungeonTips[tipIndex]}</color>";
+            }
+        }
 
         if (_canvas != null) _canvas.enabled = true;
         if (_canvasGroup != null)
@@ -213,9 +420,9 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         UpdateProgress(0f);
 
-        // 1. 부드러운 페이드 인 (0.2초)
+        // 1. 페이드 인 (0.25초)
         float elapsed = 0f;
-        float inDuration = 0.20f;
+        float inDuration = 0.25f;
         while (elapsed < inDuration)
         {
             elapsed += Time.unscaledDeltaTime;
@@ -224,6 +431,13 @@ public class HSceneLoadingOverlay : MonoBehaviour
             yield return null;
         }
         if (_canvasGroup != null) _canvasGroup.alpha = 1f;
+
+        // [메모리 최적화]: 이전 씬 잔여 리소스 언로드
+        CardData.ClearCache();
+        PuzzleInteractableObject.ClearMaterialCache();
+        PuzzleInteractableObject.AllPlatforms.RemoveAll(p => p == null);
+        yield return Resources.UnloadUnusedAssets();
+        System.GC.Collect();
 
         // 2. 비동기 씬 로드
         AsyncOperation async = SceneManager.LoadSceneAsync(sceneName);
@@ -237,14 +451,14 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         float visualProgress = 0f;
         float minTimer = 0f;
-        float minDuration = 0.45f; // 과도하지 않은 간결한 최소 시간
+        float minDuration = 1.1f;
 
         while (!async.isDone)
         {
             minTimer += Time.unscaledDeltaTime;
 
             float targetProgress = Mathf.Clamp01(async.progress / 0.9f);
-            visualProgress = Mathf.MoveTowards(visualProgress, targetProgress, Time.unscaledDeltaTime * 1.8f);
+            visualProgress = Mathf.MoveTowards(visualProgress, targetProgress, Time.unscaledDeltaTime * 1.5f);
 
             UpdateProgress(visualProgress);
 
@@ -260,9 +474,13 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         yield return null;
 
-        // 3. 부드러운 페이드 아웃 (0.25초)
+        // [메모리 최적화]: 새 씬 활성화 후 잔여 가비지 정리
+        yield return Resources.UnloadUnusedAssets();
+        System.GC.Collect();
+
+        // 3. 페이드 아웃 (0.3초)
         elapsed = 0f;
-        float outDuration = 0.25f;
+        float outDuration = 0.30f;
         while (elapsed < outDuration)
         {
             elapsed += Time.unscaledDeltaTime;

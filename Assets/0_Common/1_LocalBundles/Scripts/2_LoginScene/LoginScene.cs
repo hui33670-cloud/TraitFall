@@ -48,7 +48,7 @@ public class LoginScene : Singleton<LoginScene>
     /// </summary>
     public void OnMainBtn()
     {
-        HSoundMng.I.Play(SoundClipNames.EatBullet);
+        HSoundMng.PlayButtonClick();
         HSceneLoadingOverlay.LoadScene("3_LobbyScene");
     }
 }

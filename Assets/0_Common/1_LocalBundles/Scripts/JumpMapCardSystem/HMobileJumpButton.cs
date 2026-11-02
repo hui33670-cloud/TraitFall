@@ -41,11 +41,21 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
             labelChild.gameObject.SetActive(false);
         }
 
-        // 2. CenterFill 중복 레이어 비활성화 (심플화)
+        // 2. 중복/겹침 레이어 비활성화 (CenterFill 및 InnerRing 제거하여 원형 겹침 문제 완전 해결)
         Transform centerFill = transform.Find("CenterFill");
         if (centerFill != null)
         {
             centerFill.gameObject.SetActive(false);
+        }
+
+        if (innerRingImage != null)
+        {
+            innerRingImage.gameObject.SetActive(false);
+        }
+        Transform innerRingChild = transform.Find("InnerRing");
+        if (innerRingChild != null)
+        {
+            innerRingChild.gameObject.SetActive(false);
         }
 
         // 3. 점프 아이콘 이미지 확보 및 설정
@@ -71,7 +81,7 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(80f, 80f);
+            rt.sizeDelta = new Vector2(96f, 96f);
 
             var spr = Resources.Load<Sprite>("UI/icon_jump_action");
             if (spr != null)
@@ -84,19 +94,12 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
             iconImage.transform.SetAsLastSibling();
         }
 
-        // 4. 어두운 던전 톤 스프라이트 적용
+        // 4. 어두운 던전 톤 컨트롤 베이스 스프라이트 적용
         if (backgroundImage != null)
         {
             var baseSpr = Resources.Load<Sprite>("UI/btn_control_base");
             if (baseSpr != null) backgroundImage.sprite = baseSpr;
             backgroundImage.color = Color.white;
-        }
-
-        if (innerRingImage != null)
-        {
-            var knobSpr = Resources.Load<Sprite>("UI/btn_control_knob");
-            if (knobSpr != null) innerRingImage.sprite = knobSpr;
-            innerRingImage.color = Color.white;
         }
     }
 

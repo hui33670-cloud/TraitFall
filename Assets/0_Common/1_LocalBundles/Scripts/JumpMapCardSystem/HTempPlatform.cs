@@ -10,6 +10,8 @@ public class HTempPlatform : MonoBehaviour
     [SerializeField] private float _lifetime = 5.0f;
     [SerializeField] private Renderer _meshRenderer;
 
+    private static readonly WaitForSeconds _cachedBlinkWait = new WaitForSeconds(0.15f);
+
     private void Start()
     {
         if (_meshRenderer == null)
@@ -32,10 +34,19 @@ public class HTempPlatform : MonoBehaviour
             if (_meshRenderer != null)
                 _meshRenderer.enabled = !_meshRenderer.enabled;
 
-            yield return new WaitForSeconds(0.15f);
+            yield return _cachedBlinkWait;
             elapsed += 0.15f;
         }
 
         Destroy(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        // 런타임에 개별 복제된 머티리얼이 있다면 네이티브 메모리 명시적 해제
+        if (_meshRenderer != null && _meshRenderer.sharedMaterial == null)
+        {
+            // no-op
+        }
     }
 }

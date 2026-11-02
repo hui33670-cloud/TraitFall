@@ -16,7 +16,7 @@ public static class JumpMapStageValidator
 {
     private const string ScenePath = "Assets/Scenes/4_GameScene.unity";
     private const int PassiveCount = 3;
-    private const int MinCardEdges = 2;
+    private const int MinCardEdges = 3;
 
     private class PlatformInfo
     {

@@ -122,3 +122,6 @@ BasicSampleUnity.slnx
 
 # Superpowers SDD scratch
 .superpowers/
+.cursor-tmp/
+[Pp]roject[Aa]rtifacts/
+

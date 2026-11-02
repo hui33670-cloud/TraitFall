@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 public static class TableMng
 {
     static readonly Dictionary<Type, ITableData> _tables = new Dictionary<Type, ITableData>();
+    static readonly Dictionary<(Type, int), TableRowBase> _rowCache = new Dictionary<(Type, int), TableRowBase>();
 
     /// <summary>
     /// TableManifest.Entries를 순서대로 로드·파싱한다.
@@ -19,6 +20,7 @@ public static class TableMng
     /// </summary>
     public static async Task LoadAllAsync(Action<TableLoadProgress> onProgress = null)
     {
+        _rowCache.Clear();
         var entries = TableManifest.Entries;
         for (int i = 0; i < entries.Length; i++)
         {
@@ -28,6 +30,9 @@ public static class TableMng
             //!< JsonUtility 파싱 + iID 필터링(리플렉션)은 순수 C# 작업이라 백그라운드 스레드로 넘겨 메인 스레드를 안 막는다.
             var data = (ITableData)await Task.Run(() => TableParser.Parse(json, entry.dataType));
             _tables[entry.dataType] = data;
+
+            // 로드 시점에 행 캐시 사전 인덱싱 (이후 런타임 조회 시 리플렉션/GC 0)
+            IndexTableRows(data);
 
             onProgress?.Invoke(new TableLoadProgress
             {
@@ -41,6 +46,24 @@ public static class TableMng
         }
     }
 
+    static void IndexTableRows(ITableData data)
+    {
+        if (data == null) return;
+        foreach (var field in data.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (field.GetValue(data) is System.Collections.IEnumerable list)
+            {
+                foreach (var item in list)
+                {
+                    if (item is TableRowBase row)
+                    {
+                        _rowCache[(row.GetType(), row.iID)] = row;
+                    }
+                }
+            }
+        }
+    }
+
     /// <summary>로드 완료된 테이블 데이터를 타입으로 가져온다. 없으면 null.</summary>
     public static T Get<T>() where T : class, ITableData
     {
@@ -49,10 +72,14 @@ public static class TableMng
 
     /// <summary>
     /// 로드된 모든 테이블을 뒤져서 iID가 일치하는 TRow 행을 찾는다(예: Get&lt;ItemConsumableRow&gt;(10000)).
-    /// 못 찾으면 null.
+    /// O(1) 캐시 딕셔너리를 사용하여 리플렉션 및 가비지 할당 없이 즉시 반환한다.
     /// </summary>
     public static TRow Get<TRow>(int iID) where TRow : TableRowBase
     {
+        if (_rowCache.TryGetValue((typeof(TRow), iID), out var cached))
+            return (TRow)cached;
+
+        // 캐시에 없는 경우(동적 추가 등) fallback 탐색 후 캐시 등록
         foreach (var data in _tables.Values)
         {
             foreach (var field in data.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
@@ -63,7 +90,10 @@ public static class TableMng
                 foreach (var row in list)
                 {
                     if (row.iID == iID)
+                    {
+                        _rowCache[(typeof(TRow), iID)] = row;
                         return row;
+                    }
                 }
             }
         }

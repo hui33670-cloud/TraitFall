@@ -384,7 +384,13 @@ public class HStageMarker : MonoBehaviour
 
         ApplyColors();
 
-
+        HSoundMng.PlayButtonClick();
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(4.8f);
+            HQuarterViewCamera.I.TriggerShake(0.15f, 0.18f);
+        }
+        HVfxManager.PlayCheckpointActivateVfx(transform.position);
 
         Debug.Log($"<color=cyan>[체크포인트]</color> '{name}' 등록 — 낙하 시 이 지점에서 부활합니다.");
 

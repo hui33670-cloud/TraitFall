@@ -35,6 +35,7 @@ public abstract class UIPopupBase : MonoBehaviour
     {
         Request = request;
         Apply(request);
+        HDungeonUITheme.ApplyToPopup(transform);
         Canvas.ForceUpdateCanvases();
         StartCoroutine(EnterNextFrame());
     }

@@ -162,7 +162,7 @@ Shader "Custom/ProceduralMonsterPlatform"
             }
 
             // Fast monster surface evaluation (Single Voronoi + Dual ValueNoise shared across all 12 archetypes)
-            float2 EvaluateMonsterSurface(float3 objPos)
+            float2 EvaluateMonsterSurface(float3 objPos, float3 posWS)
             {
                 int mType = (int)round(_MonsterType);
                 float t = _Time.y * _FlowSpeed;
@@ -231,12 +231,14 @@ Shader "Custom/ProceduralMonsterPlatform"
                 else if (mType == 4)
                 {
                     float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
+                    float3 worldCenter = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
+                    float3 localMeters = posWS - worldCenter;
                     float2 fwd2D = normalize(length(_ConveyorDir.xz) > 0.01 ? _ConveyorDir.xz : float2(0.0, 1.0));
                     float2 right2D = float2(fwd2D.y, -fwd2D.x);
-                    float2 convUV = float2(dot(faceUV, right2D), dot(faceUV, fwd2D));
-                    float railMask = smoothstep(0.62, 0.68, abs(convUV.x));
-                    float studs = smoothstep(0.35, 0.1, length(frac(convUV * float2(4.0, 6.0)) - 0.5)) * railMask;
-                    float chevCoord = convUV.y * 1.75 + abs(convUV.x) * 0.9 - t * 3.5;
+                    float2 convUV = float2(dot(localMeters.xz, right2D), dot(localMeters.xz, fwd2D));
+                    float railMask = smoothstep(0.95, 1.15, abs(convUV.x));
+                    float studs = smoothstep(0.35, 0.1, length(frac(convUV * float2(2.0, 3.0)) - 0.5)) * railMask;
+                    float chevCoord = convUV.y * 1.5 + abs(convUV.x) * 0.95 - t * 3.5;
                     float chevWave = frac(chevCoord);
                     float chevron = smoothstep(0.28, 0.08, abs(chevWave - 0.5)) * (1.0 - railMask) * topDeck;
                     float sidePlates = (1.0 - topDeck) * (smoothV * 0.45 + smoothstep(0.08, 0.02, abs(objPos.y)) * 0.35);
@@ -391,11 +393,17 @@ Shader "Custom/ProceduralMonsterPlatform"
                 else
                 {
                     float topDeck = smoothstep(0.20, 0.42, abs(objPos.y));
-                    float2 patchGrid = float2(objPos.x * 0.8, objPos.z * 1.2);
+                    float3 worldCenter = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
+                    float3 localMeters = posWS - worldCenter;
+                    float2 fwd2D = normalize(length(_ConveyorDir.xz) > 0.01 ? _ConveyorDir.xz : float2(0.0, 1.0));
+                    float2 right2D = float2(fwd2D.y, -fwd2D.x);
+                    float2 convUV = float2(dot(localMeters.xz, right2D), dot(localMeters.xz, fwd2D));
+
+                    float2 patchGrid = float2(convUV.x * 0.5, convUV.y * 0.8);
                     float weldSeams = smoothstep(0.06, 0.01, abs(frac(patchGrid.x) - 0.5) * abs(frac(patchGrid.y) - 0.5));
                     
-                    float chevCoord = objPos.z * 2.2 + abs(objPos.x) * 0.8 - t * 2.8;
-                    float hazardBand = smoothstep(0.40, 0.48, frac(chevCoord)) * (1.0 - smoothstep(0.52, 0.60, frac(chevCoord)));
+                    float chevCoord = convUV.y * 1.5 + abs(convUV.x) * 0.95 - t * 3.2;
+                    float hazardBand = smoothstep(0.38, 0.48, frac(chevCoord)) * (1.0 - smoothstep(0.52, 0.62, frac(chevCoord)));
 
                     float rust = saturate(fbm * 1.4 - 0.2);
 
@@ -467,15 +475,15 @@ Shader "Custom/ProceduralMonsterPlatform"
                 }
 
                 // 2. Evaluate 3D Monster Surface & Finite-Difference 3D Bump Normals
-                float2 centerEval = EvaluateMonsterSurface(objPos);
+                float2 centerEval = EvaluateMonsterSurface(objPos, input.positionWS);
                 float height = centerEval.x;
                 float accentMask = centerEval.y;
 
                 float eps = 0.018;
                 float3 tangOS = normalize(TransformWorldToObjectDir(input.tangentWS));
                 float3 bitangOS = normalize(TransformWorldToObjectDir(input.bitangentWS));
-                float hT = EvaluateMonsterSurface(objPos + tangOS * eps).x;
-                float hB = EvaluateMonsterSurface(objPos + bitangOS * eps).x;
+                float hT = EvaluateMonsterSurface(objPos + tangOS * eps, input.positionWS + input.tangentWS * eps).x;
+                float hB = EvaluateMonsterSurface(objPos + bitangOS * eps, input.positionWS + input.bitangentWS * eps).x;
 
                 float dHt = (hT - height) / eps;
                 float dHb = (hB - height) / eps;

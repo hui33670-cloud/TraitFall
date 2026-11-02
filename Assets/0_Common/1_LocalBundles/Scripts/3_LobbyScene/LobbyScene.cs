@@ -86,14 +86,14 @@ public class LobbyScene : Singleton<LobbyScene>
     //====================================================================================
     public void GotoGameSceneBtn()
     {
-        HSoundMng.I.Play("3 EatBullet");
+        HSoundMng.PlayButtonClick();
         
         HSceneLoadingOverlay.LoadScene("4_GameScene");
     }
 
     public void ExitBtn()
     {
-        HSoundMng.I.Play("3 EatBullet");
+        HSoundMng.PlayButtonClick();
         
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;

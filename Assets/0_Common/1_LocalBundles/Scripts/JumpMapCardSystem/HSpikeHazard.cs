@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 가시 함정. 닿으면 즉시 리스폰. 오브젝트 원점이 가시가 깔리는 바닥면이며, 가시는 단일 메시로 한 번에 생성합니다.
-/// - 발판 위 가시 구간: 작은 size (예: 2 x 1.2)
-/// - 스테이지 바닥(낙하 구간): 큰 size + 바닥 슬랩 (PF_Hazard_SpikeFloor)
+/// 고품질 던전 가시 함정(Spike Trap). 닿으면 즉시 리스폰.
+/// - 스테이지 바닥(SpikeFloor): 용암 아래 보이지 않는 즉사 트리거만 유지
+/// - 발판 상단 가시 구간: 단조 흑철 트랩 베이스 프레임 + 8각 피스톤 소켓 링 + 8면체 연마 강철 칼날 + 핏빛 예리한 창끝으로 구성
 /// </summary>
 public class HSpikeHazard : HStageObject
 {
@@ -17,14 +17,19 @@ public class HSpikeHazard : HStageObject
     [Tooltip("가시 아래에 어두운 바닥 슬랩을 깔지 여부(스테이지 바닥용)")]
     public bool hasBaseSlab = false;
 
-    private static readonly Color SteelColor = new Color(0.72f, 0.74f, 0.8f, 1f);
-    private static readonly Color GlowColor = new Color(0.35f, 0.04f, 0.03f, 1f);
+    private static readonly Color IronPlateColor = new Color(0.09f, 0.10f, 0.12f, 1f);
+    private static readonly Color IronPlateEmission = new Color(0.01f, 0.01f, 0.02f, 1f);
+    private static readonly Color SteelBladeColor = new Color(0.82f, 0.87f, 0.94f, 1f);
+    private static readonly Color SteelBladeEmission = new Color(0.10f, 0.13f, 0.18f, 1f);
+    private static readonly Color CrimsonTipColor = new Color(0.85f, 0.10f, 0.08f, 1f);
+    private static readonly Color CrimsonTipEmission = new Color(0.75f, 0.06f, 0.04f, 1f);
 
     private void Awake()
     {
         BuildSpikes();
 
-        var trigger = gameObject.AddComponent<BoxCollider>();
+        var existingTrigger = GetComponent<BoxCollider>();
+        var trigger = existingTrigger != null ? existingTrigger : gameObject.AddComponent<BoxCollider>();
         trigger.isTrigger = true;
         float triggerHeight = spikeHeight * 0.9f;
         trigger.size = new Vector3(size.x, triggerHeight, size.y);
@@ -47,35 +52,101 @@ public class HSpikeHazard : HStageObject
             KillPlayer(player, "가시에 찔렸습니다");
     }
 
-    private void BuildSpikes()
+    public void BuildSpikes()
     {
-        var spikeObj = new GameObject("Spikes", typeof(MeshFilter), typeof(MeshRenderer));
-        spikeObj.transform.SetParent(transform, false);
-        spikeObj.GetComponent<MeshFilter>().sharedMesh = BuildSpikeMesh();
-
-        var rend = spikeObj.GetComponent<MeshRenderer>();
-        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (solidMaterial != null) rend.sharedMaterial = solidMaterial;
-        Paint(rend, SteelColor, GlowColor);
-
-        if (hasBaseSlab)
+        // 기존 자식 메쉬 정리 (중복 생성 방지)
+        for (int i = transform.childCount - 1; i >= 0; i--)
         {
-            var slab = CreatePart(PrimitiveType.Cube, "BaseSlab", transform, new Vector3(0f, -0.25f, 0f), new Vector3(size.x, 0.5f, size.y), false);
-            Paint(slab, new Color(0.08f, 0.06f, 0.06f, 1f), Color.black);
+            var ch = transform.GetChild(i).gameObject;
+            if (Application.isPlaying) Destroy(ch);
+            else DestroyImmediate(ch);
         }
+
+        // 스테이지 바닥 낙하 구간(SpikeFloor)은 용암 아래에서 가시가 보이지 않도록 렌더러 생성을 생략합니다.
+        if (hasBaseSlab || gameObject.name.Contains("SpikeFloor"))
+        {
+            return;
+        }
+
+        BuildHighDetailSpikeTrap(out Mesh ironBaseMesh, out Mesh steelBladeMesh, out Mesh crimsonTipMesh);
+
+        // 1. 단조 흑철 트랩 베이스 프레임 & 8각 소켓 링
+        var baseObj = new GameObject("TrapIronBase", typeof(MeshFilter), typeof(MeshRenderer));
+        baseObj.transform.SetParent(transform, false);
+        baseObj.GetComponent<MeshFilter>().sharedMesh = ironBaseMesh;
+        var baseRend = baseObj.GetComponent<MeshRenderer>();
+        baseRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) baseRend.sharedMaterial = solidMaterial;
+        Paint(baseRend, IronPlateColor, IronPlateEmission);
+
+        // 2. 8면체 연마 강철 스파이크 몸체
+        var bladeObj = new GameObject("Spikes", typeof(MeshFilter), typeof(MeshRenderer));
+        bladeObj.transform.SetParent(transform, false);
+        bladeObj.GetComponent<MeshFilter>().sharedMesh = steelBladeMesh;
+        var bladeRend = bladeObj.GetComponent<MeshRenderer>();
+        bladeRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) bladeRend.sharedMaterial = solidMaterial;
+        Paint(bladeRend, SteelBladeColor, SteelBladeEmission);
+
+        // 3. 예리한 핏빛 강철 창끝 포인트
+        var tipObj = new GameObject("SpikeTips", typeof(MeshFilter), typeof(MeshRenderer));
+        tipObj.transform.SetParent(transform, false);
+        tipObj.GetComponent<MeshFilter>().sharedMesh = crimsonTipMesh;
+        var tipRend = tipObj.GetComponent<MeshRenderer>();
+        tipRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) tipRend.sharedMaterial = solidMaterial;
+        Paint(tipRend, CrimsonTipColor, CrimsonTipEmission);
     }
 
-    private Mesh BuildSpikeMesh()
+    private void BuildHighDetailSpikeTrap(out Mesh ironBaseMesh, out Mesh steelBladeMesh, out Mesh crimsonTipMesh)
     {
-        float cell = Mathf.Max(0.2f, spacing);
+        float cell = Mathf.Max(0.28f, spacing);
         int countX = Mathf.Max(1, Mathf.FloorToInt(size.x / cell));
         int countZ = Mathf.Max(1, Mathf.FloorToInt(size.y / cell));
         float startX = -(countX - 1) * cell * 0.5f;
         float startZ = -(countZ - 1) * cell * 0.5f;
-        float half = cell * 0.4f;
+        float half = cell * 0.40f;
 
-        var vertices = new List<Vector3>(countX * countZ * 12);
-        var triangles = new List<int>(countX * countZ * 12);
+        var baseVerts = new List<Vector3>(countX * countZ * 48 + 120);
+        var baseTris = new List<int>(countX * countZ * 48 + 180);
+
+        var bladeVerts = new List<Vector3>(countX * countZ * 48);
+        var bladeTris = new List<int>(countX * countZ * 48);
+
+        var tipVerts = new List<Vector3>(countX * countZ * 24);
+        var tipTris = new List<int>(countX * countZ * 24);
+
+        // 1) 트랩 하단 흑철 베이스 플레이트 & 외곽 베벨 프레임 레일 추가
+        float plateHalfX = size.x * 0.5f;
+        float plateHalfZ = size.y * 0.5f;
+        float plateH = 0.045f;
+        AddBox(baseVerts, baseTris, new Vector3(0f, plateH * 0.5f, 0f), new Vector3(size.x * 0.98f, plateH, size.y * 0.98f));
+
+        float rimW = Mathf.Min(0.10f, Mathf.Min(size.x, size.y) * 0.1f);
+        float rimH = 0.085f;
+        AddBox(baseVerts, baseTris, new Vector3(0f, rimH * 0.5f, plateHalfZ - rimW * 0.5f), new Vector3(size.x, rimH, rimW));
+        AddBox(baseVerts, baseTris, new Vector3(0f, rimH * 0.5f, -plateHalfZ + rimW * 0.5f), new Vector3(size.x, rimH, rimW));
+        AddBox(baseVerts, baseTris, new Vector3(plateHalfX - rimW * 0.5f, rimH * 0.5f, 0f), new Vector3(rimW, rimH, size.y - rimW * 2f));
+        AddBox(baseVerts, baseTris, new Vector3(-plateHalfX + rimW * 0.5f, rimH * 0.5f, 0f), new Vector3(rimW, rimH, size.y - rimW * 2f));
+
+        const int sides = 8;
+        Vector2[] dirTable = new Vector2[sides];
+        for (int s = 0; s < sides; s++)
+        {
+            float ang = (s * Mathf.PI * 2f) / sides + (Mathf.PI / sides);
+            dirTable[s] = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+        }
+
+        float yCollarBot = plateH;
+        float yCollarTop = Mathf.Min(0.14f, spikeHeight * 0.20f);
+        float yBladeStart = yCollarTop - 0.015f;
+        float yBladeMid = spikeHeight * 0.66f;
+        float yTipEnd = spikeHeight;
+
+        float rCollarBot = half * 0.88f;
+        float rCollarTop = half * 0.64f;
+        float rBladeBot = half * 0.56f;
+        float rBladeMid = half * 0.22f;
 
         for (int i = 0; i < countX; i++)
         {
@@ -83,26 +154,88 @@ public class HSpikeHazard : HStageObject
             {
                 float cx = startX + i * cell;
                 float cz = startZ + j * cell;
-                var p0 = new Vector3(cx - half, 0f, cz - half);
-                var p1 = new Vector3(cx + half, 0f, cz - half);
-                var p2 = new Vector3(cx + half, 0f, cz + half);
-                var p3 = new Vector3(cx - half, 0f, cz + half);
-                var apex = new Vector3(cx, spikeHeight, cz);
+                Vector3 apex = new Vector3(cx, yTipEnd, cz);
 
-                AddFace(vertices, triangles, p0, apex, p1);
-                AddFace(vertices, triangles, p1, apex, p2);
-                AddFace(vertices, triangles, p2, apex, p3);
-                AddFace(vertices, triangles, p3, apex, p0);
+                for (int s = 0; s < sides; s++)
+                {
+                    int next = (s + 1) % sides;
+                    Vector2 d0 = dirTable[s];
+                    Vector2 d1 = dirTable[next];
+
+                    // A. 8각 주철 소켓 콜라 링 (TrapIronBase)
+                    Vector3 cb0 = new Vector3(cx + d0.x * rCollarBot, yCollarBot, cz + d0.y * rCollarBot);
+                    Vector3 cb1 = new Vector3(cx + d1.x * rCollarBot, yCollarBot, cz + d1.y * rCollarBot);
+                    Vector3 ct0 = new Vector3(cx + d0.x * rCollarTop, yCollarTop, cz + d0.y * rCollarTop);
+                    Vector3 ct1 = new Vector3(cx + d1.x * rCollarTop, yCollarTop, cz + d1.y * rCollarTop);
+                    AddQuad(baseVerts, baseTris, cb0, ct0, ct1, cb1);
+
+                    // B. 8면체 강철 스파이크 하단~중단 샤프트 (Spikes)
+                    Vector3 sb0 = new Vector3(cx + d0.x * rBladeBot, yBladeStart, cz + d0.y * rBladeBot);
+                    Vector3 sb1 = new Vector3(cx + d1.x * rBladeBot, yBladeStart, cz + d1.y * rBladeBot);
+                    Vector3 sm0 = new Vector3(cx + d0.x * rBladeMid, yBladeMid, cz + d0.y * rBladeMid);
+                    Vector3 sm1 = new Vector3(cx + d1.x * rBladeMid, yBladeMid, cz + d1.y * rBladeMid);
+                    AddQuad(bladeVerts, bladeTris, sb0, sm0, sm1, sb1);
+
+                    // C. 예리한 8면체 핏빛 창끝 (SpikeTips)
+                    AddFace(tipVerts, tipTris, sm0, apex, sm1);
+                }
             }
         }
 
-        var mesh = new Mesh { name = "SpikeMesh" };
+        ironBaseMesh = CreateMesh("SpikeTrapBaseMesh", baseVerts, baseTris);
+        steelBladeMesh = CreateMesh("SpikeBladeMesh", bladeVerts, bladeTris);
+        crimsonTipMesh = CreateMesh("SpikeTipMesh", tipVerts, tipTris);
+    }
+
+    private static Mesh CreateMesh(string meshName, List<Vector3> vertices, List<int> triangles)
+    {
+        var mesh = new Mesh { name = meshName };
         if (vertices.Count > 60000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         mesh.SetVertices(vertices);
         mesh.SetTriangles(triangles, 0);
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         return mesh;
+    }
+
+    private static void AddBox(List<Vector3> verts, List<int> tris, Vector3 center, Vector3 size)
+    {
+        Vector3 h = size * 0.5f;
+        Vector3 p000 = center + new Vector3(-h.x, -h.y, -h.z);
+        Vector3 p100 = center + new Vector3(h.x, -h.y, -h.z);
+        Vector3 p101 = center + new Vector3(h.x, -h.y, h.z);
+        Vector3 p001 = center + new Vector3(-h.x, -h.y, h.z);
+
+        Vector3 p010 = center + new Vector3(-h.x, h.y, -h.z);
+        Vector3 p110 = center + new Vector3(h.x, h.y, -h.z);
+        Vector3 p111 = center + new Vector3(h.x, h.y, h.z);
+        Vector3 p011 = center + new Vector3(-h.x, h.y, h.z);
+
+        // Top
+        AddQuad(verts, tris, p010, p011, p111, p110);
+        // Front (+Z)
+        AddQuad(verts, tris, p001, p101, p111, p011);
+        // Back (-Z)
+        AddQuad(verts, tris, p100, p000, p010, p110);
+        // Right (+X)
+        AddQuad(verts, tris, p101, p100, p110, p111);
+        // Left (-X)
+        AddQuad(verts, tris, p000, p001, p011, p010);
+    }
+
+    private static void AddQuad(List<Vector3> vertices, List<int> triangles, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    {
+        int index = vertices.Count;
+        vertices.Add(a);
+        vertices.Add(b);
+        vertices.Add(c);
+        vertices.Add(d);
+        triangles.Add(index);
+        triangles.Add(index + 1);
+        triangles.Add(index + 2);
+        triangles.Add(index);
+        triangles.Add(index + 2);
+        triangles.Add(index + 3);
     }
 
     private static void AddFace(List<Vector3> vertices, List<int> triangles, Vector3 a, Vector3 b, Vector3 c)

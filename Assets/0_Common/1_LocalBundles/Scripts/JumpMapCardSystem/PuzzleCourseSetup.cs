@@ -1,10 +1,9 @@
 using UnityEngine;
-using TMPro;
 
 /// <summary>
 /// 점프맵 퍼즐 코스 자동 구성 및 레벨 디자인 관리자.
-/// 씬 내의 모든 발판(Plat_1_Basic, Plat_2_Turn, Plat_3_LongJump_Gap, Plat_4_HighWall, 징검다리들)을
-/// 한 개도 빠짐없이 100% 탐색하여 PuzzleInteractableObject와 카메라 시선 가이드 마커를 장착합니다.
+/// 스폰 포인트(Plat_0_Start)와 첫 발판(Plat_1_Basic) 사이에 쾌적한 도약 간격을 확보하고(단차 및 밀착 제거),
+/// 불필요하게 색상이 다른 임시 블록(DynamicPuzzleBlocks)을 모두 제거하여 통일된 다크 스톤 던전 톤앤매너를 유지합니다.
 /// </summary>
 public class PuzzleCourseSetup : MonoBehaviour
 {
@@ -23,107 +22,243 @@ public class PuzzleCourseSetup : MonoBehaviour
     }
 
     /// <summary>
-    /// 모든 발판에 퍼즐 상호작용 컴포넌트를 빠짐없이 장착하고 지그재그 입체 코스로 리모델링합니다.
+    /// 모든 발판에 퍼즐 상호작용 컴포넌트를 장착하고 5개 존 입체 퍼즐 점프맵 코스로 리모델링합니다.
     /// </summary>
     public void SetupExcitingJumpMapCourse()
     {
-        // 1. 기존 발판들(Plat_0~5)을 이름 포함 검색으로 100% 빠짐없이 탐색 및 리모델링
+        RemoveColoredDynamicBlocks();
         RemodelExistingPlatforms();
+        AlignMarkersAndHazards();
+    }
 
-        // 2. 추가 징검다리 퍼즐 블록들 생성
-        SetupPuzzleBlocks();
+    private void RemoveColoredDynamicBlocks()
+    {
+        var root = transform.Find("DynamicPuzzleBlocks");
+        if (root != null)
+        {
+            if (Application.isPlaying)
+                Destroy(root.gameObject);
+            else
+                DestroyImmediate(root.gameObject);
+        }
+
+        string[] legacyNames = {
+            "Puzzle_Step_1", "Puzzle_Step_2", "Puzzle_Step_3_SkyBridge",
+            "Puzzle_Step_4_Bypass", "Puzzle_Step_5_Final"
+        };
+        foreach (var n in legacyNames)
+        {
+            var go = FindPlatformByKeyword(n);
+            if (go != null && go.name == n)
+            {
+                if (Application.isPlaying)
+                    Destroy(go);
+                else
+                    DestroyImmediate(go);
+            }
+        }
+
+        // 잔류 디딤돌/안전망 오브젝트 완전 소탕 (하늘에 떠 있는 고립 블록 원천 방지)
+        foreach (var b in FindObjectsByType<HDominoBridgeFallingBlock>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (b != null && b.gameObject != null)
+            {
+                if (Application.isPlaying) Destroy(b.gameObject);
+                else DestroyImmediate(b.gameObject);
+            }
+        }
     }
 
     private void RemodelExistingPlatforms()
     {
-        // [Plat_0_Start]: 출발 광장 (0, 0, 0)
+        // =========================================================================
+        // [Zone 1: 동쪽 용암 협곡 진입 & 고블린 돌진 퍼즐 (Z: 0 -> 7.5)]
+        // =========================================================================
+
+        // 1. [Plat_0_Start]: 출발 안전 광장 (0, 0, 0), 상단 표면 Y = 0.50 (X: -3.25 ~ +3.25)
         var plat0 = FindPlatformByKeyword("Plat_0");
         if (plat0 != null)
         {
+            plat0.SetActive(true);
             plat0.transform.position = new Vector3(0f, 0f, 0f);
             plat0.transform.localScale = new Vector3(6.5f, 1.0f, 6.5f);
             var p0 = EnsurePuzzleComponent(plat0);
-            p0.floatHeight = 3.5f;
-            p0.rotateSpeed = 35f;
-            p0.playerBounceForce = 15f;
-            p0.playerSuperBounceForce = 24f;
-            p0.scaleMultiplier = new Vector3(2.0f, 1.0f, 2.0f);
-            p0.conveyorDirection = new Vector3(1f, 0f, 0.1f).normalized;
-            p0.teleportOffset = new Vector3(4.2f, 1.2f, 0.5f);
+            if (p0 != null)
+            {
+                p0.playerBounceForce = 15f;
+                p0.playerSuperBounceForce = 24f;
+                p0.scaleMultiplier = new Vector3(2.0f, 1.0f, 2.0f);
+            }
         }
 
-        // [Plat_1_Basic]: 우측(동쪽) 꺾임 발판 (X: 8.5, Y: 1.2, Z: 1.0)
+        // 2. [Plat_1_Basic]: 첫 번째 발판 (X: 7.2, Y: 0.1, Z: 1.0), 상단 표면 Y = 0.50 (X: 4.95 ~ 9.45)
+        // 스폰 광장(Plat_0_Start)과 붙어있지 않고 1.70m의 깔끔한 점프 간격을 두며, 상단 높이 단차(0.0m)를 없애 쾌적하게 진입!
+        // 여기서 다음 발판(Plat_2_Turn)까지 거리 10.5m (순수 허공 7.3m) 대각선 협곡 -> [카드 1 필수: 고블린의 돌진(Conveyor)]!
         var plat1 = FindPlatformByKeyword("Plat_1");
         if (plat1 != null)
         {
-            plat1.transform.position = new Vector3(8.5f, 1.2f, 1.0f);
-            plat1.transform.localScale = new Vector3(4.5f, 0.7f, 2.5f);
+            plat1.SetActive(true);
+            plat1.transform.position = new Vector3(7.2f, 0.1f, 1.0f);
+            plat1.transform.localScale = new Vector3(4.5f, 0.8f, 3.2f);
             var p = EnsurePuzzleComponent(plat1);
-            p.floatHeight = 4.0f;
-            p.rotateSpeed = 40f;
-            p.playerBounceForce = 15f;
-            p.playerSuperBounceForce = 24f;
-            p.scaleMultiplier = new Vector3(2.2f, 1.0f, 2.2f);
-            p.conveyorDirection = new Vector3(0.5f, 0f, 0.86f).normalized;
-            p.teleportOffset = new Vector3(3.0f, 1.0f, 3.5f);
+            if (p != null)
+            {
+                p.conveyorSpeed = 13.0f;
+                p.playerBounceForce = 16.5f;
+                p.playerSuperBounceForce = 24f;
+            }
         }
 
-        // [Plat_2_Turn]: 동쪽으로 멀리 떨어진 외나무다리 (X: 21.8, Y: 2.6, Z: 8.0) — Plat_1에서 약 9m라 카드(능력) 사용이 필수
+        // 3. [Plat_2_Turn]: 동쪽 외곽 보루 착지대 (X: 18.0, Y: 1.2, Z: 8.0)
+        // Plat_1 -> Plat_3 간격 12.9m 구간에서 카드(고블린 돌진/브릿지) 없이 우회 점프로 날먹 클리어하는 것을 원천 방지하기 위해 비활성화!
         var plat2 = FindPlatformByKeyword("Plat_2");
         if (plat2 != null)
         {
-            plat2.transform.position = new Vector3(21.8f, 2.6f, 8.0f);
-            plat2.transform.localScale = new Vector3(2.2f, 0.7f, 4.5f);
+            plat2.SetActive(false);
+            plat2.transform.position = new Vector3(18.0f, 1.2f, 8.0f);
+            plat2.transform.localScale = new Vector3(4.0f, 0.8f, 4.5f);
             var p = EnsurePuzzleComponent(plat2);
-            p.floatHeight = 4.0f;
-            p.rotateSpeed = 35f;
-            p.playerBounceForce = 15f;
-            p.playerSuperBounceForce = 24f;
-            p.scaleMultiplier = new Vector3(2.0f, 1.0f, 2.6f);
-            p.conveyorDirection = new Vector3(0.3f, 0f, 0.95f).normalized;
-            p.teleportOffset = new Vector3(2.5f, 1.5f, 8.0f);
+            if (p != null)
+            {
+                p.playerBounceForce = 15f;
+                p.playerSuperBounceForce = 24f;
+            }
         }
 
-        // [Plat_3_LongJump_Gap]: 높은 타워 앞 도약 지점 (X: 16.5, Y: 3.8, Z: 16.0)
+        // =========================================================================
+        // [Zone 2: 수직 고공 성벽 점프 퍼즐 (Z: 17.0 -> 31.0)]
+        // =========================================================================
+
+        // 4. [Plat_3_LongJump_Gap]: 고공 성벽 앞 도약 발판 (X: 14.5, Y: 1.5, Z: 17.0)
+        // 앞쪽의 Plat_4_HighWall이 +4.6m 높은 곳에 솟아 있어 일반 점프(2.35m + 렛지 1.55m = 3.9m)로는 절대 도달 불가 -> [카드 2 필수: 슬라임 도약(Jump)]!
         var plat3 = FindPlatformByKeyword("Plat_3");
         if (plat3 != null)
         {
-            plat3.transform.position = new Vector3(16.5f, 3.8f, 16.0f);
-            plat3.transform.localScale = new Vector3(3.0f, 0.8f, 3.0f);
+            plat3.SetActive(true);
+            plat3.transform.position = new Vector3(14.5f, 1.5f, 17.0f);
+            plat3.transform.localScale = new Vector3(3.8f, 0.8f, 3.8f);
             var p = EnsurePuzzleComponent(plat3);
-            p.playerBounceForce = 17.0f;
-            p.playerSuperBounceForce = 26.0f;
-            p.floatHeight = 5.5f;
-            p.rotateSpeed = 40f;
-            p.scaleMultiplier = new Vector3(2.5f, 1.0f, 2.5f);
-            p.conveyorDirection = new Vector3(0.7f, 0f, 0.7f).normalized;
-            p.teleportOffset = new Vector3(4.5f, 4.8f, 4.0f);
+            if (p != null)
+            {
+                p.playerBounceForce = 16.5f;
+                p.playerSuperBounceForce = 24.0f;
+            }
         }
 
-        // [Plat_4_HighWall]: 높은 공중 석탑 타워 (X: 21.0, Y: 8.2, Z: 20.0)
+        // 5. [Plat_4_HighWall]: 높은 공중 석탑 요새 (X: 17.5, Y: 6.0, Z: 23.5)
         var plat4 = FindPlatformByKeyword("Plat_4");
         if (plat4 != null)
         {
-            plat4.transform.position = new Vector3(21.0f, 8.2f, 20.0f);
-            plat4.transform.localScale = new Vector3(4.5f, 1.0f, 4.5f);
+            plat4.SetActive(true);
+            plat4.transform.position = new Vector3(17.5f, 6.0f, 23.5f);
+            plat4.transform.localScale = new Vector3(4.8f, 1.0f, 4.8f);
             var p = EnsurePuzzleComponent(plat4);
-            p.floatHeight = 3.5f;
-            p.rotateSpeed = 35f;
-            p.scaleMultiplier = new Vector3(2.2f, 1.0f, 2.2f);
-            p.conveyorDirection = new Vector3(-0.8f, 0f, 0.6f).normalized;
-            p.conveyorSpeed = 13.0f;
-            p.playerBounceForce = 15f;
-            p.playerSuperBounceForce = 24f;
-            p.teleportOffset = new Vector3(-4.5f, 1.5f, 3.5f);
+            if (p != null)
+            {
+                p.playerBounceForce = 15f;
+                p.playerSuperBounceForce = 24f;
+            }
         }
 
-        // [Plat_5_Goal]: 최종 골 제단 — 코스를 2배로 늘리면서 기존 골 자리(12, 9.8, 27)는 중간 허브(S1_Hub, 체크포인트)가 되고
-        // 골은 후반부 끝(X: 25.0, Y: 20.6, Z: 77.0)으로 이동
+        // 6. [S1_Hub]: 중간 세이브 체크포인트 광장 (X: 12.0, Y: 6.8, Z: 31.0)
+        var hub = FindPlatformByKeyword("S1_Hub");
+        if (hub != null)
+        {
+            hub.SetActive(true);
+            hub.transform.position = new Vector3(12.0f, 6.8f, 31.0f);
+            hub.transform.localScale = new Vector3(6.5f, 1.0f, 6.5f);
+            EnsurePuzzleComponent(hub);
+        }
+
+        // =========================================================================
+        // [Zone 3: 화염·가시 복합 함정 돌파 & 고층 심연 도약 퍼즐 (Z: 36.5 -> 53.5)]
+        // =========================================================================
+
+        // 7. [S1_A3]: 중앙 가시 함정 발판 (X: 17.5, Y: 8.5, Z: 48.0)
+        var a3 = FindPlatformByKeyword("S1_A3");
+        if (a3 != null && !a3.name.Contains("Spikes") && !a3.name.Contains("A3b"))
+        {
+            a3.SetActive(true);
+            a3.transform.position = new Vector3(17.5f, 8.5f, 48.0f);
+            a3.transform.localScale = new Vector3(4.4f, 0.8f, 5.0f);
+            EnsurePuzzleComponent(a3);
+        }
+
+        // 8. [S1_A3b]: 사다리 타워 진입 전 도약 발판 (X: 18.5, Y: 9.1, Z: 53.5)
+        // 여기서 S1_A4(Y: 14.0, Z: 60.5)까지 높이차 +4.9m의 거대 단차 -> [카드 3 필수: 드래곤 슈퍼바운스(SuperBounce)]!
+        var a3b = FindPlatformByKeyword("S1_A3b");
+        if (a3b != null)
+        {
+            a3b.SetActive(true);
+            a3b.transform.position = new Vector3(18.5f, 9.1f, 53.5f);
+            a3b.transform.localScale = new Vector3(4.2f, 0.8f, 3.2f);
+            var p = EnsurePuzzleComponent(a3b);
+            if (p != null)
+            {
+                p.playerBounceForce = 17.0f;
+                p.playerSuperBounceForce = 24.0f;
+            }
+        }
+
+        // =========================================================================
+        // [Zone 4: 사다리 석탑 등반 구역 — 사다리 및 기둥 주변 블록 설치 제한 (Z: 60.5)]
+        // =========================================================================
+
+        // 9. [S1_A4]: 사다리 하단 진입 발판 (X: 20.0, Y: 14.0, Z: 60.5) — 사다리 이용 구역 (블록 설치 금지)
+        var a4 = FindPlatformByKeyword("S1_A4");
+        if (a4 != null)
+        {
+            a4.SetActive(true);
+            a4.transform.position = new Vector3(20.0f, 14.0f, 60.5f);
+            a4.transform.localScale = new Vector3(4.2f, 0.8f, 3.2f);
+            EnsurePuzzleComponent(a4);
+        }
+
+        // 10. [S1_Pillar & S1_Ladder]: 사다리 석탑 타워 (X: 24.0, Y: 19.0, Z: 60.5) — 사다리 설치 기둥 (블록 설치 금지)
+        var pillar = FindPlatformByKeyword("S1_Pillar");
+        if (pillar != null)
+        {
+            pillar.SetActive(true);
+            pillar.transform.position = new Vector3(24.0f, 19.0f, 60.5f);
+            var hp = pillar.GetComponent<HPillar>();
+            if (hp != null)
+            {
+                hp.width = 3.0f;
+                hp.height = 9.0f;
+            }
+        }
+        var ladder = FindPlatformByKeyword("S1_Ladder");
+        if (ladder != null)
+        {
+            ladder.SetActive(true);
+            ladder.transform.position = new Vector3(22.5f, 14.2f, 60.5f);
+            ladder.transform.rotation = Quaternion.Euler(0f, 270f, 0f);
+            var hl = ladder.GetComponent<HLadder>();
+            if (hl != null) hl.height = 5.0f;
+        }
+
+        // =========================================================================
+        // [Zone 5: 피날레 공중 가시 다리 & 골인 제단 (Z: 67.0 -> 73.5)]
+        // =========================================================================
+
+        // 11. [S1_A5]: 최종 가시 다리 발판 (X: 25.0, Y: 19.6, Z: 67.0)
+        var a5 = FindPlatformByKeyword("S1_A5");
+        if (a5 != null && !a5.name.Contains("Spikes"))
+        {
+            a5.SetActive(true);
+            a5.transform.position = new Vector3(25.0f, 19.6f, 67.0f);
+            a5.transform.localScale = new Vector3(4.5f, 0.8f, 5.6f);
+            EnsurePuzzleComponent(a5);
+        }
+
+        // 12. [Plat_5_Goal]: 최종 골인 제단 (X: 25.0, Y: 20.4, Z: 73.5)
         var plat5 = FindPlatformByKeyword("Plat_5");
         if (plat5 != null)
         {
-            plat5.transform.position = new Vector3(25.0f, 20.6f, 77.0f);
-            plat5.transform.localScale = new Vector3(6.0f, 1.2f, 6.0f);
+            plat5.SetActive(true);
+            plat5.transform.position = new Vector3(25.0f, 20.4f, 73.5f);
+            plat5.transform.localScale = new Vector3(6.5f, 1.2f, 6.5f);
+            EnsurePuzzleComponent(plat5);
 
             var goalComp = plat5.GetComponentInChildren<HJumpMapGoal>();
             if (goalComp != null && plat5.transform.Find("GoalDoor_Finish") == null)
@@ -133,67 +268,98 @@ public class PuzzleCourseSetup : MonoBehaviour
         }
     }
 
-    private void SetupPuzzleBlocks()
+    private void AlignMarkersAndHazards()
     {
-        var existingRoot = transform.Find("DynamicPuzzleBlocks");
-        if (existingRoot != null) return;
+        // 시작 마커
+        var startMarker = FindPlatformByKeyword("Marker_Stage1_Start");
+        if (startMarker != null)
+        {
+            startMarker.SetActive(true);
+            startMarker.transform.position = new Vector3(0f, 0.55f, 0f);
+        }
 
-        Transform root = new GameObject("DynamicPuzzleBlocks").transform;
-        root.SetParent(transform, true);
+        // 체크포인트 마커 (S1_Hub 상단)
+        var cpMarker = FindPlatformByKeyword("Marker_Stage1_Checkpoint");
+        if (cpMarker != null)
+        {
+            cpMarker.SetActive(true);
+            cpMarker.transform.position = new Vector3(12.0f, 7.35f, 31.0f);
+        }
 
-        // 징검다리 1: 시작 광장과 구간 1 사이 낭떠러지
-        CreatePuzzleBlock(
-            root,
-            "Puzzle_Step_1",
-            position: new Vector3(4.2f, 0.6f, 0.5f),
-            scale: new Vector3(2.2f, 0.6f, 2.2f),
-            defaultTrait: E_CardEffect.Scale,
-            moveOffset: new Vector3(3.5f, 0f, 0f),
-            floatHeight: 3.5f,
-            rotateSpeed: 40f,
-            bounceForce: 15f,
-            color: new Color(0.9f, 0.8f, 0.35f)
-        );
+        // 골 마커 (Plat_5_Goal 상단)
+        var goalMarker = FindPlatformByKeyword("Marker_Stage1_Goal");
+        if (goalMarker != null)
+        {
+            goalMarker.SetActive(true);
+            goalMarker.transform.position = new Vector3(25.0f, 21.05f, 74.0f);
+        }
 
-        // 징검다리 2: 구간 1과 구간 2 사이 대각선 틈
-        // 참고: 예전엔 여기에 카드로 "이동" 특성을 부여해서 건너게 했지만, 이동 카드가 폐지되어
-        // 지금은 카드 특성 없이 시작합니다. 이 구간을 무빙 발판으로 만들고 싶다면
-        // Assets/0_Common/1_LocalBundles/Prefabs/PuzzlePlatforms/PF_MovingBlock.prefab을 직접 배치하세요.
-        CreatePuzzleBlock(
-            root,
-            "Puzzle_Step_2",
-            position: new Vector3(11.8f, 1.90f, 4.00f),
-            scale: new Vector3(2.6f, 0.60f, 3.60f),
-            defaultTrait: E_CardEffect.Jump,
-            moveOffset: new Vector3(2.0f, 0.5f, 3.0f),
-            floatHeight: 4.0f,
-            rotateSpeed: 40f,
-            bounceForce: 15f,
-            color: new Color(0.35f, 0.75f, 1.0f)
-        );
+        // 낙하 판정 바닥 (용암 표면 y=-3.5 아래 보이지 않는 y=-6.0 깊이에 배치)
+        var spikeFloor = FindPlatformByKeyword("S1_SpikeFloor");
+        if (spikeFloor != null)
+        {
+            spikeFloor.SetActive(true);
+            spikeFloor.transform.position = new Vector3(10.25f, -6.0f, 34.25f);
+        }
 
-        // 징검다리 3: 공중 타워(Plat_4)와 최종 골 사이 낭떠러지
-        CreatePuzzleBlock(
-            root,
-            "Puzzle_Step_3_SkyBridge",
-            position: new Vector3(16.5f, 8.8f, 23.5f),
-            scale: new Vector3(3.0f, 0.6f, 3.0f),
-            defaultTrait: E_CardEffect.Float,
-            moveOffset: new Vector3(-4.0f, 0.8f, 3.0f),
-            floatHeight: 3.5f,
-            rotateSpeed: 35f,
-            bounceForce: 15f,
-            color: new Color(0.85f, 0.4f, 0.95f)
-        );
+        // 화염 트랩 발판 (Zone 3 첫 관문)
+        var firePlat = FindPlatformByKeyword("S1_A1_Fire");
+        if (firePlat != null)
+        {
+            firePlat.SetActive(true);
+            firePlat.transform.position = new Vector3(13.5f, 7.2f, 36.5f);
+            EnsurePuzzleComponent(firePlat);
+        }
+
+        // S1_A1_Fire와 겹쳐 블록 설치 오류 및 비정상 돌출을 유발하던 레거시 중복 큐브 완전 제거
+        var a1 = FindPlatformByKeyword("S1_A1");
+        if (a1 != null && a1 != firePlat && a1.name == "S1_A1")
+        {
+            if (Application.isPlaying)
+                Destroy(a1);
+            else
+                DestroyImmediate(a1);
+        }
+
+        // 석재 징검다리 발판 (구 빙판 블록 — 이질적인 하늘색을 제거하고 통일된 던전 석재 발판으로 구성)
+        var icePlat = FindPlatformByKeyword("S1_A2_Ice");
+        if (icePlat != null)
+        {
+            icePlat.SetActive(true);
+            icePlat.transform.position = new Vector3(15.5f, 7.8f, 42.0f);
+            EnsurePuzzleComponent(icePlat);
+        }
+
+        // 중앙 가시 트랩 (S1_A3 상단)
+        var a3Spikes = FindPlatformByKeyword("S1_A3_Spikes");
+        if (a3Spikes != null)
+        {
+            a3Spikes.SetActive(true);
+            a3Spikes.transform.position = new Vector3(17.5f, 8.9f, 48.0f);
+        }
+
+        // 피날레 가시 트랩 (S1_A5 상단)
+        var a5Spikes = FindPlatformByKeyword("S1_A5_Spikes");
+        if (a5Spikes != null)
+        {
+            a5Spikes.SetActive(true);
+            a5Spikes.transform.position = new Vector3(25.0f, 20.0f, 67.0f);
+        }
     }
 
     /// <summary>
-    /// 이름에 키워드(예: Plat_1, Plat_2)가 포함된 오브젝트를 씬 전체에서 100% 안전하게 탐색
+    /// 이름에 키워드가 포함된 오브젝트를 씬 전체에서 안전하게 탐색
     /// </summary>
     private GameObject FindPlatformByKeyword(string keyword)
     {
-        // 1. 활성/비활성 전체 트랜스폼 조사
         var allTransforms = Resources.FindObjectsOfTypeAll<Transform>();
+        foreach (var t in allTransforms)
+        {
+            if (t.gameObject.scene.isLoaded && t.gameObject.name == keyword)
+            {
+                return t.gameObject;
+            }
+        }
         foreach (var t in allTransforms)
         {
             if (t.gameObject.scene.isLoaded && t.gameObject.name.Contains(keyword))
@@ -201,67 +367,28 @@ public class PuzzleCourseSetup : MonoBehaviour
                 return t.gameObject;
             }
         }
-
-        // 2. 콜라이더 전수 조사 (폴백)
-        var allCols = FindObjectsOfType<Collider>();
-        foreach (var col in allCols)
-        {
-            if (col.gameObject.name.Contains(keyword))
-            {
-                return col.gameObject;
-            }
-        }
-
         return null;
     }
 
     private PuzzleInteractableObject EnsurePuzzleComponent(GameObject target)
     {
+        if (target == null) return null;
         var p = target.GetComponent<PuzzleInteractableObject>();
         if (p == null) p = target.AddComponent<PuzzleInteractableObject>();
-        p.startWithTrait = false;
-        return p;
-    }
-
-    private GameObject CreatePuzzleBlock(
-        Transform parent,
-        string name,
-        Vector3 position,
-        Vector3 scale,
-        E_CardEffect defaultTrait,
-        Vector3 moveOffset,
-        float floatHeight,
-        float rotateSpeed,
-        float bounceForce,
-        Color color)
-    {
-        GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cube.name = name;
-        cube.transform.SetParent(parent, false);
-        cube.transform.position = position;
-        cube.transform.localScale = scale;
-
-        var rend = cube.GetComponent<Renderer>();
-        if (platformMaterial != null && rend != null)
+        if (p != null)
         {
-            rend.material = new Material(platformMaterial);
+            p.startWithTrait = false;
+            p.normalColor = Color.white;
         }
 
-        var puzzle = cube.AddComponent<PuzzleInteractableObject>();
-#if UNITY_EDITOR
-        puzzle.slimeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Jong/MT_Slime.mat");
-#endif
-        puzzle.startWithTrait = false;
-        puzzle.defaultTrait = defaultTrait;
-        puzzle.floatHeight = floatHeight;
-        puzzle.rotateSpeed = rotateSpeed;
-        puzzle.playerBounceForce = bounceForce;
-        puzzle.playerSuperBounceForce = bounceForce * 1.6f;
-        puzzle.scaleMultiplier = new Vector3(2.5f, 1.0f, 2.5f);
-        puzzle.conveyorDirection = (moveOffset).normalized;
-        puzzle.teleportOffset = moveOffset + Vector3.up * 1.2f;
-        puzzle.normalColor = color;
+        var rend = target.GetComponentInChildren<Renderer>();
+        if (rend != null)
+        {
+            if (platformMaterial != null)
+                rend.sharedMaterial = platformMaterial;
+            rend.SetPropertyBlock(null);
+        }
 
-        return cube;
+        return p;
     }
 }

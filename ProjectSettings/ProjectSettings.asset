@@ -277,7 +277,7 @@ PlayerSettings:
   AndroidTargetArchitectures: 2
   AndroidAllowedArchitectures: -1
   AndroidSplashScreenScale: 0
-  androidSplashScreen: {fileID: 0}
+  androidSplashScreen: {fileID: 2800000, guid: 6cb59ed5fbe6b1e4fb8cee9851a7bb95, type: 3}
   AndroidKeystoreName: C:/UnityProjects/KeyStore/user.keystore
   AndroidKeyaliasName: qw25108
   AndroidEnableArmv9SecurityFeatures: 0

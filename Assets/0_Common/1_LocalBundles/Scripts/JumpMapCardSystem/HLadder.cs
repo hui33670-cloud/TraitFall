@@ -188,7 +188,7 @@ public class HLadder : HStageObject
         // 위쪽 승차: 기둥 윗면 가장자리에서 바깥쪽(사다리 쪽)으로 이동 입력
         if (footY > TopFootY - 0.7f)
         {
-            if (along > -0.8f && Vector3.Dot(move, Normal) > 0.6f)
+            if (along > -1.25f && Vector3.Dot(move, Normal) > 0.35f)
                 player.EnterLadder(this, TopFootY - 0.5f);
             return;
         }

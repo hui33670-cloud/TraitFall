@@ -46,10 +46,10 @@ Material:
     - _DisplacementStrength: 0.004
     - _FlowSpeed: 0.35
     - _InnerGlowPower: 1.15
-    - _Metallic: 0.15
-    - _MonsterType: 14
+    - _Metallic: 0.75
+    - _MonsterType: 15
     - _NoiseScale: 3.0
-    - _Smoothness: 0.28
+    - _Smoothness: 0.45
     - _SubsurfaceStrength: 0.45
     - _TranslucencyFresnel: 0.80
     - _VoronoiScale: 3.4
@@ -57,10 +57,10 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _ColorAccent: {r: 1.2, g: 0.72, b: 0.18, a: 1}
+    - _ColorAccent: {r: 1.45, g: 0.75, b: 0.12, a: 1}
     - _ColorBright: {r: 0.68, g: 0.6, b: 0.52, a: 1}
-    - _ColorDark: {r: 0.14, g: 0.12, b: 0.1, a: 1}
-    - _ColorMid: {r: 0.38, g: 0.3, b: 0.22, a: 1}
+    - _ColorDark: {r: 0.10, g: 0.10, b: 0.12, a: 1}
+    - _ColorMid: {r: 0.28, g: 0.26, b: 0.28, a: 1}
     - _TransparentColor: {r: 0.9, g: 0.65, b: 0.35, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

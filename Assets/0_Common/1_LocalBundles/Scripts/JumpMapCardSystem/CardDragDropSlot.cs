@@ -15,6 +15,7 @@ public class CardDragDropSlot : MonoBehaviour,
     [Header("[슬롯 참조]")]
     public int slotIndex;
     public UICardInventoryHUD hud;
+    public static event Action<CardData, PuzzleInteractableObject> OnCardApplied;
 
     private PuzzleInteractableObject _currentHoveredTarget;
     private bool _isPointerHeld = false;
@@ -176,8 +177,7 @@ public class CardDragDropSlot : MonoBehaviour,
                     // 시작/끝/체크포인트 지점과 함정 발판에는 능력 사용 불가
                     if (finalTarget.IsAbilityRestricted)
                     {
-                        if (isMoving)
-                            hud.ShowWarningNotice($"{finalTarget.RestrictionReason}에는 능력을 사용할 수 없습니다!");
+                        hud.ShowWarningNotice($"{finalTarget.RestrictionReason}에는 능력을 사용할 수 없습니다!");
                     }
                     // 이미 능력이 있는 발판이면 경고 문구 표시
                     else if (finalTarget.HasTrait)
@@ -190,6 +190,8 @@ public class CardDragDropSlot : MonoBehaviour,
                     {
                         hud.ConsumeCardUse(slotIndex);
                         success = true;
+                        HSoundMng.PlayButtonClick();
+                        OnCardApplied?.Invoke(card, finalTarget);
                     }
                     else if (isMoving)
                     {
@@ -205,6 +207,10 @@ public class CardDragDropSlot : MonoBehaviour,
                 _currentHoveredTarget = null;
             }
 
+            if (!success)
+            {
+                // 어색한 먹는 소리(EatBullet) 배제
+            }
             // 카드의 반투명 고스트 해제 및 손패 복귀/슬롯 갱신
             if (hud != null)
             {
@@ -232,8 +238,9 @@ public class CardDragDropSlot : MonoBehaviour,
         bool isMoving = hitTarget != null && (hitTarget is HMovingBlock || hitTarget.name.ToLower().Contains("moving"));
         bool canAccept = hitTarget != null && hitTarget.CanAcceptCard(card);
 
-        // 움직이는 블럭이 아니면서 설치 불가인 발판(스폰, 체크포인트, 일반 바닥 등)은 타겟팅 및 금지 표시 대상에서 완전히 배제
-        if (hitTarget != null && !canAccept && !isMoving)
+        // 사다리/함정/체크포인트 등 제한 구역 발판은 거부 피드백(빨간색/금지)을 표시하기 위해 타겟 유지
+        // 단, 이미 능력이 발현 완료된 발판은 마우스 간섭을 줄이기 위해 배제 가능
+        if (hitTarget != null && !canAccept && !isMoving && !hitTarget.IsAbilityRestricted)
         {
             hitTarget = null;
         }
@@ -292,8 +299,8 @@ public class CardDragDropSlot : MonoBehaviour,
         // 마우스 2D 좌표를 3D 광선(Ray)으로 변환
         Ray ray = cam.ScreenPointToRay(screenPosition);
 
-        // 1. 레이 선상의 오브젝트 검사 (플레이어 몸체 관통)
-        int hitCount = Physics.RaycastNonAlloc(ray, _raycastBuffer, 300f);
+        // 1. 레이 선상의 오브젝트 검사 (플레이어 몸체 및 보이지 않는 트리거 관통)
+        int hitCount = Physics.RaycastNonAlloc(ray, _raycastBuffer, 300f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         PuzzleInteractableObject closestObj = null;
         float minDistance = float.MaxValue;
         HPlatformerPlayer hitPlayer = null;
@@ -333,8 +340,8 @@ public class CardDragDropSlot : MonoBehaviour,
             if (standingPlat != null) return standingPlat;
         }
 
-        // 3. 반경 1.4m SphereCast로 모바일 터치/마우스 빗나간 조준 보정 (자석 효과)
-        int sphereHitCount = Physics.SphereCastNonAlloc(ray, 1.4f, _raycastBuffer, 300f);
+        // 3. 반경 1.4m SphereCast로 모바일 터치/마우스 빗나간 조준 보정 (자석 효과, 트리거 제외)
+        int sphereHitCount = Physics.SphereCastNonAlloc(ray, 1.4f, _raycastBuffer, 300f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         minDistance = float.MaxValue;
 
         for (int i = 0; i < sphereHitCount; i++)

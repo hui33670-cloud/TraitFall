@@ -75,7 +75,16 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
 
     private void BuildVignetteAndMist()
     {
-        // 1. 시네마틱 비네트 (화면 모서리를 어둡게 감싸 던전 깊이감 연출)
+        // 기존에 생성된 하단 안개 리본이 있으면 제거 (스프라이트 미존재 시 하단에 불투명 사각 띠가 생기는 현상 방지)
+        var oldMist = transform.Find("DriftingMistRibbon");
+        if (oldMist != null)
+        {
+            oldMist.DOKill();
+            if (Application.isPlaying) Destroy(oldMist.gameObject);
+            else DestroyImmediate(oldMist.gameObject);
+        }
+
+        // 시네마틱 비네트 (스프라이트가 실제로 존재할 때만 생성)
         if (vignetteSprite != null && transform.Find("VignetteOverlay") == null)
         {
             var vigObj = new GameObject("VignetteOverlay", typeof(RectTransform), typeof(Image));
@@ -93,27 +102,6 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
 
             // 은은한 비네트 숨쉬기
             _vignetteImg.DOFade(0.70f, 4.5f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
-        }
-
-        // 2. 하단 드리프트 던전 안개 리본 (Drifting Mist)
-        if (transform.Find("DriftingMistRibbon") == null)
-        {
-            var mistObj = new GameObject("DriftingMistRibbon", typeof(RectTransform), typeof(Image));
-            mistObj.transform.SetParent(transform, false);
-            _mistRibbonRect = mistObj.GetComponent<RectTransform>();
-            _mistRibbonRect.anchorMin = new Vector2(0f, 0f);
-            _mistRibbonRect.anchorMax = new Vector2(1f, 0.35f);
-            _mistRibbonRect.offsetMin = new Vector2(-200f, 0f);
-            _mistRibbonRect.offsetMax = new Vector2(200f, 0f);
-
-            _mistRibbonImg = mistObj.GetComponent<Image>();
-            _mistRibbonImg.raycastTarget = false;
-            if (vignetteSprite != null) _mistRibbonImg.sprite = vignetteSprite;
-            _mistRibbonImg.color = new Color(0.08f, 0.08f, 0.12f, 0.18f);
-
-            // 안개 좌우 미세 이동 및 부드러운 알파 펄스
-            _mistRibbonRect.DOLocalMoveX(80f, 9.0f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
-            _mistRibbonImg.DOFade(0.28f, 6.0f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
         }
     }
 

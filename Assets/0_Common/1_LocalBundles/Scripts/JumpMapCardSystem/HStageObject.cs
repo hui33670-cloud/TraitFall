@@ -29,7 +29,11 @@ public class HStageObject : MonoBehaviour
         part.name = partName;
 
         var collider = part.GetComponent<Collider>();
-        if (collider != null) Destroy(collider);
+        if (collider != null)
+        {
+            if (Application.isPlaying) Destroy(collider);
+            else DestroyImmediate(collider);
+        }
 
         part.transform.SetParent(parent != null ? parent : transform, false);
         part.transform.localPosition = localPosition;

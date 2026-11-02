@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -80,17 +80,29 @@ public class PuzzleInteractableObject : MonoBehaviour
     private GameObject _spawnedSafetyNet = null;
     private GameObject _spawnedBeacon = null;
     private GameObject _spawnedMagnetRing = null;
+    private GameObject _spawnedCatapultRig = null;
+    private Transform _catapultCradle = null;
+    private readonly List<Transform> _catapultPistons = new List<Transform>();
+    private readonly List<Renderer> _catapultChevronRenderers = new List<Renderer>();
+    private static Material _sharedChevronMat = null;
+    private Light _catapultPointLight = null;
     private float _playerDepartedCooldown = 0f;
     private bool _hasPlayerVisited = false;
     // 부스터가 조준할 가장 가까운 이웃 발판 (매 프레임 위치만 갱신)
     private PuzzleInteractableObject _conveyorTargetPlatform;
+    public PuzzleInteractableObject ConveyorTargetPlatform => _conveyorTargetPlatform;
 
     [Header("[상태]")]
     [SerializeField] private bool _hasTrait = false;
     [SerializeField] private E_CardEffect _currentTrait;
+    [System.NonSerialized] private CardData _assignedCard;
     public bool HasTrait => _hasTrait;
     public E_CardEffect CurrentTrait => _currentTrait;
-    public CardData AssignedCard { get; private set; }
+    public CardData AssignedCard
+    {
+        get => _hasTrait ? _assignedCard : null;
+        private set => _assignedCard = value;
+    }
 
     /// <summary>
     /// 발판이 현재 실시간으로 위치나 높이가 변하는 동적 무빙 발판인지 여부.
@@ -120,6 +132,31 @@ public class PuzzleInteractableObject : MonoBehaviour
         return transform.position + Vector3.up * (transform.localScale.y * 0.5f + 0.1f);
     }
 
+    /// <summary>
+    /// 출발지(fromPos)에서 이 발판을 향해 도약/발사할 때, 발판 뒤로 넘어가 낙하하는 것을 방지하기 위해
+    /// 진입 모서리 안쪽(안전 착지 구역)의 최적 목표 좌표를 산출합니다.
+    /// </summary>
+    public Vector3 GetSafeEntryLandingPosition(Vector3 fromPos)
+    {
+        Vector3 center = GetSafeStandingPosition();
+        Collider col = GetComponent<Collider>();
+        if (col == null) return center;
+
+        Bounds b = col.bounds;
+        Vector3 toSource = fromPos - center;
+        toSource.y = 0f;
+        if (toSource.sqrMagnitude < 0.04f) return center;
+
+        Vector3 dirToSource = toSource.normalized;
+        // 출발지 방향의 모서리 반경 계산
+        float radius = Mathf.Abs(dirToSource.x) * b.extents.x + Mathf.Abs(dirToSource.z) * b.extents.z;
+        // 모서리 끝에서 안쪽으로 0.85m 여유를 둔 안전 진입 착지점
+        float safeOffset = Mathf.Max(0f, radius - 0.85f);
+        Vector3 landingPos = center + dirToSource * safeOffset;
+        landingPos.y = b.max.y + 0.1f;
+        return landingPos;
+    }
+
     // 내부 원점 캐시
     private Vector3 _basePosition;
     private Vector3 _initialScale;
@@ -128,6 +165,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     private Renderer _renderer;
     private MaterialPropertyBlock _propBlock;
     private bool _isHovered = false;
+    private CardData _hoveredCard = null;
 
     // 자연스러운 물리 타이머
     private float _floatCycleTimer = 0f;
@@ -235,7 +273,6 @@ public class PuzzleInteractableObject : MonoBehaviour
             _bounceCooldown -= Time.deltaTime;
 
         UpdateActiveTraitBehavior();
-        UpdateGuideMarkerAnimation();
     }
 
     private void Start()
@@ -262,18 +299,25 @@ public class PuzzleInteractableObject : MonoBehaviour
                 _guideMarkerObj.transform.rotation = cam.transform.rotation;
             }
 
-            // 부모 발판의 불균일 스케일에 의해 화살표가 찌그러지지 않도록 역스케일 보정
-            Vector3 ps = transform.lossyScale;
-            _guideMarkerObj.transform.localScale = new Vector3(
-                Mathf.Abs(ps.x) > 0.001f ? 1f / ps.x : 1f,
-                Mathf.Abs(ps.y) > 0.001f ? 1f / ps.y : 1f,
-                Mathf.Abs(ps.z) > 0.001f ? 1f / ps.z : 1f
-            );
+            // 부모의 불균일 스케일/회전에 의한 왜곡(shearing/skew)을 차단하기 위해 마커의 월드 스케일을 항상 균일하게 유지
+            _guideMarkerObj.transform.localScale = Vector3.one;
+
+            // 콜라이더 바운즈를 기준으로 회전/스케일에 구애받지 않고 항상 발판 상단 정중앙에 화살표 배치
+            Collider col = GetComponent<Collider>();
+            Vector3 topCenter;
+            if (col != null)
+            {
+                Bounds b = col.bounds;
+                topCenter = new Vector3(b.center.x, b.max.y, b.center.z);
+            }
+            else
+            {
+                topCenter = transform.position + Vector3.up * (transform.lossyScale.y * 0.5f);
+            }
 
             // 발판 윗면 높이에 맞춰 쫀득하게 둥실둥실 움직여 대상 위치를 직관적으로 가리킴
-            float hoverFloat = Mathf.Sin(Time.time * 7.0f) * 0.25f;
-            float topLocalY = 0.5f + ((1.6f + hoverFloat) / Mathf.Max(ps.y, 0.1f));
-            _guideMarkerObj.transform.localPosition = new Vector3(0f, topLocalY, 0f);
+            float hoverFloat = Mathf.Sin(Time.time * 7.0f) * 0.22f;
+            _guideMarkerObj.transform.position = topCenter + Vector3.up * (1.15f + hoverFloat);
         }
     }
 
@@ -289,17 +333,13 @@ public class PuzzleInteractableObject : MonoBehaviour
         var oldLabel = transform.Find("Label");
         if (oldLabel != null) Destroy(oldLabel.gameObject);
 
-        _guideMarkerObj = new GameObject("WorldGuideMarker");
-        _guideMarkerObj.transform.SetParent(transform, false);
-
-        // 발판 높이에 맞춰 발판 윗면 위 2.0m 상공에 띄워 마우스 커서 및 드래그 UI에 가려지지 않도록 보장
-        float yOffset = Mathf.Max(2.0f, 1.4f + (1.0f / Mathf.Max(transform.localScale.y, 0.1f)));
-        _markerBaseLocalPos = new Vector3(0f, yOffset, 0f);
-        _guideMarkerObj.transform.localPosition = _markerBaseLocalPos;
+        _guideMarkerObj = new GameObject("WorldGuideMarker_" + gameObject.name);
+        // 부모의 불균일 스케일 및 회전 왜곡을 차단하기 위해 월드 최상위 루트로 분리
+        _guideMarkerObj.transform.SetParent(null, false);
 
         _guideTextMesh = _guideMarkerObj.AddComponent<TextMeshPro>();
         _guideTextMesh.alignment = TextAlignmentOptions.Center;
-        _guideTextMesh.fontSize = 5.8f;
+        _guideTextMesh.fontSize = 6.0f;
         _guideTextMesh.color = new Color(1.0f, 0.9f, 0.1f, 1.0f);
 
         var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
@@ -308,16 +348,6 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         // [중요] 평상시에는 텍스트를 완전히 꺼두어 시야를 깨끗하게 보장!
         _guideMarkerObj.SetActive(false);
-    }
-
-    private void UpdateGuideMarkerAnimation()
-    {
-        // 비활성화 상태에서는 연산 생략
-        if (_guideMarkerObj == null || !_guideMarkerObj.activeSelf) return;
-
-        // 위아래로 쫀득하게 둥실둥실 움직여 대상 위치를 직관적으로 가리키는 부유 연출
-        float hoverFloat = Mathf.Sin(Time.time * 6.0f) * 0.28f;
-        _guideMarkerObj.transform.localPosition = _markerBaseLocalPos + Vector3.up * hoverFloat;
     }
 
     private void UpdateGuideMarkerText(bool canAccept = true, bool isMoving = false)
@@ -335,14 +365,14 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (!canAccept)
             {
                 // 설치 불가 시 붉은색 화살표
-                _guideTextMesh.text = "<size=150%><color=#FF4444>▼</color></size>";
-                _guideTextMesh.fontSize = 5.5f;
+                _guideTextMesh.text = "<color=#FF4444><b>[배치 불가]</b></color>";
+                _guideTextMesh.fontSize = 4.2f;
             }
             else
             {
                 // 유효 설치 대상: 밝은 골드 옐로우 하향 지시 화살표
-                _guideTextMesh.text = "<size=160%><color=#FFEE00>▼</color></size>";
-                _guideTextMesh.fontSize = 6.0f;
+                _guideTextMesh.text = "<color=#FFEE00><b>[배치 가능]</b></color>";
+                _guideTextMesh.fontSize = 4.5f;
             }
         }
         else
@@ -380,14 +410,30 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (!_hasTrait) return;
 
+        bool wasRiding = _playerRiding;
         var ridingPlayer = GetRidingPlayer();
         _playerRiding = (ridingPlayer != null);
+
+        if (!wasRiding && _playerRiding && ridingPlayer != null)
+        {
+            TriggerTraitInteraction(ridingPlayer);
+        }
 
         switch (_currentTrait)
         {
             case E_CardEffect.Float:
-                // 상하 왕복 이동 엘리베이터 (시각적으로 즉시 확인 가능하며 탑승자 안전 이송)
-                float floatCycleTime = floatHeight / Mathf.Max(floatSpeed, 0.5f);
+                // 상하 왕복 이동 엘리베이터: 다음 발판 높이에 맞춰 자동 상승 높이 스마트 보정
+                float effectiveFloatHeight = floatHeight;
+                if (FindNextCourseTarget(out Vector3 nextFloatTarget, out _))
+                {
+                    float deltaY = nextFloatTarget.y - _basePosition.y;
+                    if (deltaY > 1.0f)
+                    {
+                        effectiveFloatHeight = Mathf.Max(floatHeight, deltaY + 0.8f);
+                    }
+                }
+
+                float floatCycleTime = effectiveFloatHeight / Mathf.Max(floatSpeed, 0.5f);
                 float totalFloatCycle = (floatCycleTime + 1.2f) * 2f; // 상단/하단 각 1.2초 정지 대기
                 _floatCycleTimer = (_floatCycleTimer + Time.deltaTime) % totalFloatCycle;
 
@@ -410,9 +456,9 @@ public class PuzzleInteractableObject : MonoBehaviour
                     floatProgress = 0f;
                 }
 
-                Vector3 targetFloatPos = _basePosition + Vector3.up * (floatHeight * floatProgress);
+                Vector3 targetFloatPos = _basePosition + Vector3.up * (effectiveFloatHeight * floatProgress);
                 transform.position = targetFloatPos;
-                if (ridingPlayer != null)
+                if (ridingPlayer != null && ridingPlayer.IsGrounded)
                 {
                     Collider floatCol = GetComponent<Collider>();
                     float topY = floatCol != null ? floatCol.bounds.max.y : targetFloatPos.y;
@@ -480,29 +526,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Catapult:
-                if (_squashTimer > 0f)
-                {
-                    _squashTimer -= Time.deltaTime * 3.6f;
-                    float p = Mathf.Clamp01(_squashTimer);
-                    // 감쇠 조화 진동(Damped Harmonic Spring)으로 지렛대가 튕겨오르는 역동적 물리 반동 표현
-                    float springRecoil = Mathf.Sin((1f - p) * Mathf.PI * 3.5f) * Mathf.Exp(-(1f - p) * 2.8f);
-                    
-                    float scaleY = Mathf.Max(0.2f, 1f + springRecoil * 0.45f);
-                    float scaleXZ = Mathf.Max(0.5f, 1f - springRecoil * 0.20f);
-                    transform.localScale = new Vector3(_initialScale.x * scaleXZ, _initialScale.y * scaleY, _initialScale.z * scaleXZ);
-
-                    if (_catapultLaunchDir.sqrMagnitude > 0.01f)
-                    {
-                        Vector3 tiltAxis = Vector3.Cross(Vector3.up, _catapultLaunchDir);
-                        float tiltAngle = springRecoil * -18f;
-                        transform.localRotation = Quaternion.AngleAxis(tiltAngle, tiltAxis) * _initialRotation;
-                    }
-                }
-                else
-                {
-                    transform.localScale = _initialScale;
-                    transform.localRotation = _initialRotation;
-                }
+                UpdateCatapultVisual(Time.deltaTime);
                 if (ridingPlayer != null && _catapultCooldown <= 0f)
                 {
                     TriggerTraitInteraction(ridingPlayer);
@@ -522,8 +546,9 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
-    /// 발판 위에 탑승 중인 플레이어 탐색 (Zero GC Allocation: OverlapBoxNonAlloc 활용)
-    /// 부스터 추진이 끊기지 않도록 발판 표면 위 0.35m 영역을 월드 기준으로 안정적으로 감지합니다.
+    /// <summary>
+    /// 발판 위에 실제로 탑승(접지) 중인 플레이어 탐색 (Zero GC Allocation: OverlapBoxNonAlloc 활용)
+    /// 허공에 떠 있거나 발판 옆 벽면에 매달린 경우를 엄격히 배제하고, 발판 상단 표면에 발이 닿은 상태만 탑승으로 인정합니다.
     /// </summary>
     protected HPlatformerPlayer GetRidingPlayer()
     {
@@ -531,9 +556,9 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (col == null) return null;
 
         Bounds b = col.bounds;
-        // 발판 윗면(b.max.y) 위 0.35m 높이로 상자 구성 (월드 기준 축 정렬)
-        Vector3 checkCenter = new Vector3(b.center.x, b.max.y + 0.35f, b.center.z);
-        Vector3 checkHalfExtents = new Vector3(b.extents.x * 0.95f, 0.35f, b.extents.z * 0.95f);
+        // 발판 윗면(b.max.y) 바로 위 0.08m의 얇은 접지면 영역만 검사 (허공 및 측면 감지 원천 차단)
+        Vector3 checkCenter = new Vector3(b.center.x, b.max.y + 0.08f, b.center.z);
+        Vector3 checkHalfExtents = new Vector3(Mathf.Max(0.1f, b.extents.x - 0.15f), 0.08f, Mathf.Max(0.1f, b.extents.z - 0.15f));
 
         int hitCount = Physics.OverlapBoxNonAlloc(checkCenter, checkHalfExtents, _overlapBuffer, Quaternion.identity);
         for (int i = 0; i < hitCount; i++)
@@ -544,10 +569,21 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (player == null) player = hit.GetComponentInParent<HPlatformerPlayer>();
             if (player != null)
             {
-                // 플레이어의 발바닥이 발판 상단 표면 근처(b.max.y + 0.6m 이내)에 있으면 탑승으로 인정
-                if (player.GetFootPosition().y <= b.max.y + 0.6f)
+                // 공중에서 위로 날아오르고 있는 중이면 탑승 중이 아님
+                if (player.Velocity.y > 0.5f) continue;
+
+                Vector3 footPos = player.GetFootPosition();
+                // 발바닥이 발판 상단 표면(b.max.y)에 실제로 닿아 있는지 정밀 검사 (-0.15m ~ +0.12m)
+                // 발판 상공에 떠 있거나 발판 옆 벽면에 매달린 경우는 절대 탑승으로 인정하지 않음
+                if (footPos.y >= b.max.y - 0.15f && footPos.y <= b.max.y + 0.12f)
                 {
-                    return player;
+                    // 플레이어 중심의 XZ 위치가 발판 상단 수평 경계 내에 있는지 확인
+                    Vector3 pPos = player.transform.position;
+                    if (pPos.x >= b.min.x - 0.25f && pPos.x <= b.max.x + 0.25f &&
+                        pPos.z >= b.min.z - 0.25f && pPos.z <= b.max.z + 0.25f)
+                    {
+                        return player;
+                    }
                 }
             }
         }
@@ -613,13 +649,56 @@ public class PuzzleInteractableObject : MonoBehaviour
                 return marker.markerType == E_StageMarkerType.Checkpoint ? "체크포인트 지점" : "스테이지의 시작/끝 지점";
         }
 
-        // 가시(바닥 가시 제외)·불·빙판이 놓인 발판 — 함정 위에는 능력을 쓸 수 없음
+        // 불 나오는 발판(HFirePlatform) 또는 가시 함정(HSpikeHazard)이 설치된 발판에는 카드 능력을 쓸 수 없음
+        if (GetComponent<HFirePlatform>() != null || GetComponentInChildren<HFirePlatform>(true) != null || GetComponentInParent<HFirePlatform>() != null)
+            return "화염 함정이 설치된 발판";
+
+        if (GetComponent<HSpikeHazard>() != null || GetComponentInChildren<HSpikeHazard>(true) != null || GetComponentInParent<HSpikeHazard>() != null)
+            return "함정이 설치된 발판";
+
         foreach (var trap in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            if (!(trap is HSpikeHazard || trap is HFirePlatform || trap is HIcePlatform)) continue;
-            if (trap.gameObject == gameObject) continue;
+            if (trap == null || trap.gameObject == gameObject) continue;
+            if (!(trap is HSpikeHazard) && !(trap is HFirePlatform)) continue;
+            if (trap.name.Contains("SpikeFloor")) continue;
             if (IsOnTop(trap.transform.position, b, 1.0f)) return "함정이 설치된 발판";
         }
+        // 사다리(HLadder) 및 사다리가 설치된 기둥(HPillar) 주변 — 사다리가 있는 곳에는 블록(능력) 설치 불가
+        foreach (var ladder in FindObjectsByType<HLadder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (ladder == null) continue;
+
+            // 1. 발판 본인이 사다리이거나 사다리의 자식/부모인 경우
+            if (gameObject == ladder.gameObject || transform.IsChildOf(ladder.transform) || ladder.transform.IsChildOf(transform))
+                return "사다리가 설치된 구역";
+
+            // 2. 사다리가 부착된 기둥(HPillar)인 경우 (기둥 본체 또는 상단 Cap 등)
+            var pillar = HPillar.FindNearest(ladder.transform.position, ladder.pillarSnapRadius);
+            if (pillar != null)
+            {
+                if (gameObject == pillar.gameObject || transform.IsChildOf(pillar.transform))
+                    return "사다리가 설치된 기둥";
+
+                Bounds topBounds = pillar.GetTopBounds();
+                if (b.Intersects(topBounds))
+                    return "사다리가 설치된 기둥";
+            }
+
+            // 3. 사다리 중심으로부터 발판 콜라이더 외곽까지의 수평 거리가 1.5m 이내이면서 사다리 수직 높이 구간에 걸치는 발판 (사다리 진입/탑승 간섭 방지)
+            Vector3 ladderPos = ladder.transform.position;
+            Vector3 closestPt = b.ClosestPoint(new Vector3(ladderPos.x, b.center.y, ladderPos.z));
+            Vector2 flatDiff = new Vector2(closestPt.x - ladderPos.x, closestPt.z - ladderPos.z);
+            if (flatDiff.magnitude <= 1.5f)
+            {
+                float ladderBottom = ladder.BottomFootY - 1.2f;
+                float ladderTop = ladder.TopFootY + 0.8f;
+                if (b.max.y >= ladderBottom && b.min.y <= ladderTop)
+                {
+                    return "사다리 이용 구역";
+                }
+            }
+        }
+
         return null;
     }
 
@@ -632,7 +711,8 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     public void OnCardHoverEnter(CardData card)
     {
-        if (_isHovered) return;
+        if (_isHovered && _hoveredCard == card) return;
+        _hoveredCard = card;
         _isHovered = true;
 
         bool canAccept = CanAcceptCard(card);
@@ -654,6 +734,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (!_isHovered) return;
         _isHovered = false;
+        _hoveredCard = null;
 
         if (_hasTrait)
         {
@@ -695,7 +776,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         ApplyTrait(card.effectType, card);
         _isHovered = false;
+        _hoveredCard = null;
         UpdateGuideMarkerText();
+
         return true;
     }
 
@@ -734,8 +817,9 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.Catapult:
-                _squashTimer = 0.5f;
+                _squashTimer = 0f;
                 AlignCatapultDirectionTowardsNextPlatform();
+                SpawnCatapultVisuals();
                 break;
 
             case E_CardEffect.Bridge:
@@ -753,17 +837,99 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
         }
 
-        // 슬라임(Jump) 패시브만 MT_Slime 머티리얼 적용, 나머지는 원본 머티리얼로 초기화
+        // 슬라임(Jump) 패시브만 MT_Slime 머티리얼 적용, 나머지는 원본 머티리얼로 초기화 (카드 배치 시 이펙트 생성 안 함)
         ApplyTraitVisual(trait);
 
         UpdateGuideMarkerText();
+    }
 
-        // 카드를 부여하는 순간 플레이어가 이미 발판 위에 있다면 즉시 특성 발동!
-        var immediatePlayer = GetRidingPlayer();
-        if (immediatePlayer != null)
+    /// <summary>
+    /// 특성이 부여된 발판 상단에 지속적인 3D 스타/기류 파티클 오라(_spawnedBeacon)를 생성하여
+    /// 어떤 특성이 활성화되어 있는지 한눈에 직관적으로 보여줍니다.
+    /// </summary>
+    private void CreateTraitAmbientVfx(E_CardEffect trait)
+    {
+        if (_spawnedBeacon != null)
         {
-            TriggerTraitInteraction(immediatePlayer);
+            Destroy(_spawnedBeacon);
+            _spawnedBeacon = null;
         }
+
+        HVfxManager.EnsureResources();
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+
+        var auraGo = new GameObject($"TraitAmbientVfx_{trait}");
+        auraGo.transform.SetParent(transform, true);
+        auraGo.transform.position = new Vector3(b.center.x, b.max.y + 0.08f, b.center.z);
+        auraGo.transform.rotation = Quaternion.identity;
+
+        var ps = auraGo.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        Color primary = HVfxManager.GetTraitVfxColor(trait);
+        Color secondary = Color.Lerp(primary, Color.white, 0.45f);
+
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startColor = new ParticleSystem.MinMaxGradient(primary, secondary);
+
+        var emission = ps.emission;
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(Mathf.Max(0.8f, b.size.x * 0.82f), 0.1f, Mathf.Max(0.8f, b.size.z * 0.82f));
+
+        if (trait == E_CardEffect.Updraft)
+        {
+            // 상승 기류: 실제 공중 바람 기둥 높이만큼 시원하게 솟구치는 기류 입자
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.35f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(updraftSpeed * 0.65f, updraftSpeed * 0.95f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+            main.gravityModifier = -0.15f;
+            main.maxParticles = 60;
+            emission.rateOverTime = 22f;
+        }
+        else if (trait == E_CardEffect.Conveyor)
+        {
+            // 부스터: 추진 방향으로 빠르게 흐르는 스피드 스파크
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.60f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.28f);
+            main.gravityModifier = -0.05f;
+            main.maxParticles = 40;
+            emission.rateOverTime = 16f;
+        }
+        else
+        {
+            // 일반 특성(점프, 슈퍼바운스, 워프, 투석기 등): 발판 위에서 은은하게 피어오르는 마력 스타 입자
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.15f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 1.05f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.30f);
+            main.gravityModifier = -0.12f;
+            main.maxParticles = 36;
+            emission.rateOverTime = 11f;
+        }
+
+        var sizeOverLife = ps.sizeOverLifetime;
+        sizeOverLife.enabled = true;
+        sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0f),
+            new Keyframe(0.25f, 1f),
+            new Keyframe(1f, 0f)));
+
+        var psr = auraGo.GetComponent<ParticleSystemRenderer>();
+        if (psr != null)
+        {
+            psr.sharedMaterial = HVfxManager.GetStarMaterial();
+            psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            psr.receiveShadows = false;
+        }
+
+        ps.Play();
+        _spawnedBeacon = auraGo;
     }
 
     public virtual CardData RemoveTrait()
@@ -791,6 +957,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         _teleportCooldown = 0f;
         _bounceCooldown = 0f;
         _isHovered = false;
+        _hoveredCard = null;
         _conveyorTargetPlatform = null;
 
         (this as HMovingBlock)?.ResetSlowdown();
@@ -835,42 +1002,118 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (!_hasTrait || player == null) return;
 
-        // [정밀 발 착지 검증] 플레이어의 실제 발바닥이 발판 상단 표면에 닿았을 때만 발동 (공중 조기 실행 원천 차단)
+        // [정밀 발 착지 검증] 플레이어의 실제 발바닥이 발판 상단 표면에 닿았을 때만 발동 (허공 조기 실행/비비기 원천 차단)
         Collider col = GetComponent<Collider>();
         if (col != null)
         {
             float topY = col.bounds.max.y;
             float footY = player.GetFootPosition().y;
-            // 발바닥이 발판 윗면보다 0.25m 이상 높이 떠 있다면 아직 공중이므로 실행 대기
-            if (footY > topY + 0.25f)
+            // 발바닥이 발판 윗면보다 0.08m 이상 높이 떠 있다면 아직 공중이므로 실행 대기
+            // 또한 발바닥이 윗면보다 너무 아래(-0.20m)에 있으면 측면 충돌이므로 실행 배제
+            if (footY > topY + 0.08f || footY < topY - 0.20f)
             {
                 return;
             }
         }
 
+        Vector3 footPos = player.GetFootPosition();
+        float g = Mathf.Abs(player.gravity);
+        if (g < 1.0f) g = 22.0f;
+
         switch (_currentTrait)
         {
             case E_CardEffect.SuperBounce:
-                if (_bounceCooldown > 0f)
-                    break;
-                _bounceCooldown = 0.5f;
-                _squashTimer = 1.0f;
-                player.LaunchUpward(playerSuperBounceForce);
-                break;
-
             case E_CardEffect.Jump:
+            {
                 if (_bounceCooldown > 0f)
                     break;
                 _bounceCooldown = 0.5f;
                 _squashTimer = 1.0f;
-                player.LaunchUpward(playerBounceForce);
+
+                bool isSuper = (_currentTrait == E_CardEffect.SuperBounce);
+
+                if (isSuper)
+                {
+                    if (HSoundMng.HasClip("Platform_SuperBounce"))
+                    {
+                        HSoundMng.PlayEffect("Platform_SuperBounce");
+                    }
+                    if (HQuarterViewCamera.I != null)
+                    {
+                        HQuarterViewCamera.I.TriggerFovPunch(4.5f);
+                        HQuarterViewCamera.I.TriggerShake(0.15f, 0.16f);
+                    }
+                    HVfxManager.PlayBounceVfx(footPos, isSuper: true);
+                }
+                else
+                {
+                    if (HSoundMng.HasClip("Platform_Bounce"))
+                    {
+                        HSoundMng.PlayEffect("Platform_Bounce");
+                    }
+                    if (HQuarterViewCamera.I != null)
+                    {
+                        HQuarterViewCamera.I.TriggerFovPunch(3.0f);
+                        HQuarterViewCamera.I.TriggerShake(0.09f, 0.12f);
+                    }
+                    HVfxManager.PlayBounceVfx(footPos, isSuper: false);
+                }
+
+                // [스마트 도약력/추진력 자동 조절]: 다음 목표 발판의 안전 진입 영역에 맞춰 도약력과 수평 비행 속도를 계산!
+                if (FindNextCourseTarget(out Vector3 nextTargetPos, out PuzzleInteractableObject nextPlat))
+                {
+                    // 발판 뒤로 넘어가지 않도록 진입 모서리 안쪽 안전 착지점 타겟팅
+                    Vector3 targetLandingPos = nextPlat != null ? nextPlat.GetSafeEntryLandingPosition(footPos) : nextTargetPos;
+                    float deltaY = targetLandingPos.y - footPos.y;
+                    Vector3 toNextHoriz = new Vector3(targetLandingPos.x - footPos.x, 0f, targetLandingPos.z - footPos.z);
+                    float horizDist = toNextHoriz.magnitude;
+
+                    // 다음 발판에 안착하기 위한 이상적인 정점 높이 계산 (다음 발판 상단보다 최소 1.3m~1.6m 높게 체공)
+                    float minBaseApex = isSuper ? 4.6f : 3.5f;
+                    float desiredApex = Mathf.Max(minBaseApex, deltaY + (isSuper ? 1.6f : 1.3f));
+                    desiredApex = Mathf.Clamp(desiredApex, minBaseApex, isSuper ? 9.0f : 6.5f);
+
+                    float launchVy = Mathf.Sqrt(2f * g * desiredApex);
+
+                    // 체공 시간(총 비행 시간): 상승 시간 + 정점에서 목표 발판 높이까지의 하강 시간
+                    float tUp = launchVy / g;
+                    float dropH = Mathf.Max(0.2f, desiredApex - deltaY);
+                    float tDown = Mathf.Sqrt(2f * dropH / g);
+                    float totalFlightTime = Mathf.Max(0.35f, tUp + tDown);
+
+                    // 다음 블럭을 지나치지 않도록 적정 수평 속도로 상한 제한
+                    float targetHorizSpeed = horizDist / totalFlightTime;
+                    Vector3 horizLaunchVel = horizDist > 0.05f
+                        ? (toNextHoriz.normalized * Mathf.Clamp(targetHorizSpeed, 2.0f, isSuper ? 10.5f : 8.0f))
+                        : Vector3.zero;
+
+                    player.SetSmartLandingTarget(nextPlat, targetLandingPos);
+                    player.LaunchUpwardSmart(launchVy, horizLaunchVel);
+                    Debug.Log($"<color={(isSuper ? "yellow" : "lime")}>[스마트 바운스]</color> '{gameObject.name}' -> 도약Vy={launchVy:F1}m/s, 수평={horizLaunchVel.magnitude:F1}m/s, 목표거리={horizDist:F1}m, 높이차={deltaY:F1}m");
+                }
+                else
+                {
+                    player.LaunchUpward(isSuper ? playerSuperBounceForce : playerBounceForce);
+                }
                 break;
+            }
 
             case E_CardEffect.Teleport:
                 if (_teleportCooldown <= 0f)
                 {
                     _teleportCooldown = 1.5f;
+                    Vector3 fromPos = player.transform.position;
                     Vector3 dest = GetSmartTeleportDestination(player);
+                    if (HSoundMng.HasClip("Platform_Teleport"))
+                    {
+                        HSoundMng.PlayEffect("Platform_Teleport");
+                    }
+                    if (HQuarterViewCamera.I != null)
+                    {
+                        HQuarterViewCamera.I.TriggerFovPunch(4.0f);
+                        HQuarterViewCamera.I.TriggerShake(0.12f, 0.14f);
+                    }
+                    HVfxManager.PlayTeleportVfx(fromPos, dest);
                     player.TeleportTo(dest);
                 }
                 break;
@@ -882,29 +1125,50 @@ public class PuzzleInteractableObject : MonoBehaviour
                     _squashTimer = 1.0f;
 
                     Vector3 launchDir = GetCourseForwardDirection();
-                    float targetDist = 9.0f;
+                    float targetDist = 8.0f;
+                    float deltaY = 0f;
+                    Vector3 targetLandingPos = transform.position + launchDir * targetDist;
 
-                    if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
+                    if (FindNextCourseTarget(out Vector3 nextTargetPos, out PuzzleInteractableObject nextPlat))
                     {
-                        Vector3 toNext = nextTargetPos - transform.position;
+                        targetLandingPos = nextPlat != null ? nextPlat.GetSafeEntryLandingPosition(transform.position) : nextTargetPos;
+                        Vector3 toNext = targetLandingPos - transform.position;
+                        deltaY = targetLandingPos.y - footPos.y;
                         toNext.y = 0f;
                         if (toNext.sqrMagnitude > 0.01f)
                         {
                             launchDir = toNext.normalized;
                             targetDist = toNext.magnitude;
                         }
+                        player.SetSmartLandingTarget(nextPlat, targetLandingPos);
                     }
 
                     _catapultLaunchDir = launchDir;
 
-                    // 오우거의 투석기: 진짜 공성 투석기로 '튕겨 나가는' 짜릿한 발사 감각!
-                    // 기본 최소 수평 속도 16.0m/s 이상, 거리 비례 최대 23.5m/s까지 파워 발사
-                    float speed = Mathf.Clamp(Mathf.Max(catapultForwardSpeed, targetDist * 1.45f), 16.0f, 23.5f);
-                    float upForce = Mathf.Clamp(catapultUpwardForce + (targetDist > 8.0f ? (targetDist - 8.0f) * 0.45f : 0f), 16.0f, 22.0f);
+                    // [오우거 투석기 스마트 탄도학]: 다음 발판 안전 진입 영역에 정밀 안착!
+                    float apexH = Mathf.Max(deltaY + 2.0f, 3.6f);
+                    float upForce = Mathf.Sqrt(2f * g * apexH);
+                    float tUp = upForce / g;
+                    float tDown = Mathf.Sqrt(2f * Mathf.Max(0.2f, apexH - deltaY) / g);
+                    float totalFlightTime = Mathf.Max(0.4f, tUp + tDown);
+                    // 투석기 발사 속도 상한을 13.5m/s로 안정화하여 발판 뒤로 날아가는 현상 완전 차단
+                    float speed = Mathf.Clamp(targetDist / totalFlightTime, 5.0f, 13.5f);
+                    upForce = Mathf.Clamp(upForce, 12.0f, 20.0f);
 
+                    if (HQuarterViewCamera.I != null)
+                    {
+                        HQuarterViewCamera.I.TriggerFovPunch(5.5f);
+                        HQuarterViewCamera.I.TriggerShake(0.18f, 0.20f);
+                    }
+                    HVfxManager.PlayCatapultLaunchVfx(player.transform.position, launchDir, player);
                     player.LaunchInDirection(launchDir, speed, upForce);
-                    Debug.Log($"<color=orange>[오우거 투석기 폭발 도약]</color> '{gameObject.name}' -> {launchDir} 방향 폭발 발사! (거리: {targetDist:F1}m, 속도: {speed:F1}m/s, 상향력: {upForce:F1})");
+                    Debug.Log($"<color=orange>[오우거 투석기 스마트 발사]</color> '{gameObject.name}' -> {launchDir} 방향! 거리={targetDist:F1}m, 높이차={deltaY:F1}m, 속도={speed:F1}m/s, 상향력={upForce:F1}");
                 }
+                break;
+
+            default:
+                // [중요] Scale, Rotate, Bridge, SafetyNet, SlowMovingBlock, Conveyor, Magnet, Float, Updraft 등
+                // 즉각적인 도약 인터랙션이 없는 특성은 밟아도 이펙트를 띄우지 않음 (능력 미작동 시 이펙트 발생 버그 원천 해결)
                 break;
         }
     }
@@ -976,13 +1240,15 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (stageNum == 1)
         {
             string[] s1Names = new string[] {
-                "Plat_0_Start", "Plat_1_Basic", "Plat_2_Turn", "Plat_3_LongJump_Gap", "Plat_4_HighWall",
-                "S1_Hub", "S1_A1", "S1_A2_Ice", "S1_A3", "S1_A3b", "S1_A4", "S1_A5"
+                "Plat_0_Start", "Plat_1_Basic", "Plat_2_Turn",
+                "Plat_3_LongJump_Gap", "Plat_4_HighWall",
+                "S1_Hub", "S1_A1_Fire", "S1_A2_Ice", "S1_A3", "S1_A3b",
+                "S1_A4", "S1_Pillar", "S1_A5"
             };
             for (int i = 0; i < s1Names.Length; i++)
             {
                 GameObject go = GameObject.Find(s1Names[i]);
-                if (go != null) stones.Add(go.transform);
+                if (go != null && go.activeInHierarchy) stones.Add(go.transform);
             }
             GameObject g = GameObject.Find("Plat_5_Goal");
             if (g != null) goal = g.transform;
@@ -995,11 +1261,11 @@ public class PuzzleInteractableObject : MonoBehaviour
                 for (int i = 0; i < root.transform.childCount; i++)
                 {
                     Transform ch = root.transform.GetChild(i);
+                    if (!ch.gameObject.activeInHierarchy) continue;
                     string chName = ch.name;
                     if (chName.Contains("SpikeFloor") || chName.Contains("Mob") || chName.Contains("Spikes") ||
                         chName.Contains("Marker") || chName.Contains("Ladder") || chName.Contains("DynamicPuzzleBlocks"))
                         continue;
-                    if (chName.Contains("Start")) continue;
                     if (chName.Contains("Goal")) { goal = ch; continue; }
                     stones.Add(ch);
                 }
@@ -1009,31 +1275,22 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (goal == null)
         {
             Vector3 goalPos = ResolveNearestGoalPosition();
-            Collider[] hits = Physics.OverlapSphere(goalPos, 2.5f);
-            for (int i = 0; i < hits.Length; i++)
+            int hitCount = Physics.OverlapSphereNonAlloc(goalPos, 2.5f, _sharedOverlapBuffer);
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hits[i].name.Contains("Goal") || hits[i].GetComponent<HJumpMapGoal>() != null)
+                if (_sharedOverlapBuffer[i] != null && (_sharedOverlapBuffer[i].name.Contains("Goal") || _sharedOverlapBuffer[i].GetComponent<HJumpMapGoal>() != null))
                 {
-                    goal = hits[i].transform;
+                    goal = _sharedOverlapBuffer[i].transform;
                     break;
                 }
             }
         }
 
-        // 2. 현재 발판 위치를 stones 목록에서 검색
+        // 2. 현재 발판 위치를 stones 목록에서 검색 (자식 콜라이더일 경우 부모도 확인)
         int idx = stones.IndexOf(transform);
-        if (idx < 0)
+        if (idx < 0 && transform.parent != null)
         {
-            float minD = float.MaxValue;
-            for (int i = 0; i < stones.Count; i++)
-            {
-                float d = Vector3.Distance(currentPos, stones[i].position);
-                if (d < minD)
-                {
-                    minD = d;
-                    idx = i;
-                }
-            }
+            idx = stones.IndexOf(transform.parent);
         }
 
         if (idx >= 0)
@@ -1042,6 +1299,38 @@ public class PuzzleInteractableObject : MonoBehaviour
                 return stones[idx + 1];
             return goal;
         }
+
+        // 3. 목록에 없는 동적 발판(예: PF_MovingBlock 등)인 경우:
+        // 코스 구간(stones[i] -> nextCandidate) 중 현재 위치보다 진행 방향 앞쪽에 위치한 가장 가까운 다음 발판을 선택하여 역주행 원천 차단
+        Transform bestForwardTarget = null;
+        float bestForwardScore = float.MaxValue;
+
+        for (int i = 0; i < stones.Count; i++)
+        {
+            Transform nextCandidate = (i + 1 < stones.Count) ? stones[i + 1] : goal;
+            if (nextCandidate == null || nextCandidate == transform) continue;
+
+            Vector3 segDir = nextCandidate.position - stones[i].position;
+            segDir.y = 0f;
+            Vector3 toNext = nextCandidate.position - currentPos;
+            toNext.y = 0f;
+
+            if (toNext.sqrMagnitude < 0.25f) continue;
+
+            // 구간 진행 방향과 현재 발판->다음 후보 방향의 내적이 양수(전방)인 후보만 인정
+            if (segDir.sqrMagnitude > 0.01f && Vector3.Dot(segDir.normalized, toNext.normalized) < 0.1f)
+                continue;
+
+            float distToStone = Vector3.Distance(currentPos, stones[i].position);
+            if (distToStone < bestForwardScore)
+            {
+                bestForwardScore = distToStone;
+                bestForwardTarget = nextCandidate;
+            }
+        }
+
+        if (bestForwardTarget != null)
+            return bestForwardTarget;
 
         return goal;
     }
@@ -1260,14 +1549,10 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (_renderer != null && _hasTrait && _currentTrait == E_CardEffect.Conveyor)
         {
-            Vector3 localDir = transform.InverseTransformDirection(conveyorDirection);
-            localDir.y = 0f;
-            if (localDir.sqrMagnitude < 0.01f) localDir = Vector3.forward;
-            else localDir.Normalize();
-
+            Vector3 worldDir = conveyorDirection.sqrMagnitude > 0.01f ? conveyorDirection.normalized : GetCourseForwardDirection();
             if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
             _propBlock.Clear();
-            _propBlock.SetVector("_ConveyorDir", new Vector4(localDir.x, 0f, localDir.z, 0f));
+            _propBlock.SetVector("_ConveyorDir", new Vector4(worldDir.x, 0f, worldDir.z, 0f));
             _renderer.SetPropertyBlock(_propBlock);
         }
     }
@@ -1280,8 +1565,33 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
             return Vector3.zero;
 
-        // 방향이 아직 설정되지 않았거나 기본값이면 정렬
-        if (conveyorDirection.sqrMagnitude < 0.01f)
+        float targetSpeed = conveyorSpeed;
+
+        if (_conveyorTargetPlatform == null)
+        {
+            FindNextCourseTarget(out _, out _conveyorTargetPlatform);
+        }
+
+        // 타겟 발판이 동적 이동 블록이거나 위치가 변했을 때를 위해 실시간 정렬
+        if (_conveyorTargetPlatform != null)
+        {
+            Vector3 targetLandingPos = _conveyorTargetPlatform.GetSafeEntryLandingPosition(transform.position);
+            Vector3 toTarget = targetLandingPos - transform.position;
+            toTarget.y = 0f;
+            float dist = toTarget.magnitude;
+            if (dist > 0.01f)
+            {
+                conveyorDirection = toTarget.normalized;
+                if (_propBlock != null && _renderer != null)
+                {
+                    _propBlock.SetVector("_ConveyorDir", new Vector4(conveyorDirection.x, 0f, conveyorDirection.z, 0f));
+                    _renderer.SetPropertyBlock(_propBlock);
+                }
+                // 목표 거리 맞춤형 부스터 속도 스케일링 (다음 블럭을 넘어가지 않도록 6.5~12.0m/s로 안정화)
+                targetSpeed = Mathf.Clamp(dist * 1.25f, 6.5f, 12.0f);
+            }
+        }
+        else if (conveyorDirection.sqrMagnitude < 0.01f)
         {
             AlignConveyorDirectionTowardsNextPlatform();
         }
@@ -1291,7 +1601,66 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (dir.sqrMagnitude < 0.01f)
             dir = GetCourseForwardDirection();
 
-        return dir.normalized * Mathf.Max(conveyorSpeed, 0f);
+        return dir.normalized * Mathf.Max(targetSpeed, 0f);
+    }
+
+    /// <summary>
+    /// 부스터(고블린의 돌진 가속) 발판에서 다음 목표 발판을 향해 완벽하게 안착하기 위한 스마트 도약 파라미터(수직력 Vy, 수평속도 Vh)를 산출합니다.
+    /// 높이차(deltaY)와 거리(horizDist)를 고려한 정밀 탄도학 계산으로, 다음 발판 앞벽에 부딪히거나 허공으로 추락하지 않고 상단에 여유 있게 도달합니다.
+    /// </summary>
+    public bool GetConveyorLeapParameters(Vector3 footPos, float gravity, out float launchVy, out Vector3 horizVelocity, out PuzzleInteractableObject targetPlat, out Vector3 targetLandingPos)
+    {
+        launchVy = 12.0f;
+        horizVelocity = Vector3.forward * 8.5f;
+        targetPlat = null;
+        targetLandingPos = Vector3.zero;
+
+        if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
+            return false;
+
+        float g = Mathf.Abs(gravity);
+        if (g < 1.0f) g = 22.0f;
+
+        if (_conveyorTargetPlatform == null)
+        {
+            FindNextCourseTarget(out _, out _conveyorTargetPlatform);
+        }
+
+        targetPlat = _conveyorTargetPlatform;
+        if (targetPlat == null)
+        {
+            if (!FindNextCourseTarget(out Vector3 fallbackTarget, out targetPlat))
+            {
+                targetLandingPos = ResolveNearestGoalPosition();
+            }
+            else
+            {
+                targetLandingPos = fallbackTarget;
+            }
+        }
+        else
+        {
+            targetLandingPos = targetPlat.GetSafeEntryLandingPosition(footPos);
+        }
+
+        Vector3 toTarget = targetLandingPos - footPos;
+        float deltaY = toTarget.y;
+        Vector3 toTargetHoriz = new Vector3(toTarget.x, 0f, toTarget.z);
+        float horizDist = toTargetHoriz.magnitude;
+
+        // 다음 발판 상단 표면보다 최소 1.6m 높게 정점을 형성하도록 apex 높이 계산 (앞벽 충돌 원천 방지)
+        float apexH = Mathf.Max(deltaY + 1.6f, 3.8f);
+        launchVy = Mathf.Sqrt(2f * g * apexH);
+
+        float tUp = launchVy / g;
+        float dropH = Mathf.Max(0.2f, apexH - deltaY);
+        float tDown = Mathf.Sqrt(2f * dropH / g);
+        float totalFlightTime = Mathf.Max(0.35f, tUp + tDown);
+
+        float targetHorizSpeed = Mathf.Clamp(horizDist / totalFlightTime, 7.5f, 13.5f);
+        horizVelocity = horizDist > 0.05f ? (toTargetHoriz.normalized * targetHorizSpeed) : (GetCourseForwardDirection() * 8.5f);
+
+        return true;
     }
 
     /// <summary>
@@ -1309,6 +1678,10 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         int stepCount = 3;
 
+        // 대지 정령의 전용 머티리얼 적용 (절차적 암석/이끼 셰이더)
+        Material bridgeMat = GetTraitMaterial(E_CardEffect.Bridge);
+        if (bridgeMat == null && _renderer != null) bridgeMat = _renderer.sharedMaterial;
+
         for (int i = 1; i <= stepCount; i++)
         {
             float t = (float)i / (stepCount + 1);
@@ -1319,7 +1692,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             stepCube.name = $"DominoBridge_Step_{i}_{gameObject.name}";
 
             var fallingBlock = stepCube.AddComponent<HDominoBridgeFallingBlock>();
-            fallingBlock.LaunchDrop(stepPos, new Vector3(1.8f, 0.4f, 1.8f), (i - 1) * 0.14f, bridgeColor);
+            fallingBlock.LaunchDrop(stepPos, new Vector3(1.8f, 0.4f, 1.8f), (i - 1) * 0.14f, bridgeMat, bridgeColor);
 
             _spawnedBridgeBlocks.Add(stepCube);
         }
@@ -1347,10 +1720,20 @@ public class PuzzleInteractableObject : MonoBehaviour
         var rend = netObj.GetComponent<Renderer>();
         if (rend != null)
         {
-            var pb = new MaterialPropertyBlock();
-            pb.SetColor("_Color", safetyNetColor);
-            pb.SetColor("_BaseColor", safetyNetColor);
-            rend.SetPropertyBlock(pb);
+            Material netMat = GetTraitMaterial(E_CardEffect.SafetyNet);
+            if (netMat != null)
+            {
+                rend.sharedMaterial = netMat;
+                rend.SetPropertyBlock(null);
+            }
+            else
+            {
+                var pb = PuzzleInteractableObject.SharedPropBlock;
+                pb.Clear();
+                pb.SetColor("_Color", safetyNetColor);
+                pb.SetColor("_BaseColor", safetyNetColor);
+                rend.SetPropertyBlock(pb);
+            }
         }
 
         var bounce = netObj.AddComponent<HSafetyNetBounce>();
@@ -1480,12 +1863,23 @@ public class PuzzleInteractableObject : MonoBehaviour
         float horizDistZ = Mathf.Abs(pPos.z - b.center.z);
         bool inColumn = (horizDistX <= b.extents.x * 1.4f && horizDistZ <= b.extents.z * 1.4f);
 
-        float apexY = b.max.y + updraftHeight;
+        // 다음 발판 높이에 맞춰 기류 높이를 자동으로 스마트 확장
+        float effectiveUpdraftHeight = updraftHeight;
+        if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
+        {
+            float deltaY = nextTargetPos.y - b.max.y;
+            if (deltaY > 1.0f)
+            {
+                effectiveUpdraftHeight = Mathf.Max(updraftHeight, deltaY + 1.2f);
+            }
+        }
+
+        float apexY = b.max.y + effectiveUpdraftHeight;
         float bottomY = b.max.y - 0.3f;
 
         if (inColumn && pPos.y >= bottomY && pPos.y <= apexY + 1.5f)
         {
-            float heightRatio = Mathf.Clamp01((pPos.y - b.max.y) / updraftHeight);
+            float heightRatio = Mathf.Clamp01((pPos.y - b.max.y) / effectiveUpdraftHeight);
 
             if (heightRatio < 0.70f)
             {
@@ -1565,8 +1959,268 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 투석기 3D 발사대 시각화: 오우거의 육중한 공성 스프링 기어와 비스듬한 도약 룬 궤적을 연출합니다.
+    /// </summary>
+    private void SpawnCatapultVisuals()
+    {
+        ClearCatapultVisuals();
+
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        Vector3 topCenter = new Vector3(b.center.x, b.max.y, b.center.z);
+
+        _spawnedCatapultRig = new GameObject($"CatapultRig_{gameObject.name}");
+        _spawnedCatapultRig.transform.SetParent(transform, true);
+        _spawnedCatapultRig.transform.position = topCenter;
+
+        Vector3 launchDir = _catapultLaunchDir.sqrMagnitude > 0.01f ? _catapultLaunchDir.normalized : GetCourseForwardDirection();
+        Quaternion launchRot = Quaternion.LookRotation(launchDir, Vector3.up);
+        _spawnedCatapultRig.transform.rotation = launchRot;
+
+        float padW = Mathf.Clamp(b.size.x * 0.82f, 1.6f, 3.8f);
+        float padL = Mathf.Clamp(b.size.z * 0.82f, 1.6f, 3.8f);
+
+        Material metalMat = GetTraitMaterial(E_CardEffect.Catapult);
+        if (metalMat == null) metalMat = _originalMaterial;
+
+        // 1. 하단 견고한 강철/석재 프레임 베이스 (BaseFrame)
+        var baseObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        baseObj.name = "Catapult_BaseFrame";
+        baseObj.transform.SetParent(_spawnedCatapultRig.transform, false);
+        baseObj.transform.localPosition = new Vector3(0f, 0.035f, 0f);
+        baseObj.transform.localScale = new Vector3(padW, 0.07f, padL);
+        StripCollider(baseObj);
+        if (metalMat != null) baseObj.GetComponent<Renderer>().sharedMaterial = metalMat;
+
+        // 2. 4각 코너 강화 리벳 브래킷
+        float cornX = padW * 0.46f;
+        float cornZ = padL * 0.46f;
+        for (int cx = -1; cx <= 1; cx += 2)
+        {
+            for (int cz = -1; cz <= 1; cz += 2)
+            {
+                var bracket = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bracket.name = $"Bracket_{cx}_{cz}";
+                bracket.transform.SetParent(_spawnedCatapultRig.transform, false);
+                bracket.transform.localPosition = new Vector3(cx * cornX, 0.08f, cz * cornZ);
+                bracket.transform.localScale = new Vector3(0.28f, 0.16f, 0.28f);
+                StripCollider(bracket);
+                var bRend = bracket.GetComponent<Renderer>();
+                if (bRend != null)
+                {
+                    var pb = SharedPropBlock;
+                    pb.Clear();
+                    pb.SetColor("_Color", new Color(0.25f, 0.22f, 0.2f, 1f));
+                    pb.SetColor("_BaseColor", new Color(0.25f, 0.22f, 0.2f, 1f));
+                    bRend.SetPropertyBlock(pb);
+                }
+            }
+        }
+
+        // 3. 4개의 고탄성 헤비 피스톤 스프링 실린더
+        _catapultPistons.Clear();
+        float pX = padW * 0.36f;
+        float pZ = padL * 0.36f;
+        for (int cx = -1; cx <= 1; cx += 2)
+        {
+            for (int cz = -1; cz <= 1; cz += 2)
+            {
+                var piston = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                piston.name = $"Piston_{cx}_{cz}";
+                piston.transform.SetParent(_spawnedCatapultRig.transform, false);
+                piston.transform.localPosition = new Vector3(cx * pX, 0.10f, cz * pZ);
+                piston.transform.localScale = new Vector3(0.22f, 0.08f, 0.22f);
+                StripCollider(piston);
+                var pRend = piston.GetComponent<Renderer>();
+                if (pRend != null)
+                {
+                    var pb = SharedPropBlock;
+                    pb.Clear();
+                    pb.SetColor("_Color", new Color(0.85f, 0.55f, 0.18f, 1f));
+                    pb.SetColor("_BaseColor", new Color(0.85f, 0.55f, 0.18f, 1f));
+                    pRend.SetPropertyBlock(pb);
+                }
+                _catapultPistons.Add(piston.transform);
+            }
+        }
+
+        // 4. 스프링 도약 크래들 발판 (LaunchCradle) - 플레이어가 밟고 도약하는 황금빛 상단 플레이트
+        var cradleObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cradleObj.name = "Catapult_LaunchCradle";
+        cradleObj.transform.SetParent(_spawnedCatapultRig.transform, false);
+        cradleObj.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+        cradleObj.transform.localScale = new Vector3(padW * 0.90f, 0.08f, padL * 0.90f);
+        StripCollider(cradleObj);
+        _catapultCradle = cradleObj.transform;
+        if (metalMat != null) cradleObj.GetComponent<Renderer>().sharedMaterial = metalMat;
+
+        // 5. 발사 방향 3중 발광 셰브론 룬 화살표 (Chevron Arrows)
+        EnsureChevronMaterial();
+        _catapultChevronRenderers.Clear();
+        float arrowSpacing = Mathf.Min(padL * 0.22f, 0.65f);
+        float wingLen = Mathf.Min(padW * 0.20f, 0.45f);
+
+        for (int step = -1; step <= 1; step++)
+        {
+            float zOffset = step * arrowSpacing;
+            var chevronGo = new GameObject($"Chevron_{step + 1}");
+            chevronGo.transform.SetParent(_catapultCradle, false);
+            chevronGo.transform.localPosition = new Vector3(0f, 0.045f, zOffset);
+
+            // 좌측 날개
+            var wingL = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wingL.name = "WingL";
+            wingL.transform.SetParent(chevronGo.transform, false);
+            wingL.transform.localPosition = new Vector3(-wingLen * 0.35f, 0f, -wingLen * 0.20f);
+            wingL.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+            wingL.transform.localScale = new Vector3(0.08f, 0.02f, wingLen);
+            StripCollider(wingL);
+            var rL = wingL.GetComponent<Renderer>();
+            if (rL != null) { rL.sharedMaterial = _sharedChevronMat; _catapultChevronRenderers.Add(rL); }
+
+            // 우측 날개
+            var wingR = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wingR.name = "WingR";
+            wingR.transform.SetParent(chevronGo.transform, false);
+            wingR.transform.localPosition = new Vector3(wingLen * 0.35f, 0f, -wingLen * 0.20f);
+            wingR.transform.localRotation = Quaternion.Euler(0f, -35f, 0f);
+            wingR.transform.localScale = new Vector3(0.08f, 0.02f, wingLen);
+            StripCollider(wingR);
+            var rR = wingR.GetComponent<Renderer>();
+            if (rR != null) { rR.sharedMaterial = _sharedChevronMat; _catapultChevronRenderers.Add(rR); }
+        }
+
+        // 6. 중앙 에너지 코어 원반
+        var coreObj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        coreObj.name = "Catapult_CoreRune";
+        coreObj.transform.SetParent(_catapultCradle, false);
+        coreObj.transform.localPosition = new Vector3(0f, 0.042f, 0f);
+        coreObj.transform.localScale = new Vector3(Mathf.Min(padW * 0.38f, 0.9f), 0.015f, Mathf.Min(padL * 0.38f, 0.9f));
+        StripCollider(coreObj);
+        var coreRend = coreObj.GetComponent<Renderer>();
+        if (coreRend != null && _sharedChevronMat != null)
+        {
+            coreRend.sharedMaterial = _sharedChevronMat;
+            _catapultChevronRenderers.Add(coreRend);
+        }
+
+        // 7. 따뜻하고 웅장한 호박색 에너지 조명
+        var lightObj = new GameObject("Catapult_Light");
+        lightObj.transform.SetParent(_catapultCradle, false);
+        lightObj.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        _catapultPointLight = lightObj.AddComponent<Light>();
+        _catapultPointLight.type = LightType.Point;
+        _catapultPointLight.color = new Color(1.0f, 0.58f, 0.12f);
+        _catapultPointLight.range = 4.5f;
+        _catapultPointLight.intensity = 1.35f;
+    }
+
+    private void UpdateCatapultVisual(float dt)
+    {
+        if (_spawnedCatapultRig == null) return;
+
+        // 1. 발사 방향 화살표 순차 펄스 점등 연출 (런웨이 유도등 효과)
+        if (_catapultChevronRenderers.Count > 0)
+        {
+            float waveTime = Time.time * 4.5f;
+            var pb = SharedPropBlock;
+            for (int i = 0; i < _catapultChevronRenderers.Count; i++)
+            {
+                var r = _catapultChevronRenderers[i];
+                if (r == null) continue;
+                float pulse = 0.55f + 0.45f * Mathf.Sin(waveTime - (i / 2) * 1.2f);
+                Color c = new Color(1.0f * pulse, 0.62f * pulse, 0.12f * pulse, 1.0f);
+                pb.Clear();
+                pb.SetColor("_Color", c);
+                pb.SetColor("_BaseColor", c);
+                pb.SetColor("_EmissionColor", c * 1.8f);
+                r.SetPropertyBlock(pb);
+            }
+        }
+
+        // 2. 스프링 크래들 상하 물리 반동 애니메이션
+        if (_catapultCradle != null)
+        {
+            float targetCradleY = 0.18f;
+            if (_squashTimer > 0f)
+            {
+                _squashTimer -= dt * 3.5f;
+                float p = Mathf.Clamp01(_squashTimer);
+                // 감쇠 조화 진동(Spring Recoil)으로 발사 순간 폭발적으로 튀어올랐다 안착
+                float spring = Mathf.Sin((1f - p) * Mathf.PI * 3.2f) * Mathf.Exp(-(1f - p) * 3.0f);
+                targetCradleY = 0.18f + spring * 0.35f;
+
+                if (_catapultPointLight != null)
+                {
+                    _catapultPointLight.intensity = 1.35f + Mathf.Max(0f, spring) * 2.2f;
+                }
+            }
+            else
+            {
+                // 유휴 상태에서 살짝 기분 좋게 숨쉬는(Hover Breathing) 모션
+                targetCradleY = 0.18f + Mathf.Sin(Time.time * 2.8f) * 0.012f;
+                if (_catapultPointLight != null)
+                {
+                    _catapultPointLight.intensity = 1.35f + Mathf.Sin(Time.time * 2.8f) * 0.25f;
+                }
+            }
+
+            _catapultCradle.localPosition = new Vector3(0f, targetCradleY, 0f);
+
+            // 4개 피스톤 실린더도 크래들 높이에 맞춰 정밀하게 압축/신장
+            float pistonH = Mathf.Max(0.03f, targetCradleY * 0.45f);
+            float pistonY = targetCradleY * 0.5f;
+            for (int i = 0; i < _catapultPistons.Count; i++)
+            {
+                if (_catapultPistons[i] != null)
+                {
+                    _catapultPistons[i].localPosition = new Vector3(_catapultPistons[i].localPosition.x, pistonY, _catapultPistons[i].localPosition.z);
+                    _catapultPistons[i].localScale = new Vector3(0.22f, pistonH, 0.22f);
+                }
+            }
+        }
+    }
+
+    private void ClearCatapultVisuals()
+    {
+        if (_spawnedCatapultRig != null)
+        {
+            if (Application.isPlaying) Destroy(_spawnedCatapultRig);
+            else DestroyImmediate(_spawnedCatapultRig);
+            _spawnedCatapultRig = null;
+            _catapultCradle = null;
+            _catapultPistons.Clear();
+            _catapultChevronRenderers.Clear();
+            _catapultPointLight = null;
+        }
+    }
+
+    private static void StripCollider(GameObject go)
+    {
+        if (go == null) return;
+        var col = go.GetComponent<Collider>();
+        if (col != null)
+        {
+            if (Application.isPlaying) Destroy(col);
+            else DestroyImmediate(col);
+        }
+    }
+
+    private static void EnsureChevronMaterial()
+    {
+        if (_sharedChevronMat != null) return;
+        Shader s = Shader.Find("Universal Render Pipeline/Unlit");
+        if (s == null) s = Shader.Find("Unlit/Color");
+        _sharedChevronMat = new Material(s);
+        _sharedChevronMat.name = "M_CatapultChevron_Glow";
+        _sharedChevronMat.color = new Color(1.0f, 0.65f, 0.15f, 1.0f);
+    }
+
     private void ClearSpawnedObjects()
     {
+        ClearCatapultVisuals();
+
         for (int i = 0; i < _spawnedBridgeBlocks.Count; i++)
         {
             if (_spawnedBridgeBlocks[i] != null)
@@ -1632,6 +2286,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private const string SlimeMaterialPath = "Assets/Jong/MT_Slime.mat";
     private static readonly Dictionary<E_CardEffect, Material> _passiveMaterialCache = new Dictionary<E_CardEffect, Material>();
+    private static readonly Collider[] _sharedOverlapBuffer = new Collider[16];
+    private static MaterialPropertyBlock _sharedPropBlock;
+    public static MaterialPropertyBlock SharedPropBlock => _sharedPropBlock ?? (_sharedPropBlock = new MaterialPropertyBlock());
 
     public static void ClearMaterialCache()
     {
@@ -1704,11 +2361,21 @@ public class PuzzleInteractableObject : MonoBehaviour
         return GetPassiveMaterial(trait);
     }
 
+    public void RefreshRendererCache(Renderer targetRenderer = null)
+    {
+        _renderer = targetRenderer != null ? targetRenderer : GetComponentInChildren<Renderer>();
+        if (_renderer != null && _renderer.sharedMaterial != null)
+        {
+            _originalMaterial = _renderer.sharedMaterial;
+        }
+    }
+
     /// <summary>
     /// 패시브 시각 상태 적용: 각 몬스터의 절차적(Procedural) 전용 머티리얼을 적용하고 프로퍼티 블록을 초기화합니다.
     /// </summary>
     private void ApplyTraitVisual(E_CardEffect trait)
     {
+        if (_renderer == null) _renderer = GetComponentInChildren<Renderer>();
         if (_renderer == null) return;
 
         Material traitMat = GetTraitMaterial(trait);
@@ -1719,14 +2386,9 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (trait == E_CardEffect.Conveyor)
             {
                 Vector3 worldDir = conveyorDirection.sqrMagnitude > 0.01f ? conveyorDirection.normalized : GetCourseForwardDirection();
-                Vector3 localDir = transform.InverseTransformDirection(worldDir);
-                localDir.y = 0f;
-                if (localDir.sqrMagnitude < 0.01f) localDir = Vector3.forward;
-                else localDir.Normalize();
-
                 if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
                 _propBlock.Clear();
-                _propBlock.SetVector("_ConveyorDir", new Vector4(localDir.x, 0f, localDir.z, 0f));
+                _propBlock.SetVector("_ConveyorDir", new Vector4(worldDir.x, 0f, worldDir.z, 0f));
                 _renderer.SetPropertyBlock(_propBlock);
             }
             return;
@@ -1760,8 +2422,14 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     public void SetColor(Color color)
     {
-        if (_renderer == null) _renderer = GetComponent<Renderer>();
+        if (_renderer == null) _renderer = GetComponentInChildren<Renderer>();
         if (_renderer == null) return;
+        // 특성이 없고 호버 중이 아닐 때는 프로퍼티 블록을 비워 던전 석재 원본 머티리얼 색상을 100% 유지 (이유 없이 다른 색 블록 방지)
+        if (!_isHovered && !_hasTrait)
+        {
+            _renderer.SetPropertyBlock(null);
+            return;
+        }
         // 슬라임 머티리얼 적용 상태에서는 슬라임 쉐이더의 고유 색상(Color Ramp)을 온전히 보존
         if (!_isHovered && _renderer.sharedMaterial != null && _renderer.sharedMaterial.shader != null && _renderer.sharedMaterial.shader.name.Contains("Procedural"))
         {
@@ -1875,7 +2543,7 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
     private const float GRAVITY = 85f;
     private Collider _collider;
 
-    public void LaunchDrop(Vector3 targetPos, Vector3 targetScale, float delay, Color color)
+    public void LaunchDrop(Vector3 targetPos, Vector3 targetScale, float delay, Material mat, Color color)
     {
         _targetPosition = targetPos;
         _targetScale = targetScale;
@@ -1891,10 +2559,19 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
         var rend = GetComponent<Renderer>();
         if (rend != null)
         {
-            var pb = new MaterialPropertyBlock();
-            pb.SetColor("_Color", color);
-            pb.SetColor("_BaseColor", color);
-            rend.SetPropertyBlock(pb);
+            if (mat != null)
+            {
+                rend.sharedMaterial = mat;
+                rend.SetPropertyBlock(null);
+            }
+            else
+            {
+                var pb = PuzzleInteractableObject.SharedPropBlock;
+                pb.Clear();
+                pb.SetColor("_Color", color);
+                pb.SetColor("_BaseColor", color);
+                rend.SetPropertyBlock(pb);
+            }
         }
     }
 

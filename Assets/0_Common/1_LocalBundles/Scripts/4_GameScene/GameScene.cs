@@ -311,6 +311,7 @@ public class GameScene : Singleton<GameScene>
 
 
         AutoJoystickOnoff();
+        HSoundMng.PlayBgmTrack(SoundClipNames.BgmGame, fadeIn: 0.8f);
 
 
 
@@ -447,6 +448,10 @@ public class GameScene : Singleton<GameScene>
 
 
         LoadStage(currentStageNumber);
+        if (PlayerPrefs.GetInt("TutorialCompleted", 0) == 0 && currentStageNumber == 1)
+        {
+            HDungeonGuideDialogue.ShowTutorialPopup();
+        }
 
 
 
@@ -885,30 +890,12 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        // 2. 씬 내 모든 발판 특성 초기화
-
-
-
-        var platforms = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-
-
-
-        foreach (var platform in platforms)
-
-
-
+        // 2. 씬 내 모든 발판 특성 초기화 (정적 리스트 직접 순회로 FindObjectsByType 씬 전체 탐색/가비지 제거)
+        for (int i = 0; i < PuzzleInteractableObject.AllPlatforms.Count; i++)
         {
-
-
-
+            var platform = PuzzleInteractableObject.AllPlatforms[i];
             if (platform != null)
-
-
-
                 platform.RemoveTrait();
-
-
-
         }
 
 
@@ -1412,7 +1399,7 @@ public class GameScene : Singleton<GameScene>
         }
         if (north == float.MaxValue || south == float.MinValue || east == float.MaxValue || west == float.MinValue) return;
 
-        const float margin = 0.5f; // 캐릭터 반경만큼 안쪽
+        const float margin = 0.95f; // 외벽 몰딩/돌출부(턱)에 올라타거나 걸치지 못하도록 충분한 여유 마진 확보
         float floorY = -50f;
         var min = new Vector3(west + margin, floorY, south + margin);
         var max = new Vector3(east - margin, top + 6f, north - margin);
@@ -1534,6 +1521,7 @@ public class GameScene : Singleton<GameScene>
 
 
         _isStageCleared = true;
+        HDungeonGuideDialogue.ShowInGameDialogue("와아아! 골 지점 돌파 성공! 넌 진짜 천재 기사야!", 3.2f, false, "수습 기사 토마스");
 
 
 
@@ -1612,19 +1600,19 @@ public class GameScene : Singleton<GameScene>
         {
             rankTag = "A RANK";
             starStr = "★★☆";
-            rankColor = "#38BDF8";
+            rankColor = "#D9A066";
         }
         else if (deaths <= 5)
         {
             rankTag = "B RANK";
             starStr = "★☆☆";
-            rankColor = "#A3E635";
+            rankColor = "#B5C46A";
         }
         else
         {
             rankTag = "C RANK";
             starStr = "☆☆☆";
-            rankColor = "#94A3B8";
+            rankColor = "#A8977E";
         }
 
         string timeStr = $"{Mathf.FloorToInt(clearTime / 60):00}:{clearTime % 60:00.0}";
@@ -1632,7 +1620,7 @@ public class GameScene : Singleton<GameScene>
         var result = new PopupResultRequest
         {
             title = $"<color={rankColor}><b>[ {rankTag} ]</b></color>  {starStr}",
-            summary = $"<b>클리어 타임:</b> <color=#F8FAFC>{timeStr}</color>  |  <b>낙하:</b> <color=#F87171>{deaths}회</color>\n\n감각적인 플레이로 스테이지를 정복했습니다!",
+            summary = $"<b>클리어 타임:</b> <color=#FFF4D0>{timeStr}</color>  |  <b>낙하:</b> <color=#E8705A>{deaths}회</color>\n\n감각적인 플레이로 스테이지를 정복했습니다!",
             cancelable = false
         };
 
@@ -1761,6 +1749,10 @@ public class GameScene : Singleton<GameScene>
 
 
         LoadStage(currentStageNumber);
+        if (PlayerPrefs.GetInt("TutorialCompleted", 0) == 0 && currentStageNumber == 1)
+        {
+            HDungeonGuideDialogue.ShowTutorialPopup();
+        }
 
 
 
@@ -1778,8 +1770,7 @@ public class GameScene : Singleton<GameScene>
 
     public void GotoLobbySceneBtn()
     {
-        if (HSoundMng.I != null)
-            HSoundMng.I.Play("3 EatBullet");
+        HSoundMng.PlayButtonClick();
 
         HSceneLoadingOverlay.LoadScene("3_LobbyScene");
     }

@@ -301,4 +301,4 @@ MonoBehaviour:
     passive2: 11
     passive3: 6
     stageGroupName: '[Stage_2_Platforms]'
-  activeStageIndex: 2
+  activeStageIndex: 0

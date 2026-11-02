@@ -236,11 +236,12 @@ public class UICardInventoryHUD : MonoBehaviour
     private int _lastMenuToggleFrame = -1;
 
     [Header("[스마트 퀵 캐스트 (Smart Quick Cast)]")]
-    [Tooltip("달리기를 멈추지 않고 E/F키 또는 마우스 우클릭으로 전방 발판에 즉시 투척하는 기능")]
-    public bool enableSmartQuickCast = true;
+    [Tooltip("우클릭 자동 블록 설치 비활성화 (직접 드래그 앤 드롭으로만 설치)")]
+    public bool enableSmartQuickCast = false;
     public float smartTargetMaxDistance = 26.0f;
     private int _selectedSlotIndex = 0;
     private PuzzleInteractableObject _currentSmartTarget = null;
+    private float _cooldownMultiplier = 1.0f;
 
     private bool _isInitialized = false;
 
@@ -374,7 +375,118 @@ public class UICardInventoryHUD : MonoBehaviour
         if (!_isInitialized) return;
 
         HandleKeyboardInputs();
+        HandleCardRecallInput();
         UpdateCooldowns();
+    }
+
+    /// <summary>
+    /// [핵심 재미 요소: 카드 회수 & 전략적 재배치]
+    /// PC에서는 마우스 우클릭, 모바일/터치에서는 배치된 발판을 화면에서 직접 터치하면
+    /// 해당 발판의 특성을 회수하여 손패 슬롯으로 되돌립니다.
+    /// (빈 발판 클릭/터치 시에는 아무 동작도 하지 않아 오작동 자동 설치를 완벽히 방지합니다.)
+    /// </summary>
+    private void HandleCardRecallInput()
+    {
+        if (_draggingSlotIndex >= 0) return;
+        if (HDungeonSettingsModal.IsOpen) return;
+        if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf) return;
+
+        bool recallTriggered = false;
+        Vector2 screenPos = Vector2.zero;
+
+        var mouse = Mouse.current;
+        if (mouse != null && mouse.rightButton.wasPressedThisFrame)
+        {
+            screenPos = mouse.position.ReadValue();
+            recallTriggered = true;
+        }
+        else
+        {
+            // 모바일 터치 환경 지원: 화면의 배치된 특성 발판을 직접 터치했을 때 카드 회수
+            var ts = Touchscreen.current;
+            if (ts != null && ts.primaryTouch.press.wasPressedThisFrame)
+            {
+                int touchId = ts.primaryTouch.touchId.ReadValue();
+                // UI(가상 조이스틱, 점프 버튼, 카드 슬롯, 상단 메뉴 등) 위 터치가 아닐 때만 3D 발판 터치 감지
+                if (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject(touchId))
+                {
+                    screenPos = ts.primaryTouch.position.ReadValue();
+                    recallTriggered = true;
+                }
+            }
+        }
+
+        if (!recallTriggered) return;
+
+        Camera cam = Camera.main;
+        if (cam == null && HQuarterViewCamera.I != null) cam = HQuarterViewCamera.I.GetComponent<Camera>();
+        if (cam == null) return;
+
+        Ray ray = cam.ScreenPointToRay(screenPos);
+        if (!Physics.Raycast(ray, out RaycastHit hit, 80f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            return;
+
+        var platform = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+        if (platform == null || !platform.HasTrait || platform.AssignedCard == null)
+            return;
+
+        CardData removedCard = platform.RemoveTrait();
+        if (removedCard == null) return;
+
+        // 손패 슬롯 중 소모된 동일 카드 슬롯(또는 빈 슬롯)을 찾아 즉시 복구 (1.0초 재사용 대기)
+        int restoredSlot = -1;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var slot = _slots[i];
+            if (slot != null && slot.cardData != null && slot.remainingUses <= 0 &&
+                slot.cardData.effectType == removedCard.effectType)
+            {
+                restoredSlot = i;
+                break;
+            }
+        }
+        if (restoredSlot < 0)
+        {
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                var slot = _slots[i];
+                if (slot != null && slot.cardData != null && slot.remainingUses <= 0)
+                {
+                    restoredSlot = i;
+                    break;
+                }
+            }
+        }
+
+        if (restoredSlot >= 0)
+        {
+            var slot = _slots[restoredSlot];
+            slot.remainingUses = 1;
+            slot.cooldownTimer = 1.0f;
+            SetSlotActive(slot, true);
+            UpdateSlotVisual(restoredSlot);
+
+            if (slot.rootObject != null)
+            {
+                var rect = slot.rootObject.GetComponent<RectTransform>();
+                if (rect != null)
+                {
+                    rect.DOKill();
+                    rect.localScale = Vector3.one * 0.45f;
+                    rect.DOScale(1f, 0.32f).SetEase(Ease.OutBack);
+                }
+            }
+        }
+
+        HSoundMng.PlayButtonClick();
+        Vector3 platTop = platform.transform.position + Vector3.up * 0.5f;
+        Color vfxCol = HVfxManager.GetTraitVfxColor(removedCard.effectType);
+        HVfxManager.SpawnParticleBurst(platTop, vfxCol, Color.white, 24, 2.0f, 5.5f, 0.20f, 0.40f, 0.1f, true);
+
+        if (HPlatformerPlayer.I != null)
+        {
+            SpawnCardProjectileVisual(platTop, HPlatformerPlayer.I.transform.position + Vector3.up * 1.0f, vfxCol);
+        }
     }
 
 
@@ -398,35 +510,6 @@ public class UICardInventoryHUD : MonoBehaviour
             if (kb.escapeKey.wasPressedThisFrame)
             {
                 ToggleSettingsMenu();
-            }
-
-            if (enableSmartQuickCast && (_settingsMenuRoot == null || !_settingsMenuRoot.activeSelf))
-            {
-                // 숫자키 1, 2, 3으로 투척할 카드 즉시 선택
-                if (kb.digit1Key.wasPressedThisFrame) SelectSlot(0);
-                else if (kb.digit2Key.wasPressedThisFrame) SelectSlot(1);
-                else if (kb.digit3Key.wasPressedThisFrame) SelectSlot(2);
-
-                // 마우스 휠 스크롤로 카드 변경
-                var mouse = Mouse.current;
-                if (mouse != null)
-                {
-                    float scrollY = mouse.scroll.ReadValue().y;
-                    if (scrollY > 0.5f) SelectSlot((_selectedSlotIndex - 1 + _slots.Length) % _slots.Length);
-                    else if (scrollY < -0.5f) SelectSlot((_selectedSlotIndex + 1) % _slots.Length);
-
-                    // 마우스 우클릭 원터치 투척
-                    if (mouse.rightButton.wasPressedThisFrame)
-                    {
-                        ExecuteSmartQuickCast();
-                    }
-                }
-
-                // E키 또는 F키로 즉시 원터치 투척
-                if (kb.eKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame)
-                {
-                    ExecuteSmartQuickCast();
-                }
             }
         }
 
@@ -529,6 +612,7 @@ public class UICardInventoryHUD : MonoBehaviour
     {
 
         _onCardUseCallback = onUseCallback;
+        _cooldownMultiplier = 1.0f;
 
         EnsureKoreanFont();
 
@@ -1582,7 +1666,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
         }
 
-        slot.cooldownTimer = slot.cardData.cooldown;
+        slot.cooldownTimer = slot.cardData.cooldown * _cooldownMultiplier;
 
 
 
@@ -2309,6 +2393,7 @@ public class UICardInventoryHUD : MonoBehaviour
     public void ResetAllCardUses()
 
     {
+        _cooldownMultiplier = 1.0f;
 
         for (int i = 0; i < _slots.Length; i++)
 
@@ -2338,6 +2423,31 @@ public class UICardInventoryHUD : MonoBehaviour
 
             guideText.text = guideDefaultText;
 
+    }
+
+    /// <summary>
+    /// 성소 크리스탈 강화 단계에 따라 카드 재사용 쿨타임 배율을 설정합니다.
+    /// </summary>
+    public void SetCooldownMultiplier(float mult)
+    {
+        _cooldownMultiplier = Mathf.Clamp(mult, 0.25f, 1.0f);
+    }
+
+    /// <summary>
+    /// 체크포인트 돌파 또는 크리스탈 3단계 각성 시 쿨타임을 즉시 초기화하고, 소모된 카드 1장을 보너스 재충전합니다.
+    /// </summary>
+    public void ResetAllCooldowns()
+    {
+        if (_slots == null) return;
+
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var slot = _slots[i];
+            if (slot == null || slot.cardData == null) continue;
+
+            slot.cooldownTimer = 0f;
+            UpdateSlotVisual(i);
+        }
     }
 
 
@@ -2442,17 +2552,11 @@ private void OnDestroy()
         rect.sizeDelta = new Vector2(46f, 46f);
 
         var img = btnObj.GetComponent<Image>();
-        img.color = new Color(0.10f, 0.13f, 0.18f, 0.94f);
-
         var btn = btnObj.GetComponent<Button>();
-        var colors = btn.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
-        colors.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
-        btn.colors = colors;
+        HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Icon, 1.6f);
         btn.onClick.AddListener(() =>
         {
-            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+            HSoundMng.PlayButtonClick();
             ToggleSettingsMenu();
         });
 
@@ -2472,7 +2576,7 @@ private void OnDestroy()
 
             var iconImg = iconObj.GetComponent<Image>();
             iconImg.sprite = gearSprite;
-            iconImg.color = new Color(0.92f, 0.95f, 0.98f, 1f);
+            iconImg.color = HDungeonUITheme.Gold;
             iconImg.raycastTarget = false;
         }
         else
@@ -2490,8 +2594,61 @@ private void OnDestroy()
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.text = "⚙";
             tmp.fontSize = 24f;
-            tmp.color = new Color(0.92f, 0.95f, 0.98f, 1f);
+            tmp.color = HDungeonUITheme.Gold;
             if (fontAsset != null) tmp.font = fontAsset;
+        }
+
+        // 모바일/PC 즉시 재도전(↺) 버튼 생성
+        var existingRetryBtn = canvasTrans.Find("Btn_RetryStage");
+        if (existingRetryBtn == null)
+        {
+            GameObject retryObj = new GameObject("Btn_RetryStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+            retryObj.transform.SetParent(canvasTrans, false);
+
+            var rRect = retryObj.GetComponent<RectTransform>();
+            rRect.anchorMin = new Vector2(1f, 1f);
+            rRect.anchorMax = new Vector2(1f, 1f);
+            rRect.pivot = new Vector2(1f, 1f);
+            rRect.anchoredPosition = new Vector2(-80f, -24f);
+            rRect.sizeDelta = new Vector2(46f, 46f);
+
+            var rImg = retryObj.GetComponent<Image>();
+            var rBtn = retryObj.GetComponent<Button>();
+            HDungeonUITheme.StyleButton(rImg, HDungeonUITheme.ButtonStyle.Icon, 1.6f);
+
+            var dRetryBtn = retryObj.GetComponent<HDungeonUIButton>();
+            rBtn.onClick.AddListener(() =>
+            {
+                HSoundMng.PlayButtonClick();
+                if (dRetryBtn != null)
+                {
+                    dRetryBtn.AnimateClick(() =>
+                    {
+                        if (GameScene.I != null)
+                            GameScene.I.RestartStage(keepCards: true);
+                    });
+                }
+                else
+                {
+                    if (GameScene.I != null)
+                        GameScene.I.RestartStage(keepCards: true);
+                }
+            });
+
+            GameObject rTextObj = new GameObject("IconText", typeof(RectTransform));
+            rTextObj.transform.SetParent(retryObj.transform, false);
+            var rtRect = rTextObj.GetComponent<RectTransform>();
+            rtRect.anchorMin = Vector2.zero;
+            rtRect.anchorMax = Vector2.one;
+            rtRect.offsetMin = Vector2.zero;
+            rtRect.offsetMax = Vector2.zero;
+
+            var rTmp = rTextObj.AddComponent<TextMeshProUGUI>();
+            rTmp.alignment = TextAlignmentOptions.Center;
+            rTmp.text = "<b><color=#FBBF24>재도전</color></b>";
+            rTmp.fontSize = 12f;
+            rTmp.raycastTarget = false;
+            if (fontAsset != null) rTmp.font = fontAsset;
         }
 
         // 인게임 메뉴 모달 선행 준비
@@ -2514,8 +2671,8 @@ private void OnDestroy()
             return;
         }
 
-        // 전체 화면 딤(Dim) 배경 (배경 터치 시 닫기)
-        _settingsMenuRoot = new GameObject("SettingsMenuModal", typeof(RectTransform), typeof(Image), typeof(Button));
+        // 전체 화면 딤(Dim) 배경 (후방 입력 차단, 배경 클릭으로 닫히지 않음)
+        _settingsMenuRoot = new GameObject("SettingsMenuModal", typeof(RectTransform), typeof(Image));
         _settingsMenuRoot.transform.SetParent(canvasTrans, false);
 
         var modalRect = _settingsMenuRoot.GetComponent<RectTransform>();
@@ -2525,12 +2682,8 @@ private void OnDestroy()
         modalRect.offsetMax = Vector2.zero;
 
         var modalBg = _settingsMenuRoot.GetComponent<Image>();
-        modalBg.color = new Color(0.04f, 0.06f, 0.08f, 0.72f);
+        HDungeonUITheme.StyleDim(modalBg);
         modalBg.raycastTarget = true;
-
-        var backdropBtn = _settingsMenuRoot.GetComponent<Button>();
-        backdropBtn.transition = Selectable.Transition.None;
-        backdropBtn.onClick.AddListener(CloseSettingsMenu);
 
         // 중앙 메뉴 윈도우 패널
         GameObject windowObj = new GameObject("MenuWindow", typeof(RectTransform), typeof(Image));
@@ -2541,39 +2694,40 @@ private void OnDestroy()
         windowRect.anchorMax = new Vector2(0.5f, 0.5f);
         windowRect.pivot = new Vector2(0.5f, 0.5f);
         windowRect.anchoredPosition = Vector2.zero;
-        windowRect.sizeDelta = new Vector2(340f, 280f);
+        windowRect.sizeDelta = new Vector2(360f, 300f);
 
         var windowImg = windowObj.GetComponent<Image>();
-        windowImg.color = new Color(0.08f, 0.11f, 0.16f, 0.98f);
+        HDungeonUITheme.StylePanel(windowImg, 1.4f);
         windowImg.raycastTarget = true;
 
-        // 상단 골드 악센트 라인
-        GameObject accentObj = new GameObject("TopAccent", typeof(RectTransform), typeof(Image));
-        accentObj.transform.SetParent(windowObj.transform, false);
-        var accentRect = accentObj.GetComponent<RectTransform>();
-        accentRect.anchorMin = new Vector2(0f, 1f);
-        accentRect.anchorMax = new Vector2(1f, 1f);
-        accentRect.pivot = new Vector2(0.5f, 1f);
-        accentRect.anchoredPosition = Vector2.zero;
-        accentRect.sizeDelta = new Vector2(0f, 3.5f);
-        var accentImg = accentObj.GetComponent<Image>();
-        accentImg.color = new Color(0.96f, 0.62f, 0.07f, 1f); // #F59E0B
+        // 상단 청동 헤더 띠 (닫기 X 버튼과 겹치지 않도록 우측 여백 분리)
+        GameObject headerBand = new GameObject("HeaderBand", typeof(RectTransform), typeof(Image));
+        headerBand.transform.SetParent(windowObj.transform, false);
+        var headerRect = headerBand.GetComponent<RectTransform>();
+        headerRect.anchorMin = new Vector2(0f, 1f);
+        headerRect.anchorMax = new Vector2(1f, 1f);
+        headerRect.pivot = new Vector2(0.5f, 1f);
+        headerRect.offsetMin = new Vector2(20f, -60f);
+        headerRect.offsetMax = new Vector2(-68f, -16f);
+        var headerImg = headerBand.GetComponent<Image>();
+        HDungeonUITheme.StyleHeader(headerImg);
+        headerImg.raycastTarget = false;
 
-        // 모달 타이틀
+        // 모달 타이틀 (HeaderBand 중앙 정렬)
         GameObject titleObj = new GameObject("TitleText", typeof(RectTransform));
-        titleObj.transform.SetParent(windowObj.transform, false);
+        titleObj.transform.SetParent(headerBand.transform, false);
         var titleRect = titleObj.GetComponent<RectTransform>();
-        titleRect.anchorMin = new Vector2(0f, 1f);
-        titleRect.anchorMax = new Vector2(1f, 1f);
-        titleRect.pivot = new Vector2(0.5f, 1f);
-        titleRect.anchoredPosition = new Vector2(0f, -24f);
-        titleRect.sizeDelta = new Vector2(280f, 32f);
+        titleRect.anchorMin = Vector2.zero;
+        titleRect.anchorMax = Vector2.one;
+        titleRect.offsetMin = new Vector2(24f, 0f);
+        titleRect.offsetMax = new Vector2(-24f, 0f);
 
         var titleTmp = titleObj.AddComponent<TextMeshProUGUI>();
         titleTmp.alignment = TextAlignmentOptions.Center;
         titleTmp.text = "<b>메뉴</b>";
         titleTmp.fontSize = 19f;
-        titleTmp.color = Color.white;
+        titleTmp.characterSpacing = 4f;
+        titleTmp.color = HDungeonUITheme.Gold;
         if (fontAsset != null) titleTmp.font = fontAsset;
 
         // 닫기 X 버튼
@@ -2583,14 +2737,14 @@ private void OnDestroy()
         closeRect.anchorMin = new Vector2(1f, 1f);
         closeRect.anchorMax = new Vector2(1f, 1f);
         closeRect.pivot = new Vector2(1f, 1f);
-        closeRect.anchoredPosition = new Vector2(-12f, -10f);
-        closeRect.sizeDelta = new Vector2(32f, 32f);
+        closeRect.anchoredPosition = new Vector2(-20f, -18f);
+        closeRect.sizeDelta = new Vector2(40f, 40f);
 
         var closeImg = closeBtnObj.GetComponent<Image>();
-        closeImg.color = new Color(0f, 0f, 0f, 0f);
+        HDungeonUITheme.StyleButton(closeImg, HDungeonUITheme.ButtonStyle.Icon, 2f);
 
         var closeBtn = closeBtnObj.GetComponent<Button>();
-        closeBtn.onClick.AddListener(CloseSettingsMenu);
+        closeBtn.onClick.AddListener(() => { HSoundMng.PlayButtonClick(); CloseSettingsMenu(); });
 
         GameObject closeTextObj = new GameObject("Text", typeof(RectTransform));
         closeTextObj.transform.SetParent(closeBtnObj.transform, false);
@@ -2602,9 +2756,10 @@ private void OnDestroy()
 
         var closeTmp = closeTextObj.AddComponent<TextMeshProUGUI>();
         closeTmp.alignment = TextAlignmentOptions.Center;
-        closeTmp.text = "✕";
+        closeTmp.text = "<b>X</b>";
         closeTmp.fontSize = 18f;
-        closeTmp.color = new Color(0.60f, 0.65f, 0.75f, 1f);
+        closeTmp.color = HDungeonUITheme.Gold;
+        closeTmp.raycastTarget = false;
         if (fontAsset != null) closeTmp.font = fontAsset;
 
         // 3개 메뉴 버튼 컨테이너 (수직 정렬)
@@ -2614,7 +2769,7 @@ private void OnDestroy()
         btnGroupRect.anchorMin = new Vector2(0.5f, 0.5f);
         btnGroupRect.anchorMax = new Vector2(0.5f, 0.5f);
         btnGroupRect.pivot = new Vector2(0.5f, 0.5f);
-        btnGroupRect.anchoredPosition = new Vector2(0f, -22f);
+        btnGroupRect.anchoredPosition = new Vector2(0f, -30f);
         btnGroupRect.sizeDelta = new Vector2(290f, 170f);
 
         var vLayout = btnGroupObj.AddComponent<VerticalLayoutGroup>();
@@ -2626,15 +2781,15 @@ private void OnDestroy()
         vLayout.childForceExpandHeight = false;
 
         // 1. 계속하기
-        CreateMenuActionButton(btnGroupObj.transform, "Btn_Resume", "<b><color=#38BDF8>▶</color>  계속하기</b>",
-            new Color(0.13f, 0.17f, 0.24f, 0.96f), () =>
+        CreateMenuActionButton(btnGroupObj.transform, "Btn_Resume", "<b><color=#FFF4D0>계속하기</color></b>",
+            HDungeonUITheme.ButtonStyle.Primary, () =>
             {
                 CloseSettingsMenu();
             });
 
         // 2. 다시 도전 (R)
-        CreateMenuActionButton(btnGroupObj.transform, "Btn_Restart", "<b><color=#FBBF24>↺</color>  다시 도전 <color=#94A3B8>(R)</color></b>",
-            new Color(0.18f, 0.15f, 0.10f, 0.96f), () =>
+        CreateMenuActionButton(btnGroupObj.transform, "Btn_Restart", "<b><color=#FBBF24>다시 도전</color> <color=#A8977E>(R)</color></b>",
+            HDungeonUITheme.ButtonStyle.Secondary, () =>
             {
                 CloseSettingsMenu();
                 if (GameScene.I != null)
@@ -2644,8 +2799,8 @@ private void OnDestroy()
             });
 
         // 3. 타이틀로 (ESC)
-        CreateMenuActionButton(btnGroupObj.transform, "Btn_ToTitle", "<b><color=#F87171>⎋</color>  타이틀로 <color=#94A3B8>(ESC)</color></b>",
-            new Color(0.20f, 0.11f, 0.13f, 0.96f), () =>
+        CreateMenuActionButton(btnGroupObj.transform, "Btn_ToTitle", "<b><color=#E8705A>타이틀로</color> <color=#A8977E>(ESC)</color></b>",
+            HDungeonUITheme.ButtonStyle.Danger, () =>
             {
                 CloseSettingsMenu();
                 ExitToTitle();
@@ -2654,7 +2809,7 @@ private void OnDestroy()
         _settingsMenuRoot.SetActive(false);
     }
 
-    private void CreateMenuActionButton(Transform parent, string name, string text, Color bgColor, Action onClick)
+    private void CreateMenuActionButton(Transform parent, string name, string text, HDungeonUITheme.ButtonStyle style, Action onClick)
     {
         GameObject btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
         btnObj.transform.SetParent(parent, false);
@@ -2664,17 +2819,11 @@ private void OnDestroy()
         layoutElement.flexibleWidth = 1f;
 
         var img = btnObj.GetComponent<Image>();
-        img.color = bgColor;
-
         var btn = btnObj.GetComponent<Button>();
-        var colors = btn.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
-        colors.pressedColor = new Color(0.80f, 0.80f, 0.80f, 1f);
-        btn.colors = colors;
+        HDungeonUITheme.StyleButton(img, style, 1.4f);
         btn.onClick.AddListener(() =>
         {
-            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+            HSoundMng.PlayButtonClick();
             onClick?.Invoke();
         });
 
@@ -2699,7 +2848,7 @@ private void OnDestroy()
         if (Time.frameCount == _lastMenuToggleFrame) return;
         _lastMenuToggleFrame = Time.frameCount;
 
-        if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf)
+        if (HDungeonSettingsModal.IsOpen)
         {
             CloseSettingsMenu();
         }
@@ -2711,20 +2860,28 @@ private void OnDestroy()
 
     public void OpenSettingsMenu()
     {
-        EnsureSettingsMenuModal();
-        if (_settingsMenuRoot != null)
-        {
-            _settingsMenuRoot.SetActive(true);
-            _settingsMenuRoot.transform.SetAsLastSibling();
-        }
+        HDungeonSettingsModal.Open(
+            isGameScene: true,
+            onResume: () => CloseSettingsMenu(),
+            onRestart: () =>
+            {
+                CloseSettingsMenu();
+                if (GameScene.I != null)
+                {
+                    GameScene.I.RestartStage(keepCards: true);
+                }
+            },
+            onExitToTitle: () =>
+            {
+                CloseSettingsMenu();
+                ExitToTitle();
+            }
+        );
     }
 
     public void CloseSettingsMenu()
     {
-        if (_settingsMenuRoot != null)
-        {
-            _settingsMenuRoot.SetActive(false);
-        }
+        HDungeonSettingsModal.Close();
     }
 
     public void ExitToTitle()
@@ -2924,18 +3081,32 @@ private void OnDestroy()
             ConsumeCardUse(targetSlot);
             ClearSmartTarget();
 
-            if (HSoundMng.I != null) HSoundMng.I.Play("3 EatBullet");
+            HSoundMng.PlayButtonClick();
 
             Vector3 startPos = HPlatformerPlayer.I != null ? HPlatformerPlayer.I.transform.position + Vector3.up * 1.0f : Camera.main.transform.position;
             SpawnCardProjectileVisual(startPos, target.transform.position + Vector3.up * 0.5f, new Color(0.2f, 0.85f, 0.35f, 1f));
 
-            ShowWarningNotice($"<b><color=#38BDF8>[원터치 투척!]</color></b> {card.cardName} 적용!");
+            ShowWarningNotice($"<b><color=#FFB35C>[원터치 투척!]</color></b> {card.cardName} 적용!");
 
             if (HPlatformerPlayer.I != null)
             {
                 HPlatformerPlayer.I.TriggerFloatingBonusText($"<b>{card.cardName} 투척!</b>");
             }
         }
+    }
+
+    private GameObject _pooledProjectileOrb;
+    private MaterialPropertyBlock _projectilePropBlock;
+    private static Material _sharedProjectileMat;
+
+    private static Material GetSharedProjectileMaterial()
+    {
+        if (_sharedProjectileMat != null) return _sharedProjectileMat;
+        var shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Standard");
+        _sharedProjectileMat = new Material(shader);
+        return _sharedProjectileMat;
     }
 
     private void SpawnCardProjectileVisual(Vector3 fromPos, Vector3 toPos, Color color)
@@ -2945,24 +3116,28 @@ private void OnDestroy()
 
     private System.Collections.IEnumerator CardProjectileRoutine(Vector3 fromPos, Vector3 toPos, Color color)
     {
-        GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        orb.name = "CardThrowProjectile";
-        orb.transform.position = fromPos;
-        orb.transform.localScale = Vector3.one * 0.45f;
-
-        var col = orb.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-
-        var r = orb.GetComponent<Renderer>();
-        if (r != null)
+        if (_pooledProjectileOrb == null)
         {
-            r.material.color = color;
-            if (r.material.HasProperty("_EmissionColor"))
-            {
-                r.material.EnableKeyword("_EMISSION");
-                r.material.SetColor("_EmissionColor", color * 2.0f);
-            }
+            _pooledProjectileOrb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            _pooledProjectileOrb.name = "CardThrowProjectile";
+            _pooledProjectileOrb.transform.localScale = Vector3.one * 0.45f;
+            var col = _pooledProjectileOrb.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            var r = _pooledProjectileOrb.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = GetSharedProjectileMaterial();
+            DontDestroyOnLoad(_pooledProjectileOrb);
         }
+
+        var orb = _pooledProjectileOrb;
+        orb.transform.position = fromPos;
+        orb.SetActive(true);
+
+        if (_projectilePropBlock == null) _projectilePropBlock = new MaterialPropertyBlock();
+        _projectilePropBlock.SetColor("_Color", color);
+        _projectilePropBlock.SetColor("_BaseColor", color);
+        var rend = orb.GetComponent<Renderer>();
+        if (rend != null) rend.SetPropertyBlock(_projectilePropBlock);
 
         float duration = 0.12f;
         float elapsed = 0f;
@@ -2979,6 +3154,6 @@ private void OnDestroy()
             yield return null;
         }
 
-        if (orb != null) Destroy(orb);
+        if (orb != null) orb.SetActive(false);
     }
 }

@@ -1,10 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 밟으면 천천히 가라앉고, 플레이어가 내려오면 천천히 원래 높이로 되돌아오는 블록.
-/// PuzzleInteractableObject를 상속해 카드 타겟팅/호버 피드백/탑승자 감지 등 기존 인프라를 그대로 활용하되,
-/// 가라앉는 동작 자체는 카드 트레잇 시스템(E_CardEffect)과 완전히 분리된 독자적인 로직으로 처리합니다.
-/// 특성 카드는 부여할 수 없습니다(CanAcceptCard = false).
+/// 밟으면 미세하게 진동하며 돌가루 파티클과 함께 가라앉고, 플레이어가 내려오면 원래 높이로 복귀하는 블록.
 /// </summary>
 public class HSinkingBlock : PuzzleInteractableObject
 {
@@ -18,16 +15,13 @@ public class HSinkingBlock : PuzzleInteractableObject
 
     private Vector3 _topPosition;
     private float _currentSinkOffset = 0f;
+    private float _dustTimer = 0f;
 
-    /// <summary>가라앉는 도중일 수 있으므로 항상 무빙 발판으로 취급 — 체크포인트/리스폰 안전 판정용.</summary>
     public override bool IsMovingPlatform => true;
-
-    /// <summary>밟으면 가라앉는 블록에는 어떤 특성 카드도 부여할 수 없습니다.</summary>
     public override bool CanAcceptCard(CardData card) => false;
 
     private void Awake()
     {
-        // 부모 Awake가 private이라 가려지므로, 공용 초기화 + 가라앉기 원점을 함께 세팅
         InitializePlatformBase();
         _topPosition = transform.position;
     }
@@ -43,12 +37,34 @@ public class HSinkingBlock : PuzzleInteractableObject
         float prevOffset = _currentSinkOffset;
         _currentSinkOffset = Mathf.MoveTowards(_currentSinkOffset, targetOffset, speed * Time.deltaTime);
 
-        if (!Mathf.Approximately(_currentSinkOffset, prevOffset))
+        // 밟고 있는 동안 특유의 미세 진동(Tremor) 및 돌가루 스파크 연출
+        Vector3 tremor = Vector3.zero;
+        if (isWeighted && _currentSinkOffset < sinkDepth - 0.02f)
         {
-            Vector3 targetPos = _topPosition + Vector3.down * _currentSinkOffset;
-            Vector3 delta = targetPos - transform.position;
-            transform.position = targetPos;
-            if (ridingPlayer != null) ridingPlayer.ApplyExternalMotion(delta);
+            tremor = new Vector3(
+                Mathf.Sin(Time.time * 48f) * 0.028f,
+                0f,
+                Mathf.Cos(Time.time * 54f) * 0.028f);
+
+            _dustTimer -= Time.deltaTime;
+            if (_dustTimer <= 0f)
+            {
+                _dustTimer = 0.22f;
+                HVfxManager.SpawnParticleBurst(
+                    transform.position + Vector3.up * 0.1f,
+                    new Color(0.85f, 0.72f, 0.45f, 0.85f),
+                    new Color(0.65f, 0.58f, 0.48f, 0.75f),
+                    count: 6, speedMin: 0.8f, speedMax: 2.2f,
+                    sizeMin: 0.14f, sizeMax: 0.26f, gravity: 0.5f, useStar: false);
+            }
+        }
+
+        Vector3 targetPos = _topPosition + Vector3.down * _currentSinkOffset + tremor;
+        Vector3 delta = targetPos - transform.position;
+        transform.position = targetPos;
+        if (ridingPlayer != null && Mathf.Abs(_currentSinkOffset - prevOffset) > 0.0001f)
+        {
+            ridingPlayer.ApplyExternalMotion(Vector3.down * (_currentSinkOffset - prevOffset));
         }
     }
 
