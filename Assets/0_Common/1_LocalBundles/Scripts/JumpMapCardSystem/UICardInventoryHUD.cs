@@ -1466,7 +1466,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
 
-            Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
+            Transform canvasTrans = GetSafeUIParent();
 
             var containerObj = new GameObject("CardHandContainer", typeof(RectTransform));
 
@@ -2512,11 +2512,19 @@ public class UICardInventoryHUD : MonoBehaviour
 
     private Transform GetSafeUIParent()
     {
+        if (_parentCanvas == null)
+            _parentCanvas = GetComponentInParent<Canvas>();
         Transform canvasTrans = _parentCanvas != null ? _parentCanvas.transform : transform;
         if (_parentCanvas != null)
         {
             var safeArea = _parentCanvas.transform.Find("UIRoot/SafeAreaPanel") ?? _parentCanvas.transform.Find("SafeAreaPanel");
-            if (safeArea != null) return safeArea;
+            if (safeArea != null)
+            {
+                var saComp = safeArea.GetComponent<Crystal.SafeArea>();
+                if (saComp == null) saComp = safeArea.gameObject.AddComponent<Crystal.SafeArea>();
+                saComp.enabled = true;
+                return safeArea;
+            }
         }
         return canvasTrans;
     }
@@ -2548,12 +2556,12 @@ private void OnDestroy()
         rect.anchorMin = new Vector2(1f, 1f);
         rect.anchorMax = new Vector2(1f, 1f);
         rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-28f, -24f);
-        rect.sizeDelta = new Vector2(46f, 46f);
+        rect.anchoredPosition = new Vector2(-24f, -20f);
+        rect.sizeDelta = new Vector2(58f, 58f);
 
         var img = btnObj.GetComponent<Image>();
         var btn = btnObj.GetComponent<Button>();
-        HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Icon, 1.6f);
+        HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Icon, 1.4f);
         btn.onClick.AddListener(() =>
         {
             HSoundMng.PlayButtonClick();
@@ -2572,7 +2580,7 @@ private void OnDestroy()
             iconRect.anchorMax = new Vector2(0.5f, 0.5f);
             iconRect.pivot = new Vector2(0.5f, 0.5f);
             iconRect.anchoredPosition = Vector2.zero;
-            iconRect.sizeDelta = new Vector2(26f, 26f);
+            iconRect.sizeDelta = new Vector2(32f, 32f);
 
             var iconImg = iconObj.GetComponent<Image>();
             iconImg.sprite = gearSprite;
@@ -2609,12 +2617,12 @@ private void OnDestroy()
             rRect.anchorMin = new Vector2(1f, 1f);
             rRect.anchorMax = new Vector2(1f, 1f);
             rRect.pivot = new Vector2(1f, 1f);
-            rRect.anchoredPosition = new Vector2(-80f, -24f);
-            rRect.sizeDelta = new Vector2(46f, 46f);
+            rRect.anchoredPosition = new Vector2(-92f, -20f);
+            rRect.sizeDelta = new Vector2(68f, 58f);
 
             var rImg = retryObj.GetComponent<Image>();
             var rBtn = retryObj.GetComponent<Button>();
-            HDungeonUITheme.StyleButton(rImg, HDungeonUITheme.ButtonStyle.Icon, 1.6f);
+            HDungeonUITheme.StyleButton(rImg, HDungeonUITheme.ButtonStyle.Icon, 1.4f);
 
             var dRetryBtn = retryObj.GetComponent<HDungeonUIButton>();
             rBtn.onClick.AddListener(() =>
@@ -2646,7 +2654,7 @@ private void OnDestroy()
             var rTmp = rTextObj.AddComponent<TextMeshProUGUI>();
             rTmp.alignment = TextAlignmentOptions.Center;
             rTmp.text = "<b><color=#FBBF24>재도전</color></b>";
-            rTmp.fontSize = 12f;
+            rTmp.fontSize = 15.5f;
             rTmp.raycastTarget = false;
             if (fontAsset != null) rTmp.font = fontAsset;
         }

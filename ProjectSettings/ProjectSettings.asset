@@ -16,7 +16,7 @@ PlayerSettings:
   productName: TraitFall
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
-  m_SplashScreenBackgroundColor: {r: 0.6509434, g: 0.617168, b: 0.617168, a: 1}
+  m_SplashScreenBackgroundColor: {r: 0.04, g: 0.03, b: 0.025, a: 1}
   m_ShowUnitySplashScreen: 1
   m_ShowUnitySplashLogo: 0
   m_SplashScreenOverlayOpacity: 0.511

@@ -129,8 +129,32 @@ public class HQuarterViewCamera : MonoBehaviour
         if (_cam != null)
         {
             _cam.fieldOfView = baseFov;
+            ApplyDarkAbyssBackground(_cam);
         }
         UpdateCameraVectors();
+    }
+
+    public static void ApplyDarkAbyssBackground(Camera cam)
+    {
+        Color abyssColor = new Color(0.012f, 0.010f, 0.015f, 1f);
+        if (cam != null)
+        {
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = abyssColor;
+        }
+
+        var skyMat = Resources.Load<Material>("Materials/M_DungeonAbyssSkybox");
+        if (skyMat != null)
+        {
+            RenderSettings.skybox = skyMat;
+        }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.25f, 0.22f, 0.20f, 1f);
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = abyssColor;
+        RenderSettings.fogStartDistance = 42f;
+        RenderSettings.fogEndDistance = 95f;
     }
 
     private void Start()

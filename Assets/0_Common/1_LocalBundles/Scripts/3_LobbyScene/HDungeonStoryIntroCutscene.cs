@@ -251,17 +251,26 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
         backdropBtn.transition = Selectable.Transition.None;
         backdropBtn.onClick.AddListener(OnNextButtonClicked);
 
-        // 3. 상/하단 시네마틱 레터박스 트림
+        // 3. 상/하단 시네마틱 레터박스 트림 (전체 화면)
         BuildLetterboxTrim(bgObj.transform);
 
-        // 4. 비주얼 컷씬 무대 컨테이너 (화면 상단~중앙 75% 영역)
-        BuildVisualStage(bgObj.transform);
+        // 노치/펀치홀 및 하단 홈 바에 UI가 가려지지 않도록 SafeArea 컨테이너 구성
+        var safeObj = new GameObject("SafeAreaPanel", typeof(RectTransform), typeof(Crystal.SafeArea));
+        safeObj.transform.SetParent(bgObj.transform, false);
+        var safeRect = safeObj.GetComponent<RectTransform>();
+        safeRect.anchorMin = Vector2.zero;
+        safeRect.anchorMax = Vector2.one;
+        safeRect.offsetMin = Vector2.zero;
+        safeRect.offsetMax = Vector2.zero;
 
-        // 5. 하단 시네마틱 나레이션 자막 바 (화면 하단 25% 영역)
-        BuildBottomNarrationBar(bgObj.transform);
+        // 4. 비주얼 컷씬 무대 컨테이너 (SafeArea 내부 상단~중앙 75% 영역)
+        BuildVisualStage(safeObj.transform);
 
-        // 6. 상단 우측 건너뛰기 버튼 (ESC)
-        BuildSkipButton(bgObj.transform);
+        // 5. 하단 시네마틱 나레이션 자막 바 (SafeArea 내부 하단 영역)
+        BuildBottomNarrationBar(safeObj.transform);
+
+        // 6. 상단 우측 건너뛰기 버튼 (SafeArea 내부 우상단)
+        BuildSkipButton(safeObj.transform);
 
         // 비주얼 무대 및 자막 장식 요소들의 raycastTarget을 일괄 비활성화하여
         // 화면 어디를 터치/클릭해도 Backdrop 전체 터치가 막힘없이 먹히도록 보장
@@ -683,11 +692,11 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
         var barObj = new GameObject("BottomNarrationBar", typeof(RectTransform), typeof(Image));
         barObj.transform.SetParent(parent, false);
         _bottomNarrationBar = barObj.GetComponent<RectTransform>();
-        _bottomNarrationBar.anchorMin = new Vector2(0.5f, 0f);
-        _bottomNarrationBar.anchorMax = new Vector2(0.5f, 0f);
+        _bottomNarrationBar.anchorMin = new Vector2(0f, 0f);
+        _bottomNarrationBar.anchorMax = new Vector2(1f, 0f);
         _bottomNarrationBar.pivot = new Vector2(0.5f, 0f);
-        _bottomNarrationBar.anchoredPosition = new Vector2(0f, 22f);
-        _bottomNarrationBar.sizeDelta = new Vector2(1640f, 195f);
+        _bottomNarrationBar.offsetMin = new Vector2(44f, 18f);
+        _bottomNarrationBar.offsetMax = new Vector2(-44f, 214f);
 
         var barImg = barObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(barImg, 1.2f);
@@ -753,8 +762,8 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
         nbRect.anchorMin = new Vector2(1f, 0f);
         nbRect.anchorMax = new Vector2(1f, 0f);
         nbRect.pivot = new Vector2(1f, 0f);
-        nbRect.anchoredPosition = new Vector2(-35f, 25f);
-        nbRect.sizeDelta = new Vector2(210f, 52f);
+        nbRect.anchoredPosition = new Vector2(-32f, 22f);
+        nbRect.sizeDelta = new Vector2(210f, 58f);
 
         var nbImg = nextBtnObj.GetComponent<Image>();
         _nextButton = nextBtnObj.GetComponent<Button>();
@@ -771,11 +780,11 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
 
         _nextBtnText = nTextObj.GetComponent<TextMeshProUGUI>();
         _nextBtnText.font = fontAsset;
-        _nextBtnText.fontSize = 20f;
+        _nextBtnText.fontSize = 21f;
         _nextBtnText.fontStyle = FontStyles.Bold;
         _nextBtnText.alignment = TextAlignmentOptions.Center;
         _nextBtnText.color = new Color(1f, 0.96f, 0.82f, 1f);
-        _nextBtnText.text = "다음 ▶ (Enter)";
+        _nextBtnText.text = "다음 ▶";
 
         // 전체 화면 터치 시에도 다음 진행 지원 (자막 바 전체 클릭 가능)
         var fullTouchBtn = barObj.AddComponent<Button>();
@@ -788,10 +797,11 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
         var skipBtnObj = new GameObject("Btn_Skip", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         skipBtnObj.transform.SetParent(parent, false);
         var sbRect = skipBtnObj.GetComponent<RectTransform>();
-        sbRect.anchorMin = new Vector2(0.93f, 0.96f);
-        sbRect.anchorMax = new Vector2(0.93f, 0.96f);
-        sbRect.pivot = new Vector2(0.5f, 0.5f);
-        sbRect.sizeDelta = new Vector2(160f, 40f);
+        sbRect.anchorMin = new Vector2(1f, 1f);
+        sbRect.anchorMax = new Vector2(1f, 1f);
+        sbRect.pivot = new Vector2(1f, 1f);
+        sbRect.anchoredPosition = new Vector2(-28f, -22f);
+        sbRect.sizeDelta = new Vector2(160f, 50f);
 
         var sbImg = skipBtnObj.GetComponent<Image>();
         _skipButton = skipBtnObj.GetComponent<Button>();
@@ -808,10 +818,10 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
 
         var sText = sTextObj.GetComponent<TextMeshProUGUI>();
         sText.font = fontAsset;
-        sText.fontSize = 17f;
+        sText.fontSize = 18f;
         sText.alignment = TextAlignmentOptions.Center;
         sText.color = HDungeonUITheme.Gold;
-        sText.text = "건너뛰기 (ESC)";
+        sText.text = "<b>건너뛰기 ▶▶</b>";
     }
 
     private void Update()
@@ -926,7 +936,7 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
 
         if (_nextBtnText != null)
         {
-            _nextBtnText.text = (index == Slides.Length - 1) ? "던전 진입! (Enter)" : "다음 ▶ (Enter)";
+            _nextBtnText.text = (index == Slides.Length - 1) ? "던전 진입!" : "다음 ▶";
         }
 
         UpdatePageDots(index);

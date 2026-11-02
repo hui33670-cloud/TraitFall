@@ -263,7 +263,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         _tutorialModalGroup.blocksRaycasts = false;
         _tutorialModalRoot.SetActive(false);
 
-        // 어두운 반투명 딤 배경
+        // 어두운 반투명 딤 배경 (전체 화면 — 노치 영역까지 커버)
         GameObject dimObj = new GameObject("ModalDim", typeof(RectTransform), typeof(Image));
         dimObj.transform.SetParent(_tutorialModalRoot.transform, false);
         var dimRect = dimObj.GetComponent<RectTransform>();
@@ -274,9 +274,18 @@ public class HDungeonGuideDialogue : MonoBehaviour
         var dimImg = dimObj.GetComponent<Image>();
         HDungeonUITheme.StyleDim(dimImg);
 
+        // 노치 침범 방지용 SafeArea 컨테이너
+        GameObject safeObj = new GameObject("SafeAreaPanel", typeof(RectTransform), typeof(Crystal.SafeArea));
+        safeObj.transform.SetParent(_tutorialModalRoot.transform, false);
+        var safeRect = safeObj.GetComponent<RectTransform>();
+        safeRect.anchorMin = Vector2.zero;
+        safeRect.anchorMax = Vector2.one;
+        safeRect.offsetMin = Vector2.zero;
+        safeRect.offsetMax = Vector2.zero;
+
         // 중앙 모달 윈도우 (폭 1000px, 높이 560px)
         GameObject boxObj = new GameObject("TutorialWindow", typeof(RectTransform), typeof(Image));
-        boxObj.transform.SetParent(_tutorialModalRoot.transform, false);
+        boxObj.transform.SetParent(safeObj.transform, false);
         _tutorialBoxRect = boxObj.GetComponent<RectTransform>();
         _tutorialBoxRect.anchorMin = new Vector2(0.5f, 0.5f);
         _tutorialBoxRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -576,8 +585,17 @@ public class HDungeonGuideDialogue : MonoBehaviour
     // =========================================================================
     private void BuildInGameDialogueUI()
     {
+        // 노치/상단바에 가리지 않도록 SafeArea 컨테이너 내부에 인게임 대화창 배치
+        GameObject inGameSafeObj = new GameObject("InGameSafeArea", typeof(RectTransform), typeof(Crystal.SafeArea));
+        inGameSafeObj.transform.SetParent(transform, false);
+        var igSafeRect = inGameSafeObj.GetComponent<RectTransform>();
+        igSafeRect.anchorMin = Vector2.zero;
+        igSafeRect.anchorMax = Vector2.one;
+        igSafeRect.offsetMin = Vector2.zero;
+        igSafeRect.offsetMax = Vector2.zero;
+
         _inGameDialogueRoot = new GameObject("InGameDialogueRoot", typeof(RectTransform));
-        _inGameDialogueRoot.transform.SetParent(transform, false);
+        _inGameDialogueRoot.transform.SetParent(inGameSafeObj.transform, false);
         var rRect = _inGameDialogueRoot.GetComponent<RectTransform>();
         rRect.anchorMin = new Vector2(0.5f, 1f);
         rRect.anchorMax = new Vector2(0.5f, 1f);

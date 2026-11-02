@@ -100,7 +100,14 @@ public class HStageStatusHUD : MonoBehaviour
         var canvas = GetComponentInParent<Canvas>();
         if (canvas == null) return transform;
         var safeArea = canvas.transform.Find("UIRoot/SafeAreaPanel") ?? canvas.transform.Find("SafeAreaPanel");
-        return safeArea != null ? safeArea : canvas.transform;
+        if (safeArea != null)
+        {
+            var saComp = safeArea.GetComponent<Crystal.SafeArea>();
+            if (saComp == null) saComp = safeArea.gameObject.AddComponent<Crystal.SafeArea>();
+            saComp.enabled = true;
+            return safeArea;
+        }
+        return canvas.transform;
     }
 
     private void CreateStageBadge()
@@ -113,6 +120,12 @@ public class HStageStatusHUD : MonoBehaviour
             if (t != null) stageTitleText = t.GetComponent<TextMeshProUGUI>();
             var pf = existing.Find("ProgressBarBg/ProgressBarFill");
             if (pf != null) _progressBarFill = pf.GetComponent<Image>();
+            var rectExist = existing.GetComponent<RectTransform>();
+            if (rectExist != null)
+            {
+                rectExist.anchoredPosition = new Vector2(24f, -20f);
+                rectExist.sizeDelta = new Vector2(320f, 58f);
+            }
             return;
         }
 
@@ -123,8 +136,8 @@ public class HStageStatusHUD : MonoBehaviour
         rect.anchorMin = new Vector2(0f, 1f);
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(28f, -24f);
-        rect.sizeDelta = new Vector2(280f, 58f);
+        rect.anchoredPosition = new Vector2(24f, -20f);
+        rect.sizeDelta = new Vector2(320f, 58f);
 
         var bg = badgeObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(bg, 3f);
@@ -140,7 +153,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         stageTitleText = textObj.AddComponent<TextMeshProUGUI>();
         stageTitleText.alignment = TextAlignmentOptions.Left;
-        stageTitleText.fontSize = 18f;
+        stageTitleText.fontSize = 19f;
         stageTitleText.color = HDungeonUITheme.Gold;
         stageTitleText.enableWordWrapping = false;
         stageTitleText.overflowMode = TextOverflowModes.Ellipsis;
@@ -186,8 +199,8 @@ public class HStageStatusHUD : MonoBehaviour
             var rectExist = existing.GetComponent<RectTransform>();
             if (rectExist != null)
             {
-                rectExist.sizeDelta = new Vector2(250f, 46f);
-                rectExist.anchoredPosition = new Vector2(-136f, -24f);
+                rectExist.sizeDelta = new Vector2(260f, 58f);
+                rectExist.anchoredPosition = new Vector2(-170f, -20f);
             }
             return;
         }
@@ -199,8 +212,8 @@ public class HStageStatusHUD : MonoBehaviour
         rect.anchorMin = new Vector2(1f, 1f);
         rect.anchorMax = new Vector2(1f, 1f);
         rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-136f, -24f);
-        rect.sizeDelta = new Vector2(250f, 46f);
+        rect.anchoredPosition = new Vector2(-170f, -20f);
+        rect.sizeDelta = new Vector2(260f, 58f);
 
         var bg = panelObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(bg, 3f);
@@ -216,7 +229,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         timerText = textObj.AddComponent<TextMeshProUGUI>();
         timerText.alignment = TextAlignmentOptions.Center;
-        timerText.fontSize = 15f;
+        timerText.fontSize = 17f;
         timerText.color = HDungeonUITheme.TextBody;
         timerText.enableWordWrapping = false;
         timerText.raycastTarget = false;

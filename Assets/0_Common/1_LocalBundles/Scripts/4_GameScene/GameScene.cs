@@ -311,6 +311,7 @@ public class GameScene : Singleton<GameScene>
 
 
         AutoJoystickOnoff();
+        HQuarterViewCamera.ApplyDarkAbyssBackground(Camera.main);
         HSoundMng.PlayBgmTrack(SoundClipNames.BgmGame, fadeIn: 0.8f);
 
 

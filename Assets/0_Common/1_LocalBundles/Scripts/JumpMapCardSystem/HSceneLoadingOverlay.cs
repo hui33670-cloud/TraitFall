@@ -188,8 +188,18 @@ public class HSceneLoadingOverlay : MonoBehaviour
             vImg.raycastTarget = false;
         }
 
+        // 노치 침범 방지용 SafeArea 컨테이너 (배경과 비네트는 전체 화면 유지, 일러스트/로딩바만 안전 영역 배치)
+        GameObject safeObj = new GameObject("SafeAreaPanel", typeof(RectTransform), typeof(Crystal.SafeArea));
+        safeObj.transform.SetParent(transform, false);
+        var safeRect = safeObj.GetComponent<RectTransform>();
+        safeRect.anchorMin = Vector2.zero;
+        safeRect.anchorMax = Vector2.one;
+        safeRect.offsetMin = Vector2.zero;
+        safeRect.offsetMax = Vector2.zero;
+
         // 3. 좌측 영웅 기사 일러스트 (Hero Knight)
         _leftCharRect = CreateHeroIllustration(
+            parent: safeObj.transform,
             name: "HeroKnight_Left",
             spritePath: "UI/Loading_Hero_Knight",
             isLeft: true,
@@ -198,6 +208,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         // 4. 우측 던전 수호자 보스 일러스트 (Dungeon Guardian)
         _rightCharRect = CreateHeroIllustration(
+            parent: safeObj.transform,
             name: "DungeonGuardian_Right",
             spritePath: "UI/Loading_Dungeon_Guardian",
             isLeft: false,
@@ -205,16 +216,16 @@ public class HSceneLoadingOverlay : MonoBehaviour
             size: new Vector2(560f, 850f));
 
         // 5. 상단 헤더 타이틀 (은은하고 정갈한 던전 타이틀)
-        CreateTopHeader();
+        CreateTopHeader(safeObj.transform);
 
         // 6. 하단 중앙 로딩 정보 HUD (팁, 슬림 프로그레스 바, 퍼센트)
-        CreateBottomLoadingHUD();
+        CreateBottomLoadingHUD(safeObj.transform);
     }
 
-    private RectTransform CreateHeroIllustration(string name, string spritePath, bool isLeft, Vector2 anchoredPos, Vector2 size)
+    private RectTransform CreateHeroIllustration(Transform parent, string name, string spritePath, bool isLeft, Vector2 anchoredPos, Vector2 size)
     {
         GameObject root = new GameObject(name, typeof(RectTransform));
-        root.transform.SetParent(transform, false);
+        root.transform.SetParent(parent, false);
 
         var rRect = root.GetComponent<RectTransform>();
         rRect.anchorMin = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
@@ -241,10 +252,10 @@ public class HSceneLoadingOverlay : MonoBehaviour
         return rRect;
     }
 
-    private void CreateTopHeader()
+    private void CreateTopHeader(Transform parent)
     {
         GameObject headerObj = new GameObject("HeaderGroup", typeof(RectTransform));
-        headerObj.transform.SetParent(transform, false);
+        headerObj.transform.SetParent(parent, false);
         var hRect = headerObj.GetComponent<RectTransform>();
         hRect.anchorMin = new Vector2(0.5f, 1f);
         hRect.anchorMax = new Vector2(0.5f, 1f);
@@ -289,10 +300,10 @@ public class HSceneLoadingOverlay : MonoBehaviour
         if (headerFont != null) sText.font = headerFont;
     }
 
-    private void CreateBottomLoadingHUD()
+    private void CreateBottomLoadingHUD(Transform parent)
     {
         GameObject hudObj = new GameObject("LoadingHUD", typeof(RectTransform));
-        hudObj.transform.SetParent(transform, false);
+        hudObj.transform.SetParent(parent, false);
         var hRect = hudObj.GetComponent<RectTransform>();
         hRect.anchorMin = new Vector2(0.5f, 0f);
         hRect.anchorMax = new Vector2(0.5f, 0f);
