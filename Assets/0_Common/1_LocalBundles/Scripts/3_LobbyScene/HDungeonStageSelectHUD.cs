@@ -185,22 +185,33 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         // 2. Safe Area Content Transform (노치 및 둥근 모서리에 침범되지 않는 안전 영역 레이어)
+        var safeAreaObj = GameObject.Find("SafeAreaPanel");
+        if (safeAreaObj != null)
+        {
+            var saComp = safeAreaObj.GetComponent<Crystal.SafeArea>();
+            if (saComp == null) saComp = safeAreaObj.AddComponent<Crystal.SafeArea>();
+            saComp.enabled = true;
+        }
+
         var frontField = GameObject.Find("FrontField");
         if (frontField != null)
         {
             _safeAreaContentTransform = frontField.transform;
         }
+        else if (safeAreaObj != null)
+        {
+            _safeAreaContentTransform = safeAreaObj.transform;
+        }
         else
         {
-            var safeArea = GameObject.Find("SafeAreaPanel");
-            if (safeArea != null)
-            {
-                _safeAreaContentTransform = safeArea.transform;
-            }
-            else
-            {
-                _safeAreaContentTransform = rootParent;
-            }
+            var saGo = new GameObject("SafeAreaPanel", typeof(RectTransform), typeof(Crystal.SafeArea));
+            saGo.transform.SetParent(rootParent, false);
+            var saRect = saGo.GetComponent<RectTransform>();
+            saRect.anchorMin = Vector2.zero;
+            saRect.anchorMax = Vector2.one;
+            saRect.offsetMin = Vector2.zero;
+            saRect.offsetMax = Vector2.zero;
+            _safeAreaContentTransform = saGo.transform;
         }
     }
 
