@@ -304,6 +304,10 @@ public class JumpMapStageData
     [Header("[씬 그룹]")]
     public string stageGroupName = "[Stage_1_Platforms]";
 
+    [Header("[클리어 기록]")]
+    [Tooltip("이 시간(초) 이내에 클리어하면 세 번째 별을 얻습니다. 0 이하면 시간 별은 없습니다.")]
+    public float parTime = 0f;
+
     public JumpMapStageData() { }
 
     public JumpMapStageData(int number, string name, string subtitle, Vector3 spawn, E_CardEffect p1, E_CardEffect p2, E_CardEffect p3, string groupName = null)
@@ -342,7 +346,7 @@ public class JumpMapStageData
             passive2,
             passive3,
             stageGroupName
-        );
+        ) { parTime = parTime };
     }
 }
 
@@ -366,6 +370,7 @@ public class JumpMapStageDataJsonItem
     public string passive2 = "Conveyor";
     public string passive3 = "SuperBounce";
     public string stageGroupName = "[Stage_1_Platforms]";
+    public float parTime = 0f;
 
     public JumpMapStageData ToStageData()
     {
@@ -382,7 +387,7 @@ public class JumpMapStageDataJsonItem
             p2,
             p3,
             stageGroupName
-        );
+        ) { parTime = parTime };
     }
 
     public static JumpMapStageDataJsonItem FromStageData(JumpMapStageData data)
@@ -396,7 +401,8 @@ public class JumpMapStageDataJsonItem
             passive1 = data.passive1.ToString(),
             passive2 = data.passive2.ToString(),
             passive3 = data.passive3.ToString(),
-            stageGroupName = data.stageGroupName
+            stageGroupName = data.stageGroupName,
+            parTime = data.parTime
         };
     }
 }

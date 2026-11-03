@@ -63,6 +63,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ShowTitle();
         HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 1.0f);
 
+        // 닉네임이 없으면 먼저 입력받고, 그 뒤에 오프닝 스토리를 시작
+        if (!HClearRecordBoard.HasNickName)
+            HNicknameModal.Show(true, PlayIntroCutsceneIfFirstTime);
+        else
+            PlayIntroCutsceneIfFirstTime();
+    }
+
+    private void PlayIntroCutsceneIfFirstTime()
+    {
         // [오프닝 스토리 컷씬]: 처음 타이틀 진입 시 스토리를 풀어주는 컷씬 자동 시작!
         if (PlayerPrefs.GetInt("IntroStorySeen", 0) == 0)
         {
@@ -589,7 +598,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private GameObject CreateCleanStageSlotButton(Transform parent, int stageNum, int unlockedStage)
     {
         bool isUnlocked = stageNum <= unlockedStage;
-        bool isCleared = stageNum < unlockedStage;
+        var stageRecord = HStageRecordStore.Get(stageNum);
+        bool isCleared = stageNum < unlockedStage || stageRecord != null;
         bool isCurrent = stageNum == unlockedStage;
 
         var btnObj = new GameObject($"StageBtn_{stageNum}", typeof(RectTransform), typeof(Image), typeof(Button));
@@ -671,11 +681,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             nText.fontSize = 36f;
             nText.color = new Color(1.0f, 0.95f, 0.80f);
 
-            bdText.text = "CLEARED";
-            bdText.fontSize = 11f;
-            bdText.characterSpacing = 1f;
-            bdText.color = new Color(1.0f, 0.82f, 0.20f);
-            if (headerFont != null) bdText.font = headerFont;
+            bdText.text = HStageRecordStore.ToRichText(stageRecord != null ? stageRecord.starMask : 0);
+            bdText.fontSize = 15f;
+            bdText.characterSpacing = 2f;
+            bdText.color = Color.white;
+            if (koreanFont != null) bdText.font = koreanFont;
         }
         else if (isCurrent)
         {
@@ -721,6 +731,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         return btnObj;
+    }
+
+    private string BuildProgressLabel(int clearedCount, float percent)
+    {
+        return $"던전 제패 진행도: {clearedCount} / {totalStages} ({percent:F0}%)   <color=#FBBF24>★</color> {HStageRecordStore.GetTotalStars()} / {totalStages * HStageRecordStore.MaxStars}";
     }
 
     private void CreateCleanFooterControls(Transform parent, int unlockedStage)
@@ -779,7 +794,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pRect.anchorMin = new Vector2(0.85f, 0.08f);
         pRect.anchorMax = new Vector2(0.85f, 0.08f);
         pRect.pivot = new Vector2(1f, 0.5f);
-        pRect.sizeDelta = new Vector2(420f, 50f);
+        pRect.sizeDelta = new Vector2(560f, 50f);
 
         int clearedCount = Mathf.Clamp(unlockedStage - 1, 0, totalStages);
         float percent = (clearedCount / (float)totalStages) * 100f;
@@ -792,7 +807,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ptRect.offsetMin = Vector2.zero;
         ptRect.offsetMax = Vector2.zero;
         _progressText = pTextObj.GetComponent<TextMeshProUGUI>();
-        _progressText.text = $"던전 제패 진행도: {clearedCount} / {totalStages} ({percent:F0}%)";
+        _progressText.text = BuildProgressLabel(clearedCount, percent);
         _progressText.fontSize = 15f;
         _progressText.fontStyle = FontStyles.Bold;
         _progressText.alignment = TextAlignmentOptions.Right;
@@ -894,7 +909,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             float percent = (clearedCount / (float)totalStages) * 100f;
             if (_progressText != null)
             {
-                _progressText.text = $"던전 제패 진행도: {clearedCount} / {totalStages} ({percent:F0}%)";
+                _progressText.text = BuildProgressLabel(clearedCount, percent);
             }
             if (_progressBarFill != null)
             {

@@ -17,6 +17,7 @@ public static class LocalDbCategory
     public const string Player = "Player";
     public const string Settings = "Settings";
     public const string Inventory = "Inventory";
+    public const string StageRecord = "StageRecord";
 }
 
 /// <summary>
