@@ -91,6 +91,21 @@ public static class HClearRecordBoard
         return result;
     }
 
+    public const int RankingPageTopCount = 10;
+    public const int RankingPageAroundRange = 1;
+
+    /// <summary>랭킹 페이지용 층별 순위(상위 10 + 내 주변).</summary>
+    public static HRankingSlice<HClearRecord> GetStageRanking(int stageNumber)
+    {
+        return Repository.GetStageRanking(stageNumber, NickName, RankingPageTopCount, RankingPageAroundRange);
+    }
+
+    /// <summary>랭킹 페이지용 종합 순위(상위 10 + 내 주변).</summary>
+    public static HRankingSlice<HOverallRecord> GetOverallRanking()
+    {
+        return Repository.GetOverallRanking(NickName, RankingPageTopCount, RankingPageAroundRange);
+    }
+
     /// <summary>모든 순위 기록을 지웁니다. (던전 진행도 초기화용)</summary>
     public static void Reset()
     {

@@ -38,6 +38,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     [System.NonSerialized] public GameObject titlePanel;
     [System.NonSerialized] public GameObject stageSelectPanel;
+    [System.NonSerialized] public GameObject rankingPanel;
+    private HDungeonRankingPanel _rankingPanelView;
 
     [Header("[상태]")]
     public int totalStages = 32;
@@ -267,7 +269,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             for (int i = _safeAreaContentTransform.childCount - 1; i >= 0; i--)
             {
                 var child = _safeAreaContentTransform.GetChild(i);
-                if (child != null && (child.name == "Panel_DungeonTitle" || child.name == "Panel_StageSelect"))
+                if (child != null && (child.name == "Panel_DungeonTitle" || child.name == "Panel_StageSelect" || child.name == "Panel_Ranking"))
                 {
                     child.DOKill();
                     DestroyImmediate(child.gameObject);
@@ -277,6 +279,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
         titlePanel = null;
         stageSelectPanel = null;
+        rankingPanel = null;
+        _rankingPanelView = null;
 
         // 레거시 UI 비활성화
         var fixedField = GameObject.Find("FixedField");
@@ -291,6 +295,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
         // 2. 스테이지 선택 창 생성 (SafeArea 내부의 단일 투명 컨테이너)
         CreateStageSelectPanel();
+
+        // 3. 랭킹 화면 생성
+        _rankingPanelView = HDungeonRankingPanel.Create(_safeAreaContentTransform, koreanFont, headerFont, btnBackSprite, totalStages, ShowTitle);
+        rankingPanel = _rankingPanelView.gameObject;
     }
 
     // =========================================================================
@@ -389,7 +397,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         mpRect.anchorMin = new Vector2(0.5f, 0.29f);
         mpRect.anchorMax = new Vector2(0.5f, 0.29f);
         mpRect.pivot = new Vector2(0.5f, 0.5f);
-        mpRect.sizeDelta = new Vector2(680f, 340f);
+        mpRect.sizeDelta = new Vector2(680f, 402f);
 
         var layout = menuPanel.GetComponent<VerticalLayoutGroup>();
         layout.spacing = 14f;
@@ -403,19 +411,25 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             ShowStageSelect();
         }, Color.white, width: 620f, height: 74f, fontSize: 26f);
 
-        // 2. 조작 가이드 (튜토리얼 팝업)
+        // 2. 랭킹 (층별/종합 순위)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FBBF24>랭킹</color></b>", () =>
+        {
+            ShowRanking();
+        }, new Color(0.98f, 0.82f, 0.30f, 1f), width: 620f, height: 68f, fontSize: 23f);
+
+        // 3. 조작 가이드 (튜토리얼 팝업)
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#FDE68A>조작 가이드</color></b>", () =>
         {
             HDungeonGuideDialogue.ShowTutorialPopup();
         }, new Color(1.0f, 0.92f, 0.65f, 1f), width: 620f, height: 68f, fontSize: 23f);
 
-        // 3. 환경 설정 (사운드 / 오프닝 스토리 / 초기화)
+        // 4. 환경 설정 (사운드 / 오프닝 스토리 / 초기화)
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#F5C98A>환경 설정</color></b>", () =>
         {
             HDungeonSettingsModal.Open(isGameScene: false);
         }, new Color(0.96f, 0.79f, 0.54f, 1f), width: 620f, height: 68f, fontSize: 23f);
 
-        // 4. 게임 종료
+        // 5. 게임 종료
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#C9B8A0>게임 종료</color></b>", () =>
         {
             if (LobbyScene.I != null)
@@ -868,6 +882,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             titlePanel.SetActive(true);
         }
         if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
+        if (rankingPanel != null) rankingPanel.SetActive(false);
     }
 
     public void ShowStageSelect()
@@ -880,7 +895,22 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         RefreshStageSelectButtons();
         ResetAllButtons(stageSelectPanel);
         if (titlePanel != null) titlePanel.SetActive(false);
+        if (rankingPanel != null) rankingPanel.SetActive(false);
         if (stageSelectPanel != null) stageSelectPanel.SetActive(true);
+    }
+
+    public void ShowRanking()
+    {
+        if (titlePanel == null || stageSelectPanel == null || rankingPanel == null) BuildDungeonUI();
+        if (_fullscreenBgImage != null && bgStagesSprite != null)
+        {
+            _fullscreenBgImage.sprite = bgStagesSprite;
+        }
+        ResetAllButtons(rankingPanel);
+        if (titlePanel != null) titlePanel.SetActive(false);
+        if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
+        rankingPanel.SetActive(true);
+        _rankingPanelView.Open();
     }
 
     private void ResetAllButtons(GameObject panel)
