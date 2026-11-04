@@ -487,7 +487,7 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
             tRect.offsetMax = Vector2.zero;
 
             var tmp = textObj.GetComponent<TextMeshProUGUI>();
-            tmp.text = "<b><color=#FAE6B3>⚙ 설정</color></b>";
+            tmp.text = "<b><color=#FAE6B3>설정</color></b>";
             tmp.fontSize = 18f;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.raycastTarget = false;
@@ -531,7 +531,7 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
             rktRect.offsetMax = Vector2.zero;
 
             var rkTmp = rkTextObj.GetComponent<TextMeshProUGUI>();
-            rkTmp.text = "<b><color=#FBBF24>🏆 랭킹</color></b>";
+            rkTmp.text = "<b><color=#FBBF24>★ 랭킹</color></b>";
             rkTmp.fontSize = 18f;
             rkTmp.alignment = TextAlignmentOptions.Center;
             rkTmp.raycastTarget = false;
