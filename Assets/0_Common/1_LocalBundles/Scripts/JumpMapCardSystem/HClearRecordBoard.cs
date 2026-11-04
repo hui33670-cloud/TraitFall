@@ -16,7 +16,7 @@ public struct HClearRankResult
 /// </summary>
 public static class HClearRecordBoard
 {
-    public const int MinNickNameLength = 2;
+    public const int MinNickNameLength = 1;
     public const int MaxNickNameLength = 10;
     public const int TopCount = 5;
     public const string DefaultNickName = "무명 기사";
@@ -75,15 +75,29 @@ public static class HClearRecordBoard
         UnityEngine.PlayerPrefs.Save();
 
         // HGameInstance가 존재하는 경우 프로필 및 로컬DB 동기화
-        if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
+        try
         {
-            HGameInstance.I.playerInfo.nickName = nickName;
-            if (HLocalDBMng.I != null)
-                HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
+            if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
+            {
+                HGameInstance.I.playerInfo.nickName = nickName;
+                if (HLocalDBMng.I != null)
+                    HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            UnityEngine.Debug.LogWarning($"[HClearRecordBoard] Player profile sync warning: {ex.Message}");
         }
 
-        if (!string.IsNullOrEmpty(previous) && previous != nickName)
-            Repository.Rename(previous, nickName);
+        try
+        {
+            if (!string.IsNullOrEmpty(previous) && previous != nickName && Repository != null)
+                Repository.Rename(previous, nickName);
+        }
+        catch (System.Exception ex)
+        {
+            UnityEngine.Debug.LogWarning($"[HClearRecordBoard] Rename in repository warning: {ex.Message}");
+        }
 
         error = null;
         return true;

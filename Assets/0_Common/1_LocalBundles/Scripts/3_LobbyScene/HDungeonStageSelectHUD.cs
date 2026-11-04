@@ -65,11 +65,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ShowTitle();
         HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 1.0f);
 
-        // 닉네임이 없으면 먼저 입력받고, 그 뒤에 오프닝 스토리를 시작
-        if (!HClearRecordBoard.HasNickName)
-            HNicknameModal.Show(true, PlayIntroCutsceneIfFirstTime);
-        else
-            PlayIntroCutsceneIfFirstTime();
+        // 첫 실행 시 오프닝 스토리 재생 (타이틀 화면 진입을 방해하지 않음)
+        PlayIntroCutsceneIfFirstTime();
     }
 
     private void PlayIntroCutsceneIfFirstTime()
@@ -405,13 +402,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         layout.childControlWidth = false;
         layout.childControlHeight = false;
 
-        // 1. 게임 시작 (던전 탐험 스테이지 선택)
+        // 1. 게임 시작 (닉네임 확인/입력 모달을 거쳐 스테이지 선택으로 진입)
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#FFF4D0>게임 시작</color></b>", () =>
         {
-            if (!HClearRecordBoard.HasNickName)
-                HNicknameModal.Show(true, ShowStageSelect);
-            else
-                ShowStageSelect();
+            HNicknameModal.Show(false, ShowStageSelect);
         }, Color.white, width: 660f, height: 76f, fontSize: 28f);
 
         // 2. 조작 가이드 (튜토리얼 팝업)
