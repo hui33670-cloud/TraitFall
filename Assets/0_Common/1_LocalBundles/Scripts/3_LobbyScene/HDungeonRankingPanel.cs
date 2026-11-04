@@ -6,16 +6,13 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 랭킹 화면. 층별 순위 탭(층 선택 ◀ ▶)과 종합 순위 탭을 가진 던전 테마 패널입니다.
-/// 순위 줄은 최대 14개(상위 10 + 생략 표시 1 + 내 주변 3)를 한 번만 만들어 재사용합니다.
+/// ScrollRect를 사용하여 최대 100위 및 내 주변 순위를 부드럽게 스크롤하며 확인할 수 있습니다.
 /// </summary>
 public class HDungeonRankingPanel : MonoBehaviour
 {
     private enum E_RankingTab { Stage, Overall }
 
-    private const int RowSlotCount = 14;
-    private const float RowPitch = 35f;
-    private const float RowHeight = 33f;
-    private const float FirstRowY = 195f;
+    private const float RowHeight = 44f;
 
     private static readonly Color RowEven = new Color(0.07f, 0.05f, 0.035f, 0.55f);
     private static readonly Color RowOdd = new Color(0.04f, 0.03f, 0.02f, 0.25f);
@@ -23,6 +20,9 @@ public class HDungeonRankingPanel : MonoBehaviour
     private static readonly Color RankGold = new Color(1.00f, 0.82f, 0.20f);
     private static readonly Color RankSilver = new Color(0.82f, 0.84f, 0.88f);
     private static readonly Color RankBronze = new Color(0.82f, 0.52f, 0.28f);
+
+    private static readonly float[] ColumnX = { -440f, -150f, 230f, 470f };
+    private static readonly float[] ColumnW = { 120f, 420f, 260f, 200f };
 
     private class RowSlot
     {
@@ -38,7 +38,10 @@ public class HDungeonRankingPanel : MonoBehaviour
     private TMP_FontAsset _headerFont;
     private Action _onBack;
 
-    private readonly RowSlot[] _rows = new RowSlot[RowSlotCount];
+    private readonly List<RowSlot> _rows = new List<RowSlot>();
+    private ScrollRect _scrollRect;
+    private RectTransform _scrollContent;
+
     private TextMeshProUGUI _stageLabel;
     private GameObject _stageSelector;
     private TextMeshProUGUI _subtitleLabel;
@@ -77,6 +80,7 @@ public class HDungeonRankingPanel : MonoBehaviour
     /// <summary>화면을 열 때 호출합니다. 선택했던 층을 기본 층으로 보여줍니다.</summary>
     public void Open()
     {
+        gameObject.SetActive(true);
         _stageNumber = Mathf.Clamp(PlayerPrefs.GetInt("SelectedStage", 1), 1, _totalStages);
         _tab = E_RankingTab.Stage;
         Refresh();
@@ -88,8 +92,9 @@ public class HDungeonRankingPanel : MonoBehaviour
     {
         CreateText("Title_Ranking", transform, "RANKING", 46f, HDungeonUITheme.Gold, new Vector2(0f, 430f), new Vector2(700f, 80f), _headerFont, FontStyles.Bold, 8f);
 
-        var stageTab = CreateTabButton("Tab_Stage", "<b>층별 순위</b>", new Vector2(-150f, 360f), () => SetTab(E_RankingTab.Stage));
-        var overallTab = CreateTabButton("Tab_Overall", "<b>종합 순위</b>", new Vector2(150f, 360f), () => SetTab(E_RankingTab.Overall));
+        // 탭 버튼 모바일 최적화 확대 (300x68, 폰트 24)
+        var stageTab = CreateTabButton("Tab_Stage", "<b>층별 순위</b>", new Vector2(-165f, 360f), () => SetTab(E_RankingTab.Stage));
+        var overallTab = CreateTabButton("Tab_Overall", "<b>종합 순위</b>", new Vector2(165f, 360f), () => SetTab(E_RankingTab.Overall));
         _stageTabImage = stageTab.GetComponent<Image>();
         _overallTabImage = overallTab.GetComponent<Image>();
 
@@ -108,16 +113,14 @@ public class HDungeonRankingPanel : MonoBehaviour
         BuildStageSelector(content.transform);
         _subtitleLabel = CreateText("Subtitle", content.transform, "전체 층 기록을 합산합니다 (클리어 층 수 → 총 시간 순)", 18f, HDungeonUITheme.Muted, new Vector2(0f, 285f), new Vector2(900f, 40f), _koreanFont);
 
-        float[] columnX = { -440f, -150f, 230f, 470f };
-        float[] columnW = { 120f, 420f, 260f, 200f };
         for (int i = 0; i < _columnHeaders.Length; i++)
         {
-            _columnHeaders[i] = CreateText($"ColumnHeader_{i}", content.transform, string.Empty, 17f, HDungeonUITheme.Ember, new Vector2(columnX[i], 228f), new Vector2(columnW[i], 30f), _koreanFont, FontStyles.Bold);
+            _columnHeaders[i] = CreateText($"ColumnHeader_{i}", content.transform, string.Empty, 18f, HDungeonUITheme.Ember, new Vector2(ColumnX[i], 228f), new Vector2(ColumnW[i], 32f), _koreanFont, FontStyles.Bold);
             if (i == 1) _columnHeaders[i].alignment = TextAlignmentOptions.MidlineLeft;
         }
 
-        for (int i = 0; i < RowSlotCount; i++)
-            _rows[i] = CreateRow(content.transform, i, columnX, columnW);
+        // 스크롤뷰 구축 (Viewport + ContentSizeFitter + VerticalLayoutGroup)
+        BuildScrollView(content.transform);
 
         _emptyText = CreateText("EmptyText", content.transform, "아직 기록이 없습니다.\n던전을 클리어하고 첫 기록을 남겨보세요!", 24f, HDungeonUITheme.Muted, new Vector2(0f, 0f), new Vector2(800f, 120f), _koreanFont);
         _footerText = CreateText("Footer", content.transform, string.Empty, 18f, HDungeonUITheme.Gold, new Vector2(0f, -296f), new Vector2(1100f, 30f), _koreanFont);
@@ -133,33 +136,89 @@ public class HDungeonRankingPanel : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = new Vector2(0f, 285f);
-        rect.sizeDelta = new Vector2(900f, 56f);
+        rect.sizeDelta = new Vector2(900f, 64f);
 
-        CreateSmallButton("Btn_PrevStage", _stageSelector.transform, "<b>◀</b>", new Vector2(-300f, 0f), () => ChangeStage(-1));
-        CreateSmallButton("Btn_NextStage", _stageSelector.transform, "<b>▶</b>", new Vector2(300f, 0f), () => ChangeStage(1));
-        _stageLabel = CreateText("StageLabel", _stageSelector.transform, string.Empty, 26f, HDungeonUITheme.TextBody, Vector2.zero, new Vector2(500f, 50f), _koreanFont, FontStyles.Bold);
+        CreateSmallButton("Btn_PrevStage", _stageSelector.transform, "<b>◀</b>", new Vector2(-330f, 0f), () => ChangeStage(-1));
+        CreateSmallButton("Btn_NextStage", _stageSelector.transform, "<b>▶</b>", new Vector2(330f, 0f), () => ChangeStage(1));
+        _stageLabel = CreateText("StageLabel", _stageSelector.transform, string.Empty, 28f, HDungeonUITheme.TextBody, Vector2.zero, new Vector2(520f, 56f), _koreanFont, FontStyles.Bold);
+    }
+
+    private void BuildScrollView(Transform parent)
+    {
+        var scrollObj = new GameObject("RankingScrollView", typeof(RectTransform), typeof(ScrollRect));
+        scrollObj.transform.SetParent(parent, false);
+        var sRect = scrollObj.GetComponent<RectTransform>();
+        sRect.anchorMin = sRect.anchorMax = new Vector2(0.5f, 0.5f);
+        sRect.pivot = new Vector2(0.5f, 0.5f);
+        sRect.anchoredPosition = new Vector2(0f, -32f);
+        sRect.sizeDelta = new Vector2(1140f, 470f);
+
+        _scrollRect = scrollObj.GetComponent<ScrollRect>();
+        _scrollRect.horizontal = false;
+        _scrollRect.vertical = true;
+        _scrollRect.movementType = ScrollRect.MovementType.Clamped;
+        _scrollRect.scrollSensitivity = 35f;
+
+        var viewportObj = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
+        viewportObj.transform.SetParent(scrollObj.transform, false);
+        var vpRect = viewportObj.GetComponent<RectTransform>();
+        Stretch(vpRect);
+        var vpImg = viewportObj.GetComponent<Image>();
+        vpImg.color = Color.clear;
+        _scrollRect.viewport = vpRect;
+
+        var contentListObj = new GameObject("ScrollContent", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        contentListObj.transform.SetParent(viewportObj.transform, false);
+        _scrollContent = contentListObj.GetComponent<RectTransform>();
+        _scrollContent.anchorMin = new Vector2(0f, 1f);
+        _scrollContent.anchorMax = new Vector2(1f, 1f);
+        _scrollContent.pivot = new Vector2(0.5f, 1f);
+        _scrollContent.sizeDelta = Vector2.zero;
+        _scrollRect.content = _scrollContent;
+
+        var layout = contentListObj.GetComponent<VerticalLayoutGroup>();
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.spacing = 4f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = false;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        var fitter = contentListObj.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+    }
+
+    private RowSlot GetRowSlot(int index)
+    {
+        while (_rows.Count <= index)
+        {
+            _rows.Add(CreateRow(_scrollContent, _rows.Count, ColumnX, ColumnW));
+        }
+        return _rows[index];
     }
 
     private RowSlot CreateRow(Transform parent, int index, float[] columnX, float[] columnW)
     {
         var slot = new RowSlot();
-        float y = FirstRowY - index * RowPitch;
 
-        slot.root = new GameObject($"Row_{index}", typeof(RectTransform), typeof(Image));
+        slot.root = new GameObject($"Row_{index}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
         slot.root.transform.SetParent(parent, false);
         var rect = slot.root.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, y);
         rect.sizeDelta = new Vector2(1120f, RowHeight);
+
+        var le = slot.root.GetComponent<LayoutElement>();
+        le.preferredHeight = RowHeight;
+        le.minHeight = RowHeight;
+
         slot.background = slot.root.GetComponent<Image>();
         slot.background.raycastTarget = false;
 
-        slot.rankText = CreateText("Rank", slot.root.transform, string.Empty, 20f, HDungeonUITheme.TextBody, new Vector2(columnX[0], 0f), new Vector2(columnW[0], RowHeight), _koreanFont, FontStyles.Bold);
-        slot.nameText = CreateText("Name", slot.root.transform, string.Empty, 20f, HDungeonUITheme.TextBody, new Vector2(columnX[1], 0f), new Vector2(columnW[1], RowHeight), _koreanFont);
+        slot.rankText = CreateText("Rank", slot.root.transform, string.Empty, 21f, HDungeonUITheme.TextBody, new Vector2(columnX[0], 0f), new Vector2(columnW[0], RowHeight), _koreanFont, FontStyles.Bold);
+        slot.nameText = CreateText("Name", slot.root.transform, string.Empty, 21f, HDungeonUITheme.TextBody, new Vector2(columnX[1], 0f), new Vector2(columnW[1], RowHeight), _koreanFont);
         slot.nameText.alignment = TextAlignmentOptions.MidlineLeft;
-        slot.valueText = CreateText("Value", slot.root.transform, string.Empty, 20f, HDungeonUITheme.TextBody, new Vector2(columnX[2], 0f), new Vector2(columnW[2], RowHeight), _koreanFont);
-        slot.extraText = CreateText("Extra", slot.root.transform, string.Empty, 18f, HDungeonUITheme.Muted, new Vector2(columnX[3], 0f), new Vector2(columnW[3], RowHeight), _koreanFont);
+        slot.valueText = CreateText("Value", slot.root.transform, string.Empty, 21f, HDungeonUITheme.TextBody, new Vector2(columnX[2], 0f), new Vector2(columnW[2], RowHeight), _koreanFont);
+        slot.extraText = CreateText("Extra", slot.root.transform, string.Empty, 19f, HDungeonUITheme.Muted, new Vector2(columnX[3], 0f), new Vector2(columnW[3], RowHeight), _koreanFont);
         return slot;
     }
 
@@ -171,10 +230,10 @@ public class HDungeonRankingPanel : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(260f, 56f);
+        rect.sizeDelta = new Vector2(300f, 68f);
         HDungeonUITheme.StyleButton(obj.GetComponent<Image>(), HDungeonUITheme.ButtonStyle.Secondary, 1.4f);
         WireButton(obj, onClick);
-        var label = CreateText("Text", obj.transform, richText, 21f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
+        var label = CreateText("Text", obj.transform, richText, 24f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
         Stretch(label.rectTransform);
         return obj;
     }
@@ -187,10 +246,10 @@ public class HDungeonRankingPanel : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(76f, 52f);
+        rect.sizeDelta = new Vector2(92f, 64f);
         HDungeonUITheme.StyleButton(obj.GetComponent<Image>(), HDungeonUITheme.ButtonStyle.Icon, 1.4f);
         WireButton(obj, onClick);
-        var label = CreateText("Text", obj.transform, richText, 24f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
+        var label = CreateText("Text", obj.transform, richText, 28f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
         Stretch(label.rectTransform);
     }
 
@@ -199,9 +258,9 @@ public class HDungeonRankingPanel : MonoBehaviour
         var obj = new GameObject("Btn_BackToTitle", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         obj.transform.SetParent(transform, false);
         var rect = obj.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(0.15f, 0.08f);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.12f, 0.08f);
         rect.pivot = new Vector2(0f, 0.5f);
-        rect.sizeDelta = new Vector2(210f, 52f);
+        rect.sizeDelta = new Vector2(250f, 68f);
         var image = obj.GetComponent<Image>();
         if (backSprite != null)
         {
@@ -214,7 +273,7 @@ public class HDungeonRankingPanel : MonoBehaviour
             HDungeonUITheme.StyleButton(image, HDungeonUITheme.ButtonStyle.Secondary, 1.4f);
         }
         WireButton(obj, () => _onBack?.Invoke());
-        var label = CreateText("Text", obj.transform, "<b><color=#D9A440>←</color>  타이틀로</b>", 17f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
+        var label = CreateText("Text", obj.transform, "<b><color=#D9A440>←</color>  타이틀로</b>", 22f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
         Stretch(label.rectTransform);
     }
 
@@ -257,6 +316,18 @@ public class HDungeonRankingPanel : MonoBehaviour
 
         if (isStageTab) RefreshStageTab();
         else RefreshOverallTab();
+
+        ResetScrollToTop();
+    }
+
+    private void ResetScrollToTop()
+    {
+        if (_scrollRect != null)
+        {
+            _scrollRect.verticalNormalizedPosition = 1f;
+            Canvas.ForceUpdateCanvases();
+            _scrollRect.verticalNormalizedPosition = 1f;
+        }
     }
 
     private void RefreshStageTab()
@@ -308,7 +379,6 @@ public class HDungeonRankingPanel : MonoBehaviour
         FillGapRow(used++);
         foreach (var entry in slice.around)
         {
-            if (used >= RowSlotCount) break;
             FillRow(used++, entry.rank, nickName(entry), value(entry), extra(entry), slice.mine != null && entry.rank == slice.mine.rank && nickName(entry) == nickName(slice.mine));
         }
     }
@@ -341,8 +411,7 @@ public class HDungeonRankingPanel : MonoBehaviour
 
     private void FillRow(int index, int rank, string nickName, string value, string extra, bool isMine)
     {
-        if (index >= RowSlotCount) return;
-        var slot = _rows[index];
+        var slot = GetRowSlot(index);
         slot.root.SetActive(true);
         slot.background.color = isMine ? RowMine : (index % 2 == 0 ? RowEven : RowOdd);
         slot.rankText.text = rank.ToString();
@@ -356,8 +425,7 @@ public class HDungeonRankingPanel : MonoBehaviour
 
     private void FillGapRow(int index)
     {
-        if (index >= RowSlotCount) return;
-        var slot = _rows[index];
+        var slot = GetRowSlot(index);
         slot.root.SetActive(true);
         slot.background.color = Color.clear;
         slot.rankText.text = "···";
@@ -369,7 +437,7 @@ public class HDungeonRankingPanel : MonoBehaviour
 
     private void HideRowsFrom(int index)
     {
-        for (int i = Mathf.Max(0, index); i < RowSlotCount; i++)
+        for (int i = Mathf.Max(0, index); i < _rows.Count; i++)
             _rows[i].root.SetActive(false);
     }
 
@@ -403,7 +471,6 @@ public class HDungeonRankingPanel : MonoBehaviour
         text.alignment = TextAlignmentOptions.Center;
         text.raycastTarget = false;
         text.textWrappingMode = TextWrappingModes.NoWrap;
-        // Ellipsis는 줄 높이가 큰 폰트(Oswald)에서 rect 높이에 한 줄이 안 들어가면 글자를 통째로 숨기므로 쓰지 않음 (닉네임은 10자 제한)
         text.overflowMode = TextOverflowModes.Overflow;
         if (font != null) text.font = font;
         return text;

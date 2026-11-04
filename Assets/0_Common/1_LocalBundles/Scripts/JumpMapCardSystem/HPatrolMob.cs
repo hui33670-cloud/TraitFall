@@ -228,7 +228,7 @@ public class HPatrolMob : HStageObject
         }
         else
         {
-            KillPlayer(player, "몹에게 닿았습니다");
+            KillPlayer(player, "몹에게 닿았습니다", HPlatformerPlayer.EDeathCause.Monster, transform.position);
         }
     }
 

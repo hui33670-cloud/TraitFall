@@ -102,8 +102,8 @@ public static class HClearRecordBoard
         return result;
     }
 
-    public const int RankingPageTopCount = 10;
-    public const int RankingPageAroundRange = 1;
+    public const int RankingPageTopCount = 100;
+    public const int RankingPageAroundRange = 3;
 
     /// <summary>랭킹 페이지용 층별 순위(상위 10 + 내 주변).</summary>
     public static HRankingSlice<HClearRecord> GetStageRanking(int stageNumber)

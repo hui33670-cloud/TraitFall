@@ -49,7 +49,12 @@ public class HSpikeHazard : HStageObject
     private void TryKill(Collider other)
     {
         if (TryGetPlayer(other, out var player))
-            KillPlayer(player, "가시에 찔렸습니다");
+        {
+            bool isLavaFloor = hasBaseSlab || gameObject.name.Contains("SpikeFloor") || gameObject.name.IndexOf("Lava", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            HPlatformerPlayer.EDeathCause cause = isLavaFloor ? HPlatformerPlayer.EDeathCause.Lava : HPlatformerPlayer.EDeathCause.Spike;
+            string reason = isLavaFloor ? "용암에 빠졌습니다" : "가시에 찔렸습니다";
+            KillPlayer(player, reason, cause, transform.position);
+        }
     }
 
     public void BuildSpikes()

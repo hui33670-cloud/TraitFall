@@ -614,6 +614,18 @@ public class HPlatformerPlayer : HRoot
 
 
 
+    public enum EDeathCause
+    {
+        General,
+        Lava,
+        Monster,
+        Spike
+    }
+
+    private bool _isDying = false;
+    public bool IsDying => _isDying;
+    private Coroutine _deathCoroutine;
+
     private float _lastJumpPressTime = -10f;
 
 
@@ -2385,6 +2397,8 @@ public class HPlatformerPlayer : HRoot
     private void LateUpdate()
 
     {
+        if (_isDying) return;
+
 
         UpdateCharacterVisualAnimation();
 
@@ -2487,6 +2501,8 @@ public class HPlatformerPlayer : HRoot
     public override void PlayerUpdate()
 
     {
+        if (_isDying) return;
+
 
         // 1. 자유 맵 둘러보기 모드 중이거나 동결 상태일 때는 캐릭터 조작/물리/낙하 완전 차단
 
@@ -5267,7 +5283,7 @@ public class HPlatformerPlayer : HRoot
 
         {
 
-            Respawn();
+            if (!_isDying) Die(EDeathCause.Lava, "낙하/용암 데스존");
 
         }
 
@@ -5276,117 +5292,298 @@ public class HPlatformerPlayer : HRoot
 
 
     public void Respawn()
-
     {
+        if (!Application.isPlaying)
+        {
+            CompleteRespawn();
+            return;
+        }
 
+        if (_isDying) return;
+        Die(EDeathCause.General, "일반 리스폰");
+    }
+
+    public void Die(EDeathCause cause, string reason = "", Vector3 hitSource = default)
+    {
+        if (_isDying) return;
+
+        if (!Application.isPlaying)
+        {
+            CompleteRespawn();
+            return;
+        }
+
+        _isDying = true;
         ForceExitLadder();
-
         CancelLedgeClimb();
 
-
-
         if (_characterController != null)
-
             _characterController.enabled = false;
 
+        _velocity = Vector3.zero;
+        _horizontalVelocity = Vector3.zero;
+        _externalVelocity = Vector3.zero;
+        if (_playerInputs != null) _playerInputs.move = Vector2.zero;
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
+        if (_deathCoroutine != null) StopCoroutine(_deathCoroutine);
+        _deathCoroutine = StartCoroutine(DeathRoutine(cause, reason, hitSource));
+    }
+
+    private IEnumerator DeathRoutine(EDeathCause cause, string reason, Vector3 hitSource)
+    {
+        switch (cause)
+        {
+            case EDeathCause.Lava:
+                yield return LavaDeathRoutine();
+                break;
+            case EDeathCause.Monster:
+                yield return MonsterDeathRoutine(hitSource);
+                break;
+            case EDeathCause.Spike:
+                yield return SpikeDeathRoutine();
+                break;
+            default:
+                yield return GeneralDeathRoutine();
+                break;
+        }
+
+        CompleteRespawn();
+    }
+
+    private IEnumerator LavaDeathRoutine()
+    {
+        float duration = 0.85f;
+        float elapsed = 0f;
+
+        HVfxManager.SpawnParticleBurst(transform.position, new Color(1f, 0.45f, 0.05f), new Color(1f, 0.12f, 0.02f), 28, 1.5f, 4.0f, 0.15f, 0.35f, 0.8f, false);
+        HVfxManager.SpawnParticleBurst(transform.position + Vector3.up * 0.3f, new Color(0.25f, 0.2f, 0.2f, 0.7f), new Color(0.08f, 0.08f, 0.08f, 0f), 14, 0.4f, 1.2f, 0.2f, 0.45f, -0.2f, false);
+        if (HQuarterViewCamera.I != null) HQuarterViewCamera.I.TriggerShake(0.35f, 0.4f);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+
+            if (_visualRoot != null)
+            {
+                float sinkY = Mathf.Lerp(VisualBasePosY, VisualBasePosY - 0.95f, t * t);
+                _visualRoot.localPosition = new Vector3(0f, sinkY, 0.037f);
+                _visualRoot.localScale = new Vector3(VisualBaseScale.x * (1f + 0.25f * t), VisualBaseScale.y * Mathf.Max(0.12f, 1f - 0.75f * t), VisualBaseScale.z * (1f + 0.25f * t));
+            }
+
+            float flailL = Mathf.Sin(elapsed * 26f) * 45f;
+            float flailR = Mathf.Sin(elapsed * 26f + Mathf.PI) * 45f;
+            if (_boneUpperArmL != null) _boneUpperArmL.localRotation = BindUpperArmLRot * Quaternion.Euler(flailL, 0f, 65f);
+            if (_boneUpperArmR != null) _boneUpperArmR.localRotation = BindUpperArmRRot * Quaternion.Euler(flailR, 0f, -65f);
+            if (_boneForearmL != null) _boneForearmL.localRotation = BindForearmLRot * Quaternion.Euler(30f, 0f, 0f);
+            if (_boneForearmR != null) _boneForearmR.localRotation = BindForearmRRot * Quaternion.Euler(30f, 0f, 0f);
+            if (_boneHead != null) _boneHead.localRotation = BindHeadRot * Quaternion.Euler(-30f + Mathf.Sin(elapsed * 18f) * 12f, 0f, 0f);
+
+            yield return null;
+        }
+    }
+
+    private IEnumerator MonsterDeathRoutine(Vector3 hitSource)
+    {
+        float duration = 1.0f;
+        float elapsed = 0f;
+
+        Vector3 knockDir = (transform.position - hitSource);
+        knockDir.y = 0f;
+        if (knockDir.sqrMagnitude < 0.001f) knockDir = -transform.forward;
+        knockDir.Normalize();
+
+        HVfxManager.SpawnDirectionalSparkBurst(transform.position + Vector3.up * 0.8f, -knockDir, 45f, new Color(1f, 0.9f, 0.3f), new Color(1f, 0.2f, 0.1f), 22, 2.5f, 5.5f, 0.12f, 0.28f);
+        if (HQuarterViewCamera.I != null) HQuarterViewCamera.I.TriggerShake(0.4f, 0.45f);
+
+        Vector3 startPos = transform.position;
+        Vector3 targetPos = startPos + knockDir * 1.5f;
+
+        while (elapsed < duration)
+        {
+            float dt = Time.deltaTime;
+            elapsed += dt;
+            float t = Mathf.Clamp01(elapsed / duration);
+
+            if (t < 0.42f)
+            {
+                float arcT = t / 0.42f;
+                float arcY = Mathf.Sin(arcT * Mathf.PI) * 0.65f;
+                transform.position = Vector3.Lerp(startPos, targetPos, arcT) + Vector3.up * arcY;
+
+                if (_boneSpine1 != null) _boneSpine1.localRotation = BindSpine1Rot * Quaternion.Euler(-26f, 0f, 0f);
+                if (_boneSpine2 != null) _boneSpine2.localRotation = BindSpine2Rot * Quaternion.Euler(-30f, 0f, 0f);
+                if (_boneHead != null) _boneHead.localRotation = BindHeadRot * Quaternion.Euler(-38f, 0f, 0f);
+                if (_boneUpperArmL != null) _boneUpperArmL.localRotation = BindUpperArmLRot * Quaternion.Euler(-30f, 0f, 75f);
+                if (_boneUpperArmR != null) _boneUpperArmR.localRotation = BindUpperArmRRot * Quaternion.Euler(-30f, 0f, -75f);
+            }
+            else
+            {
+                float fallT = Mathf.Clamp01((t - 0.42f) / 0.38f);
+                float easeFall = Mathf.Sin(fallT * Mathf.PI * 0.5f);
+                if (_visualRoot != null)
+                {
+                    _visualRoot.localRotation = Quaternion.Euler(Mathf.Lerp(0f, -85f, easeFall), 0f, 0f);
+                    _visualRoot.localPosition = new Vector3(0f, Mathf.Lerp(VisualBasePosY, VisualBasePosY + 0.15f, easeFall), 0.037f);
+                }
+            }
+
+            yield return null;
+        }
+    }
+
+    private IEnumerator SpikeDeathRoutine()
+    {
+        float duration = 0.85f;
+        float elapsed = 0f;
+
+        HVfxManager.SpawnParticleBurst(transform.position + Vector3.up * 0.6f, new Color(0.9f, 0.05f, 0.05f), new Color(0.45f, 0.02f, 0.02f), 26, 1.8f, 4.2f, 0.14f, 0.35f, 1.4f, false);
+        if (HQuarterViewCamera.I != null) HQuarterViewCamera.I.TriggerShake(0.32f, 0.4f);
+
+        if (_boneSpine1 != null) _boneSpine1.localRotation = BindSpine1Rot * Quaternion.Euler(32f, 0f, 0f);
+        if (_boneSpine2 != null) _boneSpine2.localRotation = BindSpine2Rot * Quaternion.Euler(24f, 0f, 0f);
+        if (_boneHead != null) _boneHead.localRotation = BindHeadRot * Quaternion.Euler(38f, 0f, 0f);
+        if (_boneUpperArmL != null) _boneUpperArmL.localRotation = BindUpperArmLRot * Quaternion.Euler(42f, 0f, -20f);
+        if (_boneForearmL != null) _boneForearmL.localRotation = BindForearmLRot * Quaternion.Euler(75f, 0f, 25f);
+        if (_boneShoulderL != null) _boneShoulderL.localRotation = BindShoulderLRot * Quaternion.Euler(15f, 0f, 0f);
+        if (_boneUpperArmR != null) _boneUpperArmR.localRotation = BindUpperArmRRot * Quaternion.Euler(42f, 0f, 20f);
+        if (_boneForearmR != null) _boneForearmR.localRotation = BindForearmRRot * Quaternion.Euler(75f, 0f, -25f);
+        if (_boneShoulderR != null) _boneShoulderR.localRotation = BindShoulderRRot * Quaternion.Euler(15f, 0f, 0f);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float shudderAmp = (1f - t) * 0.08f;
+            if (_visualRoot != null)
+            {
+                float sx = UnityEngine.Random.Range(-shudderAmp, shudderAmp);
+                float sy = VisualBasePosY + UnityEngine.Random.Range(-shudderAmp, shudderAmp);
+                float sz = 0.037f + UnityEngine.Random.Range(-shudderAmp, shudderAmp);
+                _visualRoot.localPosition = new Vector3(sx, sy, sz);
+            }
+            yield return null;
+        }
+    }
+
+    private IEnumerator GeneralDeathRoutine()
+    {
+        float duration = 0.7f;
+        float elapsed = 0f;
+        if (HQuarterViewCamera.I != null) HQuarterViewCamera.I.TriggerShake(0.2f, 0.25f);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / 0.4f);
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(Mathf.Lerp(0f, 75f, t), 0f, 0f);
+            }
+            yield return null;
+        }
+    }
+
+    public void ResetVisualToBindPose()
+    {
+        if (_visualRoot != null)
+        {
+            _visualRoot.localPosition = new Vector3(0f, VisualBasePosY, 0.037f);
+            _visualRoot.localRotation = Quaternion.identity;
+            _visualRoot.localScale = VisualBaseScale;
+        }
+
+        if (_boneShoulderL != null) _boneShoulderL.localRotation = BindShoulderLRot * Quaternion.Euler(0f, 0f, 18f);
+        if (_boneUpperArmL != null) _boneUpperArmL.localRotation = BindUpperArmLRot * Quaternion.Euler(6f, 0f, 44f);
+        if (_boneForearmL != null) _boneForearmL.localRotation = BindForearmLRot * Quaternion.Euler(12f, 0f, 10f);
+        if (_boneShoulderR != null) _boneShoulderR.localRotation = BindShoulderRRot * Quaternion.Euler(0f, 0f, -18f);
+        if (_boneUpperArmR != null) _boneUpperArmR.localRotation = BindUpperArmRRot * Quaternion.Euler(6f, 0f, -44f);
+        if (_boneForearmR != null) _boneForearmR.localRotation = BindForearmRRot * Quaternion.Euler(12f, 0f, -10f);
+
+        if (_boneSpine1 != null) _boneSpine1.localRotation = BindSpine1Rot;
+        if (_boneSpine2 != null) _boneSpine2.localRotation = BindSpine2Rot;
+        if (_boneHead != null) _boneHead.localRotation = BindHeadRot;
+
+        if (_boneThighL != null) _boneThighL.localRotation = BindThighLRot;
+        if (_boneShinL != null) _boneShinL.localRotation = BindShinLRot;
+        if (_boneThighR != null) _boneThighR.localRotation = BindThighRRot;
+        if (_boneShinR != null) _boneShinR.localRotation = BindShinRRot;
+    }
+
+    public void CompleteRespawn()
+    {
+        if (_deathCoroutine != null)
+        {
+            StopCoroutine(_deathCoroutine);
+            _deathCoroutine = null;
+        }
+
+        ResetVisualToBindPose();
+
+        ForceExitLadder();
+        CancelLedgeClimb();
+
+        if (_characterController != null)
+            _characterController.enabled = false;
 
         _consecutiveFallCount = 0;
-
         _timeSinceLastRespawn = 0f;
 
-
-
-        // [사망 리스폰] 기본값은 최초 시작 스폰 지점 복귀, 세이브 캠프가 등록되어 있으면 해당 거점으로 부활
-
         _externalVelocity = Vector3.zero;
-
         Vector3 respawnOrigin = _hasStageCheckpoint ? _stageCheckpointPosition : spawnPosition;
-
         Vector3 targetRespawnPos = GetGroundedSafePosition(respawnOrigin);
-
-
 
         transform.position = targetRespawnPos;
         _velocity = Vector3.zero;
         _horizontalVelocity = Vector3.zero;
-        // Silent fall respawn
 
         _gravityMultiplier = 1.0f;
-
         _coyoteTimer = 0f;
-
         _jumpBufferTimer = 0f;
-
         _groundedDurationOnCurrentPlatform = 0f;
-
         _respawnImmunityTimer = respawnSafetyDuration;
-
         _lastSolidCheckpointPosition = targetRespawnPos;
-
         _lastSafePosition = targetRespawnPos;
-
         _lastStandingPlatform = null;
-
         _isDashing = false;
-
         _canDoubleJump = false;
-
         _isJumping = false;
-
         _isLaunched = false;
-
         _canJumpCut = false;
-
         _launchedDurationTimer = 0f;
-
         _jumpLaunchTimer = 0f;
-
         _landSquashTimer = 0f;
-
         _isDoubleJumpAction = false;
-
         _doubleJumpActionTimer = 0f;
-
-
 
         if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
 
-
-
         if (_characterController != null)
-
             _characterController.enabled = true;
 
-
-
         if (HQuarterViewCamera.I != null)
-
         {
-
             HQuarterViewCamera.I.SnapToTarget();
-
         }
 
-
+        _isDying = false;
 
         OnRespawned?.Invoke();
-
         Debug.Log($"<color=cyan>[스테이지 리스폰]</color> 플레이어가 {(_hasStageCheckpoint ? "체크포인트" : "시작 지점")}({respawnOrigin})으로 복귀했습니다.");
-
     }
-
-
-
-    /// <summary>
-
-    /// 스테이지 재도전 시 플레이어를 최초 스폰 위치로 완전히 초기화합니다.
-
-    /// </summary>
 
     public void ResetToInitialSpawn()
 
     {
+        if (_deathCoroutine != null)
+        {
+            StopCoroutine(_deathCoroutine);
+            _deathCoroutine = null;
+        }
+        _isDying = false;
+        ResetVisualToBindPose();
+
 
         _hasStageCheckpoint = false;
 

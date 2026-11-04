@@ -613,7 +613,7 @@ public class HFirePlatform : HStageObject
 
     private void TriggerBurnDeath(HPlatformerPlayer player)
     {
-        KillPlayer(player, "불길에 휩싸였습니다");
+        KillPlayer(player, "불길에 휩싸였습니다", HPlatformerPlayer.EDeathCause.Lava, transform.position);
     }
 
     public override void ResetObject()

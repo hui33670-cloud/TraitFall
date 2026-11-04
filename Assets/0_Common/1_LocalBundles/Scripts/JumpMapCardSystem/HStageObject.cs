@@ -66,12 +66,13 @@ public class HStageObject : MonoBehaviour
         return player != null;
     }
 
-    /// <summary>플레이어를 즉시 리스폰시킵니다. 같은 프레임 연속 트리거로 데스 수가 중복 집계되지 않도록 짧은 쿨다운을 둡니다.</summary>
-    protected static void KillPlayer(HPlatformerPlayer player, string reason)
+    /// <summary>플레이어를 지정된 사망 연출과 함께 리스폰시킵니다. 같은 프레임 연속 트리거로 데스 수가 중복 집계되지 않도록 짧은 쿨다운을 둡니다.</summary>
+    protected static void KillPlayer(HPlatformerPlayer player, string reason, HPlatformerPlayer.EDeathCause cause = HPlatformerPlayer.EDeathCause.General, Vector3 hitSource = default)
     {
+        if (player == null || player.IsDying) return;
         if (Time.time - _lastKillTime < 0.3f) return;
         _lastKillTime = Time.time;
-        Debug.Log($"<color=red>[함정]</color> {reason} — 플레이어가 리스폰됩니다.");
-        player.Respawn();
+        Debug.Log($"<color=red>[함정]</color> {reason} — 플레이어가 사망합니다 ({cause}).");
+        player.Die(cause, reason, hitSource);
     }
 }

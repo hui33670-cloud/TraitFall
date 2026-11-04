@@ -82,8 +82,15 @@ public class HJumpMapHazard : MonoBehaviour
 
     private void TriggerPlayerRespawn(HPlatformerPlayer player)
     {
+        if (player == null || player.IsDying) return;
         _lastTriggerTime = Time.time;
-        Debug.Log($"<color=red>[데스존 발동]</color> 플레이어가 '{gameObject.name}'에 닿아 리스폰됩니다.");
-        player.Respawn();
+        bool isLava = gameObject.name.IndexOf("Lava", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                      gameObject.name.IndexOf("Fire", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                      gameObject.name.IndexOf("SpikeFloor", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                      gameObject.name.IndexOf("Fall", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        HPlatformerPlayer.EDeathCause cause = isLava ? HPlatformerPlayer.EDeathCause.Lava : HPlatformerPlayer.EDeathCause.Spike;
+        string reason = isLava ? "용암/낙하 구역에 빠졌습니다" : "위험 지대에 닿았습니다";
+        Debug.Log($"<color=red>[데스존 발동]</color> 플레이어가 '{gameObject.name}'에 닿아 사망합니다 ({cause}).");
+        player.Die(cause, reason, transform.position);
     }
 }
