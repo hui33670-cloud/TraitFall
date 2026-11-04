@@ -65,8 +65,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ShowTitle();
         HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 1.0f);
 
-        // 첫 진입 시 오프닝 스토리 컷씬 재생 (닉네임 모달로 시작을 막지 않음)
-        PlayIntroCutsceneIfFirstTime();
+        // 닉네임이 없으면 먼저 입력받고, 그 뒤에 오프닝 스토리를 시작
+        if (!HClearRecordBoard.HasNickName)
+            HNicknameModal.Show(true, PlayIntroCutsceneIfFirstTime);
+        else
+            PlayIntroCutsceneIfFirstTime();
     }
 
     private void PlayIntroCutsceneIfFirstTime()
@@ -387,28 +390,43 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // 서브타이틀 은은한 황금빛 룬 펄스
         subText.DOColor(new Color(0.95f, 0.82f, 0.58f, 1f), 3.0f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
-        // 메뉴 버튼 컨테이너 (게임 시작 / 게임 종료 2개로 심플화 + 모바일 터치 확장)
+        // 메뉴 버튼 컨테이너 (게임 시작 / 조작 가이드 / 환경 설정 / 게임 종료 4개 버튼)
         var menuPanel = new GameObject("MenuContainer", typeof(RectTransform), typeof(VerticalLayoutGroup));
         menuPanel.transform.SetParent(titlePanel.transform, false);
         var mpRect = menuPanel.GetComponent<RectTransform>();
-        mpRect.anchorMin = new Vector2(0.5f, 0.28f);
-        mpRect.anchorMax = new Vector2(0.5f, 0.28f);
+        mpRect.anchorMin = new Vector2(0.5f, 0.29f);
+        mpRect.anchorMax = new Vector2(0.5f, 0.29f);
         mpRect.pivot = new Vector2(0.5f, 0.5f);
-mpRect.sizeDelta = new Vector2(720f, 230f);
+        mpRect.sizeDelta = new Vector2(700f, 350f);
 
         var layout = menuPanel.GetComponent<VerticalLayoutGroup>();
-        layout.spacing = 18f;
+        layout.spacing = 14f;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = false;
         layout.childControlHeight = false;
 
-        // 1. 게임 시작 (던전 탐험 스테이지 선택으로 연결)
+        // 1. 게임 시작 (던전 탐험 스테이지 선택)
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#FFF4D0>게임 시작</color></b>", () =>
         {
-            ShowStageSelect();
-        }, Color.white, width: 680f, height: 90f, fontSize: 32f);
+            if (!HClearRecordBoard.HasNickName)
+                HNicknameModal.Show(true, ShowStageSelect);
+            else
+                ShowStageSelect();
+        }, Color.white, width: 660f, height: 76f, fontSize: 28f);
 
-        // 2. 게임 종료
+        // 2. 조작 가이드 (튜토리얼 팝업)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FDE68A>조작 가이드</color></b>", () =>
+        {
+            HDungeonGuideDialogue.ShowTutorialPopup();
+        }, new Color(1.0f, 0.92f, 0.65f, 1f), width: 660f, height: 72f, fontSize: 25f);
+
+        // 3. 환경 설정 (사운드 / 닉네임 / 오프닝 스토리 / 진행도 초기화)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#F5C98A>환경 설정</color></b>", () =>
+        {
+            HDungeonSettingsModal.Open(isGameScene: false);
+        }, new Color(0.96f, 0.79f, 0.54f, 1f), width: 660f, height: 72f, fontSize: 25f);
+
+        // 4. 게임 종료
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#C9B8A0>게임 종료</color></b>", () =>
         {
             if (LobbyScene.I != null)
@@ -423,16 +441,16 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
                 Application.Quit();
 #endif
             }
-        }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 680f, height: 82f, fontSize: 28f);
+        }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 660f, height: 72f, fontSize: 25f);
 
-        // 상단 우측 설정 버튼 & 랭킹 버튼 (게임 시작/종료 2버튼 유지하면서 신규 기능 제공)
+        // 상단 우측 설정 버튼 & 랭킹 버튼 (모바일 터치 친화적으로 크기 대폭 확대)
         CreateTitleTopButtons(titlePanel.transform);
 
     }
 
         private void CreateTitleTopButtons(Transform parent)
     {
-        // 1. ⚙ 설정 버튼 (맨 우측: -36f, -30f)
+        // 1. ⚙ 설정 버튼 (맨 우측: -40f, -36f, 사이즈 150x72, 폰트 24f)
         var existingSettings = parent.Find("Btn_TitleSettings");
         if (existingSettings == null)
         {
@@ -443,8 +461,8 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
             rect.anchorMin = new Vector2(1f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-36f, -30f);
-            rect.sizeDelta = new Vector2(104f, 56f);
+            rect.anchoredPosition = new Vector2(-40f, -36f);
+            rect.sizeDelta = new Vector2(150f, 72f);
 
             var img = btnObj.GetComponent<Image>();
             HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Secondary, 1.4f);
@@ -470,13 +488,13 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
 
             var tmp = textObj.GetComponent<TextMeshProUGUI>();
             tmp.text = "<b><color=#FAE6B3>설정</color></b>";
-            tmp.fontSize = 18f;
+            tmp.fontSize = 24f;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.raycastTarget = false;
             if (koreanFont != null) tmp.font = koreanFont;
         }
 
-        // 2. 🏆 랭킹 버튼 (설정 버튼 좌측: -150f, -30f)
+        // 2. ★ 랭킹 버튼 (설정 버튼 좌측: -215f, -36f, 사이즈 165x72, 폰트 24f)
         var existingRanking = parent.Find("Btn_TitleRanking");
         if (existingRanking == null)
         {
@@ -487,8 +505,8 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
             rkRect.anchorMin = new Vector2(1f, 1f);
             rkRect.anchorMax = new Vector2(1f, 1f);
             rkRect.pivot = new Vector2(1f, 1f);
-            rkRect.anchoredPosition = new Vector2(-150f, -30f);
-            rkRect.sizeDelta = new Vector2(110f, 56f);
+            rkRect.anchoredPosition = new Vector2(-215f, -36f);
+            rkRect.sizeDelta = new Vector2(165f, 72f);
 
             var rkImg = rkObj.GetComponent<Image>();
             HDungeonUITheme.StyleButton(rkImg, HDungeonUITheme.ButtonStyle.Secondary, 1.4f);
@@ -514,7 +532,7 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
 
             var rkTmp = rkTextObj.GetComponent<TextMeshProUGUI>();
             rkTmp.text = "<b><color=#FBBF24>★ 랭킹</color></b>";
-            rkTmp.fontSize = 18f;
+            rkTmp.fontSize = 24f;
             rkTmp.alignment = TextAlignmentOptions.Center;
             rkTmp.raycastTarget = false;
             if (koreanFont != null) rkTmp.font = koreanFont;
