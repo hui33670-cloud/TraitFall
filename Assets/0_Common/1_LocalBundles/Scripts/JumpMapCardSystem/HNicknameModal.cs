@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 닉네임 입력 모달. 첫 실행(취소 불가)과 설정에서의 변경(취소 가능)에 같이 씁니다.
+/// 닉네임 입력 모달. 첫 실행과 설정에서의 변경에 같이 씁니다.
 /// 입력한 이름은 HClearRecordBoard.TrySetNickName으로 검증·저장됩니다.
 /// </summary>
 public class HNicknameModal : MonoBehaviour
@@ -18,8 +18,8 @@ public class HNicknameModal : MonoBehaviour
     private TMP_FontAsset _fontAsset;
     private Action _onDone;
 
-    /// <param name="isRequired">true면 취소 버튼 없이 반드시 입력해야 닫힙니다(첫 실행).</param>
-    /// <param name="onDone">닉네임이 저장돼 닫힐 때 호출됩니다.</param>
+    /// <param name="isRequired">true면 기본 이름 건너뛰기 버튼을 함께 제공해 절대 게임이 멈추지 않도록 합니다.</param>
+    /// <param name="onDone">모달이 닫힐 때 호출됩니다.</param>
     public static void Show(bool isRequired, Action onDone = null)
     {
         if (_instance == null)
@@ -45,16 +45,24 @@ public class HNicknameModal : MonoBehaviour
             return;
         }
 
-        _root.SetActive(false);
-        var callback = _onDone;
-        _onDone = null;
-        callback?.Invoke();
+        CloseModal();
     }
 
     private void Cancel()
     {
-        _root.SetActive(false);
+        if (!HClearRecordBoard.HasNickName)
+        {
+            HClearRecordBoard.TrySetNickName(HClearRecordBoard.DefaultNickName, out _);
+        }
+        CloseModal();
+    }
+
+    private void CloseModal()
+    {
+        if (_root != null) _root.SetActive(false);
+        var callback = _onDone;
         _onDone = null;
+        callback?.Invoke();
     }
 
     private void Build(bool isRequired)
@@ -66,6 +74,8 @@ public class HNicknameModal : MonoBehaviour
         }
 
         _fontAsset = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+        if (_fontAsset == null) _fontAsset = Resources.Load<TMP_FontAsset>("Fonts/Maplestory Bold SDF");
+        if (_fontAsset == null) _fontAsset = TMP_Settings.defaultFontAsset;
 
         Transform canvasTransform = FindOverlayCanvas();
 
@@ -82,11 +92,14 @@ public class HNicknameModal : MonoBehaviour
         rootCanvas.sortingOrder = 950;
         _root.AddComponent<GraphicRaycaster>();
 
-        var window = CreateImage("Window", _root.transform, new Vector2(520f, 330f));
+        var window = CreateImage("Window", _root.transform, new Vector2(560f, 360f));
         HDungeonUITheme.StylePanel(window.GetComponent<Image>(), 1.2f);
 
-        CreateText("Title", window.transform, "<b>닉네임 설정</b>", 28f, HDungeonUITheme.Gold, new Vector2(0f, 120f), new Vector2(460f, 44f));
-        CreateText("Guide", window.transform, "순위표에 표시될 이름입니다. (2~10자)", 16f, HDungeonUITheme.Muted, new Vector2(0f, 75f), new Vector2(460f, 28f));
+        CreateText("Title", window.transform, "<b>닉네임 설정</b>", 28f, HDungeonUITheme.Gold, new Vector2(0f, 130f), new Vector2(460f, 44f));
+        CreateText("Guide", window.transform, "순위표에 표시될 이름입니다. (2~10자)", 16f, HDungeonUITheme.Muted, new Vector2(0f, 85f), new Vector2(460f, 28f));
+
+        // 닫기 X 버튼 (항상 제공하여 사용자가 갇히지 않도록 보장)
+        CreateButton("Btn_CloseX", window.transform, "<b><color=#FAE6B3>✕</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(245f, 145f), new Vector2(44f, 44f), Cancel);
 
         BuildInputField(window.transform);
 
@@ -94,19 +107,20 @@ public class HNicknameModal : MonoBehaviour
 
         if (isRequired)
         {
-            CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(0f, -95f), new Vector2(300f, 52f), Submit);
+            CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-105f, -95f), new Vector2(200f, 54f), Submit);
+            CreateButton("Btn_Skip", window.transform, "<b>기본 이름 쓰기</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(105f, -95f), new Vector2(200f, 54f), Cancel);
         }
         else
         {
-            CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-110f, -95f), new Vector2(210f, 52f), Submit);
-            CreateButton("Btn_Cancel", window.transform, "<b>취소</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(110f, -95f), new Vector2(210f, 52f), Cancel);
+            CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-110f, -95f), new Vector2(210f, 54f), Submit);
+            CreateButton("Btn_Cancel", window.transform, "<b>취소</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(110f, -95f), new Vector2(210f, 54f), Cancel);
         }
     }
 
     private void BuildInputField(Transform parent)
     {
-        var fieldObj = CreateImage("InputField", parent, new Vector2(400f, 54f));
-        fieldObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 22f);
+        var fieldObj = CreateImage("InputField", parent, new Vector2(420f, 56f));
+        fieldObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 25f);
         HDungeonUITheme.StyleInset(fieldObj.GetComponent<Image>());
         var outline = fieldObj.AddComponent<Outline>();
         outline.effectColor = HDungeonUITheme.Bronze;

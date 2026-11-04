@@ -54,7 +54,7 @@ public class HRoot : MonoBehaviour
 
     public virtual void PlayerUpdate()
     {
-        if (HGameInstance.I.isGameStarted && !HGameInstance.I.isPaused)
+        if (HGameInstance.I == null || (HGameInstance.I.isGameStarted && !HGameInstance.I.isPaused))
             PlayerMove();
     }
 

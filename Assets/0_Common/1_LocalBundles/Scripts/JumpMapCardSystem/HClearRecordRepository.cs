@@ -171,6 +171,17 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
 
     private bool EnsureTable()
     {
+        if (HLocalDBMng.I == null)
+        {
+            var existing = UnityEngine.Object.FindFirstObjectByType<HLocalDBMng>();
+            if (existing == null && UnityEngine.Application.isPlaying)
+            {
+                var go = new UnityEngine.GameObject("[HLocalDBMng_Auto]");
+                UnityEngine.Object.DontDestroyOnLoad(go);
+                existing = go.AddComponent<HLocalDBMng>();
+                existing.Initialize();
+            }
+        }
         if (HLocalDBMng.I == null) return false;
         if (_isTableReady) return true;
         HLocalDBMng.I.Execute(CreateTableQuery);

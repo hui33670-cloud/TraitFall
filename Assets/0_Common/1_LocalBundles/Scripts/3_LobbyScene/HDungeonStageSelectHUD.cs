@@ -65,11 +65,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ShowTitle();
         HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 1.0f);
 
-        // 닉네임이 없으면 먼저 입력받고, 그 뒤에 오프닝 스토리를 시작
-        if (!HClearRecordBoard.HasNickName)
-            HNicknameModal.Show(true, PlayIntroCutsceneIfFirstTime);
-        else
-            PlayIntroCutsceneIfFirstTime();
+        // 첫 진입 시 오프닝 스토리 컷씬 재생 (닉네임 모달로 시작을 막지 않음)
+        PlayIntroCutsceneIfFirstTime();
     }
 
     private void PlayIntroCutsceneIfFirstTime()
@@ -430,21 +427,6 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
 
         // 상단 우측 설정 버튼 & 랭킹 버튼 (게임 시작/종료 2버튼 유지하면서 신규 기능 제공)
         CreateTitleTopButtons(titlePanel.transform);
-        CreateCleanMenuButton(menuPanel.transform, "<b><color=#C9B8A0>게임 종료</color></b>", () =>
-        {
-            if (LobbyScene.I != null)
-            {
-                LobbyScene.I.ExitBtn();
-            }
-            else
-            {
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
-                Application.Quit();
-#endif
-            }
-        }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 680f, height: 82f, fontSize: 28f);
 
     }
 

@@ -611,7 +611,7 @@ public class GameScene : Singleton<GameScene>
 
 
 
-            HGameInstance.I.isGameStarted = false; // 카드 선택 전 일시정지
+            if (HGameInstance.I != null) HGameInstance.I.isGameStarted = false; // 카드 선택 전 일시정지
 
 
 
@@ -1121,11 +1121,11 @@ public class GameScene : Singleton<GameScene>
 
 
 
-            HGameInstance.I.isGameStarted = true;
+            if (HGameInstance.I != null) HGameInstance.I.isGameStarted = true;
 
 
 
-            HGameInstance.I.isPaused = false;
+            if (HGameInstance.I != null) HGameInstance.I.isPaused = false;
 
 
 

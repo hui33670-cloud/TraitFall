@@ -17,7 +17,8 @@ namespace kgsh.debug.log
             string _location = $"{System.IO.Path.GetFileNameWithoutExtension(filePath)}.{memberName}() Line number:{lineNumber}";
             string _contents = $"[Content] = {contents}  [Location] = {_location}";
 
-            switch (HGameInstance.I.debugType)
+            var debugType = (HGameInstance.I != null) ? HGameInstance.I.debugType : E_DEBUG.LOCAL;
+            switch (debugType)
             {
                 case E_DEBUG.LOCAL:
                     Debug.Log(_contents);

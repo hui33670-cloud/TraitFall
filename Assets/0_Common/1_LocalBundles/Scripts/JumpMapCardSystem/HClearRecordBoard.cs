@@ -32,8 +32,14 @@ public static class HClearRecordBoard
     {
         get
         {
-            if (HGameInstance.I == null || HGameInstance.I.playerInfo == null) return string.Empty;
-            return HGameInstance.I.playerInfo.nickName;
+            string nick = string.Empty;
+            if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
+                nick = HGameInstance.I.playerInfo.nickName;
+
+            if (string.IsNullOrEmpty(nick))
+                nick = UnityEngine.PlayerPrefs.GetString("PlayerNickName", string.Empty);
+
+            return nick;
         }
     }
 
@@ -61,16 +67,21 @@ public static class HClearRecordBoard
             error = $"닉네임은 {MinNickNameLength}자 이상 입력해주세요.";
             return false;
         }
-        if (HGameInstance.I == null || HGameInstance.I.playerInfo == null)
+
+        string previous = StoredNickName;
+
+        // PlayerPrefs에 상시 저장 (HGameInstance 부재 시에도 안정적 보존)
+        UnityEngine.PlayerPrefs.SetString("PlayerNickName", nickName);
+        UnityEngine.PlayerPrefs.Save();
+
+        // HGameInstance가 존재하는 경우 프로필 및 로컬DB 동기화
+        if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
         {
-            error = "플레이어 정보를 불러오지 못했습니다.";
-            return false;
+            HGameInstance.I.playerInfo.nickName = nickName;
+            if (HLocalDBMng.I != null)
+                HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
         }
 
-        string previous = HGameInstance.I.playerInfo.nickName;
-        HGameInstance.I.playerInfo.nickName = nickName;
-        if (HLocalDBMng.I != null)
-            HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
         if (!string.IsNullOrEmpty(previous) && previous != nickName)
             Repository.Rename(previous, nickName);
 
@@ -110,5 +121,13 @@ public static class HClearRecordBoard
     public static void Reset()
     {
         Repository.DeleteAll();
+        UnityEngine.PlayerPrefs.DeleteKey("PlayerNickName");
+        UnityEngine.PlayerPrefs.Save();
+        if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
+        {
+            HGameInstance.I.playerInfo.nickName = string.Empty;
+            if (HLocalDBMng.I != null)
+                HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
+        }
     }
 }

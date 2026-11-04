@@ -86,8 +86,11 @@ public class HSQLiteLocalStorage : ILocalStorage
         //!< 초기화 완료
         _isInitialized = true;
 
-        DebugMng.I.D($"[HSQLiteLocalStorage] Initialized: {DbPath}");
-        //Debug.Log($"[HSQLiteLocalStorage] Initialized: {DbPath}");
+        if (DebugMng.I != null)
+            DebugMng.I.D($"[HSQLiteLocalStorage] Initialized: {DbPath}");
+        else
+            Debug.Log($"[HSQLiteLocalStorage] Initialized: {DbPath}");
+
     }
 
     /// <summary>
