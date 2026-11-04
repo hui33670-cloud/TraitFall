@@ -37,6 +37,9 @@ public class HDungeonSettingsModal : MonoBehaviour
 
     private float _lastSfxTestTime = 0f;
 
+    // 로비는 버튼이 4개(스토리/닉네임/초기화/닫기)라 게임 중 설정 창(550)보다 조금 더 큼. 오디오 줄과 버튼 사이 여백을 쓰므로 한 줄 전체(62)만큼 키우지 않음
+    private const float LobbyWindowHeight = 650f;
+
     private static readonly Color MutedTint = new Color(1f, 0.55f, 0.48f, 1f);
 
     /// <summary>
@@ -64,7 +67,7 @@ public class HDungeonSettingsModal : MonoBehaviour
             inst._lobbyActionsContainer.SetActive(!isGameScene);
 
         if (inst._modalRoot.transform.Find("Window") is RectTransform winRect)
-            winRect.sizeDelta = new Vector2(640f, 600f);
+winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
 
         // 타이틀 화면 위에 설정 창이 열릴 때 뒤쪽 메뉴 버튼(게임 종료 등)이 창 하단 테두리와 겹쳐 보이지 않도록 잠시 숨김
         if (!isGameScene && HDungeonStageSelectHUD.Instance != null && HDungeonStageSelectHUD.Instance.titlePanel != null)
@@ -488,7 +491,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         laRect.anchorMax = new Vector2(0.5f, 0f);
         laRect.pivot = new Vector2(0.5f, 0f);
         laRect.anchoredPosition = new Vector2(0f, 32f);
-        laRect.sizeDelta = new Vector2(560f, 190f);
+laRect.sizeDelta = new Vector2(560f, 250f);
 
         var laVLayout = _lobbyActionsContainer.AddComponent<VerticalLayoutGroup>();
         laVLayout.spacing = 10f;
@@ -498,6 +501,16 @@ public class HDungeonSettingsModal : MonoBehaviour
         laVLayout.childForceExpandWidth = true;
         laVLayout.childForceExpandHeight = false;
 
+        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyRanking", "<b><color=#FBBF24>명예의 전당 (랭킹)</color></b>",
+            HDungeonUITheme.ButtonStyle.Secondary, () =>
+            {
+                Close();
+                if (HDungeonStageSelectHUD.Instance != null)
+                {
+                    HDungeonStageSelectHUD.Instance.ShowRanking();
+                }
+            });
+
         CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyStory", "<b><color=#FAE6B3>오프닝 스토리 다시보기</color></b>",
             HDungeonUITheme.ButtonStyle.Secondary, () =>
             {
@@ -505,10 +518,18 @@ public class HDungeonSettingsModal : MonoBehaviour
                 HDungeonStoryIntroCutscene.ShowCutscene();
             });
 
+        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyNickname", "<b><color=#FAE6B3>닉네임 변경</color></b>",
+            HDungeonUITheme.ButtonStyle.Secondary, () =>
+            {
+                Close();
+                HNicknameModal.Show(false);
+            });
         CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyReset", "<b><color=#E8705A>던전 진행도 초기화</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
                 PlayerPrefs.SetInt("UnlockedStage", 1);
+                HStageRecordStore.Reset();
+                HClearRecordBoard.Reset();
                 PlayerPrefs.SetInt("SelectedStage", 1);
                 PlayerPrefs.SetInt("TutorialCompleted", 0);
                 PlayerPrefs.SetInt("IntroStorySeen", 0);

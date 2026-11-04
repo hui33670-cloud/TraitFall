@@ -53,4 +53,9 @@ public class HLocalDBMng : Singleton<HLocalDBMng>
     /// 학생 확장용 — 임의 SQL 실행.
     /// </summary>
     public int Execute(string sql, params object[] args) => _storage.Execute(sql, args);
+
+    /// <summary>
+    /// SELECT 쿼리 실행 후 T 목록으로 반환 (컬럼명 = T의 public 프로퍼티명).
+    /// </summary>
+    public System.Collections.Generic.List<T> Query<T>(string sql, params object[] args) where T : new() => _storage.Query<T>(sql, args);
 }

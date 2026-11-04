@@ -22,6 +22,7 @@ MonoBehaviour:
     passive2: 6
     passive3: 4
     stageGroupName: '[CustomPuzzlePlatforms]'
+    parTime: 55
   - stageNumber: 2
     stageName: "2\uCE35: \uB8EC\uC758 \uB514\uB524\uB3CC"
     stageSubtitle: "Teleport, Bridge, Scale \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -31,6 +32,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 2
     stageGroupName: '[Stage_2_Platforms]'
+    parTime: 55
   - stageNumber: 3
     stageName: "3\uCE35: \uBD80\uC720\uD558\uB294 \uCCA8\uD0D1"
     stageSubtitle: "Float, Catapult, Updraft \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -40,6 +42,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 12
     stageGroupName: '[Stage_3_Platforms]'
+    parTime: 95
   - stageNumber: 4
     stageName: "4\uCE35: \uC911\uB825\uC758 \uADE0\uC5F4"
     stageSubtitle: "Magnet, Checkpoint, Jump \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -49,6 +52,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 4
     stageGroupName: '[Stage_4_Platforms]'
+    parTime: 60
   - stageNumber: 5
     stageName: "5\uCE35: \uB9F9\uB3C5\uC758 \uB098\uB77D"
     stageSubtitle: "SafetyNet, SuperBounce, Updraft \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -58,6 +62,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 12
     stageGroupName: '[Stage_5_Platforms]'
+    parTime: 70
   - stageNumber: 6
     stageName: "6\uCE35: \uD68C\uC804\uD558\uB294 \uCE7C\uB0A0\uB85C"
     stageSubtitle: "Rotate, Conveyor, Teleport \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -67,6 +72,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 8
     stageGroupName: '[Stage_6_Platforms]'
+    parTime: 70
   - stageNumber: 7
     stageName: "7\uCE35: \uCC28\uC6D0\uC758 \uC9D5\uAC80\uB2E4\uB9AC"
     stageSubtitle: "Catapult, Float, Bridge \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -76,6 +82,7 @@ MonoBehaviour:
     passive2: 3
     passive3: 11
     stageGroupName: '[CustomPuzzlePlatforms]'
+    parTime: 55
   - stageNumber: 8
     stageName: "8\uCE35: \uACE0\uBE14\uB9B0 \uBCF4\uB8E8"
     stageSubtitle: "Scale, Magnet, Checkpoint \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -85,6 +92,7 @@ MonoBehaviour:
     passive2: 10
     passive3: 9
     stageGroupName: '[Stage_2_Platforms]'
+    parTime: 55
   - stageNumber: 9
     stageName: "9\uCE35: \uC554\uD751 \uB300\uC131\uB2F9"
     stageSubtitle: "Teleport, Updraft, SuperBounce \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -94,6 +102,7 @@ MonoBehaviour:
     passive2: 12
     passive3: 4
     stageGroupName: '[Stage_3_Platforms]'
+    parTime: 95
   - stageNumber: 10
     stageName: "10\uCE35: \uC2EC\uC5F0\uC758 \uAD50\uCC28\uB85C"
     stageSubtitle: "Jump, Conveyor, SafetyNet \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -103,6 +112,7 @@ MonoBehaviour:
     passive2: 6
     passive3: 13
     stageGroupName: '[Stage_4_Platforms]'
+    parTime: 60
   - stageNumber: 11
     stageName: "11\uCE35: \uD3ED\uD48D\uC758 \uD65C\uAC15\uB85C"
     stageSubtitle: "Updraft, Catapult, Float \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -112,6 +122,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 3
     stageGroupName: '[Stage_5_Platforms]'
+    parTime: 70
   - stageNumber: 12
     stageName: "12\uCE35: \uB9C8\uB825\uC758 \uBD84\uC218"
     stageSubtitle: "Bridge, Teleport, Magnet \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -121,6 +132,7 @@ MonoBehaviour:
     passive2: 7
     passive3: 10
     stageGroupName: '[Stage_6_Platforms]'
+    parTime: 70
   - stageNumber: 13
     stageName: "13\uCE35: \uB9DD\uC790\uC758 \uBC1C\uCF54\uB2C8"
     stageSubtitle: "SuperBounce, Rotate, Checkpoint \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -130,6 +142,7 @@ MonoBehaviour:
     passive2: 5
     passive3: 9
     stageGroupName: '[CustomPuzzlePlatforms]'
+    parTime: 55
   - stageNumber: 14
     stageName: "14\uCE35: \uC6A9\uC554 \uC81C\uB2E8"
     stageSubtitle: "SafetyNet, Scale, Jump \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -139,6 +152,7 @@ MonoBehaviour:
     passive2: 2
     passive3: 0
     stageGroupName: '[Stage_2_Platforms]'
+    parTime: 55
   - stageNumber: 15
     stageName: "15\uCE35: \uAC70\uC778\uC758 \uBB18\uC9C0"
     stageSubtitle: "Catapult, Updraft, Teleport \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -148,6 +162,7 @@ MonoBehaviour:
     passive2: 12
     passive3: 7
     stageGroupName: '[Stage_3_Platforms]'
+    parTime: 95
   - stageNumber: 16
     stageName: "16\uCE35: \uACF5\uC911 \uBBF8\uAD81"
     stageSubtitle: "Float, Bridge, Conveyor \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -157,6 +172,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 6
     stageGroupName: '[Stage_4_Platforms]'
+    parTime: 60
   - stageNumber: 17
     stageName: "17\uCE35: \uC601\uD63C\uC758 \uB2FB"
     stageSubtitle: "Jump, Conveyor, SuperBounce \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -166,6 +182,7 @@ MonoBehaviour:
     passive2: 6
     passive3: 4
     stageGroupName: '[Stage_5_Platforms]'
+    parTime: 70
   - stageNumber: 18
     stageName: "18\uCE35: \uD658\uC601\uC758 \uD68C\uB791"
     stageSubtitle: "Teleport, Bridge, Scale \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -175,6 +192,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 2
     stageGroupName: '[Stage_6_Platforms]'
+    parTime: 70
   - stageNumber: 19
     stageName: "19\uCE35: \uACE0\uB300\uC758 \uAD00\uBB38"
     stageSubtitle: "Float, Catapult, Updraft \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -184,6 +202,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 12
     stageGroupName: '[CustomPuzzlePlatforms]'
+    parTime: 55
   - stageNumber: 20
     stageName: "20\uCE35: \uC9C0\uC625\uBD88 \uD68C\uB791"
     stageSubtitle: "Magnet, Checkpoint, Jump \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -193,6 +212,7 @@ MonoBehaviour:
     passive2: 9
     passive3: 0
     stageGroupName: '[Stage_2_Platforms]'
+    parTime: 55
   - stageNumber: 21
     stageName: "21\uCE35: \uCE68\uBB35\uC758 \uB098\uB77D"
     stageSubtitle: "SafetyNet, SuperBounce, Updraft \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -202,6 +222,7 @@ MonoBehaviour:
     passive2: 4
     passive3: 12
     stageGroupName: '[Stage_3_Platforms]'
+    parTime: 95
   - stageNumber: 22
     stageName: "22\uCE35: \uB8EC \uC0AC\uC6D0\uC758 \uAF2D\uB300\uAE30"
     stageSubtitle: "Rotate, Conveyor, Teleport \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -211,6 +232,7 @@ MonoBehaviour:
     passive2: 6
     passive3: 7
     stageGroupName: '[Stage_4_Platforms]'
+    parTime: 60
   - stageNumber: 23
     stageName: "23\uCE35: \uD5C8\uACF5\uC758 \uC0AC\uB2E4\uB9AC"
     stageSubtitle: "Catapult, Float, Bridge \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -220,6 +242,7 @@ MonoBehaviour:
     passive2: 3
     passive3: 11
     stageGroupName: '[Stage_5_Platforms]'
+    parTime: 70
   - stageNumber: 24
     stageName: "24\uCE35: \uD751\uB9C8\uBC95\uC0AC\uC758 \uC11C\uC7AC"
     stageSubtitle: "Scale, Magnet, Checkpoint \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -229,6 +252,7 @@ MonoBehaviour:
     passive2: 10
     passive3: 9
     stageGroupName: '[Stage_6_Platforms]'
+    parTime: 70
   - stageNumber: 25
     stageName: "25\uCE35: \uBCC4\uBE5B \uBC14\uC704\uAE38"
     stageSubtitle: "Teleport, Updraft, SuperBounce \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -238,6 +262,7 @@ MonoBehaviour:
     passive2: 12
     passive3: 4
     stageGroupName: '[CustomPuzzlePlatforms]'
+    parTime: 55
   - stageNumber: 26
     stageName: "26\uCE35: \uD669\uD63C\uC758 \uACC4\uACE1"
     stageSubtitle: "Jump, Conveyor, SafetyNet \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -247,6 +272,7 @@ MonoBehaviour:
     passive2: 6
     passive3: 13
     stageGroupName: '[Stage_2_Platforms]'
+    parTime: 55
   - stageNumber: 27
     stageName: "27\uCE35: \uC2DC\uAC04\uC758 \uD2C8\uC0C8"
     stageSubtitle: "Updraft, Catapult, Float \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -256,6 +282,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 3
     stageGroupName: '[Stage_3_Platforms]'
+    parTime: 95
   - stageNumber: 28
     stageName: "28\uCE35: \uBD89\uC740 \uC218\uC815\uB3D9\uAD74"
     stageSubtitle: "Bridge, Teleport, Magnet \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -265,6 +292,7 @@ MonoBehaviour:
     passive2: 7
     passive3: 10
     stageGroupName: '[Stage_4_Platforms]'
+    parTime: 60
   - stageNumber: 29
     stageName: "29\uCE35: \uADF8\uB9BC\uC790 \uC131\uCC44"
     stageSubtitle: "SuperBounce, Rotate, Checkpoint \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -274,6 +302,7 @@ MonoBehaviour:
     passive2: 5
     passive3: 9
     stageGroupName: '[Stage_5_Platforms]'
+    parTime: 70
   - stageNumber: 30
     stageName: "30\uCE35: \uC6A9\uC758 \uC548\uC2DD\uCC98"
     stageSubtitle: "SafetyNet, Scale, Jump \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -283,6 +312,7 @@ MonoBehaviour:
     passive2: 2
     passive3: 0
     stageGroupName: '[Stage_6_Platforms]'
+    parTime: 70
   - stageNumber: 31
     stageName: "31\uCE35: \uD30C\uBA78\uC758 \uBCBC\uB791"
     stageSubtitle: "Catapult, Updraft, Teleport \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -292,6 +322,7 @@ MonoBehaviour:
     passive2: 12
     passive3: 7
     stageGroupName: '[CustomPuzzlePlatforms]'
+    parTime: 55
   - stageNumber: 32
     stageName: "32\uCE35: \uC2EC\uC5F0\uC758 \uC625\uC88C"
     stageSubtitle: "Float, Bridge, Conveyor \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
@@ -301,4 +332,5 @@ MonoBehaviour:
     passive2: 11
     passive3: 6
     stageGroupName: '[Stage_2_Platforms]'
-  activeStageIndex: 0
+    parTime: 55
+  activeStageIndex: 2

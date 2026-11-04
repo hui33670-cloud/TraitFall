@@ -12,8 +12,8 @@
             "passive1": "Jump",
             "passive2": "Conveyor",
             "passive3": "SuperBounce",
-            "stageGroupName": "[CustomPuzzlePlatforms]"
-        },
+            "stageGroupName": "[CustomPuzzlePlatforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 2,
             "stageName": "2층: 룬의 디딤돌",
@@ -26,8 +26,8 @@
             "passive1": "Teleport",
             "passive2": "Bridge",
             "passive3": "Scale",
-            "stageGroupName": "[Stage_2_Platforms]"
-        },
+            "stageGroupName": "[Stage_2_Platforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 3,
             "stageName": "3층: 부유하는 첨탑",
@@ -40,8 +40,8 @@
             "passive1": "Float",
             "passive2": "Catapult",
             "passive3": "Updraft",
-            "stageGroupName": "[Stage_3_Platforms]"
-        },
+            "stageGroupName": "[Stage_3_Platforms]",
+        "parTime": 95.0},
         {
             "stageNumber": 4,
             "stageName": "4층: 중력의 균열",
@@ -54,8 +54,8 @@
             "passive1": "Float",
             "passive2": "Bridge",
             "passive3": "SuperBounce",
-            "stageGroupName": "[Stage_4_Platforms]"
-        },
+            "stageGroupName": "[Stage_4_Platforms]",
+        "parTime": 60.0},
         {
             "stageNumber": 5,
             "stageName": "5층: 맹독의 나락",
@@ -68,8 +68,8 @@
             "passive1": "Teleport",
             "passive2": "Catapult",
             "passive3": "Updraft",
-            "stageGroupName": "[Stage_5_Platforms]"
-        },
+            "stageGroupName": "[Stage_5_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 6,
             "stageName": "6층: 회전하는 칼날로",
@@ -82,8 +82,8 @@
             "passive1": "Float",
             "passive2": "Bridge",
             "passive3": "Catapult",
-            "stageGroupName": "[Stage_6_Platforms]"
-        },
+            "stageGroupName": "[Stage_6_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 7,
             "stageName": "7층: 차원의 징검다리",
@@ -96,8 +96,8 @@
             "passive1": "Catapult",
             "passive2": "Float",
             "passive3": "Bridge",
-            "stageGroupName": "[CustomPuzzlePlatforms]"
-        },
+            "stageGroupName": "[CustomPuzzlePlatforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 8,
             "stageName": "8층: 고블린 보루",
@@ -110,8 +110,8 @@
             "passive1": "Scale",
             "passive2": "Magnet",
             "passive3": "Checkpoint",
-            "stageGroupName": "[Stage_2_Platforms]"
-        },
+            "stageGroupName": "[Stage_2_Platforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 9,
             "stageName": "9층: 암흑 대성당",
@@ -124,8 +124,8 @@
             "passive1": "Teleport",
             "passive2": "Updraft",
             "passive3": "SuperBounce",
-            "stageGroupName": "[Stage_3_Platforms]"
-        },
+            "stageGroupName": "[Stage_3_Platforms]",
+        "parTime": 95.0},
         {
             "stageNumber": 10,
             "stageName": "10층: 심연의 교차로",
@@ -138,8 +138,8 @@
             "passive1": "Jump",
             "passive2": "Conveyor",
             "passive3": "SafetyNet",
-            "stageGroupName": "[Stage_4_Platforms]"
-        },
+            "stageGroupName": "[Stage_4_Platforms]",
+        "parTime": 60.0},
         {
             "stageNumber": 11,
             "stageName": "11층: 폭풍의 활강로",
@@ -152,8 +152,8 @@
             "passive1": "Updraft",
             "passive2": "Catapult",
             "passive3": "Float",
-            "stageGroupName": "[Stage_5_Platforms]"
-        },
+            "stageGroupName": "[Stage_5_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 12,
             "stageName": "12층: 마력의 분수",
@@ -166,8 +166,8 @@
             "passive1": "Bridge",
             "passive2": "Teleport",
             "passive3": "Magnet",
-            "stageGroupName": "[Stage_6_Platforms]"
-        },
+            "stageGroupName": "[Stage_6_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 13,
             "stageName": "13층: 망자의 발코니",
@@ -180,8 +180,8 @@
             "passive1": "SuperBounce",
             "passive2": "Rotate",
             "passive3": "Checkpoint",
-            "stageGroupName": "[CustomPuzzlePlatforms]"
-        },
+            "stageGroupName": "[CustomPuzzlePlatforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 14,
             "stageName": "14층: 용암 제단",
@@ -194,8 +194,8 @@
             "passive1": "SafetyNet",
             "passive2": "Scale",
             "passive3": "Jump",
-            "stageGroupName": "[Stage_2_Platforms]"
-        },
+            "stageGroupName": "[Stage_2_Platforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 15,
             "stageName": "15층: 거인의 묘지",
@@ -208,8 +208,8 @@
             "passive1": "Catapult",
             "passive2": "Updraft",
             "passive3": "Teleport",
-            "stageGroupName": "[Stage_3_Platforms]"
-        },
+            "stageGroupName": "[Stage_3_Platforms]",
+        "parTime": 95.0},
         {
             "stageNumber": 16,
             "stageName": "16층: 공중 미궁",
@@ -222,8 +222,8 @@
             "passive1": "Float",
             "passive2": "Bridge",
             "passive3": "Conveyor",
-            "stageGroupName": "[Stage_4_Platforms]"
-        },
+            "stageGroupName": "[Stage_4_Platforms]",
+        "parTime": 60.0},
         {
             "stageNumber": 17,
             "stageName": "17층: 영혼의 닻",
@@ -236,8 +236,8 @@
             "passive1": "Jump",
             "passive2": "Conveyor",
             "passive3": "SuperBounce",
-            "stageGroupName": "[Stage_5_Platforms]"
-        },
+            "stageGroupName": "[Stage_5_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 18,
             "stageName": "18층: 환영의 회랑",
@@ -250,8 +250,8 @@
             "passive1": "Teleport",
             "passive2": "Bridge",
             "passive3": "Scale",
-            "stageGroupName": "[Stage_6_Platforms]"
-        },
+            "stageGroupName": "[Stage_6_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 19,
             "stageName": "19층: 고대의 관문",
@@ -264,8 +264,8 @@
             "passive1": "Float",
             "passive2": "Catapult",
             "passive3": "Updraft",
-            "stageGroupName": "[CustomPuzzlePlatforms]"
-        },
+            "stageGroupName": "[CustomPuzzlePlatforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 20,
             "stageName": "20층: 지옥불 회랑",
@@ -278,8 +278,8 @@
             "passive1": "Magnet",
             "passive2": "Checkpoint",
             "passive3": "Jump",
-            "stageGroupName": "[Stage_2_Platforms]"
-        },
+            "stageGroupName": "[Stage_2_Platforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 21,
             "stageName": "21층: 침묵의 나락",
@@ -292,8 +292,8 @@
             "passive1": "SafetyNet",
             "passive2": "SuperBounce",
             "passive3": "Updraft",
-            "stageGroupName": "[Stage_3_Platforms]"
-        },
+            "stageGroupName": "[Stage_3_Platforms]",
+        "parTime": 95.0},
         {
             "stageNumber": 22,
             "stageName": "22층: 룬 사원의 꼭대기",
@@ -306,8 +306,8 @@
             "passive1": "Rotate",
             "passive2": "Conveyor",
             "passive3": "Teleport",
-            "stageGroupName": "[Stage_4_Platforms]"
-        },
+            "stageGroupName": "[Stage_4_Platforms]",
+        "parTime": 60.0},
         {
             "stageNumber": 23,
             "stageName": "23층: 허공의 사다리",
@@ -320,8 +320,8 @@
             "passive1": "Catapult",
             "passive2": "Float",
             "passive3": "Bridge",
-            "stageGroupName": "[Stage_5_Platforms]"
-        },
+            "stageGroupName": "[Stage_5_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 24,
             "stageName": "24층: 흑마법사의 서재",
@@ -334,8 +334,8 @@
             "passive1": "Scale",
             "passive2": "Magnet",
             "passive3": "Checkpoint",
-            "stageGroupName": "[Stage_6_Platforms]"
-        },
+            "stageGroupName": "[Stage_6_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 25,
             "stageName": "25층: 별빛 바위길",
@@ -348,8 +348,8 @@
             "passive1": "Teleport",
             "passive2": "Updraft",
             "passive3": "SuperBounce",
-            "stageGroupName": "[CustomPuzzlePlatforms]"
-        },
+            "stageGroupName": "[CustomPuzzlePlatforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 26,
             "stageName": "26층: 황혼의 계곡",
@@ -362,8 +362,8 @@
             "passive1": "Jump",
             "passive2": "Conveyor",
             "passive3": "SafetyNet",
-            "stageGroupName": "[Stage_2_Platforms]"
-        },
+            "stageGroupName": "[Stage_2_Platforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 27,
             "stageName": "27층: 시간의 틈새",
@@ -376,8 +376,8 @@
             "passive1": "Updraft",
             "passive2": "Catapult",
             "passive3": "Float",
-            "stageGroupName": "[Stage_3_Platforms]"
-        },
+            "stageGroupName": "[Stage_3_Platforms]",
+        "parTime": 95.0},
         {
             "stageNumber": 28,
             "stageName": "28층: 붉은 수정동굴",
@@ -390,8 +390,8 @@
             "passive1": "Bridge",
             "passive2": "Teleport",
             "passive3": "Magnet",
-            "stageGroupName": "[Stage_4_Platforms]"
-        },
+            "stageGroupName": "[Stage_4_Platforms]",
+        "parTime": 60.0},
         {
             "stageNumber": 29,
             "stageName": "29층: 그림자 성채",
@@ -404,8 +404,8 @@
             "passive1": "SuperBounce",
             "passive2": "Rotate",
             "passive3": "Checkpoint",
-            "stageGroupName": "[Stage_5_Platforms]"
-        },
+            "stageGroupName": "[Stage_5_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 30,
             "stageName": "30층: 용의 안식처",
@@ -418,8 +418,8 @@
             "passive1": "SafetyNet",
             "passive2": "Scale",
             "passive3": "Jump",
-            "stageGroupName": "[Stage_6_Platforms]"
-        },
+            "stageGroupName": "[Stage_6_Platforms]",
+        "parTime": 70.0},
         {
             "stageNumber": 31,
             "stageName": "31층: 파멸의 벼랑",
@@ -432,8 +432,8 @@
             "passive1": "Catapult",
             "passive2": "Updraft",
             "passive3": "Teleport",
-            "stageGroupName": "[CustomPuzzlePlatforms]"
-        },
+            "stageGroupName": "[CustomPuzzlePlatforms]",
+        "parTime": 55.0},
         {
             "stageNumber": 32,
             "stageName": "32층: 심연의 옥좌",
@@ -446,7 +446,7 @@
             "passive1": "Float",
             "passive2": "Bridge",
             "passive3": "Conveyor",
-            "stageGroupName": "[Stage_2_Platforms]"
-        }
+            "stageGroupName": "[Stage_2_Platforms]",
+        "parTime": 55.0}
     ]
 }

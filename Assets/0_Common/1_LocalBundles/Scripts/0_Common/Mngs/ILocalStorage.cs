@@ -9,5 +9,6 @@ public interface ILocalStorage
     T LoadJson<T>(string category, string rowKey);
     void DeleteJson(string category, string rowKey);
     int Execute(string sql, params object[] args);
+    System.Collections.Generic.List<T> Query<T>(string sql, params object[] args) where T : new();
     void Close();
 }

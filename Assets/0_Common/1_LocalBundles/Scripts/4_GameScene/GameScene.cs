@@ -1578,50 +1578,18 @@ public class GameScene : Singleton<GameScene>
 
 
 
-                float clearTime = HStageStatusHUD.I != null ? HStageStatusHUD.I.ElapsedTime : 0f;
+        float clearTime = HStageStatusHUD.I != null ? HStageStatusHUD.I.ElapsedTime : 0f;
         int deaths = HStageStatusHUD.I != null ? HStageStatusHUD.I.DeathCount : 0;
 
-        string rankTag = "S RANK";
-        string starStr = "★★★";
-        string rankColor = "#FBBF24";
-
-        if (deaths == 0 && clearTime < 35f)
-        {
-            rankTag = "S+ LEGENDARY";
-            starStr = "★★★";
-            rankColor = "#F59E0B";
-        }
-        else if (deaths == 0)
-        {
-            rankTag = "S RANK";
-            starStr = "★★★";
-            rankColor = "#FBBF24";
-        }
-        else if (deaths <= 2)
-        {
-            rankTag = "A RANK";
-            starStr = "★★☆";
-            rankColor = "#D9A066";
-        }
-        else if (deaths <= 5)
-        {
-            rankTag = "B RANK";
-            starStr = "★☆☆";
-            rankColor = "#B5C46A";
-        }
-        else
-        {
-            rankTag = "C RANK";
-            starStr = "☆☆☆";
-            rankColor = "#A8977E";
-        }
-
-        string timeStr = $"{Mathf.FloorToInt(clearTime / 60):00}:{clearTime % 60:00.0}";
+        var clearedStageData = stageDatabase != null ? stageDatabase.GetStageByNumber(currentStageNumber) : null;
+        float parTime = clearedStageData != null ? clearedStageData.parTime : 0f;
+        var clearResult = HStageRecordStore.Submit(currentStageNumber, clearTime, deaths, parTime);
+        var rankResult = HClearRecordBoard.Submit(currentStageNumber, clearTime);
 
         var result = new PopupResultRequest
         {
-            title = $"<color={rankColor}><b>[ {rankTag} ]</b></color>  {starStr}",
-            summary = $"<b>클리어 타임:</b> <color=#FFF4D0>{timeStr}</color>  |  <b>낙하:</b> <color=#E8705A>{deaths}회</color>\n\n감각적인 플레이로 스테이지를 정복했습니다!",
+            title = $"<b>[ 클리어 ]</b>  {HStageRecordStore.ToRichText(clearResult.totalMask)}",
+            summary = BuildClearSummary(clearResult, rankResult),
             cancelable = false
         };
 
@@ -1717,6 +1685,76 @@ public class GameScene : Singleton<GameScene>
 
 
 
+    }
+
+    private static string FormatClearTime(float seconds)
+    {
+        return $"{Mathf.FloorToInt(seconds / 60):00}:{seconds % 60:00.0}";
+    }
+
+    private static string BuildGoalLine(string label, int bit, HStageClearResult clearResult)
+    {
+        bool isAchieved = (clearResult.runMask & bit) != 0;
+        bool isNew = (clearResult.newMask & bit) != 0;
+        bool isOwned = (clearResult.totalMask & bit) != 0;
+        string state = isAchieved ? "<color=#FBBF24>달성</color>" : (isOwned ? "<color=#A8977E>기존 달성</color>" : "<color=#E8705A>미달성</color>");
+        string newTag = isNew ? "  <color=#7DE0A0><b>NEW!</b></color>" : string.Empty;
+        return $"{(isOwned ? "<color=#FBBF24>★</color>" : "<color=#6B6256>☆</color>")} {label}  {state}{newTag}";
+    }
+
+    private static void AppendRankingSection(System.Text.StringBuilder builder, HClearRankResult rankResult)
+    {
+        if (rankResult.rank <= 0 || rankResult.top == null || rankResult.top.Count == 0) return;
+
+        builder.Append($"\n<b>순위:</b> <color=#FFF4D0>{rankResult.rank}위</color>");
+        if (rankResult.isNewPersonalRecord) builder.Append("  <color=#7DE0A0><b>기록 갱신!</b></color>");
+        builder.Append('\n');
+
+        bool isMineShown = false;
+        int displayRank = 0;
+        for (int i = 0; i < rankResult.top.Count; i++)
+        {
+            var record = rankResult.top[i];
+            // 같은 시간은 같은 순위로 표시 (순위 계산과 동일한 규칙)
+            if (i == 0 || record.clearTime > rankResult.top[i - 1].clearTime) displayRank = i + 1;
+            bool isMine = record.nickName == rankResult.nickName;
+            isMineShown |= isMine;
+            builder.Append(BuildRankLine(displayRank, record, isMine)).Append('\n');
+        }
+
+        // 내 기록이 상위 목록 밖이면 마지막에 따로 붙임
+        if (!isMineShown && rankResult.myRecord != null)
+        {
+            builder.Append("<color=#6B6256>···</color>\n");
+            builder.Append(BuildRankLine(rankResult.rank, rankResult.myRecord, true)).Append('\n');
+        }
+    }
+
+    private static string BuildRankLine(int rank, HClearRecord record, bool isMine)
+    {
+        string color = isMine ? "#FBBF24" : "#D8CBB0";
+        string marker = isMine ? " ◀" : string.Empty;
+        return $"<color={color}>{rank}. {record.nickName}   {FormatClearTime(record.clearTime)}{marker}</color>";
+    }
+
+    private static string BuildClearSummary(HStageClearResult clearResult, HClearRankResult rankResult)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.Append($"<b>클리어 타임:</b> <color=#FFF4D0>{FormatClearTime(clearResult.clearTime)}</color>  |  <b>낙하:</b> <color=#E8705A>{clearResult.deaths}회</color>");
+        if (clearResult.bestTime > 0f)
+        {
+            builder.Append($"  |  <b>최고:</b> <color=#FFF4D0>{FormatClearTime(clearResult.bestTime)}</color>");
+            if (clearResult.isNewBestTime && clearResult.previousBestTime > 0f)
+                builder.Append(" <color=#7DE0A0><b>NEW BEST!</b></color>");
+        }
+        builder.Append("\n\n");
+        builder.Append(BuildGoalLine("던전 돌파", HStageRecordStore.StarClear, clearResult)).Append('\n');
+        builder.Append(BuildGoalLine($"낙하 {HStageRecordStore.MaxDeathsForStar}회 이하", HStageRecordStore.StarDeaths, clearResult)).Append('\n');
+        if (clearResult.parTime > 0f)
+            builder.Append(BuildGoalLine($"기준 시간 {FormatClearTime(clearResult.parTime)} 이내", HStageRecordStore.StarTime, clearResult)).Append('\n');
+
+        AppendRankingSection(builder, rankResult);
+        return builder.ToString();
     }
 
 

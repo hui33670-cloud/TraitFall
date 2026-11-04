@@ -125,6 +125,7 @@ public static class JumpMapStageValidator
         }
 
         isOk &= CheckCheckpointRespawn(report, markers);
+        isOk &= CheckParTimes(report, db);
 
         Object.DestroyImmediate(setupObj);
         report.Insert(0, isOk ? "<color=green>[점프맵 스테이지 검증 통과]</color>\n" : "<color=red>[점프맵 스테이지 검증 실패]</color>\n");
@@ -276,6 +277,9 @@ public static class JumpMapStageValidator
 
         bool isOk = true;
         int cardEdges = 0;
+        float routeLength = 0f;
+        for (int i = 1; i < path.Count; i++)
+            routeLength += Vector3.Distance(platforms[path[i - 1]].bounds.center, platforms[path[i]].bounds.center);
         for (int i = 1; i < path.Count; i++)
         {
             var a = platforms[path[i - 1]];
@@ -312,6 +316,31 @@ public static class JumpMapStageValidator
         {
             report.AppendLine($"  [통과] 경로 발판 {path.Count}개, 카드 필요 구간 {cardEdges}개 (지급 {PassiveCount}장)");
         }
+        report.AppendLine($"  [정보] 경로 길이 {routeLength:F0}m → 권장 기준 시간(parTime) {SuggestParTime(routeLength, cardEdges, moveSpeed):F0}초");
+        return isOk;
+    }
+
+    /// <summary>
+    /// 별 3(기준 시간) 권장값: 평균 이동 속도를 최고 속도의 절반으로 보고, 카드 사용 3초/장과 여유 8초를 더한 뒤 1.4배 여유를 두고 5초 단위로 올림.
+    /// 최초 기준값일 뿐이며 실제 플레이 기록을 보고 JumpMapStageData.json의 parTime에서 조정합니다.
+    /// </summary>
+    private static float SuggestParTime(float routeLength, int cardEdges, float moveSpeed)
+    {
+        float seconds = (routeLength / (moveSpeed * 0.5f) + cardEdges * 3f + 8f) * 1.4f;
+        return Mathf.Ceil(seconds / 5f) * 5f;
+    }
+
+    /// <summary>모든 층에 기준 시간(parTime)이 지정돼 있는지 — 없으면 세 번째 별을 얻을 수 없음.</summary>
+    private static bool CheckParTimes(StringBuilder report, JumpMapStageDatabase db)
+    {
+        bool isOk = true;
+        foreach (var stage in db.stages)
+        {
+            if (stage.parTime > 0f) continue;
+            report.AppendLine($"[실패] {stage.stageName}: parTime(기준 시간)이 지정되지 않았습니다.");
+            isOk = false;
+        }
+        if (isOk) report.AppendLine($"[통과] 기준 시간(parTime) — 전체 {db.stages.Count}개 층 지정됨");
         return isOk;
     }
 

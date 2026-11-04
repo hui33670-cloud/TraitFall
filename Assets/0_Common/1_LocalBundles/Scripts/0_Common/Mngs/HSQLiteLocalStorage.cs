@@ -188,6 +188,15 @@ public class HSQLiteLocalStorage : ILocalStorage
     }
 
     /// <summary>
+    /// ILocalStorage.Query() 구현. SELECT 결과를 T의 public 프로퍼티(get/set)에 컬럼명으로 매핑해 반환.
+    /// </summary>
+    public System.Collections.Generic.List<T> Query<T>(string sql, params object[] args) where T : new()
+    {
+        EnsureInitialized();
+        return _connection.Query<T>(sql, args);
+    }
+
+    /// <summary>
     /// 초기화 여부 확인. 초기화되지 않았으면 Initialize() 호출.
     /// </summary>
     void EnsureInitialized()
