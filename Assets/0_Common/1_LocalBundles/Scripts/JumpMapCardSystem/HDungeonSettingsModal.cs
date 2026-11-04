@@ -38,7 +38,7 @@ public class HDungeonSettingsModal : MonoBehaviour
     private float _lastSfxTestTime = 0f;
 
     // 로비는 버튼이 4개(스토리/닉네임/초기화/닫기)라 게임 중 설정 창(550)보다 조금 더 큼. 오디오 줄과 버튼 사이 여백을 쓰므로 한 줄 전체(62)만큼 키우지 않음
-    private const float LobbyWindowHeight = 700f;
+    private const float LobbyWindowHeight = 770f;
 
     private static readonly Color MutedTint = new Color(1f, 0.55f, 0.48f, 1f);
 
@@ -67,7 +67,7 @@ public class HDungeonSettingsModal : MonoBehaviour
             inst._lobbyActionsContainer.SetActive(!isGameScene);
 
         if (inst._modalRoot.transform.Find("Window") is RectTransform winRect)
-winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
+winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
 
         // 타이틀 화면 위에 설정 창이 열릴 때 뒤쪽 메뉴 버튼(게임 종료 등)이 창 하단 테두리와 겹쳐 보이지 않도록 잠시 숨김
         if (!isGameScene && HDungeonStageSelectHUD.Instance != null && HDungeonStageSelectHUD.Instance.titlePanel != null)
@@ -292,7 +292,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         wRect.anchorMax = new Vector2(0.5f, 0.5f);
         wRect.pivot = new Vector2(0.5f, 0.5f);
         wRect.anchoredPosition = Vector2.zero;
-        wRect.sizeDelta = new Vector2(640f, 600f);
+        wRect.sizeDelta = new Vector2(780f, 660f);
 
         var wImg = winObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(wImg, 1.2f);
@@ -305,8 +305,8 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         hbRect.anchorMin = new Vector2(0f, 1f);
         hbRect.anchorMax = new Vector2(1f, 1f);
         hbRect.pivot = new Vector2(0.5f, 1f);
-        hbRect.offsetMin = new Vector2(28f, -72f);
-        hbRect.offsetMax = new Vector2(-88f, -24f);
+        hbRect.offsetMin = new Vector2(28f, -76f);
+        hbRect.offsetMax = new Vector2(-96f, -24f);
         var hbImg = headerBand.GetComponent<Image>();
         HDungeonUITheme.StyleHeader(hbImg);
         hbImg.raycastTarget = false;
@@ -322,7 +322,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
 
         var tTmp = titleObj.GetComponent<TextMeshProUGUI>();
         tTmp.text = $"<b><color={HDungeonUITheme.GoldHex}>환경 설정</color></b>";
-        tTmp.fontSize = 26f;
+        tTmp.fontSize = 28f;
         tTmp.characterSpacing = 4f;
         tTmp.alignment = TextAlignmentOptions.Center;
         tTmp.raycastTarget = false;
@@ -335,8 +335,8 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         cRect.anchorMin = new Vector2(1f, 1f);
         cRect.anchorMax = new Vector2(1f, 1f);
         cRect.pivot = new Vector2(1f, 1f);
-        cRect.anchoredPosition = new Vector2(-28f, -24f);
-        cRect.sizeDelta = new Vector2(54f, 54f);
+        cRect.anchoredPosition = new Vector2(-26f, -22f);
+        cRect.sizeDelta = new Vector2(64f, 64f);
 
         var cImg = closeBtnObj.GetComponent<Image>();
         cImg.raycastTarget = true;
@@ -372,7 +372,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         xRect.offsetMax = Vector2.zero;
         var xTmp = xText.GetComponent<TextMeshProUGUI>();
         xTmp.text = "<b>X</b>";
-        xTmp.fontSize = 24f;
+        xTmp.fontSize = 28f;
         xTmp.alignment = TextAlignmentOptions.Center;
         xTmp.color = HDungeonUITheme.Gold;
         xTmp.raycastTarget = false;
@@ -385,8 +385,8 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         sRect.anchorMin = new Vector2(0.5f, 1f);
         sRect.anchorMax = new Vector2(0.5f, 1f);
         sRect.pivot = new Vector2(0.5f, 1f);
-        sRect.anchoredPosition = new Vector2(0f, -86f);
-        sRect.sizeDelta = new Vector2(560f, 240f);
+        sRect.anchoredPosition = new Vector2(0f, -88f);
+        sRect.sizeDelta = new Vector2(700f, 260f);
 
         // 섹션 서브타이틀
         GameObject sTitle = new GameObject("SectionTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -396,17 +396,17 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         stRect.anchorMax = new Vector2(0f, 1f);
         stRect.pivot = new Vector2(0f, 1f);
         stRect.anchoredPosition = new Vector2(10f, 0f);
-        stRect.sizeDelta = new Vector2(440f, 22f);
+        stRect.sizeDelta = new Vector2(500f, 26f);
 
         var stTmp = sTitle.GetComponent<TextMeshProUGUI>();
         stTmp.text = "<b><color=#FFB35C>사운드 설정 (AUDIO)</color></b>";
-        stTmp.fontSize = 14f;
+        stTmp.fontSize = 17f;
         stTmp.alignment = TextAlignmentOptions.Left;
         stTmp.raycastTarget = false;
         if (fontAsset != null) stTmp.font = fontAsset;
 
         // BGM 슬라이더 행 (-32f)
-        CreateAudioRow(soundSection.transform, "BGM", "배경음악 (BGM)", -32f,
+        CreateAudioRow(soundSection.transform, "BGM", "배경음악 (BGM)", -34f,
             HDungeonUITheme.EmberLight,
             out _bgmSlider, out _bgmValText, out _bgmMuteBtnText, out _bgmMuteBtnBg,
             onSliderChanged: val =>
@@ -422,7 +422,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
             });
 
         // SFX 슬라이더 행 (-114f)
-        CreateAudioRow(soundSection.transform, "SFX", "효과음 (SFX)", -114f,
+        CreateAudioRow(soundSection.transform, "SFX", "효과음 (SFX)", -138f,
             HDungeonUITheme.Gold,
             out _sfxSlider, out _sfxValText, out _sfxMuteBtnText, out _sfxMuteBtnBg,
             onSliderChanged: val =>
@@ -452,10 +452,10 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         gaRect.anchorMax = new Vector2(0.5f, 0f);
         gaRect.pivot = new Vector2(0.5f, 0f);
         gaRect.anchoredPosition = new Vector2(0f, 32f);
-        gaRect.sizeDelta = new Vector2(560f, 190f);
+        gaRect.sizeDelta = new Vector2(700f, 210f);
 
         var vLayout = _gameActionsContainer.AddComponent<VerticalLayoutGroup>();
-        vLayout.spacing = 10f;
+        vLayout.spacing = 12f;
         vLayout.childAlignment = TextAnchor.MiddleCenter;
         vLayout.childControlWidth = true;
         vLayout.childControlHeight = true;
@@ -490,11 +490,11 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         laRect.anchorMin = new Vector2(0.5f, 0f);
         laRect.anchorMax = new Vector2(0.5f, 0f);
         laRect.pivot = new Vector2(0.5f, 0f);
-        laRect.anchoredPosition = new Vector2(0f, 32f);
-        laRect.sizeDelta = new Vector2(560f, 260f);
+        laRect.anchoredPosition = new Vector2(0f, 26f);
+        laRect.sizeDelta = new Vector2(700f, 290f);
 
         var laVLayout = _lobbyActionsContainer.AddComponent<VerticalLayoutGroup>();
-        laVLayout.spacing = 10f;
+        laVLayout.spacing = 11f;
         laVLayout.childAlignment = TextAnchor.MiddleCenter;
         laVLayout.childControlWidth = true;
         laVLayout.childControlHeight = true;
@@ -571,7 +571,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         rRect.anchorMax = new Vector2(0.5f, 1f);
         rRect.pivot = new Vector2(0.5f, 1f);
         rRect.anchoredPosition = new Vector2(0f, posY);
-        rRect.sizeDelta = new Vector2(550f, 76f);
+        rRect.sizeDelta = new Vector2(700f, 94f);
 
         // 1. 라벨 및 퍼센트 텍스트
         GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -581,11 +581,11 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         lRect.anchorMax = new Vector2(0f, 1f);
         lRect.pivot = new Vector2(0f, 1f);
         lRect.anchoredPosition = new Vector2(4f, 0f);
-        lRect.sizeDelta = new Vector2(240f, 26f);
+        lRect.sizeDelta = new Vector2(280f, 32f);
 
         var lTmp = lblObj.GetComponent<TextMeshProUGUI>();
         lTmp.text = $"<b><color=#EADBC0>{rowTitle}</color></b>";
-        lTmp.fontSize = 18.5f;
+        lTmp.fontSize = 22f;
         lTmp.alignment = TextAlignmentOptions.Left;
         lTmp.raycastTarget = false;
         if (fontAsset != null) lTmp.font = fontAsset;
@@ -596,12 +596,12 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         vRect.anchorMin = new Vector2(1f, 1f);
         vRect.anchorMax = new Vector2(1f, 1f);
         vRect.pivot = new Vector2(1f, 1f);
-        vRect.anchoredPosition = new Vector2(-102f, 0f);
-        vRect.sizeDelta = new Vector2(85f, 26f);
+        vRect.anchoredPosition = new Vector2(-140f, 0f);
+        vRect.sizeDelta = new Vector2(100f, 32f);
 
         valText = valObj.GetComponent<TextMeshProUGUI>();
         valText.text = "100%";
-        valText.fontSize = 18.5f;
+        valText.fontSize = 22f;
         valText.alignment = TextAlignmentOptions.Right;
         valText.color = themeColor;
         valText.raycastTarget = false;
@@ -614,8 +614,8 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         mbRect.anchorMin = new Vector2(1f, 1f);
         mbRect.anchorMax = new Vector2(1f, 1f);
         mbRect.pivot = new Vector2(1f, 1f);
-        mbRect.anchoredPosition = new Vector2(-6f, 2f);
-        mbRect.sizeDelta = new Vector2(96f, 36f);
+        mbRect.anchoredPosition = new Vector2(-4f, 2f);
+        mbRect.sizeDelta = new Vector2(124f, 44f);
 
         muteBtnBg = muteBtnObj.GetComponent<Image>();
         HDungeonUITheme.StyleButton(muteBtnBg, HDungeonUITheme.ButtonStyle.Icon, 2.2f);
@@ -634,7 +634,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
 
         muteBtnText = mbTxtObj.GetComponent<TextMeshProUGUI>();
         muteBtnText.text = "<b>ON</b>";
-        muteBtnText.fontSize = 16f;
+        muteBtnText.fontSize = 18f;
         muteBtnText.alignment = TextAlignmentOptions.Center;
         muteBtnText.color = Color.white;
         muteBtnText.raycastTarget = false;
@@ -648,7 +648,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         slRect.anchorMax = new Vector2(0.5f, 0f);
         slRect.pivot = new Vector2(0.5f, 0f);
         slRect.anchoredPosition = new Vector2(0f, 4f);
-        slRect.sizeDelta = new Vector2(550f, 32f);
+        slRect.sizeDelta = new Vector2(700f, 44f);
 
         slider = sliderObj.GetComponent<Slider>();
         slider.minValue = 0f;
@@ -658,8 +658,8 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         GameObject trackBg = new GameObject("Background", typeof(RectTransform), typeof(Image));
         trackBg.transform.SetParent(sliderObj.transform, false);
         var tbRect = trackBg.GetComponent<RectTransform>();
-        tbRect.anchorMin = new Vector2(0f, 0.22f);
-        tbRect.anchorMax = new Vector2(1f, 0.78f);
+        tbRect.anchorMin = new Vector2(0f, 0.28f);
+        tbRect.anchorMax = new Vector2(1f, 0.72f);
         tbRect.offsetMin = Vector2.zero;
         tbRect.offsetMax = Vector2.zero;
         var tbImg = trackBg.GetComponent<Image>();
@@ -670,8 +670,8 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
         fillArea.transform.SetParent(sliderObj.transform, false);
         var faRect = fillArea.GetComponent<RectTransform>();
-        faRect.anchorMin = new Vector2(0f, 0.22f);
-        faRect.anchorMax = new Vector2(1f, 0.78f);
+        faRect.anchorMin = new Vector2(0f, 0.28f);
+        faRect.anchorMax = new Vector2(1f, 0.72f);
         faRect.offsetMin = Vector2.zero;
         faRect.offsetMax = Vector2.zero;
 
@@ -692,13 +692,13 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         var haRect = handleArea.GetComponent<RectTransform>();
         haRect.anchorMin = Vector2.zero;
         haRect.anchorMax = Vector2.one;
-        haRect.offsetMin = new Vector2(10f, 0f);
-        haRect.offsetMax = new Vector2(-10f, 0f);
+        haRect.offsetMin = new Vector2(16f, 0f);
+        haRect.offsetMax = new Vector2(-16f, 0f);
 
         GameObject handleObj = new GameObject("Handle", typeof(RectTransform), typeof(Image));
         handleObj.transform.SetParent(handleArea.transform, false);
         var hRect = handleObj.GetComponent<RectTransform>();
-        hRect.sizeDelta = new Vector2(40f, 40f);
+        hRect.sizeDelta = new Vector2(56f, 56f);
         var hImg = handleObj.GetComponent<Image>();
         hImg.color = Color.white;
         hImg.raycastTarget = true;
@@ -720,7 +720,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         btnObj.transform.SetParent(parent, false);
 
         var le = btnObj.GetComponent<LayoutElement>();
-        le.preferredHeight = 56f;
+        le.preferredHeight = 62f;
         le.flexibleWidth = 1f;
 
         var img = btnObj.GetComponent<Image>();
@@ -746,7 +746,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
 
         var tmp = tObj.GetComponent<TextMeshProUGUI>();
         tmp.text = richText;
-        tmp.fontSize = 19f;
+        tmp.fontSize = 22f;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.raycastTarget = false;
         if (fontAsset != null) tmp.font = fontAsset;

@@ -232,13 +232,15 @@ public class PuzzleInteractableObject : MonoBehaviour
             }
         }
 
-        if (_originalMaterial == null || (_originalMaterial != null && _originalMaterial.name == "Lit"))
+        if (_originalMaterial == null || (_originalMaterial != null && (_originalMaterial.name == "Lit" || _originalMaterial.name == "MT_StageMarker")))
         {
             Material defaultBrick = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
             if (defaultBrick == null)
             {
 #if UNITY_EDITOR
-                defaultBrick = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat");
+                defaultBrick = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
+                if (defaultBrick == null)
+                    defaultBrick = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat");
 #endif
             }
             if (defaultBrick != null)

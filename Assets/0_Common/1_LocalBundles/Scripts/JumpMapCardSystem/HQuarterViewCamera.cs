@@ -155,6 +155,8 @@ public class HQuarterViewCamera : MonoBehaviour
         RenderSettings.fogColor = abyssColor;
         RenderSettings.fogStartDistance = 42f;
         RenderSettings.fogEndDistance = 95f;
+
+        HStormAbyssAtmosphere.EnsureAtmosphere();
     }
 
     private void Start()

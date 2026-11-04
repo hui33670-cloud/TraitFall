@@ -31,6 +31,7 @@ public class HPillar : HStageObject
 
     private void Awake()
     {
+        EnsureMaterials();
         if (!TryBuildModelShaft())
         {
             var shaft = CreatePart(PrimitiveType.Cube, "Shaft", transform, new Vector3(0f, -height * 0.5f, 0f), new Vector3(width, height, width), false);
@@ -83,8 +84,26 @@ public class HPillar : HStageObject
     /// </summary>
     public PuzzleInteractableObject AbilityPad { get; private set; }
 
+    private void EnsureMaterials()
+    {
+        if (solidMaterial == null || solidMaterial.name == "MT_StageMarker")
+        {
+            var brickMat = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+            if (brickMat == null)
+            {
+#if UNITY_EDITOR
+                brickMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
+                if (brickMat == null)
+                    brickMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat");
+#endif
+            }
+            if (brickMat != null) solidMaterial = brickMat;
+        }
+    }
+
     private void CreateAbilityPad()
     {
+        EnsureMaterials();
         // 콜라이더를 남겨 두어야 하므로 CreatePart(콜라이더 제거)를 쓰지 않고 직접 생성
         GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cap.name = "Cap";
@@ -96,11 +115,10 @@ public class HPillar : HStageObject
         rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         rend.receiveShadows = false;
         if (solidMaterial != null) rend.sharedMaterial = solidMaterial;
-        Paint(rend, TopColor, Color.black);
 
         AbilityPad = cap.AddComponent<PuzzleInteractableObject>();
         AbilityPad.startWithTrait = false;
-        AbilityPad.normalColor = TopColor;
+        AbilityPad.normalColor = Color.white;
     }
 
     /// <summary>주어진 위치에서 수평으로 가장 가까운 기둥을 반환합니다(없으면 null).</summary>
