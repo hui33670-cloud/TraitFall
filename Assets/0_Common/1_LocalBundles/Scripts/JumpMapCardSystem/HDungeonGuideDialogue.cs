@@ -76,35 +76,34 @@ public class HDungeonGuideDialogue : MonoBehaviour
         new TutorialStep
         {
             speakerName = "수습 기사 토마스",
-            title = "[ 모바일 조작 가이드 1/3: 이동 & 점프 ]",
-            dialogue = "안녕! 던전에 온 걸 환영해! 난 수습 기사 토마스야!\n" +
-                       "어라? 왜 내가 가이드를 맡게 된 거냐고? 나도 몰라! 정신 차려보니 이곳이었거든!\n\n" +
-                       "화면 <color=#FFE880><b>[좌측 가상 조이스틱]</b></color>을 밀어 자유롭게 이동하고, " +
-                       "<color=#FFE880><b>[우측 JUMP 버튼]</b></color>을 터치해 위험한 발판을 가볍게 뛰어넘어봐!\n" +
-                       "발판 모서리에 닿았을 땐 점프 버튼이 황금색으로 바뀌며 <color=#FFB35C><b>[오르기]</b></color>가 발동돼!",
+            title = "[ 지휘관 조작 가이드 1/3: 이동 & 점프 ]",
+            dialogue = "제 목소리가 들리시나요, {PLAYER} 님! 전 수습 기사 토마스예요!\n" +
+                       "마법서의 링크를 통해 {PLAYER} 님이 절 조종해주셔야만 이 위험천만한 던전을 탈출할 수 있어요!\n\n" +
+                       "화면 <color=#FFE880><b>[좌측 가상 조이스틱]</b></color>으로 절 자유롭게 이동시켜 주시고, " +
+                       "<color=#FFE880><b>[우측 JUMP 버튼]</b></color>을 터치해 발판들을 뛰어넘게 해주세요!\n" +
+                       "발판 모서리에 닿았을 땐 점프 버튼이 황금색으로 바뀌며 <color=#FFB35C><b>[오르기]</b></color>로 절 끌어올려 주실 수 있어요!",
             isSurprised = false
         },
         new TutorialStep
         {
             speakerName = "수습 기사 토마스",
-            title = "[ 모바일 조작 가이드 2/3: 카드 터치 배치 ]",
-            dialogue = "이 게임의 핵심은 바로 <color=#FFB35C><b>'카드 터치 드래그 앤 드롭'</b></color>이야!\n" +
-                       "화면 아래 카드 슬롯을 손가락으로 꾹 누르고 원하는 발판으로 드래그해봐!\n" +
-                       "노란색 <color=#FFEE00><b>[배치 가능]</b></color> 화살표가 뜰 때 손을 떼면 발판에 능력이 부여돼!\n\n" +
-                       "<color=#4ADE80><b>점프 카드</b></color>는 널 하늘 높이 쏴주고, " +
-                       "<color=#38BDF8><b>감속 카드</b></color>는 미친 듯이 날뛰는 블록을 얌전하게 멈춰주지!\n" +
-                       "<color=#FDE68A><b>팁:</b></color> 카드가 설치된 발판을 직접 터치하면 언제든 카드를 다시 회수할 수 있어!",
+            title = "[ 지휘관 조작 가이드 2/3: 카드 터치 배치 ]",
+            dialogue = "그리고 {PLAYER} 님의 핵심 마법! 바로 <color=#FFB35C><b>'특성 카드 드래그 앤 드롭'</b></color>이에요!\n" +
+                       "화면 아래 슬롯의 카드를 손가락으로 원하는 발판 위로 끌어다 놓아주세요!\n" +
+                       "노란색 <color=#FFEE00><b>[배치 가능]</b></color> 화살표가 뜰 때 손을 떼면 발판에 마법 특성이 부여돼요!\n\n" +
+                       "<color=#4ADE80><b>점프 카드</b></color>로 절 하늘 높이 쏴주시고, " +
+                       "<color=#38BDF8><b>감속 카드</b></color>는 미친 듯이 움직이는 블록을 멈춰 제가 건널 수 있게 도와줘요!\n" +
+                       "<color=#FDE68A><b>팁:</b></color> 카드가 설치된 발판을 직접 터치하면 언제든 카드를 회수할 수 있어요!",
             isSurprised = false
         },
         new TutorialStep
         {
             speakerName = "수습 기사 토마스",
-            title = "[ 모바일 조작 가이드 3/3: 모바일 생존 팁 ]",
-            dialogue = "주의할 점! <color=#E8705A><b>불 발판과 가시 함정</b></color>에는 카드를 쓸 수 없어!\n" +
-                       "움직이는 블록에는 감속 카드만 먹히니 억지 부리지 마시고요!\n\n" +
-                       "사다리는 가까이 다가가 조이스틱을 위로 밀면 자동으로 오를 수 있어!\n" +
-                       "낙하했거나 다시 하고 싶을 땐 우측 상단 <color=#FFE880><b>[재도전]</b></color> 버튼을 터치해봐!\n" +
-                       "자, 이제 황금빛 골 지점을 향해 출발하자구! (건너뛰기 누르면 섭섭해~)",
+            title = "[ 지휘관 조작 가이드 3/3: 던전 생존 수칙 ]",
+            dialogue = "{PLAYER} 님, 주의할 점이 있어요! <color=#E8705A><b>용암과 불 발판, 가시 함정</b></color>에는 카드를 쓸 수 없어요!\n" +
+                       "혹시 제가 떨어지거나 다치더라도 우측 상단 <color=#FFE880><b>[재도전]</b></color> 버튼으로 언제든 다시 절 이끌어주실 수 있어요!\n\n" +
+                       "사다리는 가까이 다가가 조이스틱을 위로 밀면 자동으로 오를 수 있답니다!\n" +
+                       "자, {PLAYER} 님의 손끝에 제 운명이 걸려있어요! 황금빛 골 지점을 향해 멋지게 절 조종해주세요! 출발~!",
             isSurprised = true
         }
     };
@@ -136,27 +135,50 @@ public class HDungeonGuideDialogue : MonoBehaviour
         CardDragDropSlot.OnCardApplied -= HandleCardApplied;
     }
 
-    private static readonly string[] RespawnHumorLines = new string[]
-    {
-        "으악! 아파라! 다음엔 침착하게 뛰어보자...",
-        "발 밑이 허공인 줄도 모르고 돌진했네! 다시 간다!",
-        "바닥이 미끄러웠던 거야, 내 실수가 아니야 (아마도)!",
-        "괜찮아! 영웅은 쓰러지지 않는 법이니까!"
-    };
-
     private static readonly string[] CardAppliedHumorLines = new string[]
     {
-        "좋아! 발판에 특성이 부여됐어! 바로 뛰어넘어가자!",
-        "카드의 힘이 실렸다! 높이 도약해봐!",
-        "나이스! 완벽한 판단이야!"
+        "나이스 지휘예요, {PLAYER} 님! 길을 만들어주셔서 감사해요!",
+        "{PLAYER} 님이 부여해주신 카드의 힘! 바로 뛰어넘어갈게요!",
+        "완벽한 판단이에요, {PLAYER} 님! 믿고 도약합니다!",
+        "{PLAYER} 님의 전략대로, 다음 발판을 향해 뛰어볼게요!"
     };
 
     private void HandlePlayerRespawned()
     {
         if (_tutorialModalRoot != null && _tutorialModalRoot.activeSelf) return;
 
-        string line = RespawnHumorLines[UnityEngine.Random.Range(0, RespawnHumorLines.Length)];
-        DisplayInGameMessage(line, 3.2f, true);
+        string line;
+        var cause = HPlatformerPlayer.LastDeathCause;
+        switch (cause)
+        {
+            case HPlatformerPlayer.EDeathCause.Lava:
+                line = UnityEngine.Random.value < 0.5f
+                    ? "뜨거워어어! {PLAYER} 님, 용암에 빠졌었어요! 다음엔 조금만 더 침착하게 조종해주세요!"
+                    : "으악! 용암이 생각보다 너무 뜨거워요! {PLAYER} 님, 불길을 피해서 절 이끌어주세요!";
+                break;
+            case HPlatformerPlayer.EDeathCause.Monster:
+                line = UnityEngine.Random.value < 0.5f
+                    ? "으악! 몬스터한테 정통으로 맞았어요! {PLAYER} 님, 몬스터 움직임을 보고 뛰어넘게 해주세요!"
+                    : "저 녀석 공격이 너무 매서워요! {PLAYER} 님, 타이밍을 맞춰서 절 대피시켜 주세요!";
+                break;
+            case HPlatformerPlayer.EDeathCause.Spike:
+                line = UnityEngine.Random.value < 0.5f
+                    ? "아야야! 가시 함정에 찔렸어요! {PLAYER} 님, 가시 발판은 꼭 피해서 조종해주세요!"
+                    : "바닥에 뾰족한 가시가 숨어있었어요! {PLAYER} 님, 조심해서 발판을 디뎌볼게요!";
+                break;
+            default:
+                string[] generalLines = new string[]
+                {
+                    "으악! 발 밑이 허공이었어요! {PLAYER} 님, 다시 한 번 저를 이끌어주세요!",
+                    "괜찮아요, {PLAYER} 님! 전 쓰러지지 않아요! 이번엔 꼭 돌파해봐요!",
+                    "바닥이 너무 미끄러웠어요! {PLAYER} 님의 컨트롤을 믿고 다시 출발합니다!",
+                    "{PLAYER} 님! 이번엔 실수 없이 꼭 골 지점까지 달려볼게요!"
+                };
+                line = generalLines[UnityEngine.Random.Range(0, generalLines.Length)];
+                break;
+        }
+
+        DisplayInGameMessage(line, 3.4f, true);
     }
 
     private void HandleCardApplied(CardData card, PuzzleInteractableObject target)
@@ -713,7 +735,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
             _tutorialPageText.text = $"<b><color=#FFF4D0>{step.title}</color></b>";
 
         if (_tutorialDialogueText != null)
-            _tutorialDialogueText.text = step.dialogue;
+            _tutorialDialogueText.text = FormatPlayerName(step.dialogue);
 
         if (_tutorialCharImage != null)
         {
@@ -786,12 +808,24 @@ public class HDungeonGuideDialogue : MonoBehaviour
     {
         EnsureSpritesAndFont();
 
+        // 등록된 플레이어 닉네임 자동 치환
+        message = FormatPlayerName(message);
+
         if (_inGameDialogueRoutine != null)
         {
             StopCoroutine(_inGameDialogueRoutine);
         }
 
         _inGameDialogueRoutine = StartCoroutine(InGameDialogueRoutine(message, duration, isSurprised, speaker));
+    }
+
+    public static string FormatPlayerName(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return raw;
+        string name = HClearRecordBoard.NickName;
+        return raw.Replace("{PLAYER}", $"<color=#FBBF24>{name}</color>")
+                  .Replace("{PLAYER_NAME}", $"<color=#FBBF24>{name}</color>")
+                  .Replace("{NAME}", $"<color=#FBBF24>{name}</color>");
     }
 
     private IEnumerator InGameDialogueRoutine(string message, float duration, bool isSurprised, string speaker)

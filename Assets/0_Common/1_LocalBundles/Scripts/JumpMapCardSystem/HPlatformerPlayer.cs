@@ -622,6 +622,8 @@ public class HPlatformerPlayer : HRoot
         Spike
     }
 
+    public static EDeathCause LastDeathCause { get; private set; } = EDeathCause.General;
+
     private bool _isDying = false;
     public bool IsDying => _isDying;
     private Coroutine _deathCoroutine;
@@ -5305,6 +5307,7 @@ public class HPlatformerPlayer : HRoot
 
     public void Die(EDeathCause cause, string reason = "", Vector3 hitSource = default)
     {
+        LastDeathCause = cause;
         if (_isDying) return;
 
         if (!Application.isPlaying)

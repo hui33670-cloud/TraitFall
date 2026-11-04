@@ -71,6 +71,10 @@ public class HNicknameModal : MonoBehaviour
             return;
         }
 
+        // 토마스가 지휘관의 이름을 언급하며 환영하는 메시지 출력
+        string registeredName = HClearRecordBoard.NickName;
+        HDungeonGuideDialogue.ShowInGameDialogue($"\"{registeredName} 님! 제 목소리가 들리시나요? 앞으로 {registeredName} 님의 조종을 믿고 던전을 탈출하겠습니다!\"", 4.0f, false, "수습 기사 토마스");
+
         CloseModal(invokeCallback: true);
     }
 
@@ -84,6 +88,8 @@ public class HNicknameModal : MonoBehaviour
     {
         // 기본 이름 사용: 기본 닉네임 설정 후 게임 진행
         HClearRecordBoard.TrySetNickName(HClearRecordBoard.DefaultNickName, out _);
+        string defaultName = HClearRecordBoard.NickName;
+        HDungeonGuideDialogue.ShowInGameDialogue($"\"{defaultName} 님! 제 목소리가 들리시나요? 앞으로 {defaultName} 님의 조종을 믿고 던전을 탈출하겠습니다!\"", 4.0f, false, "수습 기사 토마스");
         CloseModal(invokeCallback: true);
     }
 
@@ -137,8 +143,8 @@ public class HNicknameModal : MonoBehaviour
         var window = CreateImage("Window", _root.transform, new Vector2(580f, 380f));
         HDungeonUITheme.StylePanel(window.GetComponent<Image>(), 1.2f);
 
-        CreateText("Title", window.transform, "<b>닉네임 설정</b>", 28f, HDungeonUITheme.Gold, new Vector2(0f, 136f), new Vector2(460f, 44f));
-        CreateText("Guide", window.transform, "순위표에 표시될 이름입니다. (1~10자)", 16f, HDungeonUITheme.Muted, new Vector2(0f, 90f), new Vector2(460f, 28f));
+        CreateText("Title", window.transform, "<b>지휘관 이름 설정</b>", 28f, HDungeonUITheme.Gold, new Vector2(0f, 136f), new Vector2(460f, 44f));
+        CreateText("Guide", window.transform, "수습 기사 토마스를 조종할 지휘관님의 이름을 알려주세요. (1~10자)", 15f, HDungeonUITheme.Muted, new Vector2(0f, 90f), new Vector2(500f, 28f));
 
         // 닫기 X 버튼 (명확한 영문 대문자 'X'를 사용하여 폰트 깨짐/네모 네모 현상 원천 방지)
         CreateButton("Btn_CloseX", window.transform, "<b><color=#FAE6B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(252f, 150f), new Vector2(48f, 48f), Cancel, 24f);
@@ -173,7 +179,7 @@ public class HNicknameModal : MonoBehaviour
         viewportRect.offsetMin = new Vector2(16f, 4f);
         viewportRect.offsetMax = new Vector2(-16f, -4f);
 
-        var placeholder = CreateText("Placeholder", viewport.transform, "닉네임을 입력하세요", 22f, new Color(0.5f, 0.45f, 0.38f, 0.8f), Vector2.zero, Vector2.zero);
+        var placeholder = CreateText("Placeholder", viewport.transform, "지휘관 이름을 입력하세요 (1~10자)", 21f, new Color(0.5f, 0.45f, 0.38f, 0.8f), Vector2.zero, Vector2.zero);
         placeholder.alignment = TextAlignmentOptions.MidlineLeft;
         placeholder.fontStyle = FontStyles.Italic;
         Stretch(placeholder.rectTransform);

@@ -81,7 +81,7 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
             speaker = "수습 기사 토마스",
             fullText = "어느 화창한 날, 왕실 서고의 먼지를 털어내던 수습 기사 토마스는 어두운 구석에서\n" +
                        "기이한 보랏빛 룬 문자로 봉인된 <b><color=#FDE047>[고대 마법서]</color></b> 한 권을 발견했다.\n\n" +
-                       "\"우와... 이건 뭐지? '절대로 건드리지 마시오'라고 적혀있긴 한데... 살짝만 열어볼까?\"",
+                       "\"우와... 이건 뭐지? '절대로 건드리지 마시오. 차원 너머의 지휘관과 영혼을 잇는 금서'라고 적혀있긴 한데... 살짝만 열어볼까?\"",
             triggerShake = false,
             soundCue = SoundClipNames.Open
         },
@@ -94,7 +94,7 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
             speaker = "수습 기사 토마스",
             fullText = "호기심을 이기지 못하고 낡은 봉인 끈을 건드린 바로 그 찰나— <b><color=#F87171>쿠구구궁——!!</color></b>\n" +
                        "눈이 멀 것 같은 마력의 폭풍과 함께 발밑의 대지가 통째로 무너져 내렸다!\n\n" +
-                       "끝이 보이지 않는 심연 속으로 곤두박질치는 토마스!\n" +
+                       "끝이 보이지 않는 심연의 던전 속으로 곤두박질치는 토마스!\n" +
                        "<b><color=#EF4444><size=115%>\"으아아아악—!! 살려줘어어어—!!\"</size></color></b>",
             triggerShake = true,
             soundCue = null
@@ -109,21 +109,21 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
             fullText = "<b><color=#FBBF24>쿵——!!</color></b> 다행히 엉덩방아를 찧으며 기적적으로 살아남았지만...\n" +
                        "눈앞에 펼쳐진 것은 끝없는 심연 위에 아슬아슬하게 부유하는 발판들과 함정들의 미궁이었다.\n\n" +
                        "\"여, 여기가 어디지...? 지상으로 돌아가는 길은 저 아득히 높은 탑 꼭대기뿐인데,\n" +
-                       "발판 사이가 너무 멀어서 평범한 점프론 도저히 닿을 수 없어...!\"",
+                       "발판 사이가 너무 멀어서 아직 미숙한 내 점프 실력으론 도저히 닿을 수 없어...! 혼자 힘으론 탈출할 수 없다고...!\"",
             triggerShake = false,
             soundCue = null
         },
-        // 4막: 특성 카드의 각성과 대도약
+        // 4막: 차원 링크의 연결과 특성 카드의 각성
         new StorySlide
         {
             actNumber = 4,
             episodeTag = "EPISODE 04",
-            episodeTitle = "특성(Trait) 카드의 각성과 대도약",
+            episodeTitle = "차원 링크의 연결과 특성(Trait) 카드",
             speaker = "수습 기사 토마스",
-            fullText = "바로 그때! 서고에서 함께 빨려 들어온 신비로운 카드들이 공명하며 찬란히 빛났다!\n" +
-                       "발판에 <color=#4ADE80><b>슬라임 도약</b></color>, <color=#FBBF24><b>골렘 거대화</b></color>, <color=#38BDF8><b>하피 상승기류</b></color> 등 물리 법칙을 바꾸는 '특성(Trait)'의 기적!\n\n" +
-                       "<b><color=#FDE047><size=112%>\"좋아! 발판에 카드의 힘을 실어 길을 만들어 나가겠어!\"</size></color></b>\n" +
-                       "수습 기사 토마스의 지상을 향한 위대한 대도약이 지금 시작된다!",
+            fullText = "바로 그때! 함께 빨려 들어온 마법서에서 찬란한 빛의 영혼 고리가 뿜어져 나왔다!\n" +
+                       "<b><color=#38BDF8>따뜻한 마력의 링크</color></b>가 토마스의 몸을 감싸며, 차원 너머의 <b>{PLAYER} 님</b>과 영혼이 연결된 것이다!\n\n" +
+                       "<b><color=#FDE047><size=110%>\"어라...? 내 몸에 신비로운 힘이 감돌고 있어...! 차원 너머의 {PLAYER} 님이 절 조종해주고 계셔...!\"</size></color></b>\n" +
+                       "공명하는 특성 카드의 기적과 {PLAYER} 님의 영리한 지휘 아래, 수습 기사 토마스의 위대한 던전 탈출 대도약이 지금 시작된다!",
             triggerShake = false,
             soundCue = null
         }
@@ -936,7 +936,14 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
 
         if (_nextBtnText != null)
         {
-            _nextBtnText.text = (index == Slides.Length - 1) ? "던전 진입!" : "다음 ▶";
+            if (index == Slides.Length - 1)
+            {
+                _nextBtnText.text = HClearRecordBoard.HasNickName ? "<b><color=#FFF4D0>던전 진입!</color></b>" : "<b><color=#FFF4D0>지휘관 등록  ></color></b>";
+            }
+            else
+            {
+                _nextBtnText.text = "<b><color=#FFF4D0>다음  ></color></b>";
+            }
         }
 
         UpdatePageDots(index);
@@ -954,9 +961,19 @@ public class HDungeonStoryIntroCutscene : MonoBehaviour
             HSoundMng.PlayEffect(slide.soundCue);
         }
 
-        // 5. 하단 나레이션 자막 타자기 효과 시작
+        // 5. 하단 나레이션 자막 타자기 효과 시작 (등록된 지휘관 닉네임 자동 반영)
+        string formattedNarration = FormatText(slide.fullText);
         if (_typewriterRoutine != null) StopCoroutine(_typewriterRoutine);
-        _typewriterRoutine = StartCoroutine(TypewriterRoutine(slide.fullText));
+        _typewriterRoutine = StartCoroutine(TypewriterRoutine(formattedNarration));
+    }
+
+    private string FormatText(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return raw;
+        string name = HClearRecordBoard.HasNickName ? $"<color=#FDE047><b>{HClearRecordBoard.NickName}</b></color>" : "<color=#FDE047><b>지휘관</b></color>";
+        return raw.Replace("{PLAYER}", name)
+                  .Replace("{PLAYER_NAME}", name)
+                  .Replace("{NAME}", name);
     }
 
     private IEnumerator TypewriterRoutine(string fullText)

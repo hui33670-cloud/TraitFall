@@ -453,6 +453,11 @@ public class GameScene : Singleton<GameScene>
         {
             HDungeonGuideDialogue.ShowTutorialPopup();
         }
+        else
+        {
+            string startNick = HClearRecordBoard.NickName;
+            HDungeonGuideDialogue.ShowInGameDialogue($"{startNick} 님! 이번 스테이지도 저를 멋지게 조종해주세요! 출발합니다!", 3.2f, false, "수습 기사 토마스");
+        }
 
 
 
@@ -1522,7 +1527,8 @@ public class GameScene : Singleton<GameScene>
 
 
         _isStageCleared = true;
-        HDungeonGuideDialogue.ShowInGameDialogue("와아아! 골 지점 돌파 성공! 넌 진짜 천재 기사야!", 3.2f, false, "수습 기사 토마스");
+        string clearNick = HClearRecordBoard.NickName;
+        HDungeonGuideDialogue.ShowInGameDialogue($"와아아! 골 지점 돌파 성공! {clearNick} 님, 정말 최고의 지휘였어요!", 3.5f, false, "수습 기사 토마스");
 
 
 
