@@ -446,8 +446,6 @@ mpRect.sizeDelta = new Vector2(720f, 230f);
             }
         }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 680f, height: 82f, fontSize: 28f);
 
-        // 상단 우측 설정 버튼 (사운드/가이드/스토리/초기화 모달 호출)
-        CreateTitleSettingsButton(titlePanel.transform);
     }
 
         private void CreateTitleTopButtons(Transform parent)

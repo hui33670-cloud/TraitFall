@@ -38,7 +38,7 @@ public class HDungeonSettingsModal : MonoBehaviour
     private float _lastSfxTestTime = 0f;
 
     // 로비는 버튼이 4개(스토리/닉네임/초기화/닫기)라 게임 중 설정 창(550)보다 조금 더 큼. 오디오 줄과 버튼 사이 여백을 쓰므로 한 줄 전체(62)만큼 키우지 않음
-    private const float LobbyWindowHeight = 650f;
+    private const float LobbyWindowHeight = 700f;
 
     private static readonly Color MutedTint = new Color(1f, 0.55f, 0.48f, 1f);
 
@@ -491,7 +491,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         laRect.anchorMax = new Vector2(0.5f, 0f);
         laRect.pivot = new Vector2(0.5f, 0f);
         laRect.anchoredPosition = new Vector2(0f, 32f);
-laRect.sizeDelta = new Vector2(560f, 250f);
+laRect.sizeDelta = new Vector2(560f, 320f);
 
         var laVLayout = _lobbyActionsContainer.AddComponent<VerticalLayoutGroup>();
         laVLayout.spacing = 10f;
