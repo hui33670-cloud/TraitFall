@@ -491,7 +491,7 @@ winRect.sizeDelta = new Vector2(640f, isGameScene ? 600f : LobbyWindowHeight);
         laRect.anchorMax = new Vector2(0.5f, 0f);
         laRect.pivot = new Vector2(0.5f, 0f);
         laRect.anchoredPosition = new Vector2(0f, 32f);
-laRect.sizeDelta = new Vector2(560f, 320f);
+        laRect.sizeDelta = new Vector2(560f, 260f);
 
         var laVLayout = _lobbyActionsContainer.AddComponent<VerticalLayoutGroup>();
         laVLayout.spacing = 10f;
@@ -518,13 +518,7 @@ laRect.sizeDelta = new Vector2(560f, 320f);
                 HDungeonStoryIntroCutscene.ShowCutscene();
             });
 
-        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyNickname", "<b><color=#FAE6B3>닉네임 변경</color></b>",
-            HDungeonUITheme.ButtonStyle.Secondary, () =>
-            {
-                Close();
-                HNicknameModal.Show(false);
-            });
-        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyReset", "<b><color=#E8705A>던전 진행도 초기화</color></b>",
+        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyReset", "<b><color=#E8705A>게임 다시 시작 (진행도 & 이름 초기화)</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
                 PlayerPrefs.SetInt("UnlockedStage", 1);
@@ -540,7 +534,7 @@ laRect.sizeDelta = new Vector2(560f, 320f);
                     HDungeonStageSelectHUD.Instance.RefreshStageSelectButtons();
                     HDungeonStageSelectHUD.Instance.BuildDungeonUI();
                     HDungeonStageSelectHUD.Instance.ShowTitle();
-                    HDungeonStageSelectHUD.Instance.PlayIntroCutscene();
+                    HDungeonStageSelectHUD.Instance.StartNewGameIntroAndNameFlow();
                 }
                 else
                 {

@@ -71,11 +71,64 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     private void PlayIntroCutsceneIfFirstTime()
     {
-        // [오프닝 스토리 컷씬]: 처음 타이틀 진입 시 스토리를 풀어주는 컷씬 자동 시작!
-        if (PlayerPrefs.GetInt("IntroStorySeen", 0) == 0)
+        // [오프닝 스토리 컷씬 & 이름 설정]: 이름이 없거나 첫 진입 시 인트로 -> 이름 설정 플로우 자동 진행
+        if (PlayerPrefs.GetInt("IntroStorySeen", 0) == 0 || !HClearRecordBoard.HasNickName)
         {
-            PlayIntroCutscene();
+            StartNewGameIntroAndNameFlow();
         }
+    }
+
+    /// <summary>
+    /// 게임 시작 버튼 클릭 시 호출:
+    /// 닉네임이 등록되어 있지 않으면 인트로 -> 닉네임 설정 플로우를 진행하고,
+    /// 이미 닉네임이 있으면 닉네임 수정 없이 즉시 스테이지 선택 화면으로 진입합니다.
+    /// (이름 수정은 게임 다시 시작을 통해서만 가능)
+    /// </summary>
+    public void OnGameStartButtonClicked()
+    {
+        if (!HClearRecordBoard.HasNickName)
+        {
+            StartNewGameIntroAndNameFlow();
+        }
+        else
+        {
+            ShowStageSelect();
+        }
+    }
+
+    /// <summary>
+    /// 신규 게임 시작 또는 게임 다시 시작 시 인트로 스토리 컷씬을 재생하고,
+    /// 완료/스킵 시 이름 설정 모달을 띄워 완료 후 스테이지 선택으로 연결합니다.
+    /// </summary>
+    public void StartNewGameIntroAndNameFlow()
+    {
+        if (titlePanel != null)
+        {
+            var cg = titlePanel.GetComponent<CanvasGroup>();
+            if (cg == null) cg = titlePanel.AddComponent<CanvasGroup>();
+            cg.DOKill();
+            cg.alpha = 0f;
+            cg.interactable = false;
+            cg.blocksRaycasts = false;
+        }
+
+        HDungeonStoryIntroCutscene.ShowCutscene(() =>
+        {
+            // 인트로 컷씬 완료(또는 스킵) 시 이름 입력 모달 표시 (필수 모드로 기본 이름 건너뛰기 지원)
+            HNicknameModal.Show(true, () =>
+            {
+                if (titlePanel != null)
+                {
+                    var cg = titlePanel.GetComponent<CanvasGroup>();
+                    if (cg == null) cg = titlePanel.AddComponent<CanvasGroup>();
+                    cg.DOKill();
+                    cg.alpha = 1f;
+                    cg.interactable = true;
+                    cg.blocksRaycasts = true;
+                }
+                ShowStageSelect();
+            });
+        });
     }
 
     public void PlayIntroCutscene()
@@ -402,10 +455,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         layout.childControlWidth = false;
         layout.childControlHeight = false;
 
-        // 1. 게임 시작 (닉네임 확인/입력 모달을 거쳐 스테이지 선택으로 진입)
+        // 1. 게임 시작 (신규/미등록 시 인트로->이름 설정 진행, 이미 이름 등록 시 즉시 스테이지 선택 진입)
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#FFF4D0>게임 시작</color></b>", () =>
         {
-            HNicknameModal.Show(false, ShowStageSelect);
+            OnGameStartButtonClicked();
         }, Color.white, width: 660f, height: 76f, fontSize: 28f);
 
         // 2. 조작 가이드 (튜토리얼 팝업)

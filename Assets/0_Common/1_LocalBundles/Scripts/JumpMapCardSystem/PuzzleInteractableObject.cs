@@ -1664,19 +1664,52 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
-    /// 도미노 브릿지: 현재 발판과 다음 발판(또는 골) 사이에 3개의 소형 디딤돌 징검다리를 가설합니다.
+    /// 도미노 브릿지: 현재 발판과 다음 발판(또는 골) 사이의 공중 구역에 디딤돌 징검다리를 가설합니다.
+    /// 발판 모서리(Edge) 사이의 순수 공중 간격을 정확히 산출하여, 발판에 끼이거나 겹치지 않고
+    /// 안전한 공중 여유 공간을 둔 채 균등하게 배치됩니다.
     /// </summary>
     private void SpawnBridgeSteppingStones()
     {
         ClearSpawnedObjects();
 
         Vector3 startPos = GetSafeStandingPosition();
-        if (!FindNextCourseTarget(out Vector3 targetPos, out _))
+        if (!FindNextCourseTarget(out Vector3 targetPos, out var nextPlatform))
         {
             targetPos = ResolveNearestGoalPosition();
         }
 
-        int stepCount = 3;
+        // 수평 이동 방향 및 거리 산출
+        Vector3 flatOffset = new Vector3(targetPos.x - startPos.x, 0f, targetPos.z - startPos.z);
+        float flatDist = flatOffset.magnitude;
+        Vector3 unitDir = flatDist > 0.05f ? flatOffset.normalized : GetCourseForwardDirection();
+
+        // 두 발판의 물리 트랜스폼을 동기화한 뒤 실제 바깥 경계면(Edge) 좌표 정확 산출
+        Physics.SyncTransforms();
+        Collider srcCol = GetComponent<Collider>();
+        Collider dstCol = nextPlatform != null ? nextPlatform.GetComponent<Collider>() : null;
+
+        Vector3 startEdge = srcCol != null ? srcCol.ClosestPoint(startPos + unitDir * 60f) : (startPos + unitDir * 1.5f);
+        Vector3 targetEdge = dstCol != null ? dstCol.ClosestPoint(targetPos - unitDir * 60f) : (targetPos - unitDir * 1.5f);
+
+        // 두 발판 외곽선 사이의 순수 공중 간격 (Gap)
+        float gapDist = Vector3.Distance(new Vector3(startEdge.x, 0f, startEdge.z), new Vector3(targetEdge.x, 0f, targetEdge.z));
+        if (gapDist < 0.6f)
+        {
+            Debug.LogWarning($"<color=orange>[도미노 브릿지]</color> 발판 사이 간격({gapDist:F2}m)이 너무 좁아 디딤돌 생성을 건너뜁니다.");
+            return;
+        }
+
+        // 간격 길이에 따라 최적의 디딤돌 개수 결정 (징검다리 균등 간격 배치)
+        int stepCount = gapDist >= 4.5f ? 3 : (gapDist >= 2.0f ? 2 : 1);
+        float spacing = gapDist / (stepCount + 1);
+
+        // 발판 모서리에 끼이거나 파묻히지 않도록 블록 크기(가로/세로)를 공중 간격에 맞춰 동적 조절 (최소 0.25m 공중 여유 공간 보장)
+        float stepWidth = Mathf.Clamp(spacing * 0.65f, 0.75f, 1.4f);
+        float stepLength = Mathf.Clamp(spacing * 0.65f, 0.75f, 1.3f);
+        Vector3 blockSize = new Vector3(stepWidth, 0.35f, stepLength);
+
+        // 점프 경로 방향으로 디딤돌 회전 정렬
+        Quaternion blockRot = Quaternion.LookRotation(unitDir, Vector3.up);
 
         // 대지 정령의 전용 머티리얼 적용 (절차적 암석/이끼 셰이더)
         Material bridgeMat = GetTraitMaterial(E_CardEffect.Bridge);
@@ -1685,18 +1718,20 @@ public class PuzzleInteractableObject : MonoBehaviour
         for (int i = 1; i <= stepCount; i++)
         {
             float t = (float)i / (stepCount + 1);
-            Vector3 stepPos = Vector3.Lerp(startPos, targetPos, t);
-            stepPos.y += Mathf.Sin(t * Mathf.PI) * 0.35f;
+            Vector3 stepPos = Vector3.Lerp(startEdge, targetEdge, t);
+            // 발판 표면 높이와 부드럽게 이어지는 아치형 궤적 (중앙이 약간 솟아오름)
+            stepPos.y = Mathf.Lerp(startEdge.y, targetEdge.y, t) + Mathf.Sin(t * Mathf.PI) * 0.22f;
 
             GameObject stepCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             stepCube.name = $"DominoBridge_Step_{i}_{gameObject.name}";
+            stepCube.transform.rotation = blockRot;
 
             var fallingBlock = stepCube.AddComponent<HDominoBridgeFallingBlock>();
-            fallingBlock.LaunchDrop(stepPos, new Vector3(1.8f, 0.4f, 1.8f), (i - 1) * 0.14f, bridgeMat, bridgeColor);
+            fallingBlock.LaunchDrop(stepPos, blockSize, (i - 1) * 0.12f, bridgeMat, bridgeColor);
 
             _spawnedBridgeBlocks.Add(stepCube);
         }
-        Debug.Log($"<color=lime>[도미노 브릿지]</color> '{gameObject.name}'에서 전방({targetPos})으로 디딤돌 {stepCount}개가 안전하게 생성됩니다.");
+        Debug.Log($"<color=lime>[도미노 브릿지]</color> '{gameObject.name}'에서 전방({targetPos})으로 디딤돌 {stepCount}개 가설 완료 (간격: {gapDist:F2}m, 블록크기: {stepWidth:F2}m)");
     }
 
     /// <summary>
@@ -2604,6 +2639,10 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
 
     private System.Collections.IEnumerator CoLandImpact()
     {
+        // 착지 시 타격감 강화: 착지 먼지 이펙트 및 효과음 재생
+        HVfxManager.SpawnParticleBurst(transform.position, new Color(0.85f, 0.78f, 0.55f), Color.white, count: 12, speedMin: 1.2f, speedMax: 3.2f, sizeMin: 0.18f, sizeMax: 0.35f, gravity: 0.4f, useStar: false);
+        HSoundMng.PlayButtonClick();
+
         // 쿵! 묵직한 착지 스쿼시 연출
         float elapsed = 0f;
         float duration = 0.16f;

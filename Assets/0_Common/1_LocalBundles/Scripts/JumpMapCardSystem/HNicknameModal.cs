@@ -92,7 +92,17 @@ public class HNicknameModal : MonoBehaviour
         if (_root != null) _root.SetActive(false);
         var callback = _onDone;
         _onDone = null;
-        if (invokeCallback) callback?.Invoke();
+        if (invokeCallback)
+        {
+            callback?.Invoke();
+        }
+        else
+        {
+            if (HDungeonStageSelectHUD.Instance != null)
+            {
+                HDungeonStageSelectHUD.Instance.ShowTitle();
+            }
+        }
     }
 
     private void Build(bool isRequired)
