@@ -142,15 +142,33 @@ public static class HDungeonUITheme
         var panelImg = panel != null ? panel.GetComponent<Image>() : root.GetComponent<Image>();
         StylePanel(panelImg, 1.2f);
 
+        // 모바일 화면 터치 및 가독성에 맞게 팝업 패널 크기 보정 (최소 600 x 440)
+        if (panel is RectTransform panelRect)
+        {
+            if (panelRect.sizeDelta.x < 600f || panelRect.sizeDelta.y < 440f)
+            {
+                panelRect.sizeDelta = new Vector2(Mathf.Max(panelRect.sizeDelta.x, 600f), Mathf.Max(panelRect.sizeDelta.y, 440f));
+            }
+        }
+
         foreach (var tmp in root.GetComponentsInChildren<TextMeshProUGUI>(true))
         {
             if (tmp.GetComponentInParent<Button>() != null) continue;
             tmp.color = tmp.name == "Title" ? Gold : TextBody;
+            if (tmp.name == "Title" && tmp.fontSize < 24f)
+                tmp.fontSize = 26f;
+            else if (tmp.fontSize < 18f)
+                tmp.fontSize = 18f;
         }
 
         bool primaryAssigned = false;
         foreach (var btn in root.GetComponentsInChildren<Button>(true))
         {
+            if (btn.transform is RectTransform bRect && bRect.sizeDelta.y < 54f)
+            {
+                bRect.sizeDelta = new Vector2(bRect.sizeDelta.x, 56f);
+            }
+
             var img = btn.targetGraphic as Image ?? btn.GetComponent<Image>();
             if (img == null || !IsUnstyled(img.sprite)) continue;
 
@@ -162,8 +180,8 @@ public static class HDungeonUITheme
                 label.color = Gold;
                 if (!label.enableAutoSizing)
                 {
-                    label.fontSizeMax = label.fontSize;
-                    label.fontSizeMin = Mathf.Min(14f, label.fontSize);
+                    label.fontSizeMax = Mathf.Max(label.fontSize, 19f);
+                    label.fontSizeMin = 14f;
                     label.enableAutoSizing = true;
                 }
             }

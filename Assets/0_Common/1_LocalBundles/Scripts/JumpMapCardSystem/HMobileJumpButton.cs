@@ -81,7 +81,7 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(96f, 96f);
+            rt.sizeDelta = new Vector2(128f, 128f);
 
             var spr = Resources.Load<Sprite>("UI/icon_jump_action");
             if (spr != null)

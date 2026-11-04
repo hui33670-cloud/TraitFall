@@ -90,11 +90,11 @@ public class UICardInventoryHUD : MonoBehaviour
 
     [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
 
-    public float fanOverlapX = 148f;
+    public float fanOverlapX = 172f;
 
     [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
 
-    public float fanArcDropY = 24f;
+    public float fanArcDropY = 26f;
 
     [Tooltip("가운데(2번) 카드를 추가로 더 내리는 정도(px). 가운데 카드만 유독 위로 떠 보일 때 조절")]
 
@@ -118,11 +118,11 @@ public class UICardInventoryHUD : MonoBehaviour
 
     [Tooltip("카드 한 장의 크기(px). 내부 아이콘/텍스트 배치는 전부 이 값에 비례해서 자동 계산됩니다.")]
 
-    public Vector2 cardSize = new Vector2(195f, 260f);
+    public Vector2 cardSize = new Vector2(225f, 300f);
 
     [Tooltip("등급 색상 테두리 두께(px)")]
 
-    public float cardBorderThickness = 5.5f;
+    public float cardBorderThickness = 6f;
 
     [Tooltip("테두리 안쪽 카드 배경색 (던전 돌 텍스처에 곱해지는 틴트 — 텍스처가 없으면 단색으로 표시)")]
 
@@ -258,25 +258,25 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
 
-        // 모바일 터치 및 가독성에 최적화된 카드 크기 보정 (기존 135x180 -> 195x260)
+        // 모바일 터치 및 가독성에 최적화된 카드 크기 보정 (기존 195x260 -> 225x300 확대)
 
-        if (cardSize.x < 160f || cardSize.y < 210f || cardSize.x > 260f || cardSize.y > 350f || fanOverlapX < 140f)
+        if (cardSize.x < 210f || cardSize.y < 280f || cardSize.x > 280f || cardSize.y > 380f || fanOverlapX < 160f)
 
         {
 
-            cardSize = new Vector2(195f, 260f);
+            cardSize = new Vector2(225f, 300f);
 
-            cardBorderThickness = 5.5f;
+            cardBorderThickness = 6f;
 
-            fanOverlapX = 148f;
+            fanOverlapX = 172f;
 
-            fanArcDropY = 24f;
+            fanArcDropY = 26f;
 
             centerCardExtraDropY = 12f;
 
             cardHandBottomMargin = 22f;
 
-            hoverLiftY = 32f;
+            hoverLiftY = 36f;
 
             hoverScale = 1.15f;
 
@@ -1236,9 +1236,9 @@ public class UICardInventoryHUD : MonoBehaviour
 
             slot.descText.enableAutoSizing = true;
 
-            slot.descText.fontSizeMin = 9f;
+            slot.descText.fontSizeMin = 11f;
 
-            slot.descText.fontSizeMax = cardSize.x * 0.082f;
+            slot.descText.fontSizeMax = cardSize.x * 0.088f;
 
             slot.descText.color = new Color(0.92f, 0.94f, 0.97f, 1f);
 
@@ -2557,7 +2557,7 @@ private void OnDestroy()
         rect.anchorMax = new Vector2(1f, 1f);
         rect.pivot = new Vector2(1f, 1f);
         rect.anchoredPosition = new Vector2(-24f, -20f);
-        rect.sizeDelta = new Vector2(58f, 58f);
+        rect.sizeDelta = new Vector2(76f, 76f);
 
         var img = btnObj.GetComponent<Image>();
         var btn = btnObj.GetComponent<Button>();
@@ -2580,7 +2580,7 @@ private void OnDestroy()
             iconRect.anchorMax = new Vector2(0.5f, 0.5f);
             iconRect.pivot = new Vector2(0.5f, 0.5f);
             iconRect.anchoredPosition = Vector2.zero;
-            iconRect.sizeDelta = new Vector2(32f, 32f);
+            iconRect.sizeDelta = new Vector2(44f, 44f);
 
             var iconImg = iconObj.GetComponent<Image>();
             iconImg.sprite = gearSprite;
@@ -2601,7 +2601,7 @@ private void OnDestroy()
             var tmp = textObj.AddComponent<TextMeshProUGUI>();
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.text = "⚙";
-            tmp.fontSize = 24f;
+            tmp.fontSize = 30f;
             tmp.color = HDungeonUITheme.Gold;
             if (fontAsset != null) tmp.font = fontAsset;
         }
@@ -2617,8 +2617,8 @@ private void OnDestroy()
             rRect.anchorMin = new Vector2(1f, 1f);
             rRect.anchorMax = new Vector2(1f, 1f);
             rRect.pivot = new Vector2(1f, 1f);
-            rRect.anchoredPosition = new Vector2(-92f, -20f);
-            rRect.sizeDelta = new Vector2(68f, 58f);
+            rRect.anchoredPosition = new Vector2(-110f, -20f);
+            rRect.sizeDelta = new Vector2(96f, 76f);
 
             var rImg = retryObj.GetComponent<Image>();
             var rBtn = retryObj.GetComponent<Button>();
@@ -2654,7 +2654,7 @@ private void OnDestroy()
             var rTmp = rTextObj.AddComponent<TextMeshProUGUI>();
             rTmp.alignment = TextAlignmentOptions.Center;
             rTmp.text = "<b><color=#FBBF24>재도전</color></b>";
-            rTmp.fontSize = 15.5f;
+            rTmp.fontSize = 19f;
             rTmp.raycastTarget = false;
             if (fontAsset != null) rTmp.font = fontAsset;
         }
@@ -2702,7 +2702,7 @@ private void OnDestroy()
         windowRect.anchorMax = new Vector2(0.5f, 0.5f);
         windowRect.pivot = new Vector2(0.5f, 0.5f);
         windowRect.anchoredPosition = Vector2.zero;
-        windowRect.sizeDelta = new Vector2(360f, 300f);
+        windowRect.sizeDelta = new Vector2(460f, 380f);
 
         var windowImg = windowObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(windowImg, 1.4f);
@@ -2715,8 +2715,8 @@ private void OnDestroy()
         headerRect.anchorMin = new Vector2(0f, 1f);
         headerRect.anchorMax = new Vector2(1f, 1f);
         headerRect.pivot = new Vector2(0.5f, 1f);
-        headerRect.offsetMin = new Vector2(20f, -60f);
-        headerRect.offsetMax = new Vector2(-68f, -16f);
+        headerRect.offsetMin = new Vector2(24f, -72f);
+        headerRect.offsetMax = new Vector2(-78f, -16f);
         var headerImg = headerBand.GetComponent<Image>();
         HDungeonUITheme.StyleHeader(headerImg);
         headerImg.raycastTarget = false;
@@ -2733,7 +2733,7 @@ private void OnDestroy()
         var titleTmp = titleObj.AddComponent<TextMeshProUGUI>();
         titleTmp.alignment = TextAlignmentOptions.Center;
         titleTmp.text = "<b>메뉴</b>";
-        titleTmp.fontSize = 19f;
+        titleTmp.fontSize = 23f;
         titleTmp.characterSpacing = 4f;
         titleTmp.color = HDungeonUITheme.Gold;
         if (fontAsset != null) titleTmp.font = fontAsset;
@@ -2745,8 +2745,8 @@ private void OnDestroy()
         closeRect.anchorMin = new Vector2(1f, 1f);
         closeRect.anchorMax = new Vector2(1f, 1f);
         closeRect.pivot = new Vector2(1f, 1f);
-        closeRect.anchoredPosition = new Vector2(-20f, -18f);
-        closeRect.sizeDelta = new Vector2(40f, 40f);
+        closeRect.anchoredPosition = new Vector2(-22f, -18f);
+        closeRect.sizeDelta = new Vector2(52f, 52f);
 
         var closeImg = closeBtnObj.GetComponent<Image>();
         HDungeonUITheme.StyleButton(closeImg, HDungeonUITheme.ButtonStyle.Icon, 2f);
@@ -2765,7 +2765,7 @@ private void OnDestroy()
         var closeTmp = closeTextObj.AddComponent<TextMeshProUGUI>();
         closeTmp.alignment = TextAlignmentOptions.Center;
         closeTmp.text = "<b>X</b>";
-        closeTmp.fontSize = 18f;
+        closeTmp.fontSize = 22f;
         closeTmp.color = HDungeonUITheme.Gold;
         closeTmp.raycastTarget = false;
         if (fontAsset != null) closeTmp.font = fontAsset;
@@ -2777,11 +2777,11 @@ private void OnDestroy()
         btnGroupRect.anchorMin = new Vector2(0.5f, 0.5f);
         btnGroupRect.anchorMax = new Vector2(0.5f, 0.5f);
         btnGroupRect.pivot = new Vector2(0.5f, 0.5f);
-        btnGroupRect.anchoredPosition = new Vector2(0f, -30f);
-        btnGroupRect.sizeDelta = new Vector2(290f, 170f);
+        btnGroupRect.anchoredPosition = new Vector2(0f, -34f);
+        btnGroupRect.sizeDelta = new Vector2(360f, 220f);
 
         var vLayout = btnGroupObj.AddComponent<VerticalLayoutGroup>();
-        vLayout.spacing = 10f;
+        vLayout.spacing = 12f;
         vLayout.childAlignment = TextAnchor.MiddleCenter;
         vLayout.childControlWidth = true;
         vLayout.childControlHeight = true;
@@ -2823,7 +2823,7 @@ private void OnDestroy()
         btnObj.transform.SetParent(parent, false);
 
         var layoutElement = btnObj.GetComponent<LayoutElement>();
-        layoutElement.preferredHeight = 46f;
+        layoutElement.preferredHeight = 56f;
         layoutElement.flexibleWidth = 1f;
 
         var img = btnObj.GetComponent<Image>();
@@ -2846,7 +2846,7 @@ private void OnDestroy()
         var tmp = textObj.AddComponent<TextMeshProUGUI>();
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.text = text;
-        tmp.fontSize = 15f;
+        tmp.fontSize = 18.5f;
         tmp.color = Color.white;
         if (fontAsset != null) tmp.font = fontAsset;
     }

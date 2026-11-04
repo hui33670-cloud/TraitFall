@@ -373,40 +373,28 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // 서브타이틀 은은한 황금빛 룬 펄스
         subText.DOColor(new Color(0.95f, 0.82f, 0.58f, 1f), 3.0f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
-        // 메뉴 버튼 컨테이너 (던전 탐험 / 조작 가이드 / 환경 설정 / 게임 종료)
+        // 메뉴 버튼 컨테이너 (게임 시작 / 게임 종료 2개로 심플화 + 모바일 터치 확장)
         var menuPanel = new GameObject("MenuContainer", typeof(RectTransform), typeof(VerticalLayoutGroup));
         menuPanel.transform.SetParent(titlePanel.transform, false);
         var mpRect = menuPanel.GetComponent<RectTransform>();
-        mpRect.anchorMin = new Vector2(0.5f, 0.29f);
-        mpRect.anchorMax = new Vector2(0.5f, 0.29f);
+        mpRect.anchorMin = new Vector2(0.5f, 0.28f);
+        mpRect.anchorMax = new Vector2(0.5f, 0.28f);
         mpRect.pivot = new Vector2(0.5f, 0.5f);
-        mpRect.sizeDelta = new Vector2(680f, 340f);
+        mpRect.sizeDelta = new Vector2(720f, 230f);
 
         var layout = menuPanel.GetComponent<VerticalLayoutGroup>();
-        layout.spacing = 14f;
+        layout.spacing = 18f;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = false;
         layout.childControlHeight = false;
 
-        // 1. 던전 탐험 (스테이지 선택)
-        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FFF4D0>던전 탐험</color></b>", () =>
+        // 1. 게임 시작 (던전 탐험 스테이지 선택으로 연결)
+        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FFF4D0>게임 시작</color></b>", () =>
         {
             ShowStageSelect();
-        }, Color.white, width: 620f, height: 74f, fontSize: 26f);
+        }, Color.white, width: 680f, height: 90f, fontSize: 32f);
 
-        // 2. 조작 가이드 (튜토리얼 팝업)
-        CreateCleanMenuButton(menuPanel.transform, "<b><color=#FDE68A>조작 가이드</color></b>", () =>
-        {
-            HDungeonGuideDialogue.ShowTutorialPopup();
-        }, new Color(1.0f, 0.92f, 0.65f, 1f), width: 620f, height: 68f, fontSize: 23f);
-
-        // 3. 환경 설정 (사운드 / 오프닝 스토리 / 초기화)
-        CreateCleanMenuButton(menuPanel.transform, "<b><color=#F5C98A>환경 설정</color></b>", () =>
-        {
-            HDungeonSettingsModal.Open(isGameScene: false);
-        }, new Color(0.96f, 0.79f, 0.54f, 1f), width: 620f, height: 68f, fontSize: 23f);
-
-        // 4. 게임 종료
+        // 2. 게임 종료
         CreateCleanMenuButton(menuPanel.transform, "<b><color=#C9B8A0>게임 종료</color></b>", () =>
         {
             if (LobbyScene.I != null)
@@ -421,7 +409,55 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                 Application.Quit();
 #endif
             }
-        }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 620f, height: 68f, fontSize: 23f);
+        }, new Color(0.79f, 0.72f, 0.63f, 1f), width: 680f, height: 82f, fontSize: 28f);
+
+        // 상단 우측 설정 버튼 (사운드/가이드/스토리/초기화 모달 호출)
+        CreateTitleSettingsButton(titlePanel.transform);
+    }
+
+    private void CreateTitleSettingsButton(Transform parent)
+    {
+        var existing = parent.Find("Btn_TitleSettings");
+        if (existing != null) return;
+
+        var btnObj = new GameObject("Btn_TitleSettings", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+        btnObj.transform.SetParent(parent, false);
+
+        var rect = btnObj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(1f, 1f);
+        rect.anchoredPosition = new Vector2(-36f, -30f);
+        rect.sizeDelta = new Vector2(104f, 56f);
+
+        var img = btnObj.GetComponent<Image>();
+        HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Secondary, 1.4f);
+
+        var dBtn = btnObj.GetComponent<HDungeonUIButton>();
+        var btn = btnObj.GetComponent<Button>();
+        btn.onClick.AddListener(() =>
+        {
+            PlayButtonClickSound();
+            dBtn.AnimateClick(() =>
+            {
+                HDungeonSettingsModal.Open(isGameScene: false);
+            });
+        });
+
+        var textObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        textObj.transform.SetParent(btnObj.transform, false);
+        var tRect = textObj.GetComponent<RectTransform>();
+        tRect.anchorMin = Vector2.zero;
+        tRect.anchorMax = Vector2.one;
+        tRect.offsetMin = Vector2.zero;
+        tRect.offsetMax = Vector2.zero;
+
+        var tmp = textObj.GetComponent<TextMeshProUGUI>();
+        tmp.text = "<b><color=#FAE6B3>⚙ 설정</color></b>";
+        tmp.fontSize = 18f;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.raycastTarget = false;
+        if (koreanFont != null) tmp.font = koreanFont;
     }
 
     private GameObject CreateCleanMenuButton(Transform parent, string richText, UnityEngine.Events.UnityAction onClick, Color textColor, float width = 720f, float height = 90f, float fontSize = 26f)
@@ -558,7 +594,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pRect.anchorMin = new Vector2(0.5f, 0.50f);
         pRect.anchorMax = new Vector2(0.5f, 0.50f);
         pRect.pivot = new Vector2(0.5f, 0.5f);
-        pRect.sizeDelta = new Vector2(1340f, 610f);
+        pRect.sizeDelta = new Vector2(1380f, 630f);
         var pImg = panelObj.GetComponent<Image>();
         pImg.color = new Color(0.035f, 0.027f, 0.02f, 0.93f);
         var pOutline = panelObj.AddComponent<Outline>();
@@ -574,8 +610,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         gridRect.offsetMax = new Vector2(-25f, -20f);
 
         var grid = gridObj.GetComponent<GridLayoutGroup>();
-        grid.cellSize = new Vector2(140f, 120f);
-        grid.spacing = new Vector2(22f, 18f);
+        grid.cellSize = new Vector2(148f, 126f);
+        grid.spacing = new Vector2(20f, 16f);
         grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         grid.constraintCount = 8;
         grid.childAlignment = TextAnchor.MiddleCenter;
@@ -679,11 +715,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             nRect.offsetMin = new Vector2(0f, 16f);
             nRect.offsetMax = new Vector2(0f, -4f);
-            nText.fontSize = 36f;
+            nText.fontSize = 42f;
             nText.color = new Color(1.0f, 0.95f, 0.80f);
 
             bdText.text = "CLEARED";
-            bdText.fontSize = 11f;
+            bdText.fontSize = 13f;
             bdText.characterSpacing = 1f;
             bdText.color = new Color(1.0f, 0.82f, 0.20f);
             if (headerFont != null) bdText.font = headerFont;
@@ -692,11 +728,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             nRect.offsetMin = new Vector2(0f, 16f);
             nRect.offsetMax = new Vector2(0f, -4f);
-            nText.fontSize = 38f;
+            nText.fontSize = 42f;
             nText.color = new Color(1.0f, 0.95f, 0.80f);
 
             bdText.text = "도 전";
-            bdText.fontSize = 12f;
+            bdText.fontSize = 14f;
             bdText.characterSpacing = 2f;
             bdText.color = new Color(1.0f, 0.70f, 0.36f);
             if (koreanFont != null) bdText.font = koreanFont;
@@ -776,7 +812,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var bt = bTextObj.GetComponent<TextMeshProUGUI>();
         bt.raycastTarget = false;
         bt.text = "<b><color=#D9A440>←</color>  타이틀로</b>";
-        bt.fontSize = 17f;
+        bt.fontSize = 20f;
         bt.fontStyle = FontStyles.Bold;
         bt.characterSpacing = 1f;
         bt.alignment = TextAlignmentOptions.Center;

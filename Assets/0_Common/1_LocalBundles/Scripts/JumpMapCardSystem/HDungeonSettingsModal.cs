@@ -64,7 +64,7 @@ public class HDungeonSettingsModal : MonoBehaviour
             inst._lobbyActionsContainer.SetActive(!isGameScene);
 
         if (inst._modalRoot.transform.Find("Window") is RectTransform winRect)
-            winRect.sizeDelta = new Vector2(600f, 550f);
+            winRect.sizeDelta = new Vector2(640f, 600f);
 
         // 타이틀 화면 위에 설정 창이 열릴 때 뒤쪽 메뉴 버튼(게임 종료 등)이 창 하단 테두리와 겹쳐 보이지 않도록 잠시 숨김
         if (!isGameScene && HDungeonStageSelectHUD.Instance != null && HDungeonStageSelectHUD.Instance.titlePanel != null)
@@ -289,7 +289,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         wRect.anchorMax = new Vector2(0.5f, 0.5f);
         wRect.pivot = new Vector2(0.5f, 0.5f);
         wRect.anchoredPosition = Vector2.zero;
-        wRect.sizeDelta = new Vector2(600f, 550f);
+        wRect.sizeDelta = new Vector2(640f, 600f);
 
         var wImg = winObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(wImg, 1.2f);
@@ -319,7 +319,7 @@ public class HDungeonSettingsModal : MonoBehaviour
 
         var tTmp = titleObj.GetComponent<TextMeshProUGUI>();
         tTmp.text = $"<b><color={HDungeonUITheme.GoldHex}>환경 설정</color></b>";
-        tTmp.fontSize = 24f;
+        tTmp.fontSize = 26f;
         tTmp.characterSpacing = 4f;
         tTmp.alignment = TextAlignmentOptions.Center;
         tTmp.raycastTarget = false;
@@ -333,7 +333,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         cRect.anchorMax = new Vector2(1f, 1f);
         cRect.pivot = new Vector2(1f, 1f);
         cRect.anchoredPosition = new Vector2(-28f, -24f);
-        cRect.sizeDelta = new Vector2(48f, 48f);
+        cRect.sizeDelta = new Vector2(54f, 54f);
 
         var cImg = closeBtnObj.GetComponent<Image>();
         cImg.raycastTarget = true;
@@ -369,7 +369,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         xRect.offsetMax = Vector2.zero;
         var xTmp = xText.GetComponent<TextMeshProUGUI>();
         xTmp.text = "<b>X</b>";
-        xTmp.fontSize = 22f;
+        xTmp.fontSize = 24f;
         xTmp.alignment = TextAlignmentOptions.Center;
         xTmp.color = HDungeonUITheme.Gold;
         xTmp.raycastTarget = false;
@@ -383,7 +383,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         sRect.anchorMax = new Vector2(0.5f, 1f);
         sRect.pivot = new Vector2(0.5f, 1f);
         sRect.anchoredPosition = new Vector2(0f, -86f);
-        sRect.sizeDelta = new Vector2(520f, 220f);
+        sRect.sizeDelta = new Vector2(560f, 240f);
 
         // 섹션 서브타이틀
         GameObject sTitle = new GameObject("SectionTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -449,7 +449,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         gaRect.anchorMax = new Vector2(0.5f, 0f);
         gaRect.pivot = new Vector2(0.5f, 0f);
         gaRect.anchoredPosition = new Vector2(0f, 32f);
-        gaRect.sizeDelta = new Vector2(520f, 178f);
+        gaRect.sizeDelta = new Vector2(560f, 190f);
 
         var vLayout = _gameActionsContainer.AddComponent<VerticalLayoutGroup>();
         vLayout.spacing = 10f;
@@ -488,7 +488,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         laRect.anchorMax = new Vector2(0.5f, 0f);
         laRect.pivot = new Vector2(0.5f, 0f);
         laRect.anchoredPosition = new Vector2(0f, 32f);
-        laRect.sizeDelta = new Vector2(520f, 178f);
+        laRect.sizeDelta = new Vector2(560f, 190f);
 
         var laVLayout = _lobbyActionsContainer.AddComponent<VerticalLayoutGroup>();
         laVLayout.spacing = 10f;
@@ -556,7 +556,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         rRect.anchorMax = new Vector2(0.5f, 1f);
         rRect.pivot = new Vector2(0.5f, 1f);
         rRect.anchoredPosition = new Vector2(0f, posY);
-        rRect.sizeDelta = new Vector2(510f, 70f);
+        rRect.sizeDelta = new Vector2(550f, 76f);
 
         // 1. 라벨 및 퍼센트 텍스트
         GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -570,7 +570,7 @@ public class HDungeonSettingsModal : MonoBehaviour
 
         var lTmp = lblObj.GetComponent<TextMeshProUGUI>();
         lTmp.text = $"<b><color=#EADBC0>{rowTitle}</color></b>";
-        lTmp.fontSize = 17f;
+        lTmp.fontSize = 18.5f;
         lTmp.alignment = TextAlignmentOptions.Left;
         lTmp.raycastTarget = false;
         if (fontAsset != null) lTmp.font = fontAsset;
@@ -586,7 +586,7 @@ public class HDungeonSettingsModal : MonoBehaviour
 
         valText = valObj.GetComponent<TextMeshProUGUI>();
         valText.text = "100%";
-        valText.fontSize = 17f;
+        valText.fontSize = 18.5f;
         valText.alignment = TextAlignmentOptions.Right;
         valText.color = themeColor;
         valText.raycastTarget = false;
@@ -600,7 +600,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         mbRect.anchorMax = new Vector2(1f, 1f);
         mbRect.pivot = new Vector2(1f, 1f);
         mbRect.anchoredPosition = new Vector2(-6f, 2f);
-        mbRect.sizeDelta = new Vector2(88f, 32f);
+        mbRect.sizeDelta = new Vector2(96f, 36f);
 
         muteBtnBg = muteBtnObj.GetComponent<Image>();
         HDungeonUITheme.StyleButton(muteBtnBg, HDungeonUITheme.ButtonStyle.Icon, 2.2f);
@@ -619,7 +619,7 @@ public class HDungeonSettingsModal : MonoBehaviour
 
         muteBtnText = mbTxtObj.GetComponent<TextMeshProUGUI>();
         muteBtnText.text = "<b>ON</b>";
-        muteBtnText.fontSize = 15f;
+        muteBtnText.fontSize = 16f;
         muteBtnText.alignment = TextAlignmentOptions.Center;
         muteBtnText.color = Color.white;
         muteBtnText.raycastTarget = false;
@@ -633,7 +633,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         slRect.anchorMax = new Vector2(0.5f, 0f);
         slRect.pivot = new Vector2(0.5f, 0f);
         slRect.anchoredPosition = new Vector2(0f, 4f);
-        slRect.sizeDelta = new Vector2(510f, 28f);
+        slRect.sizeDelta = new Vector2(550f, 32f);
 
         slider = sliderObj.GetComponent<Slider>();
         slider.minValue = 0f;
@@ -683,7 +683,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         GameObject handleObj = new GameObject("Handle", typeof(RectTransform), typeof(Image));
         handleObj.transform.SetParent(handleArea.transform, false);
         var hRect = handleObj.GetComponent<RectTransform>();
-        hRect.sizeDelta = new Vector2(36f, 36f);
+        hRect.sizeDelta = new Vector2(40f, 40f);
         var hImg = handleObj.GetComponent<Image>();
         hImg.color = Color.white;
         hImg.raycastTarget = true;
@@ -705,7 +705,7 @@ public class HDungeonSettingsModal : MonoBehaviour
         btnObj.transform.SetParent(parent, false);
 
         var le = btnObj.GetComponent<LayoutElement>();
-        le.preferredHeight = 52f;
+        le.preferredHeight = 56f;
         le.flexibleWidth = 1f;
 
         var img = btnObj.GetComponent<Image>();
@@ -731,7 +731,7 @@ public class HDungeonSettingsModal : MonoBehaviour
 
         var tmp = tObj.GetComponent<TextMeshProUGUI>();
         tmp.text = richText;
-        tmp.fontSize = 18.5f;
+        tmp.fontSize = 19f;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.raycastTarget = false;
         if (fontAsset != null) tmp.font = fontAsset;

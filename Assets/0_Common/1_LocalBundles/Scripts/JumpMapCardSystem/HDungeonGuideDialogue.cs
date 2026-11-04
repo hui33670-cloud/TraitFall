@@ -291,7 +291,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         _tutorialBoxRect.anchorMax = new Vector2(0.5f, 0.5f);
         _tutorialBoxRect.pivot = new Vector2(0.5f, 0.5f);
         _tutorialBoxRect.anchoredPosition = Vector2.zero;
-        _tutorialBoxRect.sizeDelta = new Vector2(1000f, 560f);
+        _tutorialBoxRect.sizeDelta = new Vector2(1160f, 620f);
 
         var boxImg = boxObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(boxImg, 1f);
@@ -303,8 +303,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         hRect.anchorMin = new Vector2(0f, 1f);
         hRect.anchorMax = new Vector2(1f, 1f);
         hRect.pivot = new Vector2(0.5f, 1f);
-        hRect.offsetMin = new Vector2(32f, -74f);
-        hRect.offsetMax = new Vector2(-88f, -20f);
+        hRect.offsetMin = new Vector2(36f, -80f);
+        hRect.offsetMax = new Vector2(-96f, -20f);
 
         var hImg = headerObj.GetComponent<Image>();
         HDungeonUITheme.StyleHeader(hImg);
@@ -320,7 +320,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         _tutorialPageText = hTxtObj.GetComponent<TextMeshProUGUI>();
         _tutorialPageText.text = "<b><color=#FFF4D0> 던전 조작 가이드 & 튜토리얼 </color></b>";
-        _tutorialPageText.fontSize = 22f;
+        _tutorialPageText.fontSize = 25f;
         _tutorialPageText.characterSpacing = 4f;
         _tutorialPageText.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) _tutorialPageText.font = fontAsset;
@@ -332,8 +332,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         cRect.anchorMin = new Vector2(1f, 1f);
         cRect.anchorMax = new Vector2(1f, 1f);
         cRect.pivot = new Vector2(1f, 1f);
-        cRect.anchoredPosition = new Vector2(-30f, -23f);
-        cRect.sizeDelta = new Vector2(48f, 48f);
+        cRect.anchoredPosition = new Vector2(-32f, -24f);
+        cRect.sizeDelta = new Vector2(56f, 56f);
 
         var cImg = closeBtnObj.GetComponent<Image>();
         cImg.raycastTarget = true;
@@ -364,7 +364,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         xRect.offsetMax = Vector2.zero;
         var xTmp = xText.GetComponent<TextMeshProUGUI>();
         xTmp.text = "<b>X</b>";
-        xTmp.fontSize = 22f;
+        xTmp.fontSize = 26f;
         xTmp.alignment = TextAlignmentOptions.Center;
         xTmp.color = HDungeonUITheme.Gold;
         xTmp.raycastTarget = false;
@@ -377,8 +377,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         caRect.anchorMin = new Vector2(0f, 0.5f);
         caRect.anchorMax = new Vector2(0f, 0.5f);
         caRect.pivot = new Vector2(0f, 0.5f);
-        caRect.anchoredPosition = new Vector2(30f, -10f);
-        caRect.sizeDelta = new Vector2(250f, 380f);
+        caRect.anchoredPosition = new Vector2(36f, -10f);
+        caRect.sizeDelta = new Vector2(280f, 420f);
 
         // 캐릭터 둥근 배경
         GameObject charBg = new GameObject("CharBg", typeof(RectTransform), typeof(Image));
@@ -388,7 +388,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         cbgRect.anchorMax = new Vector2(0.5f, 0.58f);
         cbgRect.pivot = new Vector2(0.5f, 0.5f);
         cbgRect.anchoredPosition = Vector2.zero;
-        cbgRect.sizeDelta = new Vector2(220f, 220f);
+        cbgRect.sizeDelta = new Vector2(240f, 240f);
         var cbgImg = charBg.GetComponent<Image>();
         HDungeonUITheme.StylePanel(cbgImg, 1.6f);
 
@@ -400,7 +400,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         ciRect.anchorMax = new Vector2(0.5f, 0.58f);
         ciRect.pivot = new Vector2(0.5f, 0.5f);
         ciRect.anchoredPosition = new Vector2(0f, 10f);
-        ciRect.sizeDelta = new Vector2(250f, 250f);
+        ciRect.sizeDelta = new Vector2(270f, 270f);
 
         _tutorialCharImage = charImgObj.GetComponent<Image>();
         if (_spriteGuide != null) _tutorialCharImage.sprite = _spriteGuide;
@@ -417,7 +417,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         nbRect.anchorMax = new Vector2(0.5f, 0f);
         nbRect.pivot = new Vector2(0.5f, 0f);
         nbRect.anchoredPosition = new Vector2(0f, 16f);
-        nbRect.sizeDelta = new Vector2(210f, 44f);
+        nbRect.sizeDelta = new Vector2(230f, 50f);
         var nbImg = nameBadge.GetComponent<Image>();
         HDungeonUITheme.StyleHeader(nbImg, 1.2f);
 
@@ -431,7 +431,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         var nbText = nbTextObj.GetComponent<TextMeshProUGUI>();
         nbText.text = $"<b><color={HDungeonUITheme.GoldHex}>수습 기사 토마스</color></b>";
-        nbText.fontSize = 17f;
+        nbText.fontSize = 19f;
         nbText.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) nbText.font = fontAsset;
 
@@ -442,8 +442,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         raRect.anchorMin = new Vector2(1f, 0.5f);
         raRect.anchorMax = new Vector2(1f, 0.5f);
         raRect.pivot = new Vector2(1f, 0.5f);
-        raRect.anchoredPosition = new Vector2(-30f, -10f);
-        raRect.sizeDelta = new Vector2(660f, 380f);
+        raRect.anchoredPosition = new Vector2(-36f, -10f);
+        raRect.sizeDelta = new Vector2(780f, 420f);
 
         // 조작키 비주얼 배지 바 (테일즈런너 키 조작 가이드 스타일!)
         GameObject keyContainer = new GameObject("KeyContainer", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -453,7 +453,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         kcRect.anchorMax = new Vector2(0.5f, 1f);
         kcRect.pivot = new Vector2(0.5f, 1f);
         kcRect.anchoredPosition = new Vector2(0f, 0f);
-        kcRect.sizeDelta = new Vector2(660f, 54f);
+        kcRect.sizeDelta = new Vector2(780f, 58f);
 
         var hlg = keyContainer.GetComponent<HorizontalLayoutGroup>();
         hlg.spacing = 10f;
@@ -474,7 +474,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         dbRect.anchorMax = new Vector2(0.5f, 0.5f);
         dbRect.pivot = new Vector2(0.5f, 0.5f);
         dbRect.anchoredPosition = new Vector2(0f, -10f);
-        dbRect.sizeDelta = new Vector2(660f, 210f);
+        dbRect.sizeDelta = new Vector2(780f, 240f);
 
         var dbImg = dialogueBox.GetComponent<Image>();
         HDungeonUITheme.StyleInset(dbImg);
@@ -489,8 +489,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         dtRect.offsetMax = new Vector2(-24f, -16f);
 
         _tutorialDialogueText = dtObj.GetComponent<TextMeshProUGUI>();
-        _tutorialDialogueText.fontSize = 17f;
-        _tutorialDialogueText.lineSpacing = 16f;
+        _tutorialDialogueText.fontSize = 20f;
+        _tutorialDialogueText.lineSpacing = 18f;
         _tutorialDialogueText.alignment = TextAlignmentOptions.TopLeft;
         _tutorialDialogueText.color = HDungeonUITheme.TextBody;
         if (fontAsset != null) _tutorialDialogueText.font = fontAsset;
@@ -503,14 +503,14 @@ public class HDungeonGuideDialogue : MonoBehaviour
         bcRect.anchorMax = new Vector2(0.5f, 0f);
         bcRect.pivot = new Vector2(0.5f, 0f);
         bcRect.anchoredPosition = new Vector2(0f, 4f);
-        bcRect.sizeDelta = new Vector2(660f, 54f);
+        bcRect.sizeDelta = new Vector2(780f, 62f);
 
         // 건너뛰기 버튼 (좌측 정렬)
-        CreateActionButton(btnContainer.transform, new Vector2(-170f, 0f), new Vector2(200f, 50f),
+        CreateActionButton(btnContainer.transform, new Vector2(-190f, 0f), new Vector2(230f, 58f),
             "<b><color=#EADBC0>건너뛰기 (Skip)</color></b>", () => OnSkipTutorial(), isPrimary: false);
 
         // 다음 / 완료 버튼 (우측 정렬) - 고대비 골드 CTA 버튼 (16.6:1 명암비로 선명하게 표시)
-        var nextBtnObj = CreateActionButton(btnContainer.transform, new Vector2(170f, 0f), new Vector2(250f, 52f),
+        var nextBtnObj = CreateActionButton(btnContainer.transform, new Vector2(190f, 0f), new Vector2(280f, 62f),
             "<b><color=#FFF4D0>다음  ></color></b>", () => OnNextTutorialPage(), isPrimary: true);
         _nextBtnText = nextBtnObj.GetComponentInChildren<TextMeshProUGUI>();
     }
@@ -520,7 +520,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         GameObject badge = new GameObject($"Badge_{keyName}", typeof(RectTransform), typeof(Image));
         badge.transform.SetParent(parent, false);
         var bRect = badge.GetComponent<RectTransform>();
-        bRect.sizeDelta = new Vector2(150f, 46f);
+        bRect.sizeDelta = new Vector2(175f, 52f);
         var bImg = badge.GetComponent<Image>();
         HDungeonUITheme.StylePanel(bImg, 3f);
 
@@ -534,7 +534,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         var tm = txt.GetComponent<TextMeshProUGUI>();
         tm.text = $"<color=#FCD34D><b>[{keyName}]</b></color> <size=85%><color=#EADBC0>{labelName}</color></size>";
-        tm.fontSize = 14f;
+        tm.fontSize = 16f;
         tm.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) tm.font = fontAsset;
     }
@@ -573,7 +573,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         var t = tObj.GetComponent<TextMeshProUGUI>();
         t.text = text;
-        t.fontSize = isPrimary ? 19f : 16f;
+        t.fontSize = isPrimary ? 22f : 18f;
         t.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) t.font = fontAsset;
 
@@ -601,7 +601,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         rRect.anchorMax = new Vector2(0.5f, 1f);
         rRect.pivot = new Vector2(0.5f, 1f);
         rRect.anchoredPosition = new Vector2(0f, -76f);
-        rRect.sizeDelta = new Vector2(760f, 84f);
+        rRect.sizeDelta = new Vector2(880f, 100f);
 
         _inGameDialogueGroup = _inGameDialogueRoot.AddComponent<CanvasGroup>();
         _inGameDialogueGroup.alpha = 0f;
@@ -626,8 +626,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         cRect.anchorMin = new Vector2(0f, 0.5f);
         cRect.anchorMax = new Vector2(0f, 0.5f);
         cRect.pivot = new Vector2(0f, 0.5f);
-        cRect.anchoredPosition = new Vector2(16f, 0f);
-        cRect.sizeDelta = new Vector2(80f, 80f);
+        cRect.anchoredPosition = new Vector2(18f, 0f);
+        cRect.sizeDelta = new Vector2(94f, 94f);
 
         _inGameCharImage = charObj.GetComponent<Image>();
         if (_spriteGuide != null) _inGameCharImage.sprite = _spriteGuide;
@@ -640,12 +640,12 @@ public class HDungeonGuideDialogue : MonoBehaviour
         sRect.anchorMin = new Vector2(0f, 1f);
         sRect.anchorMax = new Vector2(0f, 1f);
         sRect.pivot = new Vector2(0f, 1f);
-        sRect.anchoredPosition = new Vector2(108f, -10f);
-        sRect.sizeDelta = new Vector2(400f, 24f);
+        sRect.anchoredPosition = new Vector2(124f, -12f);
+        sRect.sizeDelta = new Vector2(440f, 26f);
 
         _inGameSpeakerText = spkObj.GetComponent<TextMeshProUGUI>();
         _inGameSpeakerText.text = "<b><color=#F59E0B>[ 수습 기사 토마스 ]</color></b>";
-        _inGameSpeakerText.fontSize = 16f;
+        _inGameSpeakerText.fontSize = 18.5f;
         _inGameSpeakerText.alignment = TextAlignmentOptions.TopLeft;
         if (fontAsset != null) _inGameSpeakerText.font = fontAsset;
 
@@ -655,12 +655,12 @@ public class HDungeonGuideDialogue : MonoBehaviour
         var mRect = msgObj.GetComponent<RectTransform>();
         mRect.anchorMin = new Vector2(0f, 0f);
         mRect.anchorMax = new Vector2(1f, 1f);
-        mRect.offsetMin = new Vector2(108f, 10f);
-        mRect.offsetMax = new Vector2(-20f, -36f);
+        mRect.offsetMin = new Vector2(124f, 10f);
+        mRect.offsetMax = new Vector2(-20f, -42f);
 
         _inGameMessageText = msgObj.GetComponent<TextMeshProUGUI>();
         _inGameMessageText.text = "발판에 카드를 올려놓으면 특성이 부여돼!";
-        _inGameMessageText.fontSize = 16.5f;
+        _inGameMessageText.fontSize = 19f;
         _inGameMessageText.alignment = TextAlignmentOptions.TopLeft;
         _inGameMessageText.color = HDungeonUITheme.TextBody;
         if (fontAsset != null) _inGameMessageText.font = fontAsset;

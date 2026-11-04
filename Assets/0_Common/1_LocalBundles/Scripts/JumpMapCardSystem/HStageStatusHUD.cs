@@ -124,7 +124,7 @@ public class HStageStatusHUD : MonoBehaviour
             if (rectExist != null)
             {
                 rectExist.anchoredPosition = new Vector2(24f, -20f);
-                rectExist.sizeDelta = new Vector2(320f, 58f);
+                rectExist.sizeDelta = new Vector2(370f, 68f);
             }
             return;
         }
@@ -137,7 +137,7 @@ public class HStageStatusHUD : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = new Vector2(24f, -20f);
-        rect.sizeDelta = new Vector2(320f, 58f);
+        rect.sizeDelta = new Vector2(370f, 68f);
 
         var bg = badgeObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(bg, 3f);
@@ -153,7 +153,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         stageTitleText = textObj.AddComponent<TextMeshProUGUI>();
         stageTitleText.alignment = TextAlignmentOptions.Left;
-        stageTitleText.fontSize = 19f;
+        stageTitleText.fontSize = 22f;
         stageTitleText.color = HDungeonUITheme.Gold;
         stageTitleText.enableWordWrapping = false;
         stageTitleText.overflowMode = TextOverflowModes.Ellipsis;
@@ -199,8 +199,8 @@ public class HStageStatusHUD : MonoBehaviour
             var rectExist = existing.GetComponent<RectTransform>();
             if (rectExist != null)
             {
-                rectExist.sizeDelta = new Vector2(260f, 58f);
-                rectExist.anchoredPosition = new Vector2(-170f, -20f);
+                rectExist.sizeDelta = new Vector2(300f, 68f);
+                rectExist.anchoredPosition = new Vector2(-220f, -20f);
             }
             return;
         }
@@ -212,8 +212,8 @@ public class HStageStatusHUD : MonoBehaviour
         rect.anchorMin = new Vector2(1f, 1f);
         rect.anchorMax = new Vector2(1f, 1f);
         rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-170f, -20f);
-        rect.sizeDelta = new Vector2(260f, 58f);
+        rect.anchoredPosition = new Vector2(-220f, -20f);
+        rect.sizeDelta = new Vector2(300f, 68f);
 
         var bg = panelObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(bg, 3f);
@@ -229,7 +229,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         timerText = textObj.AddComponent<TextMeshProUGUI>();
         timerText.alignment = TextAlignmentOptions.Center;
-        timerText.fontSize = 17f;
+        timerText.fontSize = 20f;
         timerText.color = HDungeonUITheme.TextBody;
         timerText.enableWordWrapping = false;
         timerText.raycastTarget = false;
@@ -259,7 +259,7 @@ public class HStageStatusHUD : MonoBehaviour
         rootRect.anchorMax = new Vector2(0.5f, 0.72f);
         rootRect.pivot = new Vector2(0.5f, 0.5f);
         rootRect.anchoredPosition = Vector2.zero;
-        rootRect.sizeDelta = new Vector2(560f, 110f);
+        rootRect.sizeDelta = new Vector2(620f, 120f);
 
         _centerBannerGroup = _centerBannerRoot.GetComponent<CanvasGroup>();
         _centerBannerGroup.alpha = 0f;
@@ -288,7 +288,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         _centerBannerTitle = titleObj.AddComponent<TextMeshProUGUI>();
         _centerBannerTitle.alignment = TextAlignmentOptions.Center;
-        _centerBannerTitle.fontSize = 30f;
+        _centerBannerTitle.fontSize = 32f;
         _centerBannerTitle.color = HDungeonUITheme.Gold;
         _centerBannerTitle.raycastTarget = false;
         if (_koreanFont != null) _centerBannerTitle.font = _koreanFont;
@@ -303,7 +303,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         _centerBannerSub = subObj.AddComponent<TextMeshProUGUI>();
         _centerBannerSub.alignment = TextAlignmentOptions.Center;
-        _centerBannerSub.fontSize = 16f;
+        _centerBannerSub.fontSize = 18f;
         _centerBannerSub.color = HDungeonUITheme.Parchment;
         _centerBannerSub.raycastTarget = false;
         if (_koreanFont != null) _centerBannerSub.font = _koreanFont;
