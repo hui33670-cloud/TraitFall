@@ -181,11 +181,23 @@ public class HVfxManager : MonoBehaviour
 
     private static Material CreateAdditiveParticleMaterial(Texture2D tex)
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+        var resMat = Resources.Load<Material>("Materials/M_TrapFireAdditive");
+        if (resMat != null)
+        {
+            var fallback = new Material(resMat);
+            if (tex != null)
+            {
+                fallback.SetTexture("_BaseMap", tex);
+                fallback.SetTexture("_MainTex", tex);
+            }
+            return fallback;
+        }
 
-        var mat = new Material(shader);
+        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Sprites/Default");
+
+        var mat = new Material(shader != null ? shader : Shader.Find("UI/Default"));
         if (tex != null)
         {
             mat.SetTexture("_BaseMap", tex);

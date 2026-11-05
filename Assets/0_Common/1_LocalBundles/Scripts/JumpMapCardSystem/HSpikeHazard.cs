@@ -59,6 +59,7 @@ public class HSpikeHazard : HStageObject
 
     public void BuildSpikes()
     {
+        EnsureBaseMaterials();
         // 기존 자식 메쉬 정리 (중복 생성 방지)
         for (int i = transform.childCount - 1; i >= 0; i--)
         {

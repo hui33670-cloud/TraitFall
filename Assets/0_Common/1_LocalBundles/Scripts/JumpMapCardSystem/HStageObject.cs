@@ -23,8 +23,24 @@ public class HStageObject : MonoBehaviour
 
     public virtual void ResetObject() { }
 
+    protected virtual void EnsureBaseMaterials()
+    {
+        if (solidMaterial == null)
+        {
+            solidMaterial = Resources.Load<Material>("Materials/M_DungeonBrickPlatform")
+                ?? Resources.Load<Material>("Materials/M_DungeonAltar");
+        }
+        if (beamMaterial == null)
+        {
+            beamMaterial = Resources.Load<Material>("Materials/M_TrapFireAdditive")
+                ?? Resources.Load<Material>("Materials/MT_FootDustParticle");
+        }
+    }
+
     protected Renderer CreatePart(PrimitiveType primitive, string partName, Transform parent, Vector3 localPosition, Vector3 localScale, bool isTranslucent)
     {
+        EnsureBaseMaterials();
+
         GameObject part = GameObject.CreatePrimitive(primitive);
         part.name = partName;
 

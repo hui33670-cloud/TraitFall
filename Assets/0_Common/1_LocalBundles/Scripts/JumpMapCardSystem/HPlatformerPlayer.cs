@@ -919,15 +919,19 @@ public class HPlatformerPlayer : HRoot
 
 
 
-        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Sprites/Default");
 
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-
-        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-
-
-
-        _sharedRuntimeDustMat = new Material(shader);
+        if (shader != null)
+        {
+            _sharedRuntimeDustMat = new Material(shader);
+        }
+        else
+        {
+            var res = Resources.Load<Material>("Materials/MT_FootDustParticle");
+            _sharedRuntimeDustMat = res != null ? new Material(res) : new Material(Shader.Find("UI/Default"));
+        }
 
         _sharedRuntimeDustMat.SetTexture("_BaseMap", tex);
 
@@ -5924,10 +5928,25 @@ public class HPlatformerPlayer : HRoot
     private static Material GetOrCreateTempPlatformMaterial()
     {
         if (_sharedTempPlatformMaterial != null) return _sharedTempPlatformMaterial;
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Standard");
-        _sharedTempPlatformMaterial = new Material(shader);
-        _sharedTempPlatformMaterial.color = new Color(0.2f, 0.85f, 1.0f, 0.85f);
+        var resMat = Resources.Load<Material>("Materials/M_TempPlatform");
+        if (resMat != null)
+        {
+            _sharedTempPlatformMaterial = new Material(resMat);
+            return _sharedTempPlatformMaterial;
+        }
+        var shader = Shader.Find("Universal Render Pipeline/Lit")
+            ?? Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Sprites/Default");
+        if (shader != null)
+        {
+            _sharedTempPlatformMaterial = new Material(shader);
+            _sharedTempPlatformMaterial.color = new Color(0.2f, 0.85f, 1.0f, 0.85f);
+        }
+        else
+        {
+            var brick = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+            _sharedTempPlatformMaterial = brick != null ? new Material(brick) : new Material(Shader.Find("UI/Default"));
+        }
         return _sharedTempPlatformMaterial;
     }
 

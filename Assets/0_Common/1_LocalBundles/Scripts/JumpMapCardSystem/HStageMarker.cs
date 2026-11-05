@@ -516,6 +516,14 @@ public class HStageMarker : MonoBehaviour
 
 
 
+    private void EnsureBaseMaterials()
+    {
+        if (solidMaterial == null)
+            solidMaterial = Resources.Load<Material>("Materials/M_DungeonAltar") ?? Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+        if (beamMaterial == null)
+            beamMaterial = Resources.Load<Material>("Materials/M_TrapFireAdditive") ?? Resources.Load<Material>("Materials/MT_FootDustParticle");
+    }
+
     private void BuildVisuals()
 
 
@@ -709,13 +717,8 @@ public class HStageMarker : MonoBehaviour
 
 
     private void AddPart(PrimitiveType primitive, string partName, Vector3 localPosition, Vector3 localScale, bool isBeam)
-
-
-
     {
-
-
-
+        EnsureBaseMaterials();
         GameObject part = GameObject.CreatePrimitive(primitive);
 
 

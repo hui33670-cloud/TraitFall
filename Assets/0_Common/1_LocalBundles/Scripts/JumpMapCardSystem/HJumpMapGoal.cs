@@ -290,11 +290,9 @@ public class HJumpMapGoal : MonoBehaviour
 
         // 3. URP 파티클 전용 런타임 머테리얼 안전 생성
 
-        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-
-        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Sprites/Default");
 
 
 

@@ -3110,10 +3110,18 @@ private void OnDestroy()
     private static Material GetSharedProjectileMaterial()
     {
         if (_sharedProjectileMat != null) return _sharedProjectileMat;
-        var shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (shader == null) shader = Shader.Find("Unlit/Color");
-        if (shader == null) shader = Shader.Find("Standard");
-        _sharedProjectileMat = new Material(shader);
+        var shader = Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Lit")
+            ?? Shader.Find("Sprites/Default");
+        if (shader != null)
+        {
+            _sharedProjectileMat = new Material(shader);
+        }
+        else
+        {
+            var resMat = Resources.Load<Material>("Materials/M_TrapFireAdditive");
+            _sharedProjectileMat = resMat != null ? new Material(resMat) : new Material(Shader.Find("UI/Default"));
+        }
         return _sharedProjectileMat;
     }
 

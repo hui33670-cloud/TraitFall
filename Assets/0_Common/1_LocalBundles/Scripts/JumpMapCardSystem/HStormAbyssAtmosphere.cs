@@ -99,6 +99,23 @@ public class HStormAbyssAtmosphere : MonoBehaviour
             if (cloudMaterial == null)
                 cloudMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_StormCloud.mat");
 #endif
+            if (cloudMaterial == null)
+            {
+                Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                if (s != null)
+                {
+                    cloudMaterial = new Material(s);
+                    cloudMaterial.SetFloat("_Surface", 1);
+                    cloudMaterial.SetFloat("_Blend", 0);
+                    cloudMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    cloudMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    cloudMaterial.SetInt("_ZWrite", 0);
+                    cloudMaterial.renderQueue = 3000;
+                    cloudMaterial.color = new Color(0.06f, 0.06f, 0.10f, 0.75f);
+                }
+            }
         }
 
         if (lightningMaterial == null)
@@ -108,6 +125,23 @@ public class HStormAbyssAtmosphere : MonoBehaviour
             if (lightningMaterial == null)
                 lightningMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_LightningBolt.mat");
 #endif
+            if (lightningMaterial == null)
+            {
+                Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                if (s != null)
+                {
+                    lightningMaterial = new Material(s);
+                    lightningMaterial.SetFloat("_Surface", 1);
+                    lightningMaterial.SetFloat("_Blend", 1);
+                    lightningMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    lightningMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                    lightningMaterial.SetInt("_ZWrite", 0);
+                    lightningMaterial.renderQueue = 3100;
+                    lightningMaterial.color = new Color(0.85f, 0.95f, 1.3f, 1f);
+                }
+            }
         }
 
         if (lightningSfx == null)

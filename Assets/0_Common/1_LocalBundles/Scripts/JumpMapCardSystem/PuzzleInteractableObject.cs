@@ -1765,6 +1765,8 @@ public class PuzzleInteractableObject : MonoBehaviour
             }
             else
             {
+                Material fallbackMat = _originalMaterial ?? Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+                if (fallbackMat != null) rend.sharedMaterial = fallbackMat;
                 var pb = PuzzleInteractableObject.SharedPropBlock;
                 pb.Clear();
                 pb.SetColor("_Color", safetyNetColor);
@@ -2046,6 +2048,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                 var bRend = bracket.GetComponent<Renderer>();
                 if (bRend != null)
                 {
+                    if (metalMat != null) bRend.sharedMaterial = metalMat;
                     var pb = SharedPropBlock;
                     pb.Clear();
                     pb.SetColor("_Color", new Color(0.25f, 0.22f, 0.2f, 1f));
@@ -2072,6 +2075,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                 var pRend = piston.GetComponent<Renderer>();
                 if (pRend != null)
                 {
+                    if (metalMat != null) pRend.sharedMaterial = metalMat;
                     var pb = SharedPropBlock;
                     pb.Clear();
                     pb.SetColor("_Color", new Color(0.85f, 0.55f, 0.18f, 1f));
@@ -2247,11 +2251,20 @@ public class PuzzleInteractableObject : MonoBehaviour
     private static void EnsureChevronMaterial()
     {
         if (_sharedChevronMat != null) return;
-        Shader s = Shader.Find("Universal Render Pipeline/Unlit");
-        if (s == null) s = Shader.Find("Unlit/Color");
-        _sharedChevronMat = new Material(s);
-        _sharedChevronMat.name = "M_CatapultChevron_Glow";
-        _sharedChevronMat.color = new Color(1.0f, 0.65f, 0.15f, 1.0f);
+        Shader s = Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Lit")
+            ?? Shader.Find("Sprites/Default");
+        if (s != null)
+        {
+            _sharedChevronMat = new Material(s);
+            _sharedChevronMat.name = "M_CatapultChevron_Glow";
+            _sharedChevronMat.color = new Color(1.0f, 0.65f, 0.15f, 1.0f);
+        }
+        else
+        {
+            var brick = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+            _sharedChevronMat = brick != null ? new Material(brick) : new Material(Shader.Find("UI/Default"));
+        }
     }
 
     private void ClearSpawnedObjects()
@@ -2603,6 +2616,8 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
             }
             else
             {
+                Material fallbackMat = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+                if (fallbackMat != null) rend.sharedMaterial = fallbackMat;
                 var pb = PuzzleInteractableObject.SharedPropBlock;
                 pb.Clear();
                 pb.SetColor("_Color", color);
