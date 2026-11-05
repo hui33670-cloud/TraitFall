@@ -436,16 +436,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         mRect.anchorMin = new Vector2(0.5f, 0.28f);
         mRect.anchorMax = new Vector2(0.5f, 0.28f);
         mRect.pivot = new Vector2(0.5f, 0.5f);
-        mRect.sizeDelta = new Vector2(720f, 380f);
+        mRect.sizeDelta = new Vector2(720f, 300f);
 
         var vLayout = menuObj.GetComponent<VerticalLayoutGroup>();
-        vLayout.spacing = 16f;
+        vLayout.spacing = 18f;
         vLayout.childAlignment = TextAnchor.MiddleCenter;
         vLayout.childControlWidth = false;
         vLayout.childControlHeight = false;
 
         CreateCleanMenuButton(menuObj.transform, "<b><size=30><color=#FFF4D0>던전 탐사 시작</color></size></b>", () => OnGameStartButtonClicked(), new Color(1.0f, 0.95f, 0.85f));
-        CreateCleanMenuButton(menuObj.transform, "<b><size=28><color=#FAE6B3>★ 랭킹 (명예의 전당)</color></size></b>", () => ShowRanking(), new Color(0.95f, 0.85f, 0.65f));
         CreateCleanMenuButton(menuObj.transform, "<b><size=28><color=#E6D5B8>설정</color></size></b>", () => HDungeonSettingsModal.Open(isGameScene: false), new Color(0.90f, 0.82f, 0.68f));
         CreateCleanMenuButton(menuObj.transform, "<b><size=28><color=#E6B8B8>게임 종료</color></size></b>", () => Application.Quit(), new Color(0.92f, 0.70f, 0.70f));
 
@@ -1147,7 +1146,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pbtRect.offsetMin = new Vector2(0f, 6f);
         pbtRect.offsetMax = new Vector2(0f, -6f);
         _btnPlayText = pbtObj.GetComponent<TextMeshProUGUI>();
-        _btnPlayText.text = "<b><size=40><color=#FFF2B2>던전 입장</color></size></b>\n<size=20><color=#D9BF8C>기력 10 소모</color></size>";
+        _btnPlayText.text = "<b><size=44><color=#FFF2B2>던전 입장</color></size></b>";
         _btnPlayText.alignment = TextAlignmentOptions.Center;
         _btnPlayText.raycastTarget = false;
         if (koreanFont != null) _btnPlayText.font = koreanFont;
@@ -1373,7 +1372,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             }
             else
             {
-                _btnPlayText.text = "<b><size=42><color=#FFF2B2>던전 입장</color></size></b>\n<size=21><color=#D9BF8C>기력 10 소모</color></size>";
+                _btnPlayText.text = "<b><size=44><color=#FFF2B2>던전 입장</color></size></b>";
             }
         }
     }
