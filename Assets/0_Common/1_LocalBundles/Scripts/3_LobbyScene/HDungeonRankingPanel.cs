@@ -53,7 +53,7 @@ public class HDungeonRankingPanel : MonoBehaviour
 
     private E_RankingTab _tab = E_RankingTab.Stage;
     private int _stageNumber = 1;
-    private int _totalStages = 32;
+    private int _totalStages = 5;
     private JumpMapStageDatabase _stageDatabase;
 
     /// <summary>랭킹 패널을 만들어 parent 아래에 붙입니다. 처음엔 비활성 상태입니다.</summary>

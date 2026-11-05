@@ -1557,7 +1557,7 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        if (currentStageNumber >= currentUnlocked && currentStageNumber < 32)
+        if (currentStageNumber >= currentUnlocked && currentStageNumber < 5)
 
 
 
@@ -1593,6 +1593,26 @@ public class GameScene : Singleton<GameScene>
         var clearResult = HStageRecordStore.Submit(currentStageNumber, clearTime, deaths, parTime);
         var rankResult = HClearRecordBoard.Submit(currentStageNumber, clearTime);
 
+        // [5스테이지 최종 클리어 -> 마왕성 탈출 엔딩 컷씬 연출]
+        if (currentStageNumber >= 5)
+        {
+            PlayerPrefs.SetInt("DemonCastleEscaped", 1);
+            PlayerPrefs.Save();
+
+            HDungeonEndingCutscene.ShowEnding(
+                clearResult,
+                rankResult,
+                onTitle: () => GotoLobbySceneBtn(),
+                onReplay: () => RestartStage(),
+                onRanking: () =>
+                {
+                    PlayerPrefs.SetInt("OpenRankingOnLobby", 1);
+                    GotoLobbySceneBtn();
+                }
+            );
+            return;
+        }
+
         var result = new PopupResultRequest
         {
             title = $"<b>[ 클리어 ]</b>  {HStageRecordStore.ToRichText(clearResult.totalMask)}",
@@ -1604,7 +1624,7 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        if (currentStageNumber < 32)
+        if (currentStageNumber < 5)
 
 
 
