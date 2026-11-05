@@ -11,9 +11,10 @@ using DG.Tweening;
 /// 메인 타이틀 및 3D 맵 구조 캐러셀(Carousel) 스테이지 선택 UI 관리자.
 /// Figma 다크 고딕 던전 테마(HDungeonUITheme)와 100% 일치하도록 구현:
 /// - 배경: 어두운 석벽과 활활 타오르는 횃불 (bg_dungeon_stages.png) + 불씨/안개 VFX
-/// - 중앙: 4_GameScene 실제 스테이지 지형의 3D 실물 미니어처 디오라마 (전면 컷어웨이 시점)
+/// - 중앙: 각 층별 고유 상징 기믹을 압축한 고품질 3D 부유 섬 미니어처 디오라마
 /// - UI 에셋: Figma 던전 에셋 (panel_dungeon_stone, banner_dungeon_header, btn_title_menu, btn_back, btn_stage_*)
-/// - 플레이 가능한 스테이지를 5개로 제한, 6번 슬롯은 '제작 예정..' (공사 크레인/렌치 안내판)
+/// - 사이즈 통일: 다른 화면과 위화감 없도록 큼직하고 시원한 UI 스케일 적용 (1080p 최적화)
+/// - 플레이 가능한 스테이지 5개, 6번 슬롯은 '신규 모험: 제작 예정..'
 /// - 5스테이지 클리어 시 '마왕성을 탈출했어!' 최종 엔딩 연계
 /// </summary>
 public class HDungeonStageSelectHUD : MonoBehaviour
@@ -85,7 +86,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void Awake()
     {
         Instance = this;
-        totalStages = 5; // 5개 스테이지로 강제 설정 (씬 인스펙터 직렬화 값 덮어쓰기)
+        totalStages = 5;
 
         // 기존 저장 데이터 중 5층 초과 해금치 보정
         int unlocked = PlayerPrefs.GetInt("UnlockedStage", 1);
@@ -285,7 +286,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     {
         if (_fullscreenBgTransform == null) return;
 
-        // Clean up any stray child background overlays like DungeonFullscreenBG
+        // stray child background overlays 제거
         for (int i = _fullscreenBgTransform.childCount - 1; i >= 0; i--)
         {
             var child = _fullscreenBgTransform.GetChild(i);
@@ -343,7 +344,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // 1. 타이틀 화면
         CreateTitlePanel();
 
-        // 2. 3D 실물 미니어처 캐러셀 스테이지 선택 화면 (Figma 던전 테마 완벽 일치)
+        // 2. 3D 부유 섬 미니어처 캐러셀 스테이지 선택 화면
         CreateStageCarouselPanel();
 
         // 3. 랭킹 화면
@@ -466,7 +467,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bRect.anchorMax = new Vector2(0f, 1f);
         bRect.pivot = new Vector2(0f, 1f);
         bRect.anchoredPosition = new Vector2(35f, -32f);
-        bRect.sizeDelta = new Vector2(300f, 76f);
+        bRect.sizeDelta = new Vector2(320f, 82f);
 
         var bImg = badgeObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(bImg, 1.2f);
@@ -493,7 +494,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pRect.anchorMax = new Vector2(0f, 0.5f);
         pRect.pivot = new Vector2(0f, 0.5f);
         pRect.anchoredPosition = new Vector2(10f, 0f);
-        pRect.sizeDelta = new Vector2(56f, 56f);
+        pRect.sizeDelta = new Vector2(62f, 62f);
         var pImg = pObj.GetComponent<Image>();
         if (avatarGuideSprite != null) pImg.sprite = avatarGuideSprite;
         pImg.preserveAspect = true;
@@ -504,10 +505,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var tRect = tObj.GetComponent<RectTransform>();
         tRect.anchorMin = new Vector2(0f, 0f);
         tRect.anchorMax = new Vector2(1f, 1f);
-        tRect.offsetMin = new Vector2(74f, 6f);
+        tRect.offsetMin = new Vector2(80f, 6f);
         tRect.offsetMax = new Vector2(-10f, -6f);
         var tm = tObj.GetComponent<TextMeshProUGUI>();
-        tm.text = $"<b><size=17><color=#D9BF8C>수습기사</color></size></b>\n<b><size=21><color=#FAE6B3>{currentNick}</color></size></b>";
+        tm.text = $"<b><size=18><color=#D9BF8C>수습기사</color></size></b>\n<b><size=22><color=#FAE6B3>{currentNick}</color></size></b>";
         tm.lineSpacing = 4f;
         tm.raycastTarget = false;
         if (koreanFont != null) tm.font = koreanFont;
@@ -636,7 +637,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     }
 
     // =========================================================================
-    // 2. 3D 실물 미니어처 캐러셀 스테이지 선택 패널 (Figma 고딕 던전 테마)
+    // 2. 3D 부유 섬 미니어처 캐러셀 스테이지 선택 패널 (Figma 고딕 던전 테마)
     // =========================================================================
     private void CreateStageCarouselPanel()
     {
@@ -649,11 +650,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
 
-        // 1) 3D 실물 미니어처 디오라마 캐러셀 생성
+        // 1) 3D 부유 섬 디오라마 캐러셀 생성
         var carousel = HDungeonStagePreviewCarousel.CreateOrGet();
         if (carousel != null) carousel.OnStageChanged = null;
 
-        // 2) 3D 프리뷰 렌더 텍스처를 표시하는 RawImage (배경 투명 투과)
+        // 2) 3D 프리뷰 렌더 텍스처를 표시하는 RawImage
         var rawObj = new GameObject("DioramaRawImage", typeof(RectTransform), typeof(RawImage), typeof(HCarouselSwipeHandler));
         rawObj.transform.SetParent(stageSelectPanel.transform, false);
         var rawRect = rawObj.GetComponent<RectTransform>();
@@ -665,7 +666,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         _dioramaRawImage = rawObj.GetComponent<RawImage>();
         _dioramaRawImage.texture = carousel.GetRenderTexture();
         _dioramaRawImage.color = Color.white;
-        _dioramaRawImage.raycastTarget = true; // 스와이프 드래그 감지용
+        _dioramaRawImage.raycastTarget = true;
 
         var swipeHandler = rawObj.GetComponent<HCarouselSwipeHandler>();
         swipeHandler.OnSwipeLeft = () => carousel.NextStage();
@@ -673,13 +674,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         swipeHandler.OnClickLeftThird = () => carousel.PrevStage();
         swipeHandler.OnClickRightThird = () => carousel.NextStage();
 
-        // 3) 상단 헤더: 수습기사 프로필 / STAGE SELECT 배너 / 우측 액션 버튼
+        // 3) 상단 헤더: 수습기사 프로필 / 대형 STAGE SELECT 배너 / 우측 액션 버튼
         CreateCarouselTopHeader(stageSelectPanel.transform);
 
-        // 4) 좌/우 고딕 스톤 화살표 버튼 (◀, ▶)
+        // 4) 좌/우 대형 고딕 스톤 화살표 버튼 (◀, ▶)
         CreateCarouselArrowButtons(stageSelectPanel.transform, carousel);
 
-        // 5) 중앙 하단 스테이지 정보 카드 (석판 패널, 번호, 타이틀, 상태 배지, 설명)
+        // 5) 중앙 하단 대형 스테이지 정보 카드 (석판 패널, 번호, 타이틀, 상태 배지, 설명)
         CreateCarouselCenterStageInfo(stageSelectPanel.transform);
 
         // 6) 하단 바: 원정 제패 진행도 (좌측) & 대형 던전 입장 버튼 (우측)
@@ -688,15 +689,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // 7) 토스트 알림 컨테이너
         CreateToastContainer(stageSelectPanel.transform);
 
-        // UI 요소들이 모두 생성된 후 이벤트 연결
         carousel.OnStageChanged = OnCarouselStageChanged;
-
         stageSelectPanel.SetActive(false);
     }
 
     private void CreateCarouselTopHeader(Transform parent)
     {
-        // 1. 좌측 프로필 (수습기사 [닉네임]) - 석판 패널 스타일
+        // 1. 좌측 프로필 (수습기사 [닉네임]) - 시원한 크기의 석판 패널
         string nick = HClearRecordBoard.HasNickName ? HClearRecordBoard.NickName : "지휘관";
         var profileObj = new GameObject("TopProfileContainer", typeof(RectTransform), typeof(Image));
         profileObj.transform.SetParent(parent, false);
@@ -704,8 +703,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         prRect.anchorMin = new Vector2(0f, 1f);
         prRect.anchorMax = new Vector2(0f, 1f);
         prRect.pivot = new Vector2(0f, 1f);
-        prRect.anchoredPosition = new Vector2(35f, -25f);
-        prRect.sizeDelta = new Vector2(300f, 80f);
+        prRect.anchoredPosition = new Vector2(40f, -25f);
+        prRect.sizeDelta = new Vector2(350f, 92f);
 
         var prImg = profileObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(prImg, 1.2f);
@@ -717,8 +716,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         avRect.anchorMin = new Vector2(0f, 0.5f);
         avRect.anchorMax = new Vector2(0f, 0.5f);
         avRect.pivot = new Vector2(0f, 0.5f);
-        avRect.anchoredPosition = new Vector2(10f, 0f);
-        avRect.sizeDelta = new Vector2(60f, 60f);
+        avRect.anchoredPosition = new Vector2(12f, 0f);
+        avRect.sizeDelta = new Vector2(68f, 68f);
         var avImg = avatarObj.GetComponent<Image>();
         if (avatarGuideSprite != null) avImg.sprite = avatarGuideSprite;
         avImg.preserveAspect = true;
@@ -729,23 +728,23 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var nmRect = nameObj.GetComponent<RectTransform>();
         nmRect.anchorMin = new Vector2(0f, 0f);
         nmRect.anchorMax = new Vector2(1f, 1f);
-        nmRect.offsetMin = new Vector2(78f, 6f);
-        nmRect.offsetMax = new Vector2(-10f, -6f);
+        nmRect.offsetMin = new Vector2(90f, 8f);
+        nmRect.offsetMax = new Vector2(-12f, -8f);
         var nmText = nameObj.GetComponent<TextMeshProUGUI>();
-        nmText.text = $"<b><size=17><color=#D9BF8C>수습기사</color></size></b>\n<b><size=21><color=#FAE6B3>{nick}</color></size></b>";
+        nmText.text = $"<b><size=19><color=#D9BF8C>수습기사</color></size></b>\n<b><size=24><color=#FAE6B3>{nick}</color></size></b>";
         nmText.lineSpacing = 4f;
         nmText.raycastTarget = false;
         if (koreanFont != null) nmText.font = koreanFont;
 
-        // 2. 중앙 상단 던전 헤더 (STAGE SELECT + 황금 디바이더)
+        // 2. 중앙 상단 던전 헤더 (대형 STAGE SELECT + 황금 디바이더)
         var topCenterObj = new GameObject("TopCenterHeader", typeof(RectTransform));
         topCenterObj.transform.SetParent(parent, false);
         var tcRect = topCenterObj.GetComponent<RectTransform>();
         tcRect.anchorMin = new Vector2(0.5f, 1f);
         tcRect.anchorMax = new Vector2(0.5f, 1f);
         tcRect.pivot = new Vector2(0.5f, 1f);
-        tcRect.anchoredPosition = new Vector2(0f, -18f);
-        tcRect.sizeDelta = new Vector2(600f, 100f);
+        tcRect.anchoredPosition = new Vector2(0f, -16f);
+        tcRect.sizeDelta = new Vector2(750f, 115f);
 
         var titleTextObj = new GameObject("HeaderTitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
         titleTextObj.transform.SetParent(topCenterObj.transform, false);
@@ -754,11 +753,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ttRect.anchorMax = new Vector2(0.5f, 1f);
         ttRect.pivot = new Vector2(0.5f, 1f);
         ttRect.anchoredPosition = new Vector2(0f, 0f);
-        ttRect.sizeDelta = new Vector2(600f, 44f);
+        ttRect.sizeDelta = new Vector2(750f, 54f);
         var tt = titleTextObj.GetComponent<TextMeshProUGUI>();
         tt.text = "<b>STAGE SELECT</b>";
-        tt.fontSize = 36f;
-        tt.characterSpacing = 6f;
+        tt.fontSize = 50f;
+        tt.characterSpacing = 8f;
         tt.alignment = TextAlignmentOptions.Center;
         tt.color = new Color(0.98f, 0.90f, 0.70f);
         if (headerFont != null) tt.font = headerFont;
@@ -771,8 +770,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             dRect.anchorMin = new Vector2(0.5f, 1f);
             dRect.anchorMax = new Vector2(0.5f, 1f);
             dRect.pivot = new Vector2(0.5f, 1f);
-            dRect.anchoredPosition = new Vector2(0f, -42f);
-            dRect.sizeDelta = new Vector2(460f, 34f);
+            dRect.anchoredPosition = new Vector2(0f, -50f);
+            dRect.sizeDelta = new Vector2(620f, 44f);
             var dImg = divObj.GetComponent<Image>();
             dImg.sprite = bannerHeaderSprite;
             dImg.preserveAspect = true;
@@ -786,35 +785,35 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         stRect.anchorMin = new Vector2(0.5f, 1f);
         stRect.anchorMax = new Vector2(0.5f, 1f);
         stRect.pivot = new Vector2(0.5f, 1f);
-        stRect.anchoredPosition = new Vector2(0f, -74f);
-        stRect.sizeDelta = new Vector2(600f, 26f);
+        stRect.anchoredPosition = new Vector2(0f, -88f);
+        stRect.sizeDelta = new Vector2(750f, 30f);
         var st = subTextObj.GetComponent<TextMeshProUGUI>();
         st.text = "마왕성 탈출을 위한 5개의 시련";
-        st.fontSize = 16f;
-        st.characterSpacing = 2f;
+        st.fontSize = 20f;
+        st.characterSpacing = 3f;
         st.alignment = TextAlignmentOptions.Center;
-        st.color = new Color(0.85f, 0.75f, 0.55f, 0.90f);
+        st.color = new Color(0.88f, 0.78f, 0.58f, 0.95f);
         if (koreanFont != null) st.font = koreanFont;
 
-        // 3. 우측 액션 버튼들 (랭킹 / 설정 / 타이틀)
+        // 3. 우측 액션 버튼들 (랭킹 / 설정 / 타이틀) - 큼직한 고딕 버튼
         var rightBtnsObj = new GameObject("TopRightButtons", typeof(RectTransform), typeof(HorizontalLayoutGroup));
         rightBtnsObj.transform.SetParent(parent, false);
         var rbGroupRect = rightBtnsObj.GetComponent<RectTransform>();
         rbGroupRect.anchorMin = new Vector2(1f, 1f);
         rbGroupRect.anchorMax = new Vector2(1f, 1f);
         rbGroupRect.pivot = new Vector2(1f, 1f);
-        rbGroupRect.anchoredPosition = new Vector2(-35f, -25f);
-        rbGroupRect.sizeDelta = new Vector2(420f, 60f);
+        rbGroupRect.anchoredPosition = new Vector2(-40f, -25f);
+        rbGroupRect.sizeDelta = new Vector2(490f, 68f);
 
         var rbGroupLayout = rightBtnsObj.GetComponent<HorizontalLayoutGroup>();
-        rbGroupLayout.spacing = 14f;
+        rbGroupLayout.spacing = 15f;
         rbGroupLayout.childAlignment = TextAnchor.MiddleRight;
         rbGroupLayout.childControlWidth = false;
         rbGroupLayout.childControlHeight = false;
 
-        CreateCarouselSecondaryButton(rightBtnsObj.transform, "★ 랭킹", 125f, () => ShowRanking());
-        CreateCarouselSecondaryButton(rightBtnsObj.transform, "설정", 115f, () => HDungeonSettingsModal.Open(isGameScene: false));
-        CreateCarouselSecondaryButton(rightBtnsObj.transform, "← 타이틀", 135f, () => ShowTitle());
+        CreateCarouselSecondaryButton(rightBtnsObj.transform, "★ 랭킹", 150f, () => ShowRanking());
+        CreateCarouselSecondaryButton(rightBtnsObj.transform, "설정", 140f, () => HDungeonSettingsModal.Open(isGameScene: false));
+        CreateCarouselSecondaryButton(rightBtnsObj.transform, "← 타이틀", 160f, () => ShowTitle());
     }
 
     private void CreateCarouselSecondaryButton(Transform parent, string label, float width, Action onClick)
@@ -822,7 +821,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var btnObj = new GameObject("Btn_" + label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         btnObj.transform.SetParent(parent, false);
         var rect = btnObj.GetComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(width, 54f);
+        rect.sizeDelta = new Vector2(width, 64f);
 
         var img = btnObj.GetComponent<Image>();
         HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Secondary, 1.3f);
@@ -844,7 +843,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         tRect.offsetMax = Vector2.zero;
         var tm = tObj.GetComponent<TextMeshProUGUI>();
         tm.text = $"<b>{label}</b>";
-        tm.fontSize = 20f;
+        tm.fontSize = 23f;
         tm.alignment = TextAlignmentOptions.Center;
         tm.color = new Color(0.98f, 0.90f, 0.70f);
         tm.raycastTarget = false;
@@ -853,15 +852,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     private void CreateCarouselArrowButtons(Transform parent, HDungeonStagePreviewCarousel carousel)
     {
-        // 1. 좌측 스톤 화살표 버튼 (◀)
+        // 1. 좌측 대형 스톤 화살표 버튼 (◀) - 중앙 섬 바로 좌측에 균형있게 배치
         var leftObj = new GameObject("Btn_PrevStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CanvasGroup), typeof(HDungeonUIButton));
         leftObj.transform.SetParent(parent, false);
         var lRect = leftObj.GetComponent<RectTransform>();
-        lRect.anchorMin = new Vector2(0f, 0.5f);
-        lRect.anchorMax = new Vector2(0f, 0.5f);
-        lRect.pivot = new Vector2(0f, 0.5f);
-        lRect.anchoredPosition = new Vector2(55f, 0f);
-        lRect.sizeDelta = new Vector2(78f, 78f);
+        lRect.anchorMin = new Vector2(0.5f, 0.5f);
+        lRect.anchorMax = new Vector2(0.5f, 0.5f);
+        lRect.pivot = new Vector2(0.5f, 0.5f);
+        lRect.anchoredPosition = new Vector2(-540f, 15f);
+        lRect.sizeDelta = new Vector2(96f, 96f);
 
         var lImg = leftObj.GetComponent<Image>();
         HDungeonUITheme.StyleButton(lImg, HDungeonUITheme.ButtonStyle.Secondary, 1.2f);
@@ -874,7 +873,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ltRect.offsetMin = Vector2.zero;
         ltRect.offsetMax = Vector2.zero;
         var lt = lTextObj.GetComponent<TextMeshProUGUI>();
-        lt.text = "<b><size=38><color=#FAE6B3>◀</color></size></b>";
+        lt.text = "<b><size=50><color=#FAE6B3>◀</color></size></b>";
         lt.alignment = TextAlignmentOptions.Center;
         lt.raycastTarget = false;
         if (koreanFont != null) lt.font = koreanFont;
@@ -889,15 +888,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             lDbtn.AnimateClick(() => carousel.PrevStage());
         });
 
-        // 2. 우측 스톤 화살표 버튼 (▶)
+        // 2. 우측 대형 스톤 화살표 버튼 (▶) - 중앙 섬 바로 우측에 균형있게 배치
         var rightObj = new GameObject("Btn_NextStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CanvasGroup), typeof(HDungeonUIButton));
         rightObj.transform.SetParent(parent, false);
         var rRect = rightObj.GetComponent<RectTransform>();
-        rRect.anchorMin = new Vector2(1f, 0.5f);
-        rRect.anchorMax = new Vector2(1f, 0.5f);
-        rRect.pivot = new Vector2(1f, 0.5f);
-        rRect.anchoredPosition = new Vector2(-55f, 0f);
-        rRect.sizeDelta = new Vector2(78f, 78f);
+        rRect.anchorMin = new Vector2(0.5f, 0.5f);
+        rRect.anchorMax = new Vector2(0.5f, 0.5f);
+        rRect.pivot = new Vector2(0.5f, 0.5f);
+        rRect.anchoredPosition = new Vector2(540f, 15f);
+        rRect.sizeDelta = new Vector2(96f, 96f);
 
         var rImg = rightObj.GetComponent<Image>();
         HDungeonUITheme.StyleButton(rImg, HDungeonUITheme.ButtonStyle.Secondary, 1.2f);
@@ -910,7 +909,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         rtRect.offsetMin = Vector2.zero;
         rtRect.offsetMax = Vector2.zero;
         var rt = rTextObj.GetComponent<TextMeshProUGUI>();
-        rt.text = "<b><size=38><color=#FAE6B3>▶</color></size></b>";
+        rt.text = "<b><size=50><color=#FAE6B3>▶</color></size></b>";
         rt.alignment = TextAlignmentOptions.Center;
         rt.raycastTarget = false;
         if (koreanFont != null) rt.font = koreanFont;
@@ -928,15 +927,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     private void CreateCarouselCenterStageInfo(Transform parent)
     {
-        // 중앙 하단 메인 석판 패널 (panel_dungeon_stone)
+        // 중앙 하단 대형 메인 석판 패널 (panel_dungeon_stone, 1020 x 170)
         var cardObj = new GameObject("CenterStageInfoCard", typeof(RectTransform), typeof(Image));
         cardObj.transform.SetParent(parent, false);
         var cRect = cardObj.GetComponent<RectTransform>();
         cRect.anchorMin = new Vector2(0.5f, 0f);
         cRect.anchorMax = new Vector2(0.5f, 0f);
         cRect.pivot = new Vector2(0.5f, 0f);
-        cRect.anchoredPosition = new Vector2(0f, 150f);
-        cRect.sizeDelta = new Vector2(780f, 135f);
+        cRect.anchoredPosition = new Vector2(0f, 155f);
+        cRect.sizeDelta = new Vector2(1000f, 170f);
 
         var cImg = cardObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(cImg, 1.0f);
@@ -948,8 +947,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         tRect.anchorMin = new Vector2(0f, 0.5f);
         tRect.anchorMax = new Vector2(0f, 0.5f);
         tRect.pivot = new Vector2(0f, 0.5f);
-        tRect.anchoredPosition = new Vector2(25f, 0f);
-        tRect.sizeDelta = new Vector2(88f, 98f);
+        tRect.anchoredPosition = new Vector2(30f, 0f);
+        tRect.sizeDelta = new Vector2(110f, 130f);
         _stageStatusTabletImg = tabletObj.GetComponent<Image>();
         _stageStatusTabletImg.sprite = btnActiveSprite;
         _stageStatusTabletImg.preserveAspect = true;
@@ -960,11 +959,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         stRect.anchorMin = new Vector2(0.5f, 0f);
         stRect.anchorMax = new Vector2(0.5f, 0f);
         stRect.pivot = new Vector2(0.5f, 0f);
-        stRect.anchoredPosition = new Vector2(0f, 10f);
-        stRect.sizeDelta = new Vector2(88f, 26f);
+        stRect.anchoredPosition = new Vector2(0f, 12f);
+        stRect.sizeDelta = new Vector2(110f, 28f);
         _stageStatusText = statusTextObj.GetComponent<TextMeshProUGUI>();
         _stageStatusText.text = "<b>도전 가능</b>";
-        _stageStatusText.fontSize = 15f;
+        _stageStatusText.fontSize = 18f;
         _stageStatusText.alignment = TextAlignmentOptions.Center;
         _stageStatusText.color = new Color(1.0f, 0.90f, 0.65f);
         _stageStatusText.raycastTarget = false;
@@ -976,8 +975,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var iaRect = infoAreaObj.GetComponent<RectTransform>();
         iaRect.anchorMin = new Vector2(0f, 0f);
         iaRect.anchorMax = new Vector2(1f, 1f);
-        iaRect.offsetMin = new Vector2(130f, 15f);
-        iaRect.offsetMax = new Vector2(-25f, -15f);
+        iaRect.offsetMin = new Vector2(160f, 16f);
+        iaRect.offsetMax = new Vector2(-30f, -16f);
 
         // 스테이지 타이틀
         var titleObj = new GameObject("Text_StageTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -987,10 +986,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ttRect.anchorMax = new Vector2(1f, 1f);
         ttRect.pivot = new Vector2(0f, 1f);
         ttRect.anchoredPosition = new Vector2(0f, 0f);
-        ttRect.sizeDelta = new Vector2(0f, 34f);
+        ttRect.sizeDelta = new Vector2(0f, 44f);
         _stageTitleText = titleObj.GetComponent<TextMeshProUGUI>();
-        _stageTitleText.text = "<b><color=#FAE6B3>1층: 잊혀진 회랑</color></b>";
-        _stageTitleText.fontSize = 25f;
+        _stageTitleText.text = "<b><size=34><color=#FAE6B3>1층: 잊혀진 회랑</color></size></b>";
         _stageTitleText.characterSpacing = 2f;
         _stageTitleText.color = new Color(0.98f, 0.90f, 0.70f);
         _stageTitleText.raycastTarget = false;
@@ -1003,12 +1001,12 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         recRect.anchorMin = new Vector2(0f, 1f);
         recRect.anchorMax = new Vector2(1f, 1f);
         recRect.pivot = new Vector2(0f, 1f);
-        recRect.anchoredPosition = new Vector2(0f, -34f);
-        recRect.sizeDelta = new Vector2(0f, 28f);
+        recRect.anchoredPosition = new Vector2(0f, -44f);
+        recRect.sizeDelta = new Vector2(0f, 32f);
         _stageRecordText = recObj.GetComponent<TextMeshProUGUI>();
-        _stageRecordText.text = "최고 기록: <color=#FFB35C>--:--.--</color>  <color=#FBBF24>★★★</color>";
-        _stageRecordText.fontSize = 18f;
-        _stageRecordText.color = new Color(0.85f, 0.75f, 0.55f);
+        _stageRecordText.text = "최고 기록: <color=#FFB35C>--:--.--</color>   <color=#FBBF24>★ ★ ★</color>";
+        _stageRecordText.fontSize = 22f;
+        _stageRecordText.color = new Color(0.88f, 0.78f, 0.58f);
         _stageRecordText.raycastTarget = false;
         if (koreanFont != null) _stageRecordText.font = koreanFont;
 
@@ -1020,26 +1018,27 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         dcRect.anchorMax = new Vector2(1f, 0f);
         dcRect.pivot = new Vector2(0f, 0f);
         dcRect.anchoredPosition = new Vector2(0f, 0f);
-        dcRect.sizeDelta = new Vector2(0f, 38f);
+        dcRect.sizeDelta = new Vector2(0f, 44f);
         _stageDescText = descObj.GetComponent<TextMeshProUGUI>();
         _stageDescText.text = "기본 점프와 슈퍼 바운스를 활용하여 초심자의 고대 유적을 돌파하세요.";
-        _stageDescText.fontSize = 15f;
-        _stageDescText.color = new Color(0.78f, 0.72f, 0.64f);
+        _stageDescText.fontSize = 18f;
+        _stageDescText.lineSpacing = 4f;
+        _stageDescText.color = new Color(0.82f, 0.76f, 0.68f);
         _stageDescText.raycastTarget = false;
         if (koreanFont != null) _stageDescText.font = koreanFont;
     }
 
     private void CreateCarouselBottomBar(Transform parent, HDungeonStagePreviewCarousel carousel)
     {
-        // 1. 좌측 하단 원정 제패 진행도 카드 (panel_dungeon_stone)
+        // 1. 좌측 하단 대형 원정 제패 진행도 카드 (panel_dungeon_stone, 440 x 115)
         var starCardObj = new GameObject("StarRewardsCard", typeof(RectTransform), typeof(Image));
         starCardObj.transform.SetParent(parent, false);
         var scRect = starCardObj.GetComponent<RectTransform>();
         scRect.anchorMin = new Vector2(0f, 0f);
         scRect.anchorMax = new Vector2(0f, 0f);
         scRect.pivot = new Vector2(0f, 0f);
-        scRect.anchoredPosition = new Vector2(55f, 32f);
-        scRect.sizeDelta = new Vector2(360f, 95f);
+        scRect.anchoredPosition = new Vector2(55f, 25f);
+        scRect.sizeDelta = new Vector2(440f, 115f);
 
         var scImg = starCardObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(scImg, 1.1f);
@@ -1051,10 +1050,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         sctRect.anchorMin = new Vector2(0f, 0.55f);
         sctRect.anchorMax = new Vector2(1f, 1f);
         sctRect.offsetMin = new Vector2(25f, 0f);
-        sctRect.offsetMax = new Vector2(-25f, -6f);
+        sctRect.offsetMax = new Vector2(-25f, -8f);
         var sct = sctObj.GetComponent<TextMeshProUGUI>();
         sct.text = "<b><color=#FAE6B3>★ 원정 제패 진행도</color></b>";
-        sct.fontSize = 18f;
+        sct.fontSize = 22f;
         sct.alignment = TextAlignmentOptions.Left;
         sct.raycastTarget = false;
         if (koreanFont != null) sct.font = koreanFont;
@@ -1063,8 +1062,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var barBgObj = new GameObject("BarBg", typeof(RectTransform), typeof(Image));
         barBgObj.transform.SetParent(starCardObj.transform, false);
         var bbRect = barBgObj.GetComponent<RectTransform>();
-        bbRect.anchorMin = new Vector2(0f, 0.15f);
-        bbRect.anchorMax = new Vector2(1f, 0.45f);
+        bbRect.anchorMin = new Vector2(0f, 0.12f);
+        bbRect.anchorMax = new Vector2(1f, 0.48f);
         bbRect.offsetMin = new Vector2(25f, 0f);
         bbRect.offsetMax = new Vector2(-25f, 0f);
         var bbImg = barBgObj.GetComponent<Image>();
@@ -1109,21 +1108,21 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pgtRect.offsetMax = Vector2.zero;
         _starRewardsText = progTextObj.GetComponent<TextMeshProUGUI>();
         _starRewardsText.text = "<b>6 / 15 ★</b>";
-        _starRewardsText.fontSize = 15f;
+        _starRewardsText.fontSize = 18f;
         _starRewardsText.alignment = TextAlignmentOptions.Center;
         _starRewardsText.color = Color.white;
         _starRewardsText.raycastTarget = false;
         if (headerFont != null) _starRewardsText.font = headerFont;
 
-        // 2. 우측 하단 대형 고딕 던전 입장 버튼 (btn_title_menu)
+        // 2. 우측 하단 대형 고딕 던전 입장 버튼 (btn_title_menu, 440 x 115)
         var playBtnObj = new GameObject("Btn_PLAY", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         playBtnObj.transform.SetParent(parent, false);
         var pbRect = playBtnObj.GetComponent<RectTransform>();
         pbRect.anchorMin = new Vector2(1f, 0f);
         pbRect.anchorMax = new Vector2(1f, 0f);
         pbRect.pivot = new Vector2(1f, 0f);
-        pbRect.anchoredPosition = new Vector2(-55f, 32f);
-        pbRect.sizeDelta = new Vector2(340f, 95f);
+        pbRect.anchoredPosition = new Vector2(-55f, 25f);
+        pbRect.sizeDelta = new Vector2(440f, 115f);
 
         var pbImg = playBtnObj.GetComponent<Image>();
         if (btnMenuSprite != null)
@@ -1145,10 +1144,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var pbtRect = pbtObj.GetComponent<RectTransform>();
         pbtRect.anchorMin = Vector2.zero;
         pbtRect.anchorMax = Vector2.one;
-        pbtRect.offsetMin = new Vector2(0f, 4f);
-        pbtRect.offsetMax = new Vector2(0f, -4f);
+        pbtRect.offsetMin = new Vector2(0f, 6f);
+        pbtRect.offsetMax = new Vector2(0f, -6f);
         _btnPlayText = pbtObj.GetComponent<TextMeshProUGUI>();
-        _btnPlayText.text = "<b><size=34><color=#FFF2B2>던전 입장</color></size></b>\n<size=18><color=#D9BF8C>기력 10 소모</color></size>";
+        _btnPlayText.text = "<b><size=40><color=#FFF2B2>던전 입장</color></size></b>\n<size=20><color=#D9BF8C>기력 10 소모</color></size>";
         _btnPlayText.alignment = TextAlignmentOptions.Center;
         _btnPlayText.raycastTarget = false;
         if (koreanFont != null) _btnPlayText.font = koreanFont;
@@ -1168,7 +1167,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         tRect.anchorMin = new Vector2(0.5f, 0.48f);
         tRect.anchorMax = new Vector2(0.5f, 0.48f);
         tRect.pivot = new Vector2(0.5f, 0.5f);
-        tRect.sizeDelta = new Vector2(680f, 76f);
+        tRect.sizeDelta = new Vector2(740f, 85f);
 
         var tImg = _toastRoot.GetComponent<Image>();
         HDungeonUITheme.StylePanel(tImg, 1.2f);
@@ -1182,10 +1181,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var ttRect = ttObj.GetComponent<RectTransform>();
         ttRect.anchorMin = Vector2.zero;
         ttRect.anchorMax = Vector2.one;
-        ttRect.offsetMin = new Vector2(20f, 0f);
-        ttRect.offsetMax = new Vector2(-20f, 0f);
+        ttRect.offsetMin = new Vector2(25f, 0f);
+        ttRect.offsetMax = new Vector2(-25f, 0f);
         _toastText = ttObj.GetComponent<TextMeshProUGUI>();
-        _toastText.fontSize = 21f;
+        _toastText.fontSize = 22f;
         _toastText.alignment = TextAlignmentOptions.Center;
         _toastText.color = new Color(1.0f, 0.94f, 0.82f);
         _toastText.raycastTarget = false;
@@ -1247,12 +1246,12 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             switch (currentIndex)
             {
-                case 1: _stageTitleText.text = "<b><color=#FAE6B3>1층: 잊혀진 회랑</color></b>"; break;
-                case 2: _stageTitleText.text = "<b><color=#FAE6B3>2층: 룬의 디딤돌</color></b>"; break;
-                case 3: _stageTitleText.text = "<b><color=#FAE6B3>3층: 부유하는 첨탑</color></b>"; break;
-                case 4: _stageTitleText.text = "<b><color=#FAE6B3>4층: 중력의 균열</color></b>"; break;
-                case 5: _stageTitleText.text = "<b><color=#FDE047>5층: 마왕의 옥좌 (탈출구)</color></b>"; break;
-                case 6: _stageTitleText.text = "<b><color=#D9BF8C>신규 모험: 제작 예정..</color></b>"; break;
+                case 1: _stageTitleText.text = "<b><size=34><color=#FAE6B3>1층: 잊혀진 회랑</color></size></b>   <size=24><color=#FBBF24>[ 1 / 5 ]</color></size>"; break;
+                case 2: _stageTitleText.text = "<b><size=34><color=#FAE6B3>2층: 룬의 디딤돌</color></size></b>   <size=24><color=#FBBF24>[ 2 / 5 ]</color></size>"; break;
+                case 3: _stageTitleText.text = "<b><size=34><color=#FAE6B3>3층: 부유하는 첨탑</color></size></b>   <size=24><color=#FBBF24>[ 3 / 5 ]</color></size>"; break;
+                case 4: _stageTitleText.text = "<b><size=34><color=#FAE6B3>4층: 중력의 균열</color></size></b>   <size=24><color=#FBBF24>[ 4 / 5 ]</color></size>"; break;
+                case 5: _stageTitleText.text = "<b><size=34><color=#FDE047>5층: 마왕의 옥좌 (탈출구)</color></size></b>   <size=24><color=#FDE047>[ 5 / 5 ★최종장]</color></size>"; break;
+                case 6: _stageTitleText.text = "<b><size=34><color=#D9BF8C>신규 모험: 제작 예정..</color></size></b>   <size=24><color=#9CA3AF>[ 6+ ]</color></size>"; break;
             }
         }
 
@@ -1366,15 +1365,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             if (currentIndex == 6)
             {
-                _btnPlayText.text = "<b><size=30><color=#A8977E>제작 예정..</color></size></b>";
+                _btnPlayText.text = "<b><size=34><color=#A8977E>제작 예정..</color></size></b>";
             }
             else if (currentIndex > unlockedStage)
             {
-                _btnPlayText.text = "<b><size=32><color=#9CA3AF>봉인됨 (잠김)</color></size></b>";
+                _btnPlayText.text = "<b><size=38><color=#9CA3AF>봉인됨 (잠김)</color></size></b>";
             }
             else
             {
-                _btnPlayText.text = "<b><size=34><color=#FFF2B2>던전 입장</color></size></b>\n<size=18><color=#D9BF8C>기력 10 소모</color></size>";
+                _btnPlayText.text = "<b><size=42><color=#FFF2B2>던전 입장</color></size></b>\n<size=21><color=#D9BF8C>기력 10 소모</color></size>";
             }
         }
     }
@@ -1511,8 +1510,8 @@ public class HCarouselSwipeHandler : MonoBehaviour, IBeginDragHandler, IDragHand
         float deltaX = eventData.position.x - _dragStartPos.x;
         if (Mathf.Abs(deltaX) > 45f)
         {
-            if (deltaX < 0) OnSwipeLeft?.Invoke();  // 오른쪽으로 밀기 -> 다음 스테이지
-            else OnSwipeRight?.Invoke();           // 왼쪽으로 밀기 -> 이전 스테이지
+            if (deltaX < 0) OnSwipeLeft?.Invoke();
+            else OnSwipeRight?.Invoke();
         }
     }
 
@@ -1521,12 +1520,10 @@ public class HCarouselSwipeHandler : MonoBehaviour, IBeginDragHandler, IDragHand
         if (_isDragging) return;
 
         float normX = eventData.position.x / Screen.width;
-        // 좌측 25% 클릭 -> 이전 스테이지
         if (normX < 0.25f)
         {
             OnClickLeftThird?.Invoke();
         }
-        // 우측 25% 클릭 -> 다음 스테이지
         else if (normX > 0.75f)
         {
             OnClickRightThird?.Invoke();
