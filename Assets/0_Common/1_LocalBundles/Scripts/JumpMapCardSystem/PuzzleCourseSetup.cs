@@ -98,8 +98,8 @@ public class PuzzleCourseSetup : MonoBehaviour
         if (plat1 != null)
         {
             plat1.SetActive(true);
-            plat1.transform.position = new Vector3(7.2f, 0.1f, 1.0f);
-            plat1.transform.localScale = new Vector3(4.5f, 0.8f, 3.2f);
+            plat1.transform.position = new Vector3(7.5f, 0.2f, 1.2f);
+            plat1.transform.localScale = new Vector3(3.2f, 0.8f, 2.4f);
             var p = EnsurePuzzleComponent(plat1);
             if (p != null)
             {
@@ -135,8 +135,8 @@ public class PuzzleCourseSetup : MonoBehaviour
         if (plat3 != null)
         {
             plat3.SetActive(true);
-            plat3.transform.position = new Vector3(14.5f, 1.5f, 17.0f);
-            plat3.transform.localScale = new Vector3(3.8f, 0.8f, 3.8f);
+            plat3.transform.position = new Vector3(14.8f, 1.5f, 17.5f);
+            plat3.transform.localScale = new Vector3(2.8f, 0.8f, 2.8f);
             var p = EnsurePuzzleComponent(plat3);
             if (p != null)
             {
@@ -150,8 +150,8 @@ public class PuzzleCourseSetup : MonoBehaviour
         if (plat4 != null)
         {
             plat4.SetActive(true);
-            plat4.transform.position = new Vector3(17.5f, 6.0f, 23.5f);
-            plat4.transform.localScale = new Vector3(4.8f, 1.0f, 4.8f);
+            plat4.transform.position = new Vector3(18.0f, 6.2f, 24.2f);
+            plat4.transform.localScale = new Vector3(3.2f, 1.0f, 3.2f);
             var p = EnsurePuzzleComponent(plat4);
             if (p != null)
             {
@@ -166,8 +166,18 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             hub.SetActive(true);
             hub.transform.position = new Vector3(12.0f, 6.8f, 31.0f);
-            hub.transform.localScale = new Vector3(6.5f, 1.0f, 6.5f);
+            hub.transform.localScale = new Vector3(4.8f, 1.0f, 4.8f);
             EnsurePuzzleComponent(hub);
+            var guard = hub.transform.Find("S1_Hub_Guard");
+            if (guard == null)
+            {
+                var mob = new GameObject("S1_Hub_Guard");
+                mob.transform.parent = hub.transform;
+                mob.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+                var pm = mob.AddComponent<HPatrolMob>();
+                pm.patrolRange = 1.6f;
+                pm.patrolSpeed = 2.0f;
+            }
         }
 
         // =========================================================================
@@ -180,7 +190,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             a3.SetActive(true);
             a3.transform.position = new Vector3(17.5f, 8.5f, 48.0f);
-            a3.transform.localScale = new Vector3(4.4f, 0.8f, 5.0f);
+            a3.transform.localScale = new Vector3(3.0f, 0.8f, 3.4f);
             EnsurePuzzleComponent(a3);
         }
 
@@ -191,7 +201,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             a3b.SetActive(true);
             a3b.transform.position = new Vector3(18.5f, 9.1f, 53.5f);
-            a3b.transform.localScale = new Vector3(4.2f, 0.8f, 3.2f);
+            a3b.transform.localScale = new Vector3(2.4f, 0.8f, 2.4f);
             var p = EnsurePuzzleComponent(a3b);
             if (p != null)
             {
@@ -210,7 +220,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             a4.SetActive(true);
             a4.transform.position = new Vector3(20.0f, 14.0f, 60.5f);
-            a4.transform.localScale = new Vector3(4.2f, 0.8f, 3.2f);
+            a4.transform.localScale = new Vector3(3.2f, 0.8f, 2.8f);
             EnsurePuzzleComponent(a4);
         }
 
@@ -247,7 +257,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             a5.SetActive(true);
             a5.transform.position = new Vector3(25.0f, 19.6f, 67.0f);
-            a5.transform.localScale = new Vector3(4.5f, 0.8f, 5.6f);
+            a5.transform.localScale = new Vector3(2.8f, 0.8f, 3.6f);
             EnsurePuzzleComponent(a5);
         }
 
@@ -257,7 +267,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             plat5.SetActive(true);
             plat5.transform.position = new Vector3(25.0f, 20.4f, 73.5f);
-            plat5.transform.localScale = new Vector3(6.5f, 1.2f, 6.5f);
+            plat5.transform.localScale = new Vector3(5.0f, 1.0f, 5.0f);
             EnsurePuzzleComponent(plat5);
 
             var goalComp = plat5.GetComponentInChildren<HJumpMapGoal>();

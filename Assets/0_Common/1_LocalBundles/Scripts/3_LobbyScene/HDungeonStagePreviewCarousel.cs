@@ -266,9 +266,9 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
             {
                 case 1: BuildStage1Diorama(slotRoot.transform); break;
                 case 2: BuildStage2Diorama(slotRoot.transform); break;
-                case 3: BuildStage3Diorama(slotRoot.transform); break;
-                case 4: BuildStage4Diorama(slotRoot.transform); break;
-                case 5: BuildStage5Diorama(slotRoot.transform); break;
+                case 3: BuildStage4Diorama(slotRoot.transform); break; // 3층: 중력의 균열 (톱날/트랩)
+                case 4: BuildStage3Diorama(slotRoot.transform); break; // 4층: 마왕의 결투장 (고딕 첨탑/제단)
+                case 5: BuildStage5Diorama(slotRoot.transform); break; // 5층: 마왕의 옥좌 - 엔딩 탈출구
                 case 6: BuildStage6UnderConstructionDiorama(slotRoot.transform); break;
             }
 

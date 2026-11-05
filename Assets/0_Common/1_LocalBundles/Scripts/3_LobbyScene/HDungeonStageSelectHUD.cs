@@ -1248,8 +1248,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             {
                 case 1: _stageTitleText.text = "<b><size=34><color=#FAE6B3>1층: 잊혀진 회랑</color></size></b>   <size=24><color=#FBBF24>[ 1 / 5 ]</color></size>"; break;
                 case 2: _stageTitleText.text = "<b><size=34><color=#FAE6B3>2층: 룬의 디딤돌</color></size></b>   <size=24><color=#FBBF24>[ 2 / 5 ]</color></size>"; break;
-                case 3: _stageTitleText.text = "<b><size=34><color=#FAE6B3>3층: 부유하는 첨탑</color></size></b>   <size=24><color=#FBBF24>[ 3 / 5 ]</color></size>"; break;
-                case 4: _stageTitleText.text = "<b><size=34><color=#FAE6B3>4층: 중력의 균열</color></size></b>   <size=24><color=#FBBF24>[ 4 / 5 ]</color></size>"; break;
+                case 3: _stageTitleText.text = "<b><size=34><color=#FAE6B3>3층: 중력의 균열</color></size></b>   <size=24><color=#FBBF24>[ 3 / 5 ]</color></size>"; break;
+                case 4: _stageTitleText.text = "<b><size=34><color=#FAE6B3>4층: 마왕의 결투장</color></size></b>   <size=24><color=#FBBF24>[ 4 / 5 ]</color></size>"; break;
                 case 5: _stageTitleText.text = "<b><size=34><color=#FDE047>5층: 마왕의 옥좌 (탈출구)</color></size></b>   <size=24><color=#FDE047>[ 5 / 5 ★최종장]</color></size>"; break;
                 case 6: _stageTitleText.text = "<b><size=34><color=#D9BF8C>신규 모험: 제작 예정..</color></size></b>   <size=24><color=#9CA3AF>[ 6+ ]</color></size>"; break;
             }
@@ -1259,11 +1259,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             switch (currentIndex)
             {
-                case 1: _stageDescText.text = "기본 점프와 슈퍼 바운스를 활용하여 초심자의 고대 유적을 돌파하세요."; break;
-                case 2: _stageDescText.text = "타오르는 용암 심연 위로 떠오르는 룬 발판을 밟고 신속하게 도약하세요."; break;
-                case 3: _stageDescText.text = "상공의 거센 바람과 상승 기류를 타고 천공의 첨탑 정상으로 날아오르세요."; break;
-                case 4: _stageDescText.text = "회전하는 기계 톱니와 가속 컨베이어 벨트를 뚫고 기계 미궁을 탈출하세요."; break;
-                case 5: _stageDescText.text = "마왕성의 요새 성벽을 돌파하고 눈부신 황금빛 탈출구로 마왕성을 탈출하세요!"; break;
+                case 1: _stageDescText.text = "기본 점프와 슈퍼 바운스를 활용하여 정밀 도약으로 고대 유적을 돌파하세요."; break;
+                case 2: _stageDescText.text = "타오르는 용암 위 좁아진 룬 발판과 순찰 가디언을 피해 신속하게 돌파하세요."; break;
+                case 3: _stageDescText.text = "빙판 미끄럼과 가시 함정, 공중 단차를 카드로 극복하며 심연 균열을 넘어가세요."; break;
+                case 4: _stageDescText.text = "결투장의 정예 가디언들과 연속 화염 함정을 뚫고 최상층 관문으로 전진하세요."; break;
+                case 5: _stageDescText.text = "거대한 3단 복합 첨탑을 정복하고 옥좌 너머의 황금빛 탈출구로 마왕성을 탈출하세요!"; break;
                 case 6: _stageDescText.text = "마왕성을 탈출한 이후의 새로운 모험 구역은 현재 제작 예정입니다!"; break;
             }
         }
