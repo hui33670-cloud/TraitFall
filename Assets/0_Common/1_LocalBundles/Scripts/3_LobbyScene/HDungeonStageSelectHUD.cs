@@ -308,6 +308,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             _atmosphereVFX = _fullscreenBgTransform.gameObject.AddComponent<HDungeonAtmosphereVFX>();
         }
+
+        HDungeonTitle3DTorchRenderer.AttachOrGet(_fullscreenBgTransform);
     }
 
     public void BuildDungeonUI()
@@ -1386,6 +1388,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         HDungeonStagePreviewCarousel.Instance?.SetVisible(false);
+        HDungeonTitle3DTorchRenderer.Instance?.SetVisible(true);
 
         ResetAllButtons(titlePanel);
         if (titlePanel != null)
@@ -1421,6 +1424,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             carousel.SetIndexImmediate(unlocked);
             RefreshCarouselUI(unlocked);
         }
+        HDungeonTitle3DTorchRenderer.Instance?.SetVisible(false);
 
         ResetAllButtons(stageSelectPanel);
         if (titlePanel != null) titlePanel.SetActive(false);
@@ -1437,6 +1441,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         HDungeonStagePreviewCarousel.Instance?.SetVisible(false);
+        HDungeonTitle3DTorchRenderer.Instance?.SetVisible(true);
 
         ResetAllButtons(rankingPanel);
         if (titlePanel != null) titlePanel.SetActive(false);
@@ -1469,6 +1474,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         PlayerPrefs.Save();
 
         HDungeonStagePreviewCarousel.Instance?.SetVisible(false);
+        HDungeonTitle3DTorchRenderer.Instance?.SetVisible(false);
         HSceneLoadingOverlay.LoadScene("4_GameScene");
     }
 
