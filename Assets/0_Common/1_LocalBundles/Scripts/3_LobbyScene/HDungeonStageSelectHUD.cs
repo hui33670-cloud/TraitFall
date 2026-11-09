@@ -1787,7 +1787,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bgRect.offsetMin = Vector2.zero;
         bgRect.offsetMax = Vector2.zero;
         var bgImg = bgObj.GetComponent<Image>();
-        bgImg.color = new Color(0.05f, 0.04f, 0.03f, 1.0f);
+        bgImg.color = new Color(0.04f, 0.03f, 0.03f, 0.85f);
 
         // 상단 좌측: [< 테마 선택] 복귀 버튼
         var backBtnObj = new GameObject("Btn_BackToWorldSelect", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
@@ -1871,12 +1871,14 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             new Color(0.98f, 0.50f, 0.50f),
             new Color(0.98f, 0.35f, 0.35f)
         };
+        string[] stageRunes = { "◆ I ◆", "◆ II ◆", "◆ III ◆", "◆ IV ◆", "◆ V ◆" };
+        string[] stageRuneTitles = { "슬라임 도약", "공간 도약", "대지 가교", "투석기 격전", "마왕의 옥좌" };
         string[] stageDescs = {
-            "슬라임 도약 & 고블린 가속\n고대 유적의 단차 돌파",
-            "공간 도약 & 대지 가교\n용암 협곡의 시련 극복",
+            "단차 극복 & 슬라임 점프\n고대 유적의 단차 돌파",
+            "텔레포트 룬 & 대지 가교\n용암 협곡의 시련 극복",
             "공중 부유 & 움직이는 블럭\n심연의 균열 돌파",
-            "투석기 & 상승 기류\n마왕 결투장의 정예 수호자",
-            "공중 부유 & 최종 옥좌\n황금 포탈로 던전 탈출!"
+            "투석기 기류 & 정예 수호자\n결투장 장애물 제패",
+            "최종 보스 결전 & 차원 포탈\n영광의 던전 대탈출!"
         };
 
         int unlockedStage = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, 5);
@@ -1948,7 +1950,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             adRect.offsetMin = new Vector2(12f, 10f);
             adRect.offsetMax = new Vector2(-12f, -10f);
             var adTmp = artDescObj.GetComponent<TextMeshProUGUI>();
-            adTmp.text = isUnlocked ? $"<color=#E0D6C8>{stageDescs[stageNum - 1]}</color>" : "<color=#777068>[잠김] 이전 층을 클리어하여\n해금할 수 있습니다.</color>";
+            string runeColorHex = ColorUtility.ToHtmlStringRGB(tagColors[stageNum - 1]);
+            if (isUnlocked)
+            {
+                adTmp.text = $"<b><size=22><color=#{runeColorHex}>{stageRunes[stageNum - 1]}</color></size></b>\n<b><size=19><color=#FFF4D0>{stageRuneTitles[stageNum - 1]}</color></size></b>\n<size=14><color=#C8BFA8>{stageDescs[stageNum - 1]}</color></size>";
+            }
+            else
+            {
+                adTmp.text = "<b><size=22><color=#8C827A>◆ 봉 인 ◆</color></size></b>\n<b><size=19><color=#9CA3AF>잠긴 구역</color></size></b>\n<size=14><color=#7A726A>이전 층을 클리어하여\n해금할 수 있습니다.</color></size>";
+            }
             adTmp.fontSize = 17f;
             adTmp.lineSpacing = 4f;
             adTmp.alignment = TextAlignmentOptions.Center;
