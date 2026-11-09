@@ -280,8 +280,14 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
             if (fireEffectTr != null)
             {
                 basketWorldOffset = root.InverseTransformPoint(fireEffectTr.position);
-                if (Application.isPlaying) Destroy(fireEffectTr.gameObject);
-                else DestroyImmediate(fireEffectTr.gameObject);
+                var psList = fireEffectTr.GetComponentsInChildren<ParticleSystem>(true);
+                foreach (var ps in psList)
+                {
+                    if (ps != null)
+                    {
+                        _particleSystems.Add(ps);
+                    }
+                }
             }
         }
         else
