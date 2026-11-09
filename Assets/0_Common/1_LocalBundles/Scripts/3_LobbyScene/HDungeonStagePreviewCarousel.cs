@@ -113,9 +113,8 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         SetupWorldRootAndCamera();
         BuildStageDioramas();
 
-        int unlocked = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, TotalPlayableStages);
-        int selected = Mathf.Clamp(PlayerPrefs.GetInt("SelectedStage", unlocked), 1, TotalPlayableStages);
-        SetIndexImmediate(selected);
+        int selectedTheme = Mathf.Clamp(PlayerPrefs.GetInt("SelectedTheme", 1), 1, TotalCarouselSlots);
+        SetIndexImmediate(selectedTheme);
     }
 
     private void CreateMaterials()
@@ -473,7 +472,15 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     // =========================================================================
     // 제 1 세계: 마왕의 성탑 (던전 테마 - 성벽, 어두운 석재, 횃불, 황금 보물 제단)
     // =========================================================================
-        private void BuildDungeonWorldDiorama(Transform parent)
+        private GameObject InstantiateDungeonChest(Transform parent, Vector3 bottomPos, Vector3 scale)
+    {
+        var bottom = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, bottomPos, scale);
+        Vector3 topPos = new Vector3(bottomPos.x, bottomPos.y + 0.52f * scale.y, bottomPos.z - 0.39f * scale.z);
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, topPos, scale, Quaternion.identity);
+        return bottom;
+    }
+
+    private void BuildDungeonWorldDiorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matBrickDark);
 
@@ -488,9 +495,8 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.52f, 0.34f, 0.32f), new Vector3(0.25f, 0.25f, 0.25f), Quaternion.Euler(6f, 180f, 0f));
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.52f, 0.34f, 0.32f), new Vector3(0.25f, 0.25f, 0.25f), Quaternion.Euler(6f, 180f, 0f));
 
-        // 4. 중앙 던전 보물 상자 (바닥 위에 단정하게 안착)
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0f, 0.04f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0f, 0.16f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(-25f, 0f, 0f));
+        // 4. 중앙 던전 보물 상자 (상단/하단 일체형 밀폐 조립 - 중앙 뚫림 완벽 해결)
+        InstantiateDungeonChest(parent, new Vector3(0f, 0.04f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f));
 
         // 5. 우측 연금술 솥단지 장식 (바닥 위에 자연스럽게 안착)
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Cauldron", parent, new Vector3(0.50f, 0.04f, -0.15f), new Vector3(0.22f, 0.22f, 0.22f));
@@ -605,8 +611,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         CreateBox("GoalAltarStep", parent, new Vector3(0.48f, 0.54f, 0.36f), new Vector3(0.44f, 0.04f, 0.44f), _matBrickDark);
 
         // 골 제단 보물 상자 & 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.48f, 0.57f, 0.36f), new Vector3(0.22f, 0.22f, 0.22f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.48f, 0.69f, 0.36f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
+        InstantiateDungeonChest(parent, new Vector3(0.48f, 0.57f, 0.36f), new Vector3(0.22f, 0.22f, 0.22f));
 
         var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.48f, 0.96f, 0.36f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
@@ -691,8 +696,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         CreateBox("GoalAltarStep", parent, new Vector3(0.54f, 0.66f, 0.42f), new Vector3(0.42f, 0.04f, 0.42f), _matBrickDark);
 
         // 골 제단 보물 상자 & 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.54f, 0.69f, 0.42f), new Vector3(0.20f, 0.20f, 0.20f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.54f, 0.79f, 0.42f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(-22f, 0f, 0f));
+        InstantiateDungeonChest(parent, new Vector3(0.54f, 0.69f, 0.42f), new Vector3(0.20f, 0.20f, 0.20f));
 
         var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.54f, 1.04f, 0.42f), new Vector3(0.18f, 0.18f, 0.18f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
@@ -740,8 +744,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         CreateBox("ArenaGoalStep", parent, new Vector3(0.56f, 0.60f, 0.40f), new Vector3(0.42f, 0.04f, 0.42f), _matBrickDark);
 
         // 골 제단 보물 상자 & 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.56f, 0.63f, 0.40f), new Vector3(0.20f, 0.20f, 0.20f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.56f, 0.73f, 0.40f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(-22f, 0f, 0f));
+        InstantiateDungeonChest(parent, new Vector3(0.56f, 0.63f, 0.40f), new Vector3(0.20f, 0.20f, 0.20f));
 
         var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.56f, 0.98f, 0.40f), new Vector3(0.18f, 0.18f, 0.18f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
@@ -821,8 +824,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         CreateBox("ThroneGoldCrest", parent, new Vector3(0f, 0.76f, 0.42f), new Vector3(0.28f, 0.10f, 0.13f), _matGold);
 
         // 황금 보물 상자
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(-0.36f, 0.19f, 0.20f), new Vector3(0.20f, 0.20f, 0.20f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(-0.36f, 0.30f, 0.20f), new Vector3(0.20f, 0.20f, 0.20f));
+        InstantiateDungeonChest(parent, new Vector3(-0.36f, 0.19f, 0.20f), new Vector3(0.20f, 0.20f, 0.20f));
 
         // 옥좌 너머 황금빛 마왕성 탈출 포탈
         CreateCylinder("EscapePortalBase", parent, new Vector3(0f, 0.08f, 0.64f), new Vector3(0.60f, 0.035f, 0.60f), _matGold);
@@ -845,8 +847,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 
         // 발굴 현장 오크통 & 보물 상자 & 바리케이드
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_C", parent, new Vector3(-0.46f, 0.05f, -0.22f), new Vector3(0.35f, 0.35f, 0.35f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.44f, 0.06f, -0.22f), new Vector3(0.22f, 0.22f, 0.22f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.44f, 0.18f, -0.22f), new Vector3(0.22f, 0.22f, 0.22f));
+        InstantiateDungeonChest(parent, new Vector3(0.44f, 0.06f, -0.22f), new Vector3(0.22f, 0.22f, 0.22f));
 
         CreateBox("BarricadeLegL", parent, new Vector3(-0.40f, 0.15f, -0.46f), new Vector3(0.09f, 0.22f, 0.16f), _matDarkMetal);
         CreateBox("BarricadeLegR", parent, new Vector3(0.40f, 0.15f, -0.46f), new Vector3(0.09f, 0.22f, 0.16f), _matDarkMetal);

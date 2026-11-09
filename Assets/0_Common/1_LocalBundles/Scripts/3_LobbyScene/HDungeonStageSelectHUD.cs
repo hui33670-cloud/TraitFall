@@ -64,6 +64,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
     // 좌측 하단 원정 별 진행도
     private TextMeshProUGUI _starRewardsText;
+    private RectTransform _starGaugeFillRect;
     private Image _starRewardsFill;
 
     // 상단 층별 스텝 내비게이션 노드 (1~5)
@@ -1283,7 +1284,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateBottomStageCommandBar(Transform parent, HDungeonStagePreviewCarousel carousel)
     {
         // ─────────────────────────────────────────────────────────────────────
-        // 1. 좌측 하단: 원정 달성도 카드 (330 x 106)
+        // 1. 좌측 하단: 원정 달성도 카드 (남은 별 개수 + 게이지 바만 표시)
         // ─────────────────────────────────────────────────────────────────────
         var leftCardObj = new GameObject("BottomLeftStarAndGuidePanel", typeof(RectTransform), typeof(Image));
         leftCardObj.transform.SetParent(parent, false);
@@ -1292,100 +1293,100 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         lcRect.anchorMax = new Vector2(0f, 0f);
         lcRect.pivot = new Vector2(0f, 0f);
         lcRect.anchoredPosition = new Vector2(36f, 24f);
-        lcRect.sizeDelta = new Vector2(360f, 160f);
+        lcRect.sizeDelta = new Vector2(360f, 150f);
 
         var lcImg = leftCardObj.GetComponent<Image>();
-        StyleHighContrastCard(leftCardObj, lcImg, new Color(0.08f, 0.06f, 0.05f, 0.96f), new Color(0.85f, 0.65f, 0.30f, 0.95f));
+        var panelStoneSprite = Resources.Load<Sprite>("UI/panel_dungeon_stone");
+        if (panelStoneSprite != null)
+        {
+            lcImg.sprite = panelStoneSprite;
+            lcImg.type = Image.Type.Sliced;
+            lcImg.pixelsPerUnitMultiplier = 1.1f;
+            lcImg.color = Color.white;
+        }
+        else
+        {
+            StyleHighContrastCard(leftCardObj, lcImg, new Color(0.08f, 0.06f, 0.05f, 0.96f), new Color(0.85f, 0.65f, 0.30f, 0.95f));
+        }
 
+        // 헤더 텍스트: "원정 달성도"
         var starHeaderObj = new GameObject("StarHeader", typeof(RectTransform), typeof(TextMeshProUGUI));
         starHeaderObj.transform.SetParent(leftCardObj.transform, false);
         var shRect = starHeaderObj.GetComponent<RectTransform>();
         shRect.anchorMin = new Vector2(0f, 1f);
         shRect.anchorMax = new Vector2(1f, 1f);
         shRect.pivot = new Vector2(0.5f, 1f);
-        shRect.anchoredPosition = new Vector2(0f, -10f);
-        shRect.sizeDelta = new Vector2(-24f, 28f);
+        shRect.anchoredPosition = new Vector2(0f, -14f);
+        shRect.sizeDelta = new Vector2(-36f, 28f);
         var shTmp = starHeaderObj.GetComponent<TextMeshProUGUI>();
-        shTmp.text = "<b><color=#FDE68A>던전 원정 층별 달성도</color></b>";
-        shTmp.fontSize = 19f;
+        shTmp.text = "<b><size=22><color=#FDE68A>던전 원정 달성도</color></size></b>";
         shTmp.alignment = TextAlignmentOptions.MidlineLeft;
         shTmp.raycastTarget = false;
         if (koreanFont != null) shTmp.font = koreanFont;
 
-        // 5개 층별 개별 진행 상태 칩 (요구사항 2: 스테이지별 진행도 개별 표시)
-        var chipsContainer = new GameObject("MiniStageChipsContainer", typeof(RectTransform));
-        chipsContainer.transform.SetParent(leftCardObj.transform, false);
-        var ccRect2 = chipsContainer.GetComponent<RectTransform>();
-        ccRect2.anchorMin = new Vector2(0f, 0f);
-        ccRect2.anchorMax = new Vector2(1f, 1f);
-        ccRect2.offsetMin = new Vector2(12f, 12f);
-        ccRect2.offsetMax = new Vector2(-12f, -42f);
+        int totalStars = HStageRecordStore.GetTotalStars();
+        int maxStars = 15;
+        int remainingStars = Mathf.Max(0, maxStars - totalStars);
 
-        int unlockedStage = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, 5);
-        for (int i = 1; i <= 5; i++)
-        {
-            var mChip = new GameObject($"MiniChip_{i}", typeof(RectTransform), typeof(Image), typeof(Outline));
-            mChip.transform.SetParent(chipsContainer.transform, false);
-            var mcRect = mChip.GetComponent<RectTransform>();
-            mcRect.sizeDelta = new Vector2(60f, 40f);
-            
-            // 5개 가로 배치
-            float chipX = -136f + (i - 1) * 68f;
-            mcRect.anchoredPosition = new Vector2(chipX, 18f);
-
-            var mcImg = mChip.GetComponent<Image>();
-            var mcOut = mChip.GetComponent<Outline>();
-
-            var rec = HStageRecordStore.Get(i);
-            bool isCleared = i < unlockedStage || (rec != null && rec.bestTime > 0f);
-            bool isUnlocked = i <= unlockedStage;
-
-            if (isCleared)
-            {
-                mcImg.color = new Color(0.12f, 0.32f, 0.18f, 0.98f);
-                mcOut.effectColor = new Color(0.40f, 0.88f, 0.48f, 0.95f);
-            }
-            else if (isUnlocked)
-            {
-                mcImg.color = new Color(0.38f, 0.25f, 0.08f, 0.98f);
-                mcOut.effectColor = new Color(1.0f, 0.82f, 0.30f, 0.95f);
-            }
-            else
-            {
-                mcImg.color = new Color(0.12f, 0.10f, 0.09f, 0.95f);
-                mcOut.effectColor = new Color(0.35f, 0.30f, 0.25f, 0.70f);
-            }
-            mcOut.effectDistance = new Vector2(1.2f, -1.2f);
-
-            var mcTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            mcTxt.transform.SetParent(mChip.transform, false);
-            var mctRect = mcTxt.GetComponent<RectTransform>();
-            mctRect.anchorMin = Vector2.zero;
-            mctRect.anchorMax = Vector2.one;
-            mctRect.offsetMin = Vector2.zero;
-            mctRect.offsetMax = Vector2.zero;
-            var mctTmp = mcTxt.GetComponent<TextMeshProUGUI>();
-            mctTmp.text = isCleared ? $"<b>{i}층</b>\n<size=10><color=#86EFAC>클리어</color></size>" : (isUnlocked ? $"<b>{i}층</b>\n<size=10><color=#FDE047>도전</color></size>" : $"<b>{i}층</b>\n<size=10><color=#888078>잠김</color></size>");
-            mctTmp.fontSize = 12f;
-            mctTmp.lineSpacing = 1f;
-            mctTmp.alignment = TextAlignmentOptions.Center;
-            if (koreanFont != null) mctTmp.font = koreanFont;
-        }
-
-        // 하단 총 수집 별 요약
+        // 남은 별 표시 텍스트: "남은 별 : X개 (수집 Y / 15)"
         var totalStarObj = new GameObject("TotalStarText", typeof(RectTransform), typeof(TextMeshProUGUI));
         totalStarObj.transform.SetParent(leftCardObj.transform, false);
         var tsRect = totalStarObj.GetComponent<RectTransform>();
-        tsRect.anchorMin = new Vector2(0f, 0f);
-        tsRect.anchorMax = new Vector2(1f, 0f);
-        tsRect.pivot = new Vector2(0.5f, 0f);
-        tsRect.anchoredPosition = new Vector2(0f, 10f);
-        tsRect.sizeDelta = new Vector2(-24f, 26f);
+        tsRect.anchorMin = new Vector2(0f, 1f);
+        tsRect.anchorMax = new Vector2(1f, 1f);
+        tsRect.pivot = new Vector2(0.5f, 1f);
+        tsRect.anchoredPosition = new Vector2(0f, -48f);
+        tsRect.sizeDelta = new Vector2(-36f, 28f);
         _starRewardsText = totalStarObj.GetComponent<TextMeshProUGUI>();
-        _starRewardsText.text = $"<b>총 별 달성: <color=#FDE68A>{HStageRecordStore.GetTotalStars()} / 15</color></b>";
-        _starRewardsText.fontSize = 16f;
-        _starRewardsText.alignment = TextAlignmentOptions.Center;
+        _starRewardsText.text = $"<b><size=20><color=#FFF4D0>남은 별 : <color=#FFB35C>{remainingStars}개</color></size></b>  <size=15><color=#C8BFA8>(수집 {totalStars} / {maxStars})</color></size>";
+        _starRewardsText.alignment = TextAlignmentOptions.MidlineLeft;
         if (koreanFont != null) _starRewardsText.font = koreanFont;
+
+        // 게이지 바 트랙 (Figma slider_dungeon_track 배경)
+        var trackObj = new GameObject("StarGaugeTrack", typeof(RectTransform), typeof(Image));
+        trackObj.transform.SetParent(leftCardObj.transform, false);
+        var trRect = trackObj.GetComponent<RectTransform>();
+        trRect.anchorMin = new Vector2(0.5f, 0f);
+        trRect.anchorMax = new Vector2(0.5f, 0f);
+        trRect.pivot = new Vector2(0.5f, 0f);
+        trRect.anchoredPosition = new Vector2(0f, 22f);
+        trRect.sizeDelta = new Vector2(310f, 24f);
+        var trImg = trackObj.GetComponent<Image>();
+        var trackSprite = Resources.Load<Sprite>("UI/slider_dungeon_track");
+        if (trackSprite != null)
+        {
+            trImg.sprite = trackSprite;
+            trImg.type = Image.Type.Sliced;
+            trImg.color = new Color(0.12f, 0.09f, 0.07f, 1f);
+        }
+        else
+        {
+            trImg.color = new Color(0.12f, 0.09f, 0.07f, 1f);
+        }
+
+        // 게이지 바 채움 (Figma slider_dungeon_fill)
+        var fillObj = new GameObject("StarGaugeFill", typeof(RectTransform), typeof(Image));
+        fillObj.transform.SetParent(trackObj.transform, false);
+        _starGaugeFillRect = fillObj.GetComponent<RectTransform>();
+        _starGaugeFillRect.anchorMin = new Vector2(0f, 0f);
+        _starGaugeFillRect.anchorMax = new Vector2(0f, 1f);
+        _starGaugeFillRect.pivot = new Vector2(0f, 0.5f);
+        _starGaugeFillRect.offsetMin = new Vector2(3f, 3f);
+        _starGaugeFillRect.offsetMax = new Vector2(3f, -3f);
+        float fillRatio = Mathf.Clamp01((float)totalStars / maxStars);
+        _starGaugeFillRect.sizeDelta = new Vector2((310f - 6f) * fillRatio, 0f);
+        var fillImg = fillObj.GetComponent<Image>();
+        var fillSprite = Resources.Load<Sprite>("UI/slider_dungeon_fill");
+        if (fillSprite != null)
+        {
+            fillImg.sprite = fillSprite;
+            fillImg.type = Image.Type.Sliced;
+            fillImg.color = new Color(1.0f, 0.70f, 0.20f, 1f);
+        }
+        else
+        {
+            fillImg.color = new Color(0.95f, 0.65f, 0.20f, 1f);
+        }
 
         // ─────────────────────────────────────────────────────────────────────
         // 2. 중앙 하단: 단순화된 고대비 스테이지 브리핑 카드 (820 x 160)
@@ -1787,9 +1788,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bgRect.offsetMin = Vector2.zero;
         bgRect.offsetMax = Vector2.zero;
         var bgImg = bgObj.GetComponent<Image>();
-        bgImg.color = new Color(0.04f, 0.03f, 0.03f, 0.85f);
+        bgImg.color = new Color(0.03f, 0.02f, 0.02f, 0.88f);
 
-        // 상단 좌측: [< 테마 선택] 복귀 버튼
+        // 상단 우측: [< 테마 선택] 복귀 버튼 (Figma btn_back 9-슬라이스 적용)
         var backBtnObj = new GameObject("Btn_BackToWorldSelect", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         backBtnObj.transform.SetParent(subStageSelectPanel.transform, false);
         var bbRect = backBtnObj.GetComponent<RectTransform>();
@@ -1797,10 +1798,21 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bbRect.anchorMax = new Vector2(1f, 1f);
         bbRect.pivot = new Vector2(1f, 1f);
         bbRect.anchoredPosition = new Vector2(-36f, -28f);
-        bbRect.sizeDelta = new Vector2(240f, 82f);
+        bbRect.sizeDelta = new Vector2(240f, 74f);
 
         var bbImg = backBtnObj.GetComponent<Image>();
-        StyleHighContrastButton(backBtnObj, bbImg, new Color(0.14f, 0.11f, 0.08f, 0.96f), new Color(0.85f, 0.65f, 0.30f, 0.95f));
+        var figmaBackSprite = Resources.Load<Sprite>("UI/btn_back");
+        if (figmaBackSprite != null)
+        {
+            bbImg.sprite = figmaBackSprite;
+            bbImg.type = Image.Type.Sliced;
+            bbImg.pixelsPerUnitMultiplier = 1.0f;
+            bbImg.color = Color.white;
+        }
+        else
+        {
+            StyleHighContrastButton(backBtnObj, bbImg, new Color(0.14f, 0.11f, 0.08f, 0.96f), new Color(0.85f, 0.65f, 0.30f, 0.95f));
+        }
 
         var bbdBtn = backBtnObj.GetComponent<HDungeonUIButton>();
         var bbBtn = backBtnObj.GetComponent<Button>();
@@ -1824,27 +1836,44 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         bbtr.offsetMax = Vector2.zero;
         var bbtTmp = bbtObj.GetComponent<TextMeshProUGUI>();
         bbtTmp.text = "<b><color=#FFF4D0>< 테마 선택</color></b>";
-        bbtTmp.fontSize = 24f;
+        bbtTmp.fontSize = 22f;
         bbtTmp.alignment = TextAlignmentOptions.Center;
         if (koreanFont != null) bbtTmp.font = koreanFont;
 
-        // 상단 중앙: 타이틀 헤더
+        // 상단 중앙: Figma 고딕 헤더 플레이트 (panel_dungeon_header 9-슬라이스)
+        var headerPlateObj = new GameObject("HeaderPlate", typeof(RectTransform), typeof(Image));
+        headerPlateObj.transform.SetParent(subStageSelectPanel.transform, false);
+        var hpr = headerPlateObj.GetComponent<RectTransform>();
+        hpr.anchorMin = new Vector2(0.5f, 1f);
+        hpr.anchorMax = new Vector2(0.5f, 1f);
+        hpr.pivot = new Vector2(0.5f, 1f);
+        hpr.anchoredPosition = new Vector2(0f, -22f);
+        hpr.sizeDelta = new Vector2(680f, 84f);
+        var hpImg = headerPlateObj.GetComponent<Image>();
+        var headerPlateSprite = Resources.Load<Sprite>("UI/panel_dungeon_header");
+        if (headerPlateSprite != null)
+        {
+            hpImg.sprite = headerPlateSprite;
+            hpImg.type = Image.Type.Sliced;
+            hpImg.pixelsPerUnitMultiplier = 1.0f;
+            hpImg.color = Color.white;
+        }
+
         var titleObj = new GameObject("HeaderTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
-        titleObj.transform.SetParent(subStageSelectPanel.transform, false);
+        titleObj.transform.SetParent(headerPlateObj.transform, false);
         var tr = titleObj.GetComponent<RectTransform>();
-        tr.anchorMin = new Vector2(0.5f, 1f);
-        tr.anchorMax = new Vector2(0.5f, 1f);
-        tr.pivot = new Vector2(0.5f, 1f);
-        tr.anchoredPosition = new Vector2(0f, -28f);
-        tr.sizeDelta = new Vector2(800f, 80f);
+        tr.anchorMin = Vector2.zero;
+        tr.anchorMax = Vector2.one;
+        tr.offsetMin = Vector2.zero;
+        tr.offsetMax = Vector2.zero;
         var tTmp = titleObj.GetComponent<TextMeshProUGUI>();
-        tTmp.text = "<b><size=38><color=#FFF4D0>던전 : 마왕의 성탑</color></size></b>\n<size=20><color=#D1C7B7>도전할 세부 층을 선택하세요</color></size>";
-        tTmp.fontSize = 28f;
-        tTmp.lineSpacing = 4f;
+        tTmp.text = "<b><size=32><color=#FFF4D0>던전 : 마왕의 성탑</color></size></b>\n<size=17><color=#D1C7B7>도전할 세부 층을 선택하세요</color></size>";
+        tTmp.fontSize = 24f;
+        tTmp.lineSpacing = 3f;
         tTmp.alignment = TextAlignmentOptions.Center;
         if (koreanFont != null) tTmp.font = koreanFont;
 
-        // 상단 우측: 지휘관 프로필 배지
+        // 상단 좌측: 지휘관 프로필 배지
         CreateTitleProfileBadge(subStageSelectPanel.transform);
 
         // 중앙: 가로 배치(Horizontal) 5개 세부 스테이지 카드 컨테이너
@@ -1863,7 +1892,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         hlg.childControlHeight = false;
 
         string[] stageNames = { "1층: 잊혀진 회랑", "2층: 룬의 디딤돌", "3층: 중력의 균열", "4층: 마왕의 결투장", "5층: 마왕의 옥좌" };
-        string[] stageTags = { "[입문]", "[초급]", "[중급]", "[상급]", "[최종장]" };
+        string[] stageTags = { "입문", "초급", "중급", "상급", "최종장" };
         Color[] tagColors = {
             new Color(0.45f, 0.90f, 0.55f),
             new Color(0.98f, 0.85f, 0.35f),
@@ -1871,8 +1900,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             new Color(0.98f, 0.50f, 0.50f),
             new Color(0.98f, 0.35f, 0.35f)
         };
-        string[] stageRunes = { "◆ I ◆", "◆ II ◆", "◆ III ◆", "◆ IV ◆", "◆ V ◆" };
-        string[] stageRuneTitles = { "슬라임 도약", "공간 도약", "대지 가교", "투석기 격전", "마왕의 옥좌" };
+        // 순수 텍스트 타이틀 (도형 없음)
+        string[] stageGimmickTitles = { "슬라임 도약", "공간 도약", "대지 가교", "투석기 격전", "마왕의 옥좌" };
         string[] stageDescs = {
             "단차 극복 & 슬라임 점프\n고대 유적의 단차 돌파",
             "텔레포트 룬 & 대지 가교\n용암 협곡의 시련 극복",
@@ -1881,53 +1910,71 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             "최종 보스 결전 & 차원 포탈\n영광의 던전 대탈출!"
         };
 
+        var figmaStoneSprite = Resources.Load<Sprite>("UI/panel_dungeon_stone");
+        var figmaPrimaryBtnSprite = Resources.Load<Sprite>("UI/btn_dungeon_primary");
+
         int unlockedStage = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, 5);
 
         for (int i = 1; i <= 5; i++)
         {
             int stageNum = i;
-            var cardObj = new GameObject($"SubStageCard_{stageNum}", typeof(RectTransform), typeof(Image), typeof(Outline));
+            var cardObj = new GameObject($"SubStageCard_{stageNum}", typeof(RectTransform), typeof(Image));
             cardObj.transform.SetParent(cardsContainer.transform, false);
             var cardRect = cardObj.GetComponent<RectTransform>();
             cardRect.sizeDelta = new Vector2(306f, 580f);
 
             var cImg = cardObj.GetComponent<Image>();
-            var cOut = cardObj.GetComponent<Outline>();
-
             var rec = HStageRecordStore.Get(stageNum);
             bool isCleared = stageNum < unlockedStage || (rec != null && rec.bestTime > 0f);
             bool isUnlocked = stageNum <= unlockedStage;
 
-            if (isUnlocked)
+            // Figma panel_dungeon_stone 9-슬라이스 적용
+            if (figmaStoneSprite != null)
             {
-                cImg.color = new Color(0.10f, 0.08f, 0.07f, 0.98f);
-                cOut.effectColor = new Color(0.85f, 0.68f, 0.32f, 0.95f);
+                cImg.sprite = figmaStoneSprite;
+                cImg.type = Image.Type.Sliced;
+                cImg.pixelsPerUnitMultiplier = 1.0f;
+                cImg.color = isUnlocked ? Color.white : new Color(0.55f, 0.50f, 0.45f, 0.90f);
             }
             else
             {
-                cImg.color = new Color(0.08f, 0.07f, 0.07f, 0.92f);
-                cOut.effectColor = new Color(0.35f, 0.30f, 0.25f, 0.70f);
+                cImg.color = isUnlocked ? new Color(0.10f, 0.08f, 0.07f, 0.98f) : new Color(0.08f, 0.07f, 0.07f, 0.92f);
             }
-            cOut.effectDistance = new Vector2(2f, -2f);
 
-            // [상단] 층명 + 난이도 배지
-            var topObj = new GameObject("TopBadge", typeof(RectTransform), typeof(TextMeshProUGUI));
+            // [상단] Figma 고딕 헤더 바 (panel_dungeon_header 9-슬라이스)
+            var topObj = new GameObject("TopBadge", typeof(RectTransform), typeof(Image));
             topObj.transform.SetParent(cardObj.transform, false);
             var topRect = topObj.GetComponent<RectTransform>();
-            topRect.anchorMin = new Vector2(0f, 1f);
-            topRect.anchorMax = new Vector2(1f, 1f);
+            topRect.anchorMin = new Vector2(0.5f, 1f);
+            topRect.anchorMax = new Vector2(0.5f, 1f);
             topRect.pivot = new Vector2(0.5f, 1f);
-            topRect.anchoredPosition = new Vector2(0f, -16f);
-            topRect.sizeDelta = new Vector2(280f, 60f);
-            var topTmp = topObj.GetComponent<TextMeshProUGUI>();
+            topRect.anchoredPosition = new Vector2(0f, -14f);
+            topRect.sizeDelta = new Vector2(276f, 62f);
+            var topImg = topObj.GetComponent<Image>();
+            if (headerPlateSprite != null)
+            {
+                topImg.sprite = headerPlateSprite;
+                topImg.type = Image.Type.Sliced;
+                topImg.pixelsPerUnitMultiplier = 1.0f;
+                topImg.color = isUnlocked ? Color.white : new Color(0.45f, 0.42f, 0.40f, 0.9f);
+            }
+
+            var topTextObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            topTextObj.transform.SetParent(topObj.transform, false);
+            var ttRect = topTextObj.GetComponent<RectTransform>();
+            ttRect.anchorMin = Vector2.zero;
+            ttRect.anchorMax = Vector2.one;
+            ttRect.offsetMin = Vector2.zero;
+            ttRect.offsetMax = Vector2.zero;
+            var topTmp = topTextObj.GetComponent<TextMeshProUGUI>();
             string tagHex = ColorUtility.ToHtmlStringRGB(tagColors[stageNum - 1]);
-            topTmp.text = $"<b><size=26><color=#FFF4D0>{stageNames[stageNum - 1]}</color></size></b>\n<size=18><color=#{tagHex}>{stageTags[stageNum - 1]}</color></size>";
-            topTmp.fontSize = 24f;
-            topTmp.lineSpacing = 2f;
+            topTmp.text = $"<b><size=22><color=#FFF4D0>{stageNames[stageNum - 1]}</color></size></b>\n<size=15><color=#{tagHex}>[{stageTags[stageNum - 1]}]</color></size>";
+            topTmp.fontSize = 20f;
+            topTmp.lineSpacing = 1f;
             topTmp.alignment = TextAlignmentOptions.Center;
             if (koreanFont != null) topTmp.font = koreanFont;
 
-            // [중앙 프리뷰 액자]
+            // [중앙 기믹 설명 액자 - 순수 텍스트 타이포그래피, 도형 일체 미사용]
             var artFrameObj = new GameObject("ArtFrame", typeof(RectTransform), typeof(Image), typeof(Outline));
             artFrameObj.transform.SetParent(cardObj.transform, false);
             var afRect = artFrameObj.GetComponent<RectTransform>();
@@ -1937,7 +1984,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             afRect.anchoredPosition = new Vector2(0f, -86f);
             afRect.sizeDelta = new Vector2(264f, 146f);
             var afImg = artFrameObj.GetComponent<Image>();
-            afImg.color = isUnlocked ? new Color(0.16f, 0.13f, 0.10f, 0.98f) : new Color(0.09f, 0.08f, 0.08f, 0.95f);
+            afImg.color = isUnlocked ? new Color(0.06f, 0.05f, 0.04f, 0.98f) : new Color(0.05f, 0.04f, 0.04f, 0.95f);
             var afOut = artFrameObj.GetComponent<Outline>();
             afOut.effectColor = isUnlocked ? new Color(0.65f, 0.50f, 0.25f, 0.85f) : new Color(0.30f, 0.25f, 0.22f, 0.6f);
             afOut.effectDistance = new Vector2(1.5f, -1.5f);
@@ -1947,20 +1994,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             var adRect = artDescObj.GetComponent<RectTransform>();
             adRect.anchorMin = Vector2.zero;
             adRect.anchorMax = Vector2.one;
-            adRect.offsetMin = new Vector2(12f, 10f);
-            adRect.offsetMax = new Vector2(-12f, -10f);
+            adRect.offsetMin = new Vector2(10f, 10f);
+            adRect.offsetMax = new Vector2(-10f, -10f);
             var adTmp = artDescObj.GetComponent<TextMeshProUGUI>();
-            string runeColorHex = ColorUtility.ToHtmlStringRGB(tagColors[stageNum - 1]);
+            string titleHex = ColorUtility.ToHtmlStringRGB(tagColors[stageNum - 1]);
             if (isUnlocked)
             {
-                adTmp.text = $"<b><size=22><color=#{runeColorHex}>{stageRunes[stageNum - 1]}</color></size></b>\n<b><size=19><color=#FFF4D0>{stageRuneTitles[stageNum - 1]}</color></size></b>\n<size=14><color=#C8BFA8>{stageDescs[stageNum - 1]}</color></size>";
+                adTmp.text = $"<b><size=21><color=#{titleHex}>{stageGimmickTitles[stageNum - 1]}</color></size></b>\n\n<size=15><color=#D1C7B7>{stageDescs[stageNum - 1]}</color></size>";
             }
             else
             {
-                adTmp.text = "<b><size=22><color=#8C827A>◆ 봉 인 ◆</color></size></b>\n<b><size=19><color=#9CA3AF>잠긴 구역</color></size></b>\n<size=14><color=#7A726A>이전 층을 클리어하여\n해금할 수 있습니다.</color></size>";
+                adTmp.text = "<b><size=20><color=#9CA3AF>봉인된 구역</color></size></b>\n\n<size=14><color=#7A726A>이전 층을 클리어하여\n해금할 수 있습니다.</color></size>";
             }
             adTmp.fontSize = 17f;
-            adTmp.lineSpacing = 4f;
+            adTmp.lineSpacing = 3f;
             adTmp.alignment = TextAlignmentOptions.Center;
             if (koreanFont != null) adTmp.font = koreanFont;
 
@@ -1971,23 +2018,23 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             sr.anchorMin = new Vector2(0f, 1f);
             sr.anchorMax = new Vector2(1f, 1f);
             sr.pivot = new Vector2(0.5f, 1f);
-            sr.anchoredPosition = new Vector2(0f, -248f);
+            sr.anchoredPosition = new Vector2(0f, -244f);
             sr.sizeDelta = new Vector2(280f, 32f);
             var sTmp = starObj.GetComponent<TextMeshProUGUI>();
             int mask = rec != null ? rec.starMask : (stageNum < unlockedStage ? 7 : 0);
-            sTmp.text = $"<size=24>{HStageRecordStore.ToRichText(mask)}</size>";
+            sTmp.text = $"<size=26>{HStageRecordStore.ToRichText(mask)}</size>";
             sTmp.alignment = TextAlignmentOptions.Center;
             if (koreanFont != null) sTmp.font = koreanFont;
 
-            // [클리어 타이머 표시 박스 - 핵심 요구사항 1]
+            // [클리어 타이머 표시 박스]
             var timerBoxObj = new GameObject("TimerBox", typeof(RectTransform), typeof(Image), typeof(Outline));
             timerBoxObj.transform.SetParent(cardObj.transform, false);
             var tbRect = timerBoxObj.GetComponent<RectTransform>();
             tbRect.anchorMin = new Vector2(0.5f, 1f);
             tbRect.anchorMax = new Vector2(0.5f, 1f);
             tbRect.pivot = new Vector2(0.5f, 1f);
-            tbRect.anchoredPosition = new Vector2(0f, -288f);
-            tbRect.sizeDelta = new Vector2(264f, 84f);
+            tbRect.anchoredPosition = new Vector2(0f, -286f);
+            tbRect.sizeDelta = new Vector2(264f, 82f);
 
             var tbImg = timerBoxObj.GetComponent<Image>();
             tbImg.color = new Color(0.05f, 0.04f, 0.03f, 0.98f);
@@ -1997,11 +2044,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
             var timerTextObj = new GameObject("TimerText", typeof(RectTransform), typeof(TextMeshProUGUI));
             timerTextObj.transform.SetParent(timerBoxObj.transform, false);
-            var ttRect = timerTextObj.GetComponent<RectTransform>();
-            ttRect.anchorMin = Vector2.zero;
-            ttRect.anchorMax = Vector2.one;
-            ttRect.offsetMin = new Vector2(8f, 6f);
-            ttRect.offsetMax = new Vector2(-8f, -6f);
+            var ttRect2 = timerTextObj.GetComponent<RectTransform>();
+            ttRect2.anchorMin = Vector2.zero;
+            ttRect2.anchorMax = Vector2.one;
+            ttRect2.offsetMin = new Vector2(8f, 6f);
+            ttRect2.offsetMax = new Vector2(-8f, -6f);
             var ttTmp = timerTextObj.GetComponent<TextMeshProUGUI>();
 
             float bestTime = rec != null ? rec.bestTime : 0f;
@@ -2019,14 +2066,14 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             ttTmp.alignment = TextAlignmentOptions.Center;
             if (koreanFont != null) ttTmp.font = koreanFont;
 
-            // [도전하기 / 잠김 입장 버튼]
+            // [Figma 버튼 적용: btn_dungeon_primary / btn_back]
             var playBtnObj = new GameObject("Btn_EnterStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
             playBtnObj.transform.SetParent(cardObj.transform, false);
             var pbRect = playBtnObj.GetComponent<RectTransform>();
             pbRect.anchorMin = new Vector2(0.5f, 0f);
             pbRect.anchorMax = new Vector2(0.5f, 0f);
             pbRect.pivot = new Vector2(0.5f, 0f);
-            pbRect.anchoredPosition = new Vector2(0f, 24f);
+            pbRect.anchoredPosition = new Vector2(0f, 22f);
             pbRect.sizeDelta = new Vector2(264f, 74f);
 
             var pbImg = playBtnObj.GetComponent<Image>();
@@ -2037,12 +2084,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             pBtn.navigation = pbNav;
 
             var pbdBtn = playBtnObj.GetComponent<HDungeonUIButton>();
-            var pbOut = playBtnObj.AddComponent<Outline>();
 
             if (isUnlocked)
             {
-                pbImg.color = new Color(0.58f, 0.38f, 0.10f, 1f);
-                pbOut.effectColor = new Color(1.0f, 0.85f, 0.32f, 1f);
+                if (figmaPrimaryBtnSprite != null)
+                {
+                    pbImg.sprite = figmaPrimaryBtnSprite;
+                    pbImg.type = Image.Type.Sliced;
+                    pbImg.pixelsPerUnitMultiplier = 1.0f;
+                    pbImg.color = Color.white;
+                }
+                else
+                {
+                    pbImg.color = isCleared ? new Color(0.20f, 0.45f, 0.22f, 1f) : new Color(0.58f, 0.38f, 0.10f, 1f);
+                }
                 if (pbdBtn != null) pbdBtn.SetNormalColor(pbImg.color);
 
                 pBtn.onClick.AddListener(() =>
@@ -2053,8 +2108,17 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             }
             else
             {
-                pbImg.color = new Color(0.18f, 0.15f, 0.13f, 0.95f);
-                pbOut.effectColor = new Color(0.40f, 0.35f, 0.30f, 0.7f);
+                if (figmaBackSprite != null)
+                {
+                    pbImg.sprite = figmaBackSprite;
+                    pbImg.type = Image.Type.Sliced;
+                    pbImg.pixelsPerUnitMultiplier = 1.0f;
+                    pbImg.color = new Color(0.35f, 0.30f, 0.28f, 0.95f);
+                }
+                else
+                {
+                    pbImg.color = new Color(0.18f, 0.15f, 0.13f, 0.95f);
+                }
                 if (pbdBtn != null) pbdBtn.SetNormalColor(pbImg.color);
 
                 pBtn.onClick.AddListener(() =>
@@ -2063,7 +2127,6 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                     pbdBtn.AnimateClick(() => ShowToast($"이전 층({stageNum - 1}층)을 먼저 클리어해야 도전할 수 있습니다!"));
                 });
             }
-            pbOut.effectDistance = new Vector2(2f, -2f);
 
             var pbTextObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
             pbTextObj.transform.SetParent(playBtnObj.transform, false);
@@ -2157,9 +2220,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         if (carousel != null)
         {
             carousel.SetVisible(true);
-            int unlocked = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, totalStages);
-            carousel.SetIndexImmediate(unlocked);
-            RefreshCarouselUI(unlocked);
+            int targetTheme = 1; // 테마 1(던전: 마왕의 성탑) 기본 선택
+            carousel.SetIndexImmediate(targetTheme);
+            RefreshCarouselUI(targetTheme);
         }
         HDungeonTitle3DTorchRenderer.Instance?.SetVisible(false);
 
@@ -2219,9 +2282,9 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var carousel = HDungeonStagePreviewCarousel.Instance;
         if (carousel != null)
         {
-            int unlocked = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, totalStages);
-            carousel.SetIndexImmediate(unlocked);
-            RefreshCarouselUI(unlocked);
+            int targetTheme = Mathf.Clamp(carousel.CurrentIndex, 1, 3);
+            carousel.SetIndexImmediate(targetTheme);
+            RefreshCarouselUI(targetTheme);
         }
         else
         {
