@@ -27,6 +27,18 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
         if (_image != null) _normalColor = _image.color;
     }
 
+    /// <summary>
+    /// 외부에서 버튼의 기본 테마 색상을 변경할 때 등록하여 리셋 시 흰색으로 되돌아가지 않도록 보장합니다.
+    /// </summary>
+    public void SetNormalColor(Color color)
+    {
+        _normalColor = color;
+        if (_image != null && !_isPressed)
+        {
+            _image.color = color;
+        }
+    }
+
     private void OnEnable()
     {
         ResetToRestState();

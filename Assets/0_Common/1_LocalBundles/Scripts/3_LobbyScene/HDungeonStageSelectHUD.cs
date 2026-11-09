@@ -827,6 +827,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
             var nBtn = nodeObj.GetComponent<Button>();
             var ndBtn = nodeObj.GetComponent<HDungeonUIButton>();
+            if (ndBtn != null) ndBtn.SetNormalColor(nBg.color);
             nBtn.onClick.AddListener(() =>
             {
                 PlayButtonClickSound();
@@ -1324,12 +1325,17 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
             if (_stepNodeBgs[i] != null)
             {
+                Color targetNodeColor;
                 if (isSelected)
-                    _stepNodeBgs[i].color = new Color(0.44f, 0.28f, 0.10f, 1f);
+                    targetNodeColor = new Color(0.44f, 0.28f, 0.10f, 1f);
                 else if (isCleared)
-                    _stepNodeBgs[i].color = new Color(0.18f, 0.15f, 0.11f, 0.98f);
+                    targetNodeColor = new Color(0.18f, 0.15f, 0.11f, 0.98f);
                 else
-                    _stepNodeBgs[i].color = new Color(0.11f, 0.09f, 0.08f, 0.96f);
+                    targetNodeColor = new Color(0.11f, 0.09f, 0.08f, 0.96f);
+
+                _stepNodeBgs[i].color = targetNodeColor;
+                var dBtn = _stepNodeBgs[i].GetComponent<HDungeonUIButton>();
+                if (dBtn != null) dBtn.SetNormalColor(targetNodeColor);
 
                 _stepNodeBgs[i].transform.localScale = isSelected ? Vector3.one * 1.05f : Vector3.one;
             }
@@ -1512,6 +1518,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         HDungeonTitle3DTorchRenderer.Instance?.SetVisible(false);
 
         ResetAllButtons(stageSelectPanel);
+        if (carousel != null && carousel.PreviewCamera != null)
+        {
+            carousel.PreviewCamera.Render();
+        }
         if (titlePanel != null) titlePanel.SetActive(false);
         if (rankingPanel != null) rankingPanel.SetActive(false);
         if (stageSelectPanel != null) stageSelectPanel.SetActive(true);

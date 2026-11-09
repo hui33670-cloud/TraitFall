@@ -15,8 +15,9 @@ MonoBehaviour:
   stages:
   - stageNumber: 1
     stageName: "1\uCE35: \uC78A\uD600\uC9C4 \uD68C\uB791"
-    stageSubtitle: "\uD2B9\uC131 \uCE74\uB4DC\uB97C \uC804\uB7B5\uC801\uC73C\uB85C
-      \uBC1C\uD310\uC5D0 \uBD80\uC5EC\uD558\uC5EC \uACE8 \uC9C0\uC810\uC5D0 \uB3C4\uB2EC\uD558\uC138\uC694!"
+    stageSubtitle: "\uC2AC\uB77C\uC784 \uB3C4\uC57D\uACFC \uACE0\uBE14\uB9B0 \uAC00\uC18D,
+      \uC288\uD37C \uBC14\uC6B4\uC2A4 \uCE74\uB4DC\uB85C \uC720\uC801\uC758 \uB2E8\uCC28\uB97C
+      \uB3CC\uD30C\uD558\uC138\uC694!"
     spawnPosition: {x: 0, y: 1, z: 0}
     passive1: 0
     passive2: 6
@@ -25,8 +26,9 @@ MonoBehaviour:
     parTime: 55
   - stageNumber: 2
     stageName: "2\uCE35: \uB8EC\uC758 \uB514\uB524\uB3CC"
-    stageSubtitle: "\uAC00\uC18D \uBC1C\uD310\uACFC \uB3C4\uC57D \uCE74\uB4DC\uB97C
-      \uD65C\uC6A9\uD574 \uC6A9\uC554 \uD574\uC790\uB97C \uB3CC\uD30C\uD558\uC138\uC694!"
+    stageSubtitle: "\uACF5\uAC04 \uB3C4\uC57D(\uD154\uB808\uD3EC\uD2B8)\uACFC \uB300\uC9C0
+      \uAC00\uAD50, \uBC1C\uD310 \uAC70\uB300\uD654 \uCE74\uB4DC\uB85C \uC6A9\uC554
+      \uD611\uACE1\uC744 \uB3CC\uD30C\uD558\uC138\uC694!"
     spawnPosition: {x: 70, y: 1, z: 0}
     passive1: 7
     passive2: 11
@@ -35,8 +37,9 @@ MonoBehaviour:
     parTime: 55
   - stageNumber: 3
     stageName: "3\uCE35: \uC911\uB825\uC758 \uADE0\uC5F4"
-    stageSubtitle: "\uBE0C\uB808\uC774\uD06C\uC640 \uB3C4\uC57D \uCE74\uB4DC\uB85C
-      \uBE59\uD310\uACFC \uD1B1\uB0A0 \uD568\uC815\uC744 \uADF9\uBCF5\uD558\uC138\uC694!"
+    stageSubtitle: "\uACF5\uC911 \uBD80\uC720\uC640 \uB300\uC9C0 \uAC00\uAD50, \uC288\uD37C
+      \uBC14\uC6B4\uC2A4 \uCE74\uB4DC\uB85C \uC2EC\uC5F0\uC758 \uADE0\uC5F4\uC744
+      \uADF9\uBCF5\uD558\uC138\uC694!"
     spawnPosition: {x: 140, y: 1, z: 0}
     passive1: 3
     passive2: 11
@@ -45,8 +48,9 @@ MonoBehaviour:
     parTime: 65
   - stageNumber: 4
     stageName: "4\uCE35: \uB9C8\uC655\uC758 \uACB0\uD22C\uC7A5"
-    stageSubtitle: "\uC288\uD37C \uBC14\uC6B4\uC2A4\uC640 \uAC00\uC18D \uCE74\uB4DC\uB85C
-      \uC815\uC608 \uC218\uD638\uC790\uC640 \uD654\uC5FC \uD568\uC815\uC744 \uB3CC\uD30C\uD558\uC138\uC694!"
+    stageSubtitle: "\uACF5\uAC04 \uB3C4\uC57D\uACFC \uD22C\uC11D\uAE30, \uC0C1\uC2B9
+      \uAE30\uB958 \uCE74\uB4DC\uB97C \uD65C\uC6A9\uD574 \uACB0\uD22C\uC7A5\uC758
+      \uC815\uC608 \uC218\uD638\uC790\uB97C \uC81C\uC555\uD558\uC138\uC694!"
     spawnPosition: {x: 210, y: 1, z: 0}
     passive1: 7
     passive2: 8
@@ -55,8 +59,9 @@ MonoBehaviour:
     parTime: 75
   - stageNumber: 5
     stageName: "5\uCE35: \uB9C8\uC655\uC758 \uC625\uC88C - \uD0C8\uCD9C\uAD6C"
-    stageSubtitle: "\uACE0\uACF5 3\uB2E8 \uCCA8\uD0D1\uACFC \uCE5C\uC704\uB300\uB97C
-      \uB6AB\uACE0 \uD669\uAE08 \uD3EC\uD0C8\uB85C \uD0C8\uCD9C\uD558\uC138\uC694!"
+    stageSubtitle: "\uACF5\uC911 \uBD80\uC720\uC640 \uC0C1\uC2B9 \uAE30\uB958, \uD22C\uC11D\uAE30
+      \uCE74\uB4DC\uB85C \uCD5C\uD6C4\uC758 \uC625\uC88C\uC640 \uD0C8\uCD9C \uD3EC\uD0C8\uC5D0
+      \uB3C4\uB2EC\uD558\uC138\uC694!"
     spawnPosition: {x: 280, y: 1, z: 0}
     passive1: 3
     passive2: 8

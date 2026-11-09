@@ -264,8 +264,14 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                 antiAliasing = 2
             };
             _previewRT.Create();
+
+            var prevActive = RenderTexture.active;
+            RenderTexture.active = _previewRT;
+            GL.Clear(true, true, Color.clear);
+            RenderTexture.active = prevActive;
         }
         _previewCamera.targetTexture = _previewRT;
+        _previewCamera.Render();
 
         // 2. 조명 시스템: 그림자 아틀라스 부하 방지를 위해 모든 보조 조명은 LightShadows.None 사용
         var keyObj = new GameObject("KeyLight", typeof(Light));
@@ -551,6 +557,10 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         // [3스테이지 핵심 3: 가고일 슈퍼 바운스(SuperBounce) 도약대] (M_Passive_KingSlime 적용)
         CreateBox("SuperBounceStep", parent, new Vector3(0.38f, 0.46f, 0.24f), new Vector3(0.38f, 0.10f, 0.38f), _matSuperBouncePad);
 
+        // 미니어처 회전 톱날 함정 (인게임 3스테이지 매칭)
+        var saw3 = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Sawblade", parent, new Vector3(0.08f, 0.48f, 0.05f), new Vector3(0.30f, 0.30f, 0.30f), Quaternion.Euler(90f, 0f, 0f));
+        if (saw3 != null) _spinningObjects.Add(saw3.transform);
+
         // 우측 후방 골인 석재 제단
         CreateBox("GoalAltarPad", parent, new Vector3(0.54f, 0.54f, 0.42f), new Vector3(0.50f, 0.20f, 0.50f), _matBrickLight);
         CreateBox("GoalAltarStep", parent, new Vector3(0.54f, 0.66f, 0.42f), new Vector3(0.42f, 0.04f, 0.42f), _matBrickDark);
@@ -590,6 +600,10 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 
         // [4스테이지 핵심 2: 그림자 마귀 공간 도약(Teleport) 룬 발판] (M_Passive_ShadowFiend 적용)
         CreateBox("ArenaTeleportPad", parent, new Vector3(0.36f, 0.36f, 0.22f), new Vector3(0.42f, 0.10f, 0.42f), _matTeleportPad);
+
+        // 미니어처 회전 톱날 함정 (인게임 4스테이지 매칭)
+        var saw4 = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Sawblade", parent, new Vector3(0.20f, 0.42f, 0.10f), new Vector3(0.30f, 0.30f, 0.30f), Quaternion.Euler(90f, 0f, 0f));
+        if (saw4 != null) _spinningObjects.Add(saw4.transform);
         CreateCylinder("ArenaTeleportRune", parent, new Vector3(0.36f, 0.42f, 0.22f), new Vector3(0.30f, 0.015f, 0.30f), _matCyanPortal);
 
         // 좌측 후방 화염 가마솥
@@ -952,6 +966,10 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         if (_previewCamera != null)
         {
             _previewCamera.enabled = visible;
+            if (visible)
+            {
+                _previewCamera.Render();
+            }
         }
     }
 

@@ -1311,7 +1311,7 @@ public class GameScene : Singleton<GameScene>
 
 
 
-                if (root.name == dungeonRootName)
+                if (root.name == dungeonRootName || root.name == $"[Stage_{i + 1}_Platforms]")
 
 
 
