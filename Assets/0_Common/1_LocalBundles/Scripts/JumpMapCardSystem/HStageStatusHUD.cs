@@ -358,10 +358,8 @@ public class HStageStatusHUD : MonoBehaviour
         if (stageTitleText == null) return;
         if (_koreanFont != null) stageTitleText.font = _koreanFont;
 
-        if (!string.IsNullOrEmpty(_currentStageSubtitle))
-            stageTitleText.text = $"<b><color=#FDE047>{_currentStageName}</color></b>  <size=84%><color=#FFF4D0>{_currentStageSubtitle}</color></size>";
-        else
-            stageTitleText.text = $"<b><color=#FDE047>{_currentStageName}</color></b>";
+        // 맵 이름 옆의 영어 및 부가 텍스트를 제거하고 맵 이름만 깔끔하게 표시
+        stageTitleText.text = $"<b><color=#FDE047>{_currentStageName}</color></b>";
     }
 
     public void RefreshCourseBounds()
@@ -447,9 +445,11 @@ public class HStageStatusHUD : MonoBehaviour
 
         if (_centerBannerSub != null)
         {
-            _centerBannerSub.text = !string.IsNullOrEmpty(subtitle)
+            // 영어가 포함되지 않은 깔끔한 한글 가이드 안내문만 표시
+            string cleanSub = !string.IsNullOrEmpty(subtitle) && !System.Text.RegularExpressions.Regex.IsMatch(subtitle, @"[a-zA-Z]")
                 ? subtitle
-                : "카드를 드래그하여 발판에 능력을 부여하고 골 지점에 도달하세요!";
+                : "특성 카드를 발판에 부여하여 골 지점에 도달하세요!";
+            _centerBannerSub.text = cleanSub;
         }
 
         var rect = _centerBannerRoot.GetComponent<RectTransform>();

@@ -441,12 +441,12 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         subRect.sizeDelta = new Vector2(1200f, 36f);
         var subText = subTextObj.GetComponent<TextMeshProUGUI>();
         subText.raycastTarget = false;
-        subText.text = "THE RUNIC DUNGEON ABYSS";
+        subText.text = "고대 룬의 심연 던전";
         subText.fontSize = 24f;
-        subText.characterSpacing = 12f;
+        subText.characterSpacing = 8f;
         subText.alignment = TextAlignmentOptions.Center;
         subText.color = new Color(0.85f, 0.75f, 0.55f, 0.95f);
-        if (headerFont != null) subText.font = headerFont;
+        if (koreanFont != null) subText.font = koreanFont;
 
         var menuObj = new GameObject("TitleMenuButtons", typeof(RectTransform), typeof(VerticalLayoutGroup));
         menuObj.transform.SetParent(titlePanel.transform, false);
@@ -592,7 +592,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         rktRect.offsetMin = Vector2.zero;
         rktRect.offsetMax = Vector2.zero;
         var rkTmp = rkTextObj.GetComponent<TextMeshProUGUI>();
-        rkTmp.text = "<b><color=#FDE68A>★ 랭킹</color></b>";
+        rkTmp.text = "<b><color=#FDE68A>랭킹</color></b>";
         rkTmp.fontSize = 24f;
         rkTmp.alignment = TextAlignmentOptions.Center;
         rkTmp.raycastTarget = false;
@@ -749,7 +749,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // A. 좌측 상단: 지휘관 프로필 카드
         CreateTitleProfileBadge(parent);
 
-        // B. 중앙 상단: STAGE SELECT 타이틀
+        // B. 중앙 상단: 스테이지 선택 타이틀 (모든 곳에 한글 적용)
         var centerHeaderObj = new GameObject("TopCenterHeader", typeof(RectTransform));
         centerHeaderObj.transform.SetParent(parent, false);
         var chRect = centerHeaderObj.GetComponent<RectTransform>();
@@ -767,20 +767,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         sttRect.offsetMin = Vector2.zero;
         sttRect.offsetMax = Vector2.zero;
         var stTitle = stTitleObj.GetComponent<TextMeshProUGUI>();
-        stTitle.text = "STAGE SELECT";
-        stTitle.fontSize = 54f;
+        stTitle.text = "스테이지 선택";
+        stTitle.fontSize = 50f;
         stTitle.fontStyle = FontStyles.Bold;
-        stTitle.characterSpacing = 10f;
+        stTitle.characterSpacing = 8f;
         stTitle.alignment = TextAlignmentOptions.Center;
         stTitle.color = new Color(1.0f, 0.95f, 0.78f);
         stTitle.raycastTarget = false;
-        if (headerFont != null) stTitle.font = headerFont;
+        if (koreanFont != null) stTitle.font = koreanFont;
 
         var stShadow = stTitleObj.GetComponent<Shadow>();
         stShadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
         stShadow.effectDistance = new Vector2(0f, -3f);
 
-        // C. 상단 층별 빠른 이동 탭 바 (1층 ~ 5층 + 신규) - 큼직하고 선명한 고대비 디자인
+        // C. 상단 층별 빠른 이동 탭 바 (1층 ~ 5층 + 신규) - 큼직하고 차분한 고대비 디자인 (지저분한 별 모양 제거)
         var stepBarObj = new GameObject("FloorStepNavigationBar", typeof(RectTransform), typeof(Image), typeof(Outline));
         stepBarObj.transform.SetParent(parent, false);
         var sbRect = stepBarObj.GetComponent<RectTransform>();
@@ -798,7 +798,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         sbOut.effectColor = new Color(0.65f, 0.48f, 0.22f, 0.85f);
         sbOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-        string[] floorNames = { "1층", "2층", "3층", "4층", "5층 (최종)", "신규 챕터" };
+        string[] floorNames = { "1층", "2층", "3층", "4층", "5층", "신규 챕터" };
         float nodeWidth = 146f;
         float nodeSpacing = 8f;
         float totalW = 6 * nodeWidth + 5 * nodeSpacing;
@@ -848,7 +848,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             if (koreanFont != null) lTmp.font = koreanFont;
             _stepNodeLabels[i] = lTmp;
 
-            var subObj = new GameObject("SubStars", typeof(RectTransform), typeof(TextMeshProUGUI));
+            var subObj = new GameObject("SubStatus", typeof(RectTransform), typeof(TextMeshProUGUI));
             subObj.transform.SetParent(nodeObj.transform, false);
             var sRect = subObj.GetComponent<RectTransform>();
             sRect.anchorMin = new Vector2(0f, 0.04f);
@@ -856,7 +856,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             sRect.offsetMin = Vector2.zero;
             sRect.offsetMax = Vector2.zero;
             var sTmp = subObj.GetComponent<TextMeshProUGUI>();
-            sTmp.text = "★ ★ ★";
+            sTmp.text = "도전 가능";
             sTmp.fontSize = 14.5f;
             sTmp.alignment = TextAlignmentOptions.Center;
             sTmp.raycastTarget = false;
@@ -865,7 +865,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
 
         // D. 우측 상단 버튼 그룹 (랭킹 / 설정 / 타이틀)
-        CreateTopRightActionBtn(parent, "Btn_StageRanking", new Vector2(-372f, -28f), new Vector2(154f, 68f), "<b><color=#FDE68A>★ 랭킹</color></b>", () => ShowRanking());
+        CreateTopRightActionBtn(parent, "Btn_StageRanking", new Vector2(-372f, -28f), new Vector2(154f, 68f), "<b><color=#FDE68A>랭킹</color></b>", () => ShowRanking());
         CreateTopRightActionBtn(parent, "Btn_StageSettings", new Vector2(-204f, -28f), new Vector2(154f, 68f), "<b><color=#FFF4D0>설정</color></b>", () => HDungeonSettingsModal.Open(isGameScene: false));
         CreateTopRightActionBtn(parent, "Btn_BackToTitle", new Vector2(-36f, -28f), new Vector2(154f, 68f), "<b><color=#FFF4D0>← 타이틀</color></b>", () => ShowTitle());
     }
@@ -972,15 +972,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     }
 
     // =========================================================================
-    // 하단 3분할 고가시성 스테이지 브리핑 & 액션 바
-    // - 좌측 하단: 원정 별 수집 진행도 (0 / 15 ★) + 조작 가이드 보기 버튼
-    // - 중앙 하단: 고대비 스테이지 브리핑 카드 (상태 배지 + 큰 제목 + 별점 + 1줄 핵심 설명 + 최고 기록/제공 카드)
-    // - 우측 하단: 대형 던전 입장(PLAY) 버튼
+    // 하단 3분할 깔끔한 고가시성 스테이지 브리핑 & 액션 바
+    // - 좌측 하단: 원정 달성도 (0 / 15)
+    // - 중앙 하단: 단순화된 브리핑 카드 (상태 배지 + 큼직한 층 제목 + 1줄 안내 + 내 최고 기록)
+    // - 우측 하단: 대형 던전 입장 버튼 (완전 한글화)
     // =========================================================================
     private void CreateBottomStageCommandBar(Transform parent, HDungeonStagePreviewCarousel carousel)
     {
         // ─────────────────────────────────────────────────────────────────────
-        // 1. 좌측 하단: 원정 별 수집 카드 + 조작 가이드 버튼 (330 x 164)
+        // 1. 좌측 하단: 원정 달성도 카드 (330 x 106)
         // ─────────────────────────────────────────────────────────────────────
         var leftCardObj = new GameObject("BottomLeftStarAndGuidePanel", typeof(RectTransform), typeof(Image));
         leftCardObj.transform.SetParent(parent, false);
@@ -989,7 +989,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         lcRect.anchorMax = new Vector2(0f, 0f);
         lcRect.pivot = new Vector2(0f, 0f);
         lcRect.anchoredPosition = new Vector2(36f, 24f);
-        lcRect.sizeDelta = new Vector2(330f, 164f);
+        lcRect.sizeDelta = new Vector2(330f, 106f);
 
         var lcImg = leftCardObj.GetComponent<Image>();
         StyleHighContrastCard(leftCardObj, lcImg, new Color(0.08f, 0.06f, 0.05f, 0.96f), new Color(0.85f, 0.65f, 0.30f, 0.95f));
@@ -1003,7 +1003,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         shRect.anchoredPosition = new Vector2(0f, -12f);
         shRect.sizeDelta = new Vector2(-28f, 30f);
         var shTmp = starHeaderObj.GetComponent<TextMeshProUGUI>();
-        shTmp.text = "<b><color=#FDE68A>★ 원정 제패 달성도</color></b>";
+        shTmp.text = "<b><color=#FDE68A>원정 달성도</color></b>";
         shTmp.fontSize = 20f;
         shTmp.alignment = TextAlignmentOptions.MidlineLeft;
         shTmp.raycastTarget = false;
@@ -1044,50 +1044,15 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         scRect.offsetMin = Vector2.zero;
         scRect.offsetMax = Vector2.zero;
         _starRewardsText = starCountObj.GetComponent<TextMeshProUGUI>();
-        _starRewardsText.text = "<b>0 / 15 ★</b>";
+        _starRewardsText.text = "<b>0 / 15</b>";
         _starRewardsText.fontSize = 21f;
         _starRewardsText.alignment = TextAlignmentOptions.Center;
         _starRewardsText.color = Color.white;
         _starRewardsText.raycastTarget = false;
         if (koreanFont != null) _starRewardsText.font = koreanFont;
 
-        // 조작 가이드 다시보기 버튼
-        var guideBtnObj = new GameObject("Btn_TutorialPreview", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
-        guideBtnObj.transform.SetParent(leftCardObj.transform, false);
-        var gbRect = guideBtnObj.GetComponent<RectTransform>();
-        gbRect.anchorMin = new Vector2(0f, 0f);
-        gbRect.anchorMax = new Vector2(1f, 0f);
-        gbRect.pivot = new Vector2(0.5f, 0f);
-        gbRect.anchoredPosition = new Vector2(0f, 14f);
-        gbRect.sizeDelta = new Vector2(-28f, 48f);
-
-        var gbImg = guideBtnObj.GetComponent<Image>();
-        StyleHighContrastButton(guideBtnObj, gbImg, new Color(0.18f, 0.14f, 0.10f, 0.98f), new Color(0.82f, 0.62f, 0.28f, 0.95f));
-
-        var gbBtn = guideBtnObj.GetComponent<Button>();
-        var gbDbtn = guideBtnObj.GetComponent<HDungeonUIButton>();
-        gbBtn.onClick.AddListener(() =>
-        {
-            PlayButtonClickSound();
-            gbDbtn.AnimateClick(() => HTutorialVideoGuide.ShowTutorial());
-        });
-
-        var gbtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-        gbtObj.transform.SetParent(guideBtnObj.transform, false);
-        var gbtRect = gbtObj.GetComponent<RectTransform>();
-        gbtRect.anchorMin = Vector2.zero;
-        gbtRect.anchorMax = Vector2.one;
-        gbtRect.offsetMin = Vector2.zero;
-        gbtRect.offsetMax = Vector2.zero;
-        var gbtTmp = gbtObj.GetComponent<TextMeshProUGUI>();
-        gbtTmp.text = "<b><color=#FFF4D0>▶ 조작 비디오 가이드</color></b>";
-        gbtTmp.fontSize = 19f;
-        gbtTmp.alignment = TextAlignmentOptions.Center;
-        gbtTmp.raycastTarget = false;
-        if (koreanFont != null) gbtTmp.font = koreanFont;
-
         // ─────────────────────────────────────────────────────────────────────
-        // 2. 중앙 하단: 고대비 스테이지 브리핑 카드 (820 x 164)
+        // 2. 중앙 하단: 단순화된 고대비 스테이지 브리핑 카드 (820 x 160)
         // ─────────────────────────────────────────────────────────────────────
         var centerCardObj = new GameObject("CenterStageInfoCard", typeof(RectTransform), typeof(Image));
         centerCardObj.transform.SetParent(parent, false);
@@ -1096,12 +1061,12 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ccRect.anchorMax = new Vector2(0.5f, 0f);
         ccRect.pivot = new Vector2(0.5f, 0f);
         ccRect.anchoredPosition = new Vector2(0f, 24f);
-        ccRect.sizeDelta = new Vector2(820f, 164f);
+        ccRect.sizeDelta = new Vector2(820f, 160f);
 
         var ccImg = centerCardObj.GetComponent<Image>();
         StyleHighContrastCard(centerCardObj, ccImg, new Color(0.07f, 0.06f, 0.05f, 0.97f), new Color(0.95f, 0.74f, 0.28f, 0.98f));
 
-        // [상단 행] 상태 배지 필(좌) + 대형 스테이지 제목(중) + 3성 별점(우)
+        // [상단 행] 상태 배지 필(좌) + 대형 스테이지 제목(우)
         var statusPillObj = new GameObject("StatusBadgePill", typeof(RectTransform), typeof(Image), typeof(Outline));
         statusPillObj.transform.SetParent(centerCardObj.transform, false);
         var spRect = statusPillObj.GetComponent<RectTransform>();
@@ -1109,7 +1074,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         spRect.anchorMax = new Vector2(0f, 1f);
         spRect.pivot = new Vector2(0f, 1f);
         spRect.anchoredPosition = new Vector2(22f, -16f);
-        spRect.sizeDelta = new Vector2(138f, 40f);
+        spRect.sizeDelta = new Vector2(130f, 40f);
         _statusBadgeBg = statusPillObj.GetComponent<Image>();
         _statusBadgeBg.color = new Color(0.55f, 0.34f, 0.08f, 1f);
         _statusBadgeBg.raycastTarget = false;
@@ -1139,8 +1104,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ttRect.anchorMin = new Vector2(0f, 1f);
         ttRect.anchorMax = new Vector2(1f, 1f);
         ttRect.pivot = new Vector2(0f, 1f);
-        ttRect.offsetMin = new Vector2(174f, -58f);
-        ttRect.offsetMax = new Vector2(-170f, -12f);
+        ttRect.offsetMin = new Vector2(166f, -58f);
+        ttRect.offsetMax = new Vector2(-24f, -12f);
         _stageTitleText = titleObj.GetComponent<TextMeshProUGUI>();
         _stageTitleText.text = "<b>1층 : 잊혀진 회랑</b>";
         _stageTitleText.fontSize = 33f;
@@ -1150,30 +1115,14 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         _stageTitleText.raycastTarget = false;
         if (koreanFont != null) _stageTitleText.font = koreanFont;
 
-        // 우측 상단 3성 별점 표시
-        var starsObj = new GameObject("Text_CrestStars", typeof(RectTransform), typeof(TextMeshProUGUI));
-        starsObj.transform.SetParent(centerCardObj.transform, false);
-        var srRect = starsObj.GetComponent<RectTransform>();
-        srRect.anchorMin = new Vector2(1f, 1f);
-        srRect.anchorMax = new Vector2(1f, 1f);
-        srRect.pivot = new Vector2(1f, 1f);
-        srRect.anchoredPosition = new Vector2(-24f, -14f);
-        srRect.sizeDelta = new Vector2(150f, 44f);
-        _stageCrestStarsText = starsObj.GetComponent<TextMeshProUGUI>();
-        _stageCrestStarsText.text = "<color=#6E6254>★ ★ ★</color>";
-        _stageCrestStarsText.fontSize = 30f;
-        _stageCrestStarsText.alignment = TextAlignmentOptions.MidlineRight;
-        _stageCrestStarsText.raycastTarget = false;
-        if (koreanFont != null) _stageCrestStarsText.font = koreanFont;
-
         // [중단 행] 핵심 스테이지 설명 (큼직하고 또렷한 1줄 텍스트)
         var descObj = new GameObject("Text_StageDesc", typeof(RectTransform), typeof(TextMeshProUGUI));
         descObj.transform.SetParent(centerCardObj.transform, false);
         var dcRect = descObj.GetComponent<RectTransform>();
         dcRect.anchorMin = new Vector2(0f, 0f);
         dcRect.anchorMax = new Vector2(1f, 1f);
-        dcRect.offsetMin = new Vector2(24f, 58f);
-        dcRect.offsetMax = new Vector2(-24f, -60f);
+        dcRect.offsetMin = new Vector2(24f, 54f);
+        dcRect.offsetMax = new Vector2(-24f, -58f);
         _stageDescText = descObj.GetComponent<TextMeshProUGUI>();
         _stageDescText.text = "기본 점프와 슬라임 도약 카드로 고대 유적의 단차를 돌파하세요.";
         _stageDescText.fontSize = 21.5f;
@@ -1184,7 +1133,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         _stageDescText.raycastTarget = false;
         if (koreanFont != null) _stageDescText.font = koreanFont;
 
-        // [하단 행] 최고 기록 & 제공 특성 카드 요약 바 (인셋 다크 박스)
+        // [하단 행] 최고 기록 단일 인셋 바 (단순화)
         var bottomBarObj = new GameObject("BottomInfoStrip", typeof(RectTransform), typeof(Image));
         bottomBarObj.transform.SetParent(centerCardObj.transform, false);
         var bbRect = bottomBarObj.GetComponent<RectTransform>();
@@ -1200,35 +1149,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var recObj = new GameObject("Text_StageRecord", typeof(RectTransform), typeof(TextMeshProUGUI));
         recObj.transform.SetParent(bottomBarObj.transform, false);
         var recRect = recObj.GetComponent<RectTransform>();
-        recRect.anchorMin = new Vector2(0f, 0f);
-        recRect.anchorMax = new Vector2(0.54f, 1f);
-        recRect.offsetMin = new Vector2(16f, 0f);
-        recRect.offsetMax = Vector2.zero;
+        recRect.anchorMin = Vector2.zero;
+        recRect.anchorMax = Vector2.one;
+        recRect.offsetMin = new Vector2(20f, 0f);
+        recRect.offsetMax = new Vector2(-20f, 0f);
         _stageRecordText = recObj.GetComponent<TextMeshProUGUI>();
-        _stageRecordText.text = "<b><color=#D9BF8C>최고 기록 :</color> <color=#FFF4D0>미달성</color></b>";
-        _stageRecordText.fontSize = 18.5f;
-        _stageRecordText.alignment = TextAlignmentOptions.MidlineLeft;
+        _stageRecordText.text = "<b><color=#D9BF8C>내 최고 기록 :</color> <color=#B8AFA6>--:--.--</color></b>";
+        _stageRecordText.fontSize = 20f;
+        _stageRecordText.alignment = TextAlignmentOptions.Center;
         _stageRecordText.enableWordWrapping = false;
         _stageRecordText.raycastTarget = false;
         if (koreanFont != null) _stageRecordText.font = koreanFont;
 
-        var cardsInfoObj = new GameObject("Text_StageCardsInfo", typeof(RectTransform), typeof(TextMeshProUGUI));
-        cardsInfoObj.transform.SetParent(bottomBarObj.transform, false);
-        var ciRect = cardsInfoObj.GetComponent<RectTransform>();
-        ciRect.anchorMin = new Vector2(0.46f, 0f);
-        ciRect.anchorMax = new Vector2(1f, 1f);
-        ciRect.offsetMin = Vector2.zero;
-        ciRect.offsetMax = new Vector2(-16f, 0f);
-        _stageCardsInfoText = cardsInfoObj.GetComponent<TextMeshProUGUI>();
-        _stageCardsInfoText.text = "<b><color=#D9BF8C>등장 카드 :</color> <color=#86EFAC>[슬라임 도약]</color> <color=#FDE047>[슈퍼 바운스]</color></b>";
-        _stageCardsInfoText.fontSize = 18.5f;
-        _stageCardsInfoText.alignment = TextAlignmentOptions.MidlineRight;
-        _stageCardsInfoText.enableWordWrapping = false;
-        _stageCardsInfoText.raycastTarget = false;
-        if (koreanFont != null) _stageCardsInfoText.font = koreanFont;
-
         // ─────────────────────────────────────────────────────────────────────
-        // 3. 우측 하단: 대형 고딕 던전 입장(PLAY) 버튼 (330 x 164)
+        // 3. 우측 하단: 대형 고딕 던전 입장 버튼 (330 x 160)
         // ─────────────────────────────────────────────────────────────────────
         var playBtnObj = new GameObject("Btn_PLAY", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         playBtnObj.transform.SetParent(parent, false);
@@ -1237,7 +1171,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pbRect.anchorMax = new Vector2(1f, 0f);
         pbRect.pivot = new Vector2(1f, 0f);
         pbRect.anchoredPosition = new Vector2(-36f, 24f);
-        pbRect.sizeDelta = new Vector2(330f, 164f);
+        pbRect.sizeDelta = new Vector2(330f, 160f);
 
         _btnPlayImg = playBtnObj.GetComponent<Image>();
         if (btnMenuSprite != null)
@@ -1280,9 +1214,8 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         pbsRect.offsetMin = Vector2.zero;
         pbsRect.offsetMax = Vector2.zero;
         _btnPlaySubText = pbsObj.GetComponent<TextMeshProUGUI>();
-        _btnPlaySubText.text = "<b><color=#FDE047>STAGE 01 출발 ▶</color></b>";
-        _btnPlaySubText.fontSize = 18f;
-        _btnPlaySubText.characterSpacing = 1.5f;
+        _btnPlaySubText.text = "<b><color=#FDE047>1층 입장</color></b>";
+        _btnPlaySubText.fontSize = 19f;
         _btnPlaySubText.alignment = TextAlignmentOptions.Center;
         _btnPlaySubText.raycastTarget = false;
         if (koreanFont != null) _btnPlaySubText.font = koreanFont;
@@ -1425,18 +1358,19 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             {
                 if (slotNum == 6)
                 {
-                    _stepNodeSubLabels[i].text = "<b><color=#D6C7B2>제작 예정</color></b>";
+                    _stepNodeSubLabels[i].text = "<b><color=#D6C7B2>준비 중</color></b>";
                 }
                 else if (!isUnlocked)
                 {
                     _stepNodeSubLabels[i].text = "<b><color=#B8AFA6>잠김</color></b>";
                 }
+                else if (isCleared)
+                {
+                    _stepNodeSubLabels[i].text = "<b><color=#86EFAC>완료</color></b>";
+                }
                 else
                 {
-                    string sTxt = "";
-                    for (int s = 0; s < 3; s++)
-                        sTxt += (s < stars) ? "<color=#FBBF24>★</color> " : "<color=#6E6254>★</color> ";
-                    _stepNodeSubLabels[i].text = sTxt.TrimEnd();
+                    _stepNodeSubLabels[i].text = "<b><color=#FDE047>도전 가능</color></b>";
                 }
             }
         }
@@ -1468,19 +1402,16 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             }
         }
 
-        // 4. 상태 배지 필 & 별점 갱신 (깨지는 이모지 없이 깔끔한 한글과 ★만 사용)
+        // 4. 상태 배지 필 갱신 (별 모양 없이 깔끔한 한글 텍스트 유지)
         var record = currentIndex <= totalStages ? HStageRecordStore.Get(currentIndex) : null;
-        int starCount = currentIndex <= totalStages ? HStageRecordStore.GetStars(currentIndex) : 0;
 
         if (_stageStatusText != null && _statusBadgeBg != null)
         {
             if (currentIndex == 6)
             {
                 _statusBadgeBg.color = new Color(0.24f, 0.22f, 0.20f, 1f);
-                _stageStatusText.text = "<b>제작 예정</b>";
+                _stageStatusText.text = "<b>준비 중</b>";
                 _stageStatusText.color = new Color(0.95f, 0.85f, 0.65f);
-                if (_stageCrestStarsText != null)
-                    _stageCrestStarsText.text = "<b><size=18><color=#D6C7B2>COMING SOON</color></size></b>";
             }
             else
             {
@@ -1490,42 +1421,34 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                 if (isCleared)
                 {
                     _statusBadgeBg.color = new Color(0.08f, 0.42f, 0.26f, 1f);
-                    _stageStatusText.text = "<b>★ 클리어</b>";
+                    _stageStatusText.text = "<b>완료</b>";
                     _stageStatusText.color = new Color(0.75f, 1.0f, 0.86f);
                 }
                 else if (isCurrent)
                 {
                     _statusBadgeBg.color = new Color(0.62f, 0.36f, 0.08f, 1f);
-                    _stageStatusText.text = "<b>▶ 도전 가능</b>";
+                    _stageStatusText.text = "<b>도전 가능</b>";
                     _stageStatusText.color = new Color(1.0f, 0.96f, 0.80f);
                 }
                 else
                 {
                     _statusBadgeBg.color = new Color(0.22f, 0.20f, 0.18f, 1f);
-                    _stageStatusText.text = "<b>미해금</b>";
+                    _stageStatusText.text = "<b>잠김</b>";
                     _stageStatusText.color = new Color(0.82f, 0.78f, 0.74f);
-                }
-
-                if (_stageCrestStarsText != null)
-                {
-                    string starStr = "";
-                    for (int s = 0; s < 3; s++)
-                        starStr += (s < starCount) ? "<color=#FBBF24>★</color> " : "<color=#574C3F>★</color> ";
-                    _stageCrestStarsText.text = starStr.TrimEnd();
                 }
             }
         }
 
-        // 5. 하단 기록 & 등장 카드 정보 갱신
+        // 5. 하단 최고 기록 갱신 (제공 카드 등 지저분한 요소 제거, 내 최고 기록만 깔끔하게 중앙 정렬)
         if (_stageRecordText != null)
         {
             if (currentIndex == 6)
             {
-                _stageRecordText.text = "<b><color=#FDE68A>상태 :</color> <color=#FFF4D0>5층 클리어 시 엔딩 해금</color></b>";
+                _stageRecordText.text = "<b><color=#FFF4D0>새로운 차원의 던전 업데이트 준비 중</color></b>";
             }
             else
             {
-                string myTimeStr = "<color=#D6C7B2>미달성</color>";
+                string myTimeStr = "<color=#B8AFA6>기록 없음</color>";
                 if (record != null && record.bestTime > 0f)
                 {
                     int m = Mathf.FloorToInt(record.bestTime / 60f);
@@ -1533,73 +1456,44 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                     myTimeStr = $"<color=#FBBF24>{m:00}:{sec:00.00}</color>";
                 }
 
-                string topRecordStr = "<color=#A8977E>없음</color>";
-                var topList = HClearRecordBoard.Repository.GetTop(currentIndex, 1);
-                if (topList != null && topList.Count > 0 && topList[0].clearTime > 0f)
-                {
-                    int tm = Mathf.FloorToInt(topList[0].clearTime / 60f);
-                    float tsec = topList[0].clearTime % 60f;
-                    topRecordStr = $"<color=#FDE047>{tm:00}:{tsec:00.00}</color>";
-                }
-
-                _stageRecordText.text = $"<b><color=#D9BF8C>내 기록 :</color> {myTimeStr}   <color=#6E6254>|</color>   <color=#D9BF8C>1위 :</color> {topRecordStr}</b>";
+                _stageRecordText.text = $"<b><color=#D9BF8C>내 최고 기록 :</color> {myTimeStr}</b>";
             }
         }
 
         if (_stageCardsInfoText != null)
         {
-            switch (currentIndex)
-            {
-                case 1:
-                    _stageCardsInfoText.text = "<b><color=#D9BF8C>제공 카드 :</color> <color=#86EFAC>[슬라임 도약]</color>  <color=#F472B6>[슈퍼 바운스]</color></b>";
-                    break;
-                case 2:
-                    _stageCardsInfoText.text = "<b><color=#D9BF8C>제공 카드 :</color> <color=#FBBF24>[가속 발판]</color>  <color=#86EFAC>[슬라임 도약]</color></b>";
-                    break;
-                case 3:
-                    _stageCardsInfoText.text = "<b><color=#D9BF8C>제공 카드 :</color> <color=#7DD3FC>[브레이크]</color>  <color=#86EFAC>[슬라임 도약]</color></b>";
-                    break;
-                case 4:
-                    _stageCardsInfoText.text = "<b><color=#D9BF8C>제공 카드 :</color> <color=#F472B6>[슈퍼 바운스]</color>  <color=#FBBF24>[가속 발판]</color></b>";
-                    break;
-                case 5:
-                    _stageCardsInfoText.text = "<b><color=#D9BF8C>제공 카드 :</color> <color=#F472B6>[슈퍼 바운스]</color>  <color=#7DD3FC>[브레이크]</color></b>";
-                    break;
-                case 6:
-                    _stageCardsInfoText.text = "<b><color=#D6C7B2>새로운 특성 카드 업데이트 예정</color></b>";
-                    break;
-            }
+            _stageCardsInfoText.text = "";
         }
 
-        // 6. 좌측 하단 원정 별 수집 진행도 갱신 (항상 5개 스테이지 * 3 = 15 ★ 기준)
+        // 6. 좌측 하단 원정 달성도 갱신 (항상 5개 스테이지 * 3 = 15 기준, 별 아이콘 제외)
         int totalCollectedStars = HStageRecordStore.GetTotalStars();
         int maxStars = 15;
-        if (_starRewardsText != null) _starRewardsText.text = $"<b>{totalCollectedStars} / {maxStars} ★</b>";
+        if (_starRewardsText != null) _starRewardsText.text = $"<b>{totalCollectedStars} / {maxStars}</b>";
         if (_starRewardsFill != null)
         {
             float fillRatio = Mathf.Clamp01((float)totalCollectedStars / maxStars);
             _starRewardsFill.rectTransform.anchorMax = new Vector2(fillRatio, 1f);
         }
 
-        // 7. 우측 PLAY 버튼 상태 갱신
+        // 7. 우측 던전 입장 버튼 상태 갱신
         if (_btnPlayText != null)
         {
             if (currentIndex == 6)
             {
-                _btnPlayText.text = "<b><size=34><color=#D6C7B2>제작 예정</color></size></b>";
-                if (_btnPlaySubText != null) _btnPlaySubText.text = "<b><color=#A8977E>COMING SOON</color></b>";
+                _btnPlayText.text = "<b><size=34><color=#D6C7B2>준비 중</color></size></b>";
+                if (_btnPlaySubText != null) _btnPlaySubText.text = "<b><color=#A8977E>업데이트 예정</color></b>";
                 if (_btnPlayImg != null) _btnPlayImg.color = new Color(0.68f, 0.64f, 0.60f, 1f);
             }
             else if (currentIndex > unlockedStage)
             {
-                _btnPlayText.text = "<b><size=34><color=#D6C7B2>미해금 층</color></size></b>";
+                _btnPlayText.text = "<b><size=34><color=#D6C7B2>잠김</color></size></b>";
                 if (_btnPlaySubText != null) _btnPlaySubText.text = $"<b><color=#FCA5A5>{currentIndex - 1}층 클리어 필요</color></b>";
                 if (_btnPlayImg != null) _btnPlayImg.color = new Color(0.60f, 0.56f, 0.52f, 1f);
             }
             else
             {
                 _btnPlayText.text = "<b><size=42><color=#FFF6D6>던전 입장</color></size></b>";
-                if (_btnPlaySubText != null) _btnPlaySubText.text = $"<b><color=#FDE047>STAGE 0{currentIndex} 출발 ▶</color></b>";
+                if (_btnPlaySubText != null) _btnPlaySubText.text = $"<b><color=#FDE047>{currentIndex}층 입장</color></b>";
                 if (_btnPlayImg != null) _btnPlayImg.color = Color.white;
             }
         }
