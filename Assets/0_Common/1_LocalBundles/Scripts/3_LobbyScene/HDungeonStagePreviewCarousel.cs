@@ -17,7 +17,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     public static HDungeonStagePreviewCarousel Instance => _instance;
 
     public const int TotalPlayableStages = 5;
-    public const int TotalCarouselSlots = 6; // 1~5: 실제 스테이지, 6: 제작 예정...
+    public const int TotalCarouselSlots = 5; // 1~5: 실제 스테이지 (5스테이지 구성)
 
     private Camera _previewCamera;
     public Camera PreviewCamera => _previewCamera;
@@ -56,6 +56,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     private Material _matWood;
     private Material _matYellowCrane;
     private Material _matDarkMetal;
+    private Shader _litShader;
 
     private class StageDioramaSlot
     {
@@ -109,6 +110,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                         ?? Shader.Find("Standard")
                         ?? Shader.Find("Mobile/Diffuse")
                         ?? Shader.Find("Unlit/Color");
+        _litShader = litShader;
 
         // 1. 실제 인게임 던전 벽돌 머티리얼 로드
         Material brickSrc = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
@@ -332,7 +334,6 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                 case 3: BuildStage3Diorama(slotRoot.transform); break;
                 case 4: BuildStage4Diorama(slotRoot.transform); break;
                 case 5: BuildStage5Diorama(slotRoot.transform); break;
-                case 6: BuildStage6UnderConstructionDiorama(slotRoot.transform); break;
             }
 
             var slot = new StageDioramaSlot
@@ -497,64 +498,116 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     }
 
     // =========================================================================
-    // 3층: 중력의 균열 (회전 톱날 함정 & 빙판/슬로우 발판 & 고대 마도서 제단)
+    // 3층: 중력의 균열 (고대 균열 관문 & 부유 발판 & 골 제단)
+    // - 톱날, 철창, 시야 차단 기둥을 전면 배제하고 1·2층과 동일한 깔끔한 부유 발판 코스로 구성
     // =========================================================================
     private void BuildStage3Diorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matCyanPortal);
 
-        // 철제 그레이트 바닥
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Sewer_Square", parent, new Vector3(0f, 0.04f, 0f), new Vector3(0.35f, 0.35f, 0.35f));
+        // 후방 좌측 고대 석조 아치 관문 (시야 가림 방지 Z = 0.46)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Wall_DoorStand", parent, new Vector3(-0.44f, 0.04f, 0.46f), new Vector3(0.19f, 0.19f, 0.19f));
+        CreateBox("PortalGlow", parent, new Vector3(-0.44f, 0.42f, 0.46f), new Vector3(0.28f, 0.62f, 0.03f), _matCyanPortal);
 
-        // 시작 발판
-        CreateBox("StepStart", parent, new Vector3(-0.48f, 0.15f, -0.40f), new Vector3(0.44f, 0.14f, 0.44f), _matBrickLight);
+        // 전방 좌측 시작 석재 발판
+        CreateBox("StartPad", parent, new Vector3(-0.48f, 0.14f, -0.38f), new Vector3(0.48f, 0.12f, 0.46f), _matBrickBase);
 
-        // 기계 트랩 트랙 & 회전 톱날
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Traphome_Mid", parent, new Vector3(-0.04f, 0.06f, -0.14f), new Vector3(0.32f, 0.32f, 0.32f));
-        var blade = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Sawblade", parent, new Vector3(-0.04f, 0.25f, -0.14f), new Vector3(0.34f, 0.34f, 0.34f), Quaternion.Euler(0f, 0f, 45f));
-        if (blade != null) _spinningObjects.Add(blade.transform);
+        // 중앙 부유 중력 발판 (빙판/부유 테마의 청록색 M_Passive_Ghost 머티리얼 적용)
+        CreateBox("GravityFloatPad", parent, new Vector3(-0.02f, 0.25f, -0.06f), new Vector3(0.46f, 0.12f, 0.46f), _matIcePad);
+        CreateBox("GravityPadTrim", parent, new Vector3(-0.02f, 0.17f, -0.06f), new Vector3(0.50f, 0.06f, 0.50f), _matCyanPortal);
 
-        // 빙판/감속 발판 & 가시 함정
-        CreateBox("IcePad", parent, new Vector3(-0.16f, 0.32f, 0.26f), new Vector3(0.42f, 0.12f, 0.42f), _matIcePad);
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Hazard_Spike", parent, new Vector3(0.46f, 0.05f, -0.36f), new Vector3(0.22f, 0.22f, 0.22f));
+        // 공중 징검다리 디딤돌
+        CreateBox("BridgeStep", parent, new Vector3(0.22f, 0.36f, 0.14f), new Vector3(0.38f, 0.10f, 0.38f), _matBrickLight);
 
-        // 상공 첨탑 제단 & 고대 마도서
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.42f, 0.04f, 0.38f), new Vector3(0.18f, 0.18f, 0.18f));
-        CreateBox("SpireTopPad", parent, new Vector3(0.42f, 0.50f, 0.38f), new Vector3(0.48f, 0.12f, 0.48f), _matBrickLight);
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Book_Holy_C", parent, new Vector3(0.42f, 0.59f, 0.38f), new Vector3(0.34f, 0.34f, 0.34f), Quaternion.Euler(0f, -25f, 0f));
+        // 우측 후방 골인 석재 제단
+        CreateBox("GoalAltarPad", parent, new Vector3(0.46f, 0.48f, 0.34f), new Vector3(0.54f, 0.20f, 0.54f), _matBrickLight);
+        CreateBox("GoalAltarStep", parent, new Vector3(0.46f, 0.60f, 0.34f), new Vector3(0.46f, 0.04f, 0.46f), _matBrickDark);
 
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.42f, 0.88f, 0.38f), new Vector3(0.20f, 0.20f, 0.20f));
+        // 골 제단 보물 상자 & 회전 크리스탈
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.46f, 0.63f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.46f, 0.75f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
+
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.46f, 1.02f, 0.34f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
+
+        // 장식 오크통 & 횃불
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_C", parent, new Vector3(0.52f, 0.05f, -0.45f), new Vector3(0.34f, 0.34f, 0.34f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.68f, 0.26f, 0.42f), new Vector3(0.32f, 0.32f, 0.32f));
     }
 
     // =========================================================================
-    // 4층: 마왕의 결투장 (성채 결투장 기둥 & 슈퍼 바운스 & 화염 함정)
+    // 4층: 마왕의 결투장 (마왕 결투 링 & 정예 수호 몬스터 & 화염 가마솥)
+    // - 전면 시야를 가리는 기둥들을 완전히 제거하고, 넓은 결투장 원형 링과 수호 몬스터를 중앙에 배치
     // =========================================================================
     private void BuildStage4Diorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matGold);
 
-        // 결투장 후방 석조 기둥 & 횃불
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.58f, 0.04f, 0.38f), new Vector3(0.17f, 0.21f, 0.17f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.58f, 0.04f, -0.32f), new Vector3(0.17f, 0.21f, 0.17f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.58f, 0.42f, 0.26f), new Vector3(0.32f, 0.32f, 0.32f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.58f, 0.42f, -0.44f), new Vector3(0.32f, 0.32f, 0.32f));
+        // 전방 좌측 시작 석재 발판
+        CreateBox("ArenaStartPad", parent, new Vector3(-0.48f, 0.14f, -0.38f), new Vector3(0.48f, 0.12f, 0.46f), _matBrickBase);
 
-        // 시작 발판
-        CreateBox("ArenaStartPad", parent, new Vector3(-0.44f, 0.15f, -0.42f), new Vector3(0.46f, 0.14f, 0.46f), _matBrickBase);
+        // 중앙 결투장 원형 링 단상 (넓은 다크 브릭 & 골드 트림)
+        CreateBox("ArenaPlatform", parent, new Vector3(-0.02f, 0.24f, -0.04f), new Vector3(0.68f, 0.12f, 0.68f), _matBrickDark);
+        CreateBox("ArenaGoldTrim", parent, new Vector3(-0.02f, 0.16f, -0.04f), new Vector3(0.72f, 0.06f, 0.72f), _matGold);
 
-        // 중앙 슈퍼 바운스 발판 (M_Passive_KingSlime)
-        CreateBox("SuperBouncePad", parent, new Vector3(0f, 0.26f, 0f), new Vector3(0.48f, 0.13f, 0.48f), _matSuperBouncePad);
-        CreateBox("SuperBounceTrim", parent, new Vector3(0f, 0.18f, 0f), new Vector3(0.52f, 0.06f, 0.52f), _matBronze);
+        // 중앙 결투장 위 정예 순찰 몬스터 (유저 요청: "몬스터 나오는 곳 기둥 없애고 몬스터 있는 스테이지만 몬스터 넣기")
+        CreateMiniMob(parent, new Vector3(-0.02f, 0.30f, -0.04f));
 
-        // 가시 함정 & 오크통
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Hazard_Spike", parent, new Vector3(-0.14f, 0.05f, 0.48f), new Vector3(0.22f, 0.22f, 0.22f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_C", parent, new Vector3(0.48f, 0.05f, -0.48f), new Vector3(0.34f, 0.34f, 0.34f));
+        // 좌측 후방 화염 가마솥 (결투장 분위기 연출, Z = 0.42 후방 배치)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Cauldron", parent, new Vector3(-0.48f, 0.11f, 0.42f), new Vector3(0.34f, 0.34f, 0.34f));
+        CreateSphere("CauldronFire", parent, new Vector3(-0.48f, 0.28f, 0.42f), new Vector3(0.18f, 0.09f, 0.18f), _matLava);
 
-        // 결투장 정상 골 제단
-        CreateBox("ArenaGoalPedestal", parent, new Vector3(0.40f, 0.46f, 0.40f), new Vector3(0.50f, 0.22f, 0.50f), _matBrickLight);
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.40f, 0.80f, 0.40f), new Vector3(0.22f, 0.22f, 0.22f));
+        // 우측 후방 골인 석재 제단
+        CreateBox("ArenaGoalPedestal", parent, new Vector3(0.46f, 0.42f, 0.34f), new Vector3(0.54f, 0.20f, 0.54f), _matBrickLight);
+        CreateBox("ArenaGoalStep", parent, new Vector3(0.46f, 0.54f, 0.34f), new Vector3(0.46f, 0.04f, 0.46f), _matBrickDark);
+
+        // 골 제단 보물 상자 & 회전 크리스탈
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.46f, 0.57f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.46f, 0.69f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
+
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.46f, 0.96f, 0.34f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
+
+        // 장식 오크통 & 횃불
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_C", parent, new Vector3(0.52f, 0.05f, -0.45f), new Vector3(0.34f, 0.34f, 0.34f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.68f, 0.26f, 0.42f), new Vector3(0.32f, 0.32f, 0.32f));
+    }
+
+    private void CreateMiniMob(Transform parent, Vector3 localPos)
+    {
+        var mobRoot = new GameObject("MiniMob");
+        mobRoot.transform.SetParent(parent, false);
+        mobRoot.transform.localPosition = localPos;
+        mobRoot.transform.localScale = new Vector3(0.28f, 0.28f, 0.28f);
+
+        Color bodyCrimson = new Color(0.85f, 0.18f, 0.24f);
+        Color armorDark = new Color(0.16f, 0.17f, 0.22f);
+        Color hornGold = new Color(0.95f, 0.76f, 0.22f);
+        Color eyeGlow = new Color(1.0f, 0.92f, 0.25f);
+
+        var litShader = _litShader ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        var matBody = CreateColorMat(litShader, bodyCrimson, bodyCrimson * 0.3f);
+        var matArmor = CreateColorMat(litShader, armorDark);
+        var matGold = CreateColorMat(litShader, hornGold, hornGold * 0.4f);
+        var matEye = CreateColorMat(litShader, eyeGlow, eyeGlow * 1.2f);
+
+        // 몸통
+        CreateSphere("Body", mobRoot.transform, new Vector3(0f, 0.48f, 0f), new Vector3(0.95f, 0.85f, 0.92f), matBody);
+        // 투구
+        CreateSphere("Helm", mobRoot.transform, new Vector3(0f, 0.68f, -0.02f), new Vector3(0.90f, 0.50f, 0.88f), matArmor);
+        // 볏
+        CreateBox("Crest", mobRoot.transform, new Vector3(0f, 0.92f, -0.04f), new Vector3(0.12f, 0.22f, 0.50f), matGold);
+        // 뿔
+        var hornL = CreateCylinder("HornL", mobRoot.transform, new Vector3(-0.32f, 0.82f, 0.04f), new Vector3(0.12f, 0.18f, 0.12f), matGold);
+        hornL.transform.localRotation = Quaternion.Euler(-15f, 0f, 35f);
+        var hornR = CreateCylinder("HornR", mobRoot.transform, new Vector3(0.32f, 0.82f, 0.04f), new Vector3(0.12f, 0.18f, 0.12f), matGold);
+        hornR.transform.localRotation = Quaternion.Euler(-15f, 0f, -35f);
+        // 빛나는 눈
+        CreateSphere("EyeL", mobRoot.transform, new Vector3(-0.20f, 0.54f, 0.38f), new Vector3(0.20f, 0.18f, 0.14f), matEye);
+        CreateSphere("EyeR", mobRoot.transform, new Vector3(0.20f, 0.54f, 0.38f), new Vector3(0.20f, 0.18f, 0.14f), matEye);
+        // 발
+        CreateSphere("FootL", mobRoot.transform, new Vector3(-0.24f, 0.12f, 0.04f), new Vector3(0.28f, 0.20f, 0.38f), matArmor);
+        CreateSphere("FootR", mobRoot.transform, new Vector3(0.24f, 0.12f, 0.04f), new Vector3(0.28f, 0.20f, 0.38f), matArmor);
     }
 
     // =========================================================================
@@ -568,9 +621,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         CreateBox("RoyalCarpetGoldTrim", parent, new Vector3(0f, 0.06f, -0.06f), new Vector3(0.60f, 0.02f, 1.46f), _matGold);
         CreateBox("RoyalCarpet", parent, new Vector3(0f, 0.07f, -0.06f), new Vector3(0.50f, 0.025f, 1.42f), _matPurpleRoyal);
 
-        // 좌우 대칭 마왕성 고딕 기둥 4개 & 횃불
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.58f, 0.04f, -0.32f), new Vector3(0.17f, 0.20f, 0.17f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.58f, 0.04f, -0.32f), new Vector3(0.17f, 0.20f, 0.17f));
+        // 후방 좌우 대칭 마왕성 고딕 기둥 2개 (후방 배치하여 옥좌 프레이밍, 전면 시야 차단 방지) & 횃불
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.58f, 0.04f, 0.38f), new Vector3(0.19f, 0.23f, 0.19f));
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.58f, 0.04f, 0.38f), new Vector3(0.19f, 0.23f, 0.19f));
 
