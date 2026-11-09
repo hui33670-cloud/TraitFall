@@ -53,6 +53,11 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     private Material _matConveyorPad;
     private Material _matSuperBouncePad;
     private Material _matIcePad;
+    private Material _matTeleportPad;
+    private Material _matBridgePad;
+    private Material _matScalePad;
+    private Material _matCatapultPad;
+    private Material _matUpdraftPad;
     private Material _matWood;
     private Material _matYellowCrane;
     private Material _matDarkMetal;
@@ -135,26 +140,17 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
             _matObsidian = CreateColorMat(litShader, new Color(0.14f, 0.13f, 0.17f));
         }
 
-        // 2. 실제 특성 발판 머티리얼 로드
-        Material slimeSrc = Resources.Load<Material>("Materials/PassivePlatforms/M_Passive_Slime");
-        _matSlimePad = slimeSrc != null
-            ? new Material(slimeSrc)
-            : CreateColorMat(litShader, new Color(0.25f, 0.90f, 0.45f), new Color(0.10f, 0.45f, 0.20f));
+        // 2. 실제 특성 발판 머티리얼 로드 (스테이지별 제공 카드와 100% 매칭)
+        _matSlimePad = LoadPassiveMaterial("M_Passive_Slime", new Color(0.25f, 0.90f, 0.45f), new Color(0.10f, 0.45f, 0.20f));
+        _matConveyorPad = LoadPassiveMaterial("M_Passive_Goblin", new Color(0.95f, 0.65f, 0.18f), new Color(0.45f, 0.25f, 0.05f));
+        _matSuperBouncePad = LoadPassiveMaterial("M_Passive_KingSlime", new Color(1.0f, 0.42f, 0.68f), new Color(0.55f, 0.15f, 0.35f));
+        _matIcePad = LoadPassiveMaterial("M_Passive_Ghost", new Color(0.45f, 0.85f, 1.0f), new Color(0.18f, 0.42f, 0.65f));
 
-        Material convSrc = Resources.Load<Material>("Materials/PassivePlatforms/M_Passive_Goblin");
-        _matConveyorPad = convSrc != null
-            ? new Material(convSrc)
-            : CreateColorMat(litShader, new Color(0.95f, 0.65f, 0.18f), new Color(0.45f, 0.25f, 0.05f));
-
-        Material superSrc = Resources.Load<Material>("Materials/PassivePlatforms/M_Passive_KingSlime");
-        _matSuperBouncePad = superSrc != null
-            ? new Material(superSrc)
-            : CreateColorMat(litShader, new Color(1.0f, 0.42f, 0.68f), new Color(0.55f, 0.15f, 0.35f));
-
-        Material iceSrc = Resources.Load<Material>("Materials/PassivePlatforms/M_Passive_Ghost");
-        _matIcePad = iceSrc != null
-            ? new Material(iceSrc)
-            : CreateColorMat(litShader, new Color(0.45f, 0.85f, 1.0f), new Color(0.18f, 0.42f, 0.65f));
+        _matTeleportPad = LoadPassiveMaterial("M_Passive_ShadowFiend", new Color(0.65f, 0.30f, 0.95f), new Color(0.35f, 0.10f, 0.60f));
+        _matBridgePad = LoadPassiveMaterial("M_Passive_EarthElemental", new Color(0.55f, 0.42f, 0.28f), new Color(0.20f, 0.14f, 0.08f));
+        _matScalePad = LoadPassiveMaterial("M_Passive_RockGolem", new Color(0.48f, 0.48f, 0.52f), new Color(0.15f, 0.15f, 0.18f));
+        _matCatapultPad = LoadPassiveMaterial("M_Passive_Ogre", new Color(0.85f, 0.45f, 0.20f), new Color(0.35f, 0.15f, 0.05f));
+        _matUpdraftPad = LoadPassiveMaterial("M_Passive_Harpy", new Color(0.35f, 0.88f, 0.85f), new Color(0.12f, 0.42f, 0.40f));
 
         // 3. 금속 / 보석 / 포탈 / 용암 머티리얼 (과도한 네온 번짐 없이 고급스러운 질감 유지)
         _matLava = CreateColorMat(litShader, new Color(1.0f, 0.36f, 0.06f), emission: new Color(0.95f, 0.35f, 0.06f) * 1.3f);
@@ -165,6 +161,26 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         _matWood = Resources.Load<Material>("Materials/Mat_Mini6_WoodSign") ?? CreateColorMat(litShader, new Color(0.52f, 0.35f, 0.20f));
         _matYellowCrane = Resources.Load<Material>("Materials/Mat_Mini6_YellowCrane") ?? CreateColorMat(litShader, new Color(0.92f, 0.72f, 0.15f));
         _matDarkMetal = Resources.Load<Material>("Materials/Mat_Mini6_DarkMetal") ?? CreateColorMat(litShader, new Color(0.20f, 0.21f, 0.25f));
+    }
+
+    private Material LoadPassiveMaterial(string matName, Color fallbackColor, Color fallbackEmission = default)
+    {
+        Material src = Resources.Load<Material>("Materials/PassivePlatforms/" + matName);
+#if UNITY_EDITOR
+        if (src == null)
+        {
+            src = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Materials/PassivePlatforms/{matName}.mat");
+        }
+        if (src == null)
+        {
+            src = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/0_Common/1_LocalBundles/Materials/PassivePlatforms/{matName}.mat");
+        }
+#endif
+        if (src != null)
+        {
+            return new Material(src);
+        }
+        return CreateColorMat(_litShader, fallbackColor, fallbackEmission);
     }
 
     private Material CreateTiledBrick(Material src, Color tint, float tileX, float tileY)
@@ -431,33 +447,37 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     }
 
     // =========================================================================
-    // 1층: 잊혀진 회랑 (고대 유적 관문 & 슬라임 도약 발판 & 보물 제단)
-    // - 아치 관문을 섬 뒤쪽(Z > 0)에 배치하여 전면 시야를 가리지 않도록 설계
+    // 1층: 잊혀진 회랑 (슬라임 도약 & 고블린 가속 & 보물 제단)
+    // - 제공 카드: Jump (슬라임), Conveyor (고블린), SuperBounce (가고일) 100% 매칭
     // =========================================================================
     private void BuildStage1Diorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matBronze);
 
-        // 후방 좌측 고대 석조 아치 관문 (시야를 가리지 않도록 Z = +0.46 후방 배치)
+        // 후방 좌측 고대 석조 아치 관문 (시야 가림 방지 Z = +0.46)
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Wall_DoorStand", parent, new Vector3(-0.44f, 0.04f, 0.46f), new Vector3(0.19f, 0.19f, 0.19f));
         CreateBox("PortalGlow", parent, new Vector3(-0.44f, 0.42f, 0.46f), new Vector3(0.28f, 0.62f, 0.03f), _matCyanPortal);
 
         // 전방 좌측 시작 석재 발판
         CreateBox("StartPad", parent, new Vector3(-0.48f, 0.13f, -0.38f), new Vector3(0.48f, 0.12f, 0.46f), _matBrickLight);
 
-        // 중앙 슬라임 도약 발판 (실제 M_Passive_Slime 적용)
-        CreateBox("SlimeJumpPad", parent, new Vector3(0.0f, 0.24f, -0.04f), new Vector3(0.46f, 0.12f, 0.46f), _matSlimePad);
-        CreateBox("SlimePadTrim", parent, new Vector3(0.0f, 0.16f, -0.04f), new Vector3(0.50f, 0.06f, 0.50f), _matBrickBase);
+        // [1스테이지 핵심 1: 슬라임 도약 발판] (M_Passive_Slime)
+        CreateBox("SlimeJumpPad", parent, new Vector3(-0.06f, 0.22f, -0.12f), new Vector3(0.46f, 0.12f, 0.46f), _matSlimePad);
+        CreateBox("SlimePadTrim", parent, new Vector3(-0.06f, 0.15f, -0.12f), new Vector3(0.50f, 0.06f, 0.50f), _matBrickBase);
+
+        // [1스테이지 핵심 2: 고블린 돌진 가속 발판] (M_Passive_Goblin)
+        CreateBox("ConveyorSpeedPad", parent, new Vector3(0.18f, 0.32f, 0.12f), new Vector3(0.44f, 0.11f, 0.44f), _matConveyorPad);
+        CreateBox("ConveyorTrim", parent, new Vector3(0.18f, 0.25f, 0.12f), new Vector3(0.48f, 0.05f, 0.48f), _matBronze);
 
         // 우측 후방 골인 석재 제단
-        CreateBox("GoalAltarPad", parent, new Vector3(0.46f, 0.38f, 0.34f), new Vector3(0.54f, 0.20f, 0.54f), _matBrickLight);
-        CreateBox("GoalAltarStep", parent, new Vector3(0.46f, 0.50f, 0.34f), new Vector3(0.46f, 0.04f, 0.46f), _matBrickDark);
+        CreateBox("GoalAltarPad", parent, new Vector3(0.48f, 0.42f, 0.36f), new Vector3(0.52f, 0.20f, 0.52f), _matBrickLight);
+        CreateBox("GoalAltarStep", parent, new Vector3(0.48f, 0.54f, 0.36f), new Vector3(0.44f, 0.04f, 0.44f), _matBrickDark);
 
         // 골 제단 보물 상자 & 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.46f, 0.53f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.46f, 0.65f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.48f, 0.57f, 0.36f), new Vector3(0.22f, 0.22f, 0.22f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.48f, 0.69f, 0.36f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
 
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.46f, 0.92f, 0.34f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.48f, 0.96f, 0.36f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
 
         // 장식 오크통 & 횃불
@@ -466,30 +486,39 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     }
 
     // =========================================================================
-    // 2층: 룬의 디딤돌 (용암 협곡 & 가속 발판 & 화염 가마솥)
+    // 2층: 룬의 디딤돌 (용암 협곡 & 공간 도약 텔레포트 & 대지 가교 다리)
+    // - 제공 카드: Teleport (그림자마귀), Bridge (대지정령), Scale (바위골렘) 100% 매칭
+    // - 유저 요청: 있지도 않은 고블린 가속 머티리얼 전면 제거, 텔레포트 룬 머티리얼 적용!
     // =========================================================================
     private void BuildStage2Diorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matGold);
 
-        // 중앙 타오르는 용암 해자 (석재 바닥 위로 선명하게 드러나도록 Y = 0.095 배치)
+        // 중앙 타오르는 용암 해자 (석재 바닥 위로 선명하게 드러나도록 Y = 0.098 배치)
         CreateBox("LavaMoatRim", parent, new Vector3(0f, 0.08f, 0f), new Vector3(1.56f, 0.04f, 1.56f), _matObsidian);
         CreateBox("LavaMoat", parent, new Vector3(0f, 0.098f, 0f), new Vector3(1.46f, 0.03f, 1.46f), _matLava);
 
         // 시작 석재 발판
         CreateBox("LavaStepStart", parent, new Vector3(-0.48f, 0.18f, -0.40f), new Vector3(0.46f, 0.16f, 0.46f), _matBrickBase);
 
-        // 가속 컨베이어 발판 (M_Passive_Goblin)
-        CreateBox("ConveyorStep", parent, new Vector3(0.0f, 0.30f, -0.04f), new Vector3(0.46f, 0.12f, 0.46f), _matConveyorPad);
-        CreateBox("ConveyorRim", parent, new Vector3(0.0f, 0.22f, -0.04f), new Vector3(0.50f, 0.06f, 0.50f), _matBronze);
+        // [2스테이지 핵심 1: 그림자 마귀의 공간 도약(Teleport) 발판] (M_Passive_ShadowFiend 적용)
+        CreateBox("TeleportPad", parent, new Vector3(-0.06f, 0.28f, -0.10f), new Vector3(0.48f, 0.12f, 0.48f), _matTeleportPad);
+        CreateBox("TeleportRim", parent, new Vector3(-0.06f, 0.21f, -0.10f), new Vector3(0.52f, 0.06f, 0.52f), _matPurpleRoyal);
+        // 공간 도약 룬 발광 링
+        CreateCylinder("TeleportRuneRing", parent, new Vector3(-0.06f, 0.35f, -0.10f), new Vector3(0.34f, 0.015f, 0.34f), _matCyanPortal);
 
-        // 상단 룬 제단 발판
-        CreateBox("LavaGoalStep", parent, new Vector3(0.42f, 0.44f, 0.38f), new Vector3(0.50f, 0.20f, 0.50f), _matBrickLight);
+        // [2스테이지 핵심 2: 대지 정령의 가교 다리(Bridge) 디딤돌] (M_Passive_EarthElemental 적용)
+        CreateBox("BridgeStep", parent, new Vector3(0.20f, 0.36f, 0.12f), new Vector3(0.42f, 0.10f, 0.42f), _matBridgePad);
+        CreateBox("BridgeTrim", parent, new Vector3(0.20f, 0.30f, 0.12f), new Vector3(0.46f, 0.04f, 0.46f), _matBronze);
 
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.42f, 0.80f, 0.38f), new Vector3(0.20f, 0.20f, 0.20f));
+        // [2스테이지 핵심 3: 바위 골렘의 거대화(Scale) 골 제단 발판] (M_Passive_RockGolem 적용)
+        CreateBox("ScaleGoalPad", parent, new Vector3(0.46f, 0.46f, 0.38f), new Vector3(0.58f, 0.20f, 0.58f), _matScalePad);
+        CreateBox("ScaleGoalTrim", parent, new Vector3(0.46f, 0.57f, 0.38f), new Vector3(0.48f, 0.04f, 0.48f), _matBrickLight);
+
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.46f, 0.88f, 0.38f), new Vector3(0.20f, 0.20f, 0.20f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
 
-        // 화염 가마솥 (시야를 가리는 기둥 제거 후 양측 가마솥으로 깔끔하게 연출)
+        // 화염 가마솥 (시야를 가리지 않도록 양측 외곽 배치)
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Cauldron", parent, new Vector3(0.50f, 0.11f, -0.42f), new Vector3(0.36f, 0.36f, 0.36f));
         CreateSphere("CauldronFireR", parent, new Vector3(0.50f, 0.29f, -0.42f), new Vector3(0.20f, 0.10f, 0.20f), _matLava);
 
@@ -498,36 +527,39 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     }
 
     // =========================================================================
-    // 3층: 중력의 균열 (고대 균열 관문 & 부유 발판 & 골 제단)
-    // - 톱날, 철창, 시야 차단 기둥을 전면 배제하고 1·2층과 동일한 깔끔한 부유 발판 코스로 구성
+    // 3층: 중력의 균열 (부유 발판 & 대지 가교 & 슈퍼 바운스)
+    // - 제공 카드: Float (유령), Bridge (대지정령), SuperBounce (가고일) 100% 매칭
     // =========================================================================
     private void BuildStage3Diorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matCyanPortal);
 
-        // 후방 좌측 고대 석조 아치 관문 (시야 가림 방지 Z = 0.46)
+        // 후방 좌측 고대 석조 아치 관문
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Wall_DoorStand", parent, new Vector3(-0.44f, 0.04f, 0.46f), new Vector3(0.19f, 0.19f, 0.19f));
         CreateBox("PortalGlow", parent, new Vector3(-0.44f, 0.42f, 0.46f), new Vector3(0.28f, 0.62f, 0.03f), _matCyanPortal);
 
         // 전방 좌측 시작 석재 발판
         CreateBox("StartPad", parent, new Vector3(-0.48f, 0.14f, -0.38f), new Vector3(0.48f, 0.12f, 0.46f), _matBrickBase);
 
-        // 중앙 부유 중력 발판 (빙판/부유 테마의 청록색 M_Passive_Ghost 머티리얼 적용)
-        CreateBox("GravityFloatPad", parent, new Vector3(-0.02f, 0.25f, -0.06f), new Vector3(0.46f, 0.12f, 0.46f), _matIcePad);
-        CreateBox("GravityPadTrim", parent, new Vector3(-0.02f, 0.17f, -0.06f), new Vector3(0.50f, 0.06f, 0.50f), _matCyanPortal);
+        // [3스테이지 핵심 1: 유령의 공중 부유(Float) 발판] (M_Passive_Ghost 적용)
+        CreateBox("GravityFloatPad", parent, new Vector3(-0.06f, 0.28f, -0.10f), new Vector3(0.46f, 0.12f, 0.46f), _matIcePad);
+        CreateBox("GravityPadTrim", parent, new Vector3(-0.06f, 0.20f, -0.10f), new Vector3(0.50f, 0.06f, 0.50f), _matCyanPortal);
 
-        // 공중 징검다리 디딤돌
-        CreateBox("BridgeStep", parent, new Vector3(0.22f, 0.36f, 0.14f), new Vector3(0.38f, 0.10f, 0.38f), _matBrickLight);
+        // [3스테이지 핵심 2: 대지 정령의 가교 다리(Bridge) 징검다리] (M_Passive_EarthElemental 적용)
+        CreateBox("BridgeStep", parent, new Vector3(0.18f, 0.36f, 0.10f), new Vector3(0.40f, 0.10f, 0.40f), _matBridgePad);
+
+        // [3스테이지 핵심 3: 가고일 슈퍼 바운스(SuperBounce) 도약대] (M_Passive_KingSlime 적용)
+        CreateBox("SuperBounceStep", parent, new Vector3(0.38f, 0.46f, 0.24f), new Vector3(0.38f, 0.10f, 0.38f), _matSuperBouncePad);
 
         // 우측 후방 골인 석재 제단
-        CreateBox("GoalAltarPad", parent, new Vector3(0.46f, 0.48f, 0.34f), new Vector3(0.54f, 0.20f, 0.54f), _matBrickLight);
-        CreateBox("GoalAltarStep", parent, new Vector3(0.46f, 0.60f, 0.34f), new Vector3(0.46f, 0.04f, 0.46f), _matBrickDark);
+        CreateBox("GoalAltarPad", parent, new Vector3(0.54f, 0.54f, 0.42f), new Vector3(0.50f, 0.20f, 0.50f), _matBrickLight);
+        CreateBox("GoalAltarStep", parent, new Vector3(0.54f, 0.66f, 0.42f), new Vector3(0.42f, 0.04f, 0.42f), _matBrickDark);
 
         // 골 제단 보물 상자 & 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.46f, 0.63f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.46f, 0.75f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.54f, 0.69f, 0.42f), new Vector3(0.20f, 0.20f, 0.20f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.54f, 0.79f, 0.42f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(-22f, 0f, 0f));
 
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.46f, 1.02f, 0.34f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.54f, 1.04f, 0.42f), new Vector3(0.18f, 0.18f, 0.18f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
 
         // 장식 오크통 & 횃불
@@ -536,8 +568,8 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     }
 
     // =========================================================================
-    // 4층: 마왕의 결투장 (마왕 결투 링 & 정예 수호 몬스터 & 화염 가마솥)
-    // - 전면 시야를 가리는 기둥들을 완전히 제거하고, 넓은 결투장 원형 링과 수호 몬스터를 중앙에 배치
+    // 4층: 마왕의 결투장 (마왕 결투 링 & 정예 수호 몬스터 & 투석기/공간도약)
+    // - 제공 카드: Teleport (그림자마귀), Catapult (오우거), Updraft (하피) 100% 매칭
     // =========================================================================
     private void BuildStage4Diorama(Transform parent)
     {
@@ -546,26 +578,33 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         // 전방 좌측 시작 석재 발판
         CreateBox("ArenaStartPad", parent, new Vector3(-0.48f, 0.14f, -0.38f), new Vector3(0.48f, 0.12f, 0.46f), _matBrickBase);
 
-        // 중앙 결투장 원형 링 단상 (넓은 다크 브릭 & 골드 트림)
-        CreateBox("ArenaPlatform", parent, new Vector3(-0.02f, 0.24f, -0.04f), new Vector3(0.68f, 0.12f, 0.68f), _matBrickDark);
-        CreateBox("ArenaGoldTrim", parent, new Vector3(-0.02f, 0.16f, -0.04f), new Vector3(0.72f, 0.06f, 0.72f), _matGold);
+        // [4스테이지 핵심 1: 오우거 투석기(Catapult) 도약 사출대] (M_Passive_Ogre 적용)
+        CreateBox("CatapultPad", parent, new Vector3(-0.24f, 0.20f, -0.16f), new Vector3(0.40f, 0.10f, 0.40f), _matCatapultPad);
 
-        // 중앙 결투장 위 정예 순찰 몬스터 (유저 요청: "몬스터 나오는 곳 기둥 없애고 몬스터 있는 스테이지만 몬스터 넣기")
-        CreateMiniMob(parent, new Vector3(-0.02f, 0.30f, -0.04f));
+        // 중앙 결투장 단상 (다크 브릭 & 골드 트림)
+        CreateBox("ArenaPlatform", parent, new Vector3(0.04f, 0.26f, 0.02f), new Vector3(0.68f, 0.12f, 0.68f), _matBrickDark);
+        CreateBox("ArenaGoldTrim", parent, new Vector3(0.04f, 0.18f, 0.02f), new Vector3(0.72f, 0.06f, 0.72f), _matGold);
 
-        // 좌측 후방 화염 가마솥 (결투장 분위기 연출, Z = 0.42 후방 배치)
+        // 중앙 결투장 위 정예 순찰 몬스터 (유일한 몬스터 스테이지)
+        CreateMiniMob(parent, new Vector3(0.04f, 0.32f, 0.02f));
+
+        // [4스테이지 핵심 2: 그림자 마귀 공간 도약(Teleport) 룬 발판] (M_Passive_ShadowFiend 적용)
+        CreateBox("ArenaTeleportPad", parent, new Vector3(0.36f, 0.36f, 0.22f), new Vector3(0.42f, 0.10f, 0.42f), _matTeleportPad);
+        CreateCylinder("ArenaTeleportRune", parent, new Vector3(0.36f, 0.42f, 0.22f), new Vector3(0.30f, 0.015f, 0.30f), _matCyanPortal);
+
+        // 좌측 후방 화염 가마솥
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Cauldron", parent, new Vector3(-0.48f, 0.11f, 0.42f), new Vector3(0.34f, 0.34f, 0.34f));
         CreateSphere("CauldronFire", parent, new Vector3(-0.48f, 0.28f, 0.42f), new Vector3(0.18f, 0.09f, 0.18f), _matLava);
 
         // 우측 후방 골인 석재 제단
-        CreateBox("ArenaGoalPedestal", parent, new Vector3(0.46f, 0.42f, 0.34f), new Vector3(0.54f, 0.20f, 0.54f), _matBrickLight);
-        CreateBox("ArenaGoalStep", parent, new Vector3(0.46f, 0.54f, 0.34f), new Vector3(0.46f, 0.04f, 0.46f), _matBrickDark);
+        CreateBox("ArenaGoalPedestal", parent, new Vector3(0.56f, 0.48f, 0.40f), new Vector3(0.50f, 0.20f, 0.50f), _matBrickLight);
+        CreateBox("ArenaGoalStep", parent, new Vector3(0.56f, 0.60f, 0.40f), new Vector3(0.42f, 0.04f, 0.42f), _matBrickDark);
 
         // 골 제단 보물 상자 & 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.46f, 0.57f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.46f, 0.69f, 0.34f), new Vector3(0.22f, 0.22f, 0.22f), Quaternion.Euler(-22f, 0f, 0f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0.56f, 0.63f, 0.40f), new Vector3(0.20f, 0.20f, 0.20f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0.56f, 0.73f, 0.40f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(-22f, 0f, 0f));
 
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.46f, 0.96f, 0.34f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.Euler(15f, 35f, 15f));
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0.56f, 0.98f, 0.40f), new Vector3(0.18f, 0.18f, 0.18f), Quaternion.Euler(15f, 35f, 15f));
         if (crystal != null) _spinningObjects.Add(crystal.transform);
 
         // 장식 오크통 & 횃불
@@ -611,17 +650,25 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     }
 
     // =========================================================================
-    // 5층: 마왕의 옥좌 (최종장 - 마왕성 로열 카펫 & 옥좌 & 황금빛 탈출 빛기둥)
+    // 5층: 마왕의 옥좌 (상승 기류 & 공중 부유 & 마왕 옥좌 & 탈출 빛기둥)
+    // - 제공 카드: Float (유령), Catapult (오우거), Updraft (하피) 100% 매칭
     // =========================================================================
     private void BuildStage5Diorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matGold);
 
-        // 마왕성 로열 퍼플/골드 카펫 로드
+        // 마왕성 로열 퍼플/골드 카펫
         CreateBox("RoyalCarpetGoldTrim", parent, new Vector3(0f, 0.06f, -0.06f), new Vector3(0.60f, 0.02f, 1.46f), _matGold);
         CreateBox("RoyalCarpet", parent, new Vector3(0f, 0.07f, -0.06f), new Vector3(0.50f, 0.025f, 1.42f), _matPurpleRoyal);
 
-        // 후방 좌우 대칭 마왕성 고딕 기둥 2개 (후방 배치하여 옥좌 프레이밍, 전면 시야 차단 방지) & 횃불
+        // [5스테이지 핵심 1: 하피 상승 기류(Updraft) 발판] (M_Passive_Harpy 적용)
+        CreateBox("UpdraftStep", parent, new Vector3(-0.46f, 0.16f, -0.36f), new Vector3(0.44f, 0.12f, 0.44f), _matUpdraftPad);
+        CreateBox("UpdraftTrim", parent, new Vector3(-0.46f, 0.09f, -0.36f), new Vector3(0.48f, 0.05f, 0.48f), _matGold);
+
+        // [5스테이지 핵심 2: 유령 공중 부유(Float) 디딤돌] (M_Passive_Ghost 적용)
+        CreateBox("FloatStep", parent, new Vector3(-0.46f, 0.32f, 0.04f), new Vector3(0.40f, 0.10f, 0.40f), _matIcePad);
+
+        // 후방 좌우 대칭 마왕성 고딕 기둥 2개 & 횃불
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.58f, 0.04f, 0.38f), new Vector3(0.19f, 0.23f, 0.19f));
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.58f, 0.04f, 0.38f), new Vector3(0.19f, 0.23f, 0.19f));
 

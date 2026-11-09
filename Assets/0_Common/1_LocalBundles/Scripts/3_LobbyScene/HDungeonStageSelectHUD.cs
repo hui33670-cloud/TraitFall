@@ -1382,11 +1382,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         {
             switch (currentIndex)
             {
-                case 1: _stageDescText.text = "기본 점프와 슬라임 도약 카드로 고대 유적의 단차를 돌파하세요."; break;
-                case 2: _stageDescText.text = "타오르는 용암 해자와 순찰 가디언을 가속 발판 카드로 빠르게 돌파하세요."; break;
-                case 3: _stageDescText.text = "부유 발판과 대지 징검다리 카드로 공중 단차와 균열을 극복하세요."; break;
-                case 4: _stageDescText.text = "정예 결투장에서 공간 도약과 투석 카드로 마왕군 수호자를 돌파하세요."; break;
-                case 5: _stageDescText.text = "거대한 3단 복합 첨탑을 정복하고 옥좌 너머 황금 포탈로 마왕성을 탈출하세요!"; break;
+                case 1: _stageDescText.text = "슬라임 도약과 고블린 가속, 슈퍼 바운스 카드로 유적의 단차를 돌파하세요."; break;
+                case 2: _stageDescText.text = "공간 도약(텔레포트)과 대지 가교, 발판 거대화 카드로 용암 협곡을 돌파하세요."; break;
+                case 3: _stageDescText.text = "공중 부유와 대지 가교, 슈퍼 바운스 카드로 심연의 균열을 극복하세요."; break;
+                case 4: _stageDescText.text = "공간 도약과 투석기, 상승 기류 카드를 활용해 결투장의 정예 수호자를 제압하세요."; break;
+                case 5: _stageDescText.text = "공중 부유와 상승 기류, 투석기 카드로 최후의 옥좌와 황금 포탈에 도달하세요!"; break;
             }
         }
 

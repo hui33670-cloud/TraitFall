@@ -3,7 +3,7 @@
         {
             "stageNumber": 1,
             "stageName": "1층: 잊혀진 회랑",
-            "stageSubtitle": "특성 카드를 전략적으로 발판에 부여하여 골 지점에 도달하세요!",
+            "stageSubtitle": "슬라임 도약과 고블린 가속, 슈퍼 바운스 카드로 유적의 단차를 돌파하세요!",
             "spawnPosition": {
                 "x": 0.0,
                 "y": 1.0,
@@ -18,7 +18,7 @@
         {
             "stageNumber": 2,
             "stageName": "2층: 룬의 디딤돌",
-            "stageSubtitle": "가속 발판과 도약 카드를 활용해 용암 해자를 돌파하세요!",
+            "stageSubtitle": "공간 도약(텔레포트)과 대지 가교, 발판 거대화 카드로 용암 협곡을 돌파하세요!",
             "spawnPosition": {
                 "x": 70.0,
                 "y": 1.0,
@@ -33,7 +33,7 @@
         {
             "stageNumber": 3,
             "stageName": "3층: 중력의 균열",
-            "stageSubtitle": "브레이크와 도약 카드로 빙판과 톱날 함정을 극복하세요!",
+            "stageSubtitle": "공중 부유와 대지 가교, 슈퍼 바운스 카드로 심연의 균열을 극복하세요!",
             "spawnPosition": {
                 "x": 140.0,
                 "y": 1.0,
@@ -48,7 +48,7 @@
         {
             "stageNumber": 4,
             "stageName": "4층: 마왕의 결투장",
-            "stageSubtitle": "슈퍼 바운스와 가속 카드로 정예 수호자와 화염 함정을 돌파하세요!",
+            "stageSubtitle": "공간 도약과 투석기, 상승 기류 카드를 활용해 결투장의 정예 수호자를 제압하세요!",
             "spawnPosition": {
                 "x": 210.0,
                 "y": 1.0,
@@ -63,7 +63,7 @@
         {
             "stageNumber": 5,
             "stageName": "5층: 마왕의 옥좌 - 탈출구",
-            "stageSubtitle": "고공 3단 첨탑과 친위대를 뚫고 황금 포탈로 탈출하세요!",
+            "stageSubtitle": "공중 부유와 상승 기류, 투석기 카드로 최후의 옥좌와 탈출 포탈에 도달하세요!",
             "spawnPosition": {
                 "x": 280.0,
                 "y": 1.0,
