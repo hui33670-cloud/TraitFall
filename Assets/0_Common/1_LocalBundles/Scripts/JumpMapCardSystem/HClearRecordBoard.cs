@@ -57,9 +57,17 @@ public static class HClearRecordBoard
         return cleaned.Length > MaxNickNameLength ? cleaned.Substring(0, MaxNickNameLength).Trim() : cleaned;
     }
 
+    /// <summary>해당 닉네임이 다른 플레이어에 의해 이미 사용 중인지 검사합니다.</summary>
+    public static bool IsNickNameTaken(string raw, string ignoreNickName = null)
+    {
+        string sanitized = SanitizeNickName(raw);
+        if (string.IsNullOrEmpty(sanitized)) return false;
+        return Repository != null && Repository.IsNickNameTaken(sanitized, ignoreNickName);
+    }
+
     /// <summary>
-    /// 현재 플레이어의 닉네임을 검증해 저장합니다.
-    /// (기존 랭킹 기록은 다른 도전자 기록으로서 그대로 보존하여, 초기화 후 새 이름으로 플레이해도 이전 랭킹이 유지됩니다.)
+    /// 현재 플레이어의 닉네임을 검증·저장합니다.
+    /// 중복 닉네임을 방지하며, 이름 변경 시 기존 클리어 기록 및 랭킹 데이터도 새 닉네임으로 즉시 연동됩니다.
     /// </summary>
     public static bool TrySetNickName(string raw, out string error)
     {
@@ -68,6 +76,21 @@ public static class HClearRecordBoard
         {
             error = $"닉네임은 {MinNickNameLength}자 이상 입력해주세요.";
             return false;
+        }
+
+        string currentNick = StoredNickName;
+
+        // 중복 닉네임 검사 (현재 본인의 기존 닉네임과는 동일해도 됨)
+        if (IsNickNameTaken(nickName, currentNick))
+        {
+            error = "이미 존재하는 닉네임입니다.";
+            return false;
+        }
+
+        // 닉네임 변경 시 기존 랭킹 보드 기록을 새 닉네임으로 이전(연동)
+        if (!string.IsNullOrEmpty(currentNick) && currentNick != nickName && Repository != null)
+        {
+            Repository.Rename(currentNick, nickName);
         }
 
         // PlayerPrefs에 상시 저장

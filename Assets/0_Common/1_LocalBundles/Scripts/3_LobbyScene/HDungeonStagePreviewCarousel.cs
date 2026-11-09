@@ -17,7 +17,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     public static HDungeonStagePreviewCarousel Instance => _instance;
 
     public const int TotalPlayableStages = 5;
-    public const int TotalCarouselSlots = 5; // 1~5: 실제 스테이지 (5스테이지 구성)
+    public const int TotalCarouselSlots = 3; // 1: 던전, 2: 자연, 3: 바다 // 1~5: 실제 스테이지 (5스테이지 구성)
 
     private Camera _previewCamera;
     public Camera PreviewCamera => _previewCamera;
@@ -61,6 +61,15 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     private Material _matWood;
     private Material _matYellowCrane;
     private Material _matDarkMetal;
+    private Material _matGrassDeck;
+    private Material _matWoodBark;
+    private Material _matFoliageCanopy;
+    private Material _matEmeraldCrystal;
+    private Material _matAncientMossStone;
+    private Material _matOceanWater;
+    private Material _matSapphireCrystal;
+    private Material _matAbyssPillar;
+    private Material _matSeafoamTrim;
     private Shader _litShader;
 
     private class StageDioramaSlot
@@ -161,6 +170,17 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         _matWood = Resources.Load<Material>("Materials/Mat_Mini6_WoodSign") ?? CreateColorMat(litShader, new Color(0.52f, 0.35f, 0.20f));
         _matYellowCrane = Resources.Load<Material>("Materials/Mat_Mini6_YellowCrane") ?? CreateColorMat(litShader, new Color(0.92f, 0.72f, 0.15f));
         _matDarkMetal = Resources.Load<Material>("Materials/Mat_Mini6_DarkMetal") ?? CreateColorMat(litShader, new Color(0.20f, 0.21f, 0.25f));
+
+        // 4. 자연(숲) 및 바다(심연) 테마 머티리얼
+        _matGrassDeck = CreateColorMat(litShader, new Color(0.20f, 0.65f, 0.28f));
+        _matWoodBark = CreateColorMat(litShader, new Color(0.38f, 0.25f, 0.14f));
+        _matFoliageCanopy = CreateColorMat(litShader, new Color(0.25f, 0.78f, 0.32f));
+        _matEmeraldCrystal = CreateColorMat(litShader, new Color(0.20f, 0.95f, 0.55f), emission: new Color(0.15f, 0.85f, 0.45f) * 1.5f);
+        _matAncientMossStone = CreateColorMat(litShader, new Color(0.35f, 0.45f, 0.32f));
+        _matOceanWater = CreateColorMat(litShader, new Color(0.12f, 0.48f, 0.82f), emission: new Color(0.06f, 0.28f, 0.55f) * 1.3f);
+        _matSapphireCrystal = CreateColorMat(litShader, new Color(0.22f, 0.78f, 1.0f), emission: new Color(0.15f, 0.65f, 0.98f) * 1.8f);
+        _matAbyssPillar = CreateColorMat(litShader, new Color(0.24f, 0.38f, 0.48f));
+        _matSeafoamTrim = CreateColorMat(litShader, new Color(0.55f, 0.88f, 0.92f));
     }
 
     private Material LoadPassiveMaterial(string matName, Color fallbackColor, Color fallbackEmission = default)
@@ -346,16 +366,14 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 
         for (int i = 1; i <= TotalCarouselSlots; i++)
         {
-            var slotRoot = new GameObject($"StageDioramaSlot_{i}");
+            var slotRoot = new GameObject($"WorldDioramaSlot_{i}");
             slotRoot.transform.SetParent(_worldRoot.transform, false);
 
             switch (i)
             {
-                case 1: BuildStage1Diorama(slotRoot.transform); break;
-                case 2: BuildStage2Diorama(slotRoot.transform); break;
-                case 3: BuildStage3Diorama(slotRoot.transform); break;
-                case 4: BuildStage4Diorama(slotRoot.transform); break;
-                case 5: BuildStage5Diorama(slotRoot.transform); break;
+                case 1: BuildDungeonWorldDiorama(slotRoot.transform); break;
+                case 2: BuildNatureWorldDiorama(slotRoot.transform); break;
+                case 3: BuildOceanWorldDiorama(slotRoot.transform); break;
             }
 
             var slot = new StageDioramaSlot
@@ -450,6 +468,125 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         CreateBox("UnderTier2", baseRoot.transform, new Vector3(0f, -0.29f, 0f), new Vector3(1.24f, 0.18f, 1.24f), rockMat);
         CreateBox("UnderTier3", baseRoot.transform, new Vector3(0f, -0.43f, 0f), new Vector3(0.76f, 0.16f, 0.76f), rockMat);
         CreateBox("UnderSpike", baseRoot.transform, new Vector3(0f, -0.55f, 0f), new Vector3(0.34f, 0.14f, 0.34f), trimMat);
+    }
+
+    // =========================================================================
+    // 제 1 세계: 마왕의 성탑 (던전 테마 - 성벽, 어두운 석재, 횃불, 황금 보물 제단)
+    // =========================================================================
+    private void BuildDungeonWorldDiorama(Transform parent)
+    {
+        CreateFloatingIslandBase(parent, _matObsidian, _matBronze);
+
+        // 후방 중앙 고대 석조 아치 관문
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Wall_DoorStand", parent, new Vector3(0f, 0.04f, 0.44f), new Vector3(0.22f, 0.22f, 0.22f));
+        CreateBox("PortalGlow", parent, new Vector3(0f, 0.46f, 0.44f), new Vector3(0.32f, 0.70f, 0.03f), _matCyanPortal);
+
+        // 좌/우 고딕 석조 기둥 (Pillar_A)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Pillar_A", parent, new Vector3(-0.65f, 0.04f, 0.42f), new Vector3(0.24f, 0.32f, 0.24f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Pillar_A", parent, new Vector3(0.65f, 0.04f, 0.42f), new Vector3(0.24f, 0.32f, 0.24f));
+
+        // 기둥 부착 횃불 (Torch)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.65f, 0.35f, 0.38f), new Vector3(0.32f, 0.32f, 0.32f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.65f, 0.35f, 0.38f), new Vector3(0.32f, 0.32f, 0.32f));
+
+        // 전방 중앙 테라스 & 골드 몰딩
+        CreateBox("FrontTerrace", parent, new Vector3(0f, 0.12f, -0.15f), new Vector3(1.36f, 0.12f, 0.90f), _matBrickBase);
+        CreateBox("TerraceTrim", parent, new Vector3(0f, 0.18f, -0.15f), new Vector3(1.40f, 0.04f, 0.94f), _matGold);
+
+        // 좌/우 특성 룬 발판 (슬라임 도약 & 텔레포트 룬)
+        CreateBox("SlimePad", parent, new Vector3(-0.42f, 0.22f, -0.15f), new Vector3(0.38f, 0.08f, 0.38f), _matSlimePad);
+        CreateBox("TeleportPad", parent, new Vector3(0.42f, 0.22f, -0.15f), new Vector3(0.38f, 0.08f, 0.38f), _matTeleportPad);
+
+        // 중앙 보물 상자 & 황금빛 회전 크리스탈
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0f, 0.21f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0f, 0.33f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(-25f, 0f, 0f));
+
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.65f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(15f, 35f, 15f));
+        if (crystal != null) _spinningObjects.Add(crystal.transform);
+
+        // 오크통 장식
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_C", parent, new Vector3(-0.52f, 0.05f, -0.42f), new Vector3(0.34f, 0.34f, 0.34f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_A", parent, new Vector3(0.52f, 0.05f, -0.42f), new Vector3(0.34f, 0.34f, 0.34f));
+    }
+
+    // =========================================================================
+    // 제 2 세계: 신비의 고대숲 (자연 숲 테마 - 거목, 에메랄드 이끼, 자연 크리스탈)
+    // =========================================================================
+    private void BuildNatureWorldDiorama(Transform parent)
+    {
+        CreateFloatingIslandBase(parent, _matAncientMossStone, _matWoodBark);
+
+        // 녹색 잔디/이끼 덱
+        CreateBox("NatureGrassDeck", parent, new Vector3(0f, 0.08f, 0f), new Vector3(1.76f, 0.14f, 1.76f), _matGrassDeck);
+
+        // 좌측 고대 거목
+        CreateBox("TreeTrunkL", parent, new Vector3(-0.52f, 0.38f, 0.22f), new Vector3(0.20f, 0.68f, 0.20f), _matWoodBark);
+        CreateBox("CanopyL1", parent, new Vector3(-0.52f, 0.75f, 0.22f), new Vector3(0.68f, 0.30f, 0.68f), _matFoliageCanopy);
+        CreateBox("CanopyL2", parent, new Vector3(-0.52f, 0.98f, 0.22f), new Vector3(0.44f, 0.22f, 0.44f), _matGrassDeck);
+
+        // 우측 고대 거목
+        CreateBox("TreeTrunkR", parent, new Vector3(0.52f, 0.32f, 0.25f), new Vector3(0.18f, 0.58f, 0.18f), _matWoodBark);
+        CreateBox("CanopyR1", parent, new Vector3(0.52f, 0.64f, 0.25f), new Vector3(0.60f, 0.26f, 0.60f), _matFoliageCanopy);
+        CreateBox("CanopyR2", parent, new Vector3(0.52f, 0.84f, 0.25f), new Vector3(0.38f, 0.20f, 0.38f), _matGrassDeck);
+
+        // 중앙 고대 드루이드 유적 문 (모놀리스)
+        CreateBox("MonolithL", parent, new Vector3(-0.25f, 0.30f, 0.05f), new Vector3(0.15f, 0.54f, 0.15f), _matAncientMossStone);
+        CreateBox("MonolithR", parent, new Vector3(0.25f, 0.30f, 0.05f), new Vector3(0.15f, 0.54f, 0.15f), _matAncientMossStone);
+        CreateBox("Lintel", parent, new Vector3(0f, 0.58f, 0.05f), new Vector3(0.68f, 0.10f, 0.18f), _matAncientMossStone);
+
+        // 중앙 에메랄드 제단
+        CreateBox("NatureAltar", parent, new Vector3(0f, 0.17f, 0.05f), new Vector3(0.50f, 0.14f, 0.50f), _matAncientMossStone);
+        CreateBox("NatureAltarTrim", parent, new Vector3(0f, 0.24f, 0.05f), new Vector3(0.44f, 0.04f, 0.44f), _matFoliageCanopy);
+
+        // 중앙 회전하는 에메랄드 자연 크리스탈
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.52f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(15f, 45f, 15f));
+        if (crystal != null)
+        {
+            var r = crystal.GetComponentInChildren<Renderer>();
+            if (r != null) r.material = _matEmeraldCrystal;
+            _spinningObjects.Add(crystal.transform);
+        }
+
+        // 전방 자연 바위 & 풀숲 디테일
+        CreateBox("RockDetail1", parent, new Vector3(-0.48f, 0.15f, -0.38f), new Vector3(0.28f, 0.18f, 0.28f), _matAncientMossStone);
+        CreateBox("RockDetail2", parent, new Vector3(0.48f, 0.14f, -0.36f), new Vector3(0.26f, 0.16f, 0.26f), _matAncientMossStone);
+        CreateBox("FoliageBush1", parent, new Vector3(-0.32f, 0.18f, -0.42f), new Vector3(0.18f, 0.18f, 0.18f), _matFoliageCanopy);
+        CreateBox("FoliageBush2", parent, new Vector3(0.32f, 0.18f, -0.40f), new Vector3(0.18f, 0.18f, 0.18f), _matFoliageCanopy);
+    }
+
+    // =========================================================================
+    // 제 3 세계: 심연의 침묵해 (바다 테마 - 심연 해저 신전, 수면, 사파이어 크리스탈)
+    // =========================================================================
+    private void BuildOceanWorldDiorama(Transform parent)
+    {
+        CreateFloatingIslandBase(parent, _matAbyssPillar, _matSeafoamTrim);
+
+        // 해저 수면 덱 & 수영장 외곽
+        CreateBox("OceanPoolRim", parent, new Vector3(0f, 0.08f, 0f), new Vector3(1.78f, 0.14f, 1.78f), _matAbyssPillar);
+        CreateBox("OceanWaterSurface", parent, new Vector3(0f, 0.14f, 0f), new Vector3(1.56f, 0.06f, 1.56f), _matOceanWater);
+
+        // 후방 심연의 침식 기둥들
+        CreateBox("OceanPillar1", parent, new Vector3(-0.50f, 0.36f, 0.36f), new Vector3(0.22f, 0.66f, 0.22f), _matAbyssPillar);
+        CreateBox("OceanPillar2", parent, new Vector3(0.50f, 0.30f, 0.36f), new Vector3(0.22f, 0.56f, 0.22f), _matAbyssPillar);
+        CreateBox("OceanPillarBroken", parent, new Vector3(-0.52f, 0.20f, -0.22f), new Vector3(0.18f, 0.34f, 0.18f), _matAbyssPillar);
+
+        // 중앙 심연의 해저 제단
+        CreateBox("SeaAltar", parent, new Vector3(0f, 0.22f, 0.04f), new Vector3(0.54f, 0.16f, 0.54f), _matAbyssPillar);
+        CreateBox("SeafoamCrest", parent, new Vector3(0f, 0.31f, 0.04f), new Vector3(0.46f, 0.04f, 0.46f), _matSeafoamTrim);
+
+        // 중앙 회전하는 사파이어 심연 크리스탈
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.62f, 0.04f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(15f, 35f, 15f));
+        if (crystal != null)
+        {
+            var r = crystal.GetComponentInChildren<Renderer>();
+            if (r != null) r.material = _matSapphireCrystal;
+            _spinningObjects.Add(crystal.transform);
+        }
+
+        // 전방 아쿠아 도약 디딤돌
+        CreateBox("AquaPad1", parent, new Vector3(0.38f, 0.20f, -0.16f), new Vector3(0.34f, 0.08f, 0.34f), _matOceanWater);
+        CreateBox("AquaPad2", parent, new Vector3(-0.25f, 0.18f, -0.32f), new Vector3(0.30f, 0.08f, 0.30f), _matSeafoamTrim);
+        CreateBox("AquaPad3", parent, new Vector3(0.48f, 0.18f, -0.38f), new Vector3(0.26f, 0.08f, 0.26f), _matAbyssPillar);
     }
 
     // =========================================================================
@@ -837,6 +974,10 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                     Debug.LogWarning($"[Carousel] Listener error: {e.Message}");
                 }
             }
+        }
+        if (_previewCamera != null)
+        {
+            _previewCamera.Render();
         }
     }
 

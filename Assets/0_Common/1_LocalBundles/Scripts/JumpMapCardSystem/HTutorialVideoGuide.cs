@@ -267,7 +267,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         _windowRect.anchorMax = new Vector2(0.5f, 0.5f);
         _windowRect.pivot = new Vector2(0.5f, 0.5f);
         _windowRect.anchoredPosition = Vector2.zero;
-        _windowRect.sizeDelta = new Vector2(1020f, 790f);
+        _windowRect.sizeDelta = new Vector2(1020f, 816f);
 
         var winImg = winObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(winImg, 1.2f);
@@ -439,30 +439,20 @@ public class HTutorialVideoGuide : MonoBehaviour
         recRect.anchorMax = new Vector2(0f, 1f);
         recRect.pivot = new Vector2(0f, 1f);
         recRect.anchoredPosition = new Vector2(18f, -14f);
-        recRect.sizeDelta = new Vector2(220f, 32f);
-
-        var dotObj = new GameObject("Dot", typeof(RectTransform), typeof(Image));
-        dotObj.transform.SetParent(recObj.transform, false);
-        var dotRect = dotObj.GetComponent<RectTransform>();
-        dotRect.anchorMin = new Vector2(0f, 0.5f);
-        dotRect.anchorMax = new Vector2(0f, 0.5f);
-        dotRect.pivot = new Vector2(0f, 0.5f);
-        dotRect.anchoredPosition = new Vector2(0f, 0f);
-        dotRect.sizeDelta = new Vector2(14f, 14f);
-        _recDotImage = dotObj.GetComponent<Image>();
-        _recDotImage.color = new Color(1f, 0.25f, 0.25f);
+        recRect.sizeDelta = new Vector2(240f, 32f);
 
         var recTxtObj = new GameObject("RecText", typeof(RectTransform), typeof(TextMeshProUGUI));
         recTxtObj.transform.SetParent(recObj.transform, false);
         var rtRect = recTxtObj.GetComponent<RectTransform>();
         rtRect.anchorMin = Vector2.zero;
         rtRect.anchorMax = Vector2.one;
-        rtRect.offsetMin = new Vector2(22f, 0f);
+        rtRect.offsetMin = Vector2.zero;
         rtRect.offsetMax = Vector2.zero;
         var rtTmp = recTxtObj.GetComponent<TextMeshProUGUI>();
-        rtTmp.text = "<b><color=#FF5555>● REC</color> LIVE DEMO</b>";
+        rtTmp.text = "<b><color=#EF4444>[LIVE]</color> <color=#FDE68A>실전 시연 데모</color></b>";
         rtTmp.fontSize = 17f;
         rtTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        if (fontAsset != null) rtTmp.font = fontAsset;
         if (fontAsset != null) rtTmp.font = fontAsset;
 
         // 4. 챕터 타이틀 뱃지 (상단 우측)
@@ -555,7 +545,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         cbtRect.offsetMin = Vector2.zero;
         cbtRect.offsetMax = Vector2.zero;
         var cbTmp = cbTxtObj.GetComponent<TextMeshProUGUI>();
-        cbTmp.text = "<b>★ 오르기 (CLIMB!)</b>";
+        cbTmp.text = "<b>오르기 (CLIMB)</b>";
         cbTmp.fontSize = 17f;
         cbTmp.alignment = TextAlignmentOptions.Center;
         cbTmp.color = Color.black;
@@ -642,7 +632,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         dptRect.offsetMin = Vector2.zero;
         dptRect.offsetMax = Vector2.zero;
         var dpTmp = dpTxtObj.GetComponent<TextMeshProUGUI>();
-        dpTmp.text = "<color=#FFE880><b>▲ 드래그</b></color>";
+        dpTmp.text = "<color=#FFE880><b>터치 & 드래그</b></color>";
         dpTmp.fontSize = 12f;
         dpTmp.alignment = TextAlignmentOptions.Center;
         dpTmp.raycastTarget = false;
@@ -816,8 +806,8 @@ public class HTutorialVideoGuide : MonoBehaviour
         sRect.anchorMin = new Vector2(0.5f, 0f);
         sRect.anchorMax = new Vector2(0.5f, 0f);
         sRect.pivot = new Vector2(0.5f, 0f);
-        sRect.anchoredPosition = new Vector2(0f, 70f);
-        sRect.sizeDelta = new Vector2(940f, 104f);
+        sRect.anchoredPosition = new Vector2(0f, 68f);
+        sRect.sizeDelta = new Vector2(940f, 118f);
 
         var sImg = subBox.GetComponent<Image>();
         HDungeonUITheme.StyleInset(sImg);
@@ -829,8 +819,8 @@ public class HTutorialVideoGuide : MonoBehaviour
         pRect.anchorMin = new Vector2(0f, 0.5f);
         pRect.anchorMax = new Vector2(0f, 0.5f);
         pRect.pivot = new Vector2(0f, 0.5f);
-        pRect.anchoredPosition = new Vector2(14f, 0f);
-        pRect.sizeDelta = new Vector2(82f, 82f);
+        pRect.anchoredPosition = new Vector2(16f, 0f);
+        pRect.sizeDelta = new Vector2(88f, 88f);
 
         _portraitImage = portObj.GetComponent<Image>();
         _portraitImage.sprite = _spriteGuide;
@@ -842,14 +832,16 @@ public class HTutorialVideoGuide : MonoBehaviour
         var tRect = textObj.GetComponent<RectTransform>();
         tRect.anchorMin = Vector2.zero;
         tRect.anchorMax = Vector2.one;
-        tRect.offsetMin = new Vector2(110f, 8f);
-        tRect.offsetMax = new Vector2(-14f, -8f);
+        tRect.offsetMin = new Vector2(118f, 8f);
+        tRect.offsetMax = new Vector2(-16f, -8f);
 
         _dialogueSubtitleText = textObj.GetComponent<TextMeshProUGUI>();
-        _dialogueSubtitleText.fontSize = 18.5f;
-        _dialogueSubtitleText.lineSpacing = 5f;
+        _dialogueSubtitleText.fontSize = 17f;
+        _dialogueSubtitleText.lineSpacing = 3f;
         _dialogueSubtitleText.alignment = TextAlignmentOptions.MidlineLeft;
         _dialogueSubtitleText.color = HDungeonUITheme.TextBody;
+        _dialogueSubtitleText.enableWordWrapping = true;
+        _dialogueSubtitleText.overflowMode = TextOverflowModes.Ellipsis;
         if (fontAsset != null) _dialogueSubtitleText.font = fontAsset;
     }
 
@@ -858,36 +850,48 @@ public class HTutorialVideoGuide : MonoBehaviour
         var barObj = new GameObject("BottomControls", typeof(RectTransform));
         barObj.transform.SetParent(parent.transform, false);
         var bRect = barObj.GetComponent<RectTransform>();
-        bRect.anchorMin = new Vector2(0f, 0f);
-        bRect.anchorMax = new Vector2(1f, 0f);
+        bRect.anchorMin = new Vector2(0.5f, 0f);
+        bRect.anchorMax = new Vector2(0.5f, 0f);
         bRect.pivot = new Vector2(0.5f, 0f);
         bRect.anchoredPosition = new Vector2(0f, 14f);
         bRect.sizeDelta = new Vector2(940f, 48f);
 
-        // 1. [↺ 다시보기]
-        CreateControlBtn(barObj, "Btn_Replay", "<b>↺ 다시보기</b>", new Vector2(40f, 24f), new Vector2(136f, 42f),
-            HDungeonUITheme.ButtonStyle.Secondary, () => OnClickReplay());
+        // 1. [다시 보기] (좌측 정렬)
+        CreateControlBtn(barObj, "Btn_Replay", "<b>다시 보기</b>",
+            anchorMin: new Vector2(0f, 0.5f), anchorMax: new Vector2(0f, 0.5f), pivot: new Vector2(0f, 0.5f),
+            pos: new Vector2(0f, 0f), size: new Vector2(140f, 44f),
+            style: HDungeonUITheme.ButtonStyle.Secondary, onClick: () => OnClickReplay());
 
-        // 2. [◀ 이전 단계]
-        CreateControlBtn(barObj, "Btn_Prev", "<b>◀ 이전 단계</b>", new Vector2(350f, 24f), new Vector2(136f, 42f),
-            HDungeonUITheme.ButtonStyle.Secondary, () => OnClickPrev());
+        // 2. [< 이전] (중앙 좌측)
+        CreateControlBtn(barObj, "Btn_Prev", "<b>< 이전</b>",
+            anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f), pivot: new Vector2(1f, 0.5f),
+            pos: new Vector2(-10f, 0f), size: new Vector2(140f, 44f),
+            style: HDungeonUITheme.ButtonStyle.Secondary, onClick: () => OnClickPrev());
 
-        // 3. [다음 단계 ▶]
-        var nextBtn = CreateControlBtn(barObj, "Btn_Next", "<b>다음 단계 ▶</b>", new Vector2(510f, 24f), new Vector2(172f, 42f),
-            HDungeonUITheme.ButtonStyle.Primary, () => OnClickNext());
+        // 3. [다음 >] (중앙 우측)
+        var nextBtn = CreateControlBtn(barObj, "Btn_Next", "<b>다음 ></b>",
+            anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f), pivot: new Vector2(0f, 0.5f),
+            pos: new Vector2(10f, 0f), size: new Vector2(165f, 44f),
+            style: HDungeonUITheme.ButtonStyle.Primary, onClick: () => OnClickNext());
         _nextBtnText = nextBtn.GetComponentInChildren<TextMeshProUGUI>();
 
-        // 4. [건너뛰기 (Skip)]
-        CreateControlBtn(barObj, "Btn_Skip", "<b>건너뛰기 (Skip) >></b>", new Vector2(830f, 24f), new Vector2(166f, 42f),
-            HDungeonUITheme.ButtonStyle.Danger, () => OnClickSkip());
+        // 4. [건너뛰기 >>] (우측 정렬)
+        CreateControlBtn(barObj, "Btn_Skip", "<b>건너뛰기 >></b>",
+            anchorMin: new Vector2(1f, 0.5f), anchorMax: new Vector2(1f, 0.5f), pivot: new Vector2(1f, 0.5f),
+            pos: new Vector2(0f, 0f), size: new Vector2(150f, 44f),
+            style: HDungeonUITheme.ButtonStyle.Danger, onClick: () => OnClickSkip());
     }
 
-    private GameObject CreateControlBtn(GameObject parent, string name, string label, Vector2 pos, Vector2 size,
+    private GameObject CreateControlBtn(GameObject parent, string name, string label,
+        Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size,
         HDungeonUITheme.ButtonStyle style, Action onClick)
     {
         var btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         btnObj.transform.SetParent(parent.transform, false);
         var rect = btnObj.GetComponent<RectTransform>();
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.pivot = pivot;
         rect.anchoredPosition = pos;
         rect.sizeDelta = size;
 
@@ -895,6 +899,11 @@ public class HTutorialVideoGuide : MonoBehaviour
         HDungeonUITheme.StyleButton(img, style, 1.2f);
 
         var btn = btnObj.GetComponent<Button>();
+        btn.transition = Selectable.Transition.None;
+        var nav = btn.navigation;
+        nav.mode = Navigation.Mode.None;
+        btn.navigation = nav;
+
         var dBtn = btnObj.GetComponent<HDungeonUIButton>();
         btn.onClick.AddListener(() =>
         {
@@ -913,7 +922,7 @@ public class HTutorialVideoGuide : MonoBehaviour
 
         var tmp = tObj.GetComponent<TextMeshProUGUI>();
         tmp.text = label;
-        tmp.fontSize = 18f;
+        tmp.fontSize = 17f;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.color = HDungeonUITheme.Gold;
         tmp.raycastTarget = false;
@@ -1006,7 +1015,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         // 4. 다음 버튼 텍스트 변경
         if (_nextBtnText != null)
         {
-            _nextBtnText.text = _currentChapter >= 3 ? "<b>던전 출발! ▶</b>" : "<b>다음 단계 ▶</b>";
+            _nextBtnText.text = _currentChapter >= 3 ? "<b>던전 출발! ></b>" : "<b>다음 단계 ></b>";
         }
 
         // 5. 오버레이 활성화 제어 (챕터 1·2 모두 좌측 WASD + 우측 JUMP 표시)

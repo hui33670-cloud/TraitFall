@@ -63,6 +63,8 @@ public interface IClearRecordRepository
     HRankingSlice<HOverallRecord> GetOverallRanking(string nickName, int topCount, int aroundRange);
     /// <summary>oldNickName의 기록을 newNickName으로 옮깁니다. 둘 다 기록이 있으면 더 빠른 쪽을 남깁니다.</summary>
     void Rename(string oldNickName, string newNickName);
+    /// <summary>해당 닉네임이 기존 기록(DB 또는 백업)에 이미 존재하는지 확인합니다. ignoreNickName은 검사에서 제외합니다.</summary>
+    bool IsNickNameTaken(string nickName, string ignoreNickName = null);
     void DeleteAll();
 }
 
@@ -219,14 +221,56 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
         return slice;
     }
 
+    public bool IsNickNameTaken(string nickName, string ignoreNickName = null)
+    {
+        if (string.IsNullOrWhiteSpace(nickName)) return false;
+        string target = nickName.Trim();
+        if (!string.IsNullOrEmpty(ignoreNickName) && string.Equals(target, ignoreNickName.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var allRecords = QueryAllRecords();
+        for (int i = 0; i < allRecords.Count; i++)
+        {
+            var r = allRecords[i];
+            if (r != null && !string.IsNullOrEmpty(r.nickName) && string.Equals(r.nickName.Trim(), target, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void Rename(string oldNickName, string newNickName)
     {
-        if (!EnsureTable() || string.IsNullOrEmpty(oldNickName) || string.IsNullOrEmpty(newNickName) || oldNickName == newNickName) return;
+        if (string.IsNullOrEmpty(oldNickName) || string.IsNullOrEmpty(newNickName) || oldNickName == newNickName) return;
 
-        var oldRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE nickName = ?", oldNickName);
-        foreach (var row in oldRows)
-            SaveIfFaster(row.stageNumber, newNickName, row.clearTime);
-        HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE nickName = ?", oldNickName);
+        // 1. SQLite DB 레코드 갱신
+        if (EnsureTable())
+        {
+            var oldRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE nickName = ?", oldNickName);
+            foreach (var row in oldRows)
+                SaveIfFaster(row.stageNumber, newNickName, row.clearTime);
+            HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE nickName = ?", oldNickName);
+        }
+
+        // 2. PlayerPrefs 백업 레코드 동기화
+        var backup = LoadPrefsBackup();
+        bool backupChanged = false;
+        for (int i = 0; i < backup.records.Count; i++)
+        {
+            var r = backup.records[i];
+            if (r != null && r.nickName == oldNickName)
+            {
+                r.nickName = newNickName;
+                backupChanged = true;
+            }
+        }
+        if (backupChanged)
+        {
+            SavePrefsBackup(backup);
+        }
     }
 
     public void DeleteAll()

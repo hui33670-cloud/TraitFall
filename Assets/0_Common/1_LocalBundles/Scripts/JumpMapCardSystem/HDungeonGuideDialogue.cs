@@ -511,8 +511,10 @@ public class HDungeonGuideDialogue : MonoBehaviour
         dtRect.offsetMax = new Vector2(-24f, -16f);
 
         _tutorialDialogueText = dtObj.GetComponent<TextMeshProUGUI>();
-        _tutorialDialogueText.fontSize = 20f;
-        _tutorialDialogueText.lineSpacing = 18f;
+        _tutorialDialogueText.fontSize = 17f;
+        _tutorialDialogueText.lineSpacing = 4f;
+        _tutorialDialogueText.enableWordWrapping = true;
+        _tutorialDialogueText.overflowMode = TextOverflowModes.Ellipsis;
         _tutorialDialogueText.alignment = TextAlignmentOptions.TopLeft;
         _tutorialDialogueText.color = HDungeonUITheme.TextBody;
         if (fontAsset != null) _tutorialDialogueText.font = fontAsset;
@@ -576,7 +578,10 @@ public class HDungeonGuideDialogue : MonoBehaviour
         var dBtn = btnObj.GetComponent<HDungeonUIButton>();
         var btn = btnObj.GetComponent<Button>();
 
-        btn.transition = Selectable.Transition.ColorTint;
+        btn.transition = Selectable.Transition.None;
+        var nav = btn.navigation;
+        nav.mode = Navigation.Mode.None;
+        btn.navigation = nav;
         HDungeonUITheme.StyleButton(bImg, isPrimary ? HDungeonUITheme.ButtonStyle.Primary : HDungeonUITheme.ButtonStyle.Secondary, 1.2f);
 
         btn.onClick.AddListener(() =>
