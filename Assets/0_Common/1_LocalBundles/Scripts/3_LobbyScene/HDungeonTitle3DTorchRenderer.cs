@@ -181,6 +181,11 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
             _worldRoot.transform.position = new Vector3(0f, -850f, 0f);
         }
 
+        if (_torchCamera != null)
+        {
+            _torchCamera.targetTexture = null;
+        }
+
         for (int i = _worldRoot.transform.childCount - 1; i >= 0; i--)
         {
             var c = _worldRoot.transform.GetChild(i).gameObject;
@@ -259,6 +264,16 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
 
             var cols = torchInstance.GetComponentsInChildren<Collider>(true);
             foreach (var c in cols) DestroyImmediate(c);
+
+            var childLights = torchInstance.GetComponentsInChildren<Light>(true);
+            foreach (var l in childLights)
+            {
+                if (l != null)
+                {
+                    if (Application.isPlaying) Destroy(l.gameObject);
+                    else DestroyImmediate(l.gameObject);
+                }
+            }
 
             // 프리팹 내장 Fire_Effect 위치 기준 바구니 좌표 추출 후 커스텀 소프트 글로우 파티클로 통합
             var fireEffectTr = torchInstance.transform.Find("Fire_Effect");
@@ -536,8 +551,13 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_torchCamera != null)
+        {
+            _torchCamera.targetTexture = null;
+        }
         if (_torchRT != null)
         {
+            if (RenderTexture.active == _torchRT) RenderTexture.active = null;
             _torchRT.Release();
             DestroyImmediate(_torchRT);
             _torchRT = null;

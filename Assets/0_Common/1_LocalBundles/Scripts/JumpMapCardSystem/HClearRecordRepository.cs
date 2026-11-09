@@ -1,13 +1,21 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>층별 순위표의 한 줄. (층, 닉네임)당 최단 클리어 시간 1건만 보관합니다.</summary>
+[Serializable]
 public class HClearRecord
 {
-    public int stageNumber { get; set; }
-    public string nickName { get; set; }
-    public float clearTime { get; set; }
-    public string recordedAt { get; set; }
+    public int stageNumber;
+    public string nickName;
+    public float clearTime;
+    public string recordedAt;
+}
+
+[Serializable]
+public class HClearRecordBackupList
+{
+    public List<HClearRecord> records = new List<HClearRecord>();
 }
 
 /// <summary>닉네임별 전체 층 집계. 클리어한 층 수가 많을수록, 같으면 총 시간이 짧을수록 높은 순위입니다.</summary>
@@ -77,50 +85,108 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
             WHERE excluded.clearTime < ClearRecord.clearTime";
 
     private const string SelectColumns = "SELECT stageNumber, nickName, clearTime, recordedAt FROM ClearRecord";
+    private const string BackupPrefsKey = "TraitFall_ClearRecordBackup_v1";
 
     private bool _isTableReady;
 
     public bool SaveIfFaster(int stageNumber, string nickName, float clearTime)
     {
-        if (!EnsureTable() || clearTime <= 0f || string.IsNullOrEmpty(nickName)) return false;
+        if (clearTime <= 0f || string.IsNullOrEmpty(nickName)) return false;
+        EnsureTable();
+
         string recordedAt = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
-        return HLocalDBMng.I.Execute(UpsertQuery, stageNumber, nickName, clearTime, recordedAt) > 0;
+        var existing = Get(stageNumber, nickName);
+        if (existing != null && existing.clearTime > 0f && clearTime >= existing.clearTime)
+        {
+            return false;
+        }
+
+        bool savedInDb = false;
+        var db = HLocalDBMng.EnsureInstance();
+        if (db != null)
+        {
+            int affected = db.Execute(
+                "INSERT OR REPLACE INTO ClearRecord (stageNumber, nickName, clearTime, recordedAt) VALUES (?, ?, ?, ?)",
+                stageNumber, nickName, clearTime, recordedAt);
+            savedInDb = affected > 0;
+        }
+
+        bool savedInBackup = SaveToPrefsBackupIfFaster(stageNumber, nickName, clearTime, recordedAt);
+        return savedInDb || savedInBackup;
     }
 
     public HClearRecord Get(int stageNumber, string nickName)
     {
-        if (!EnsureTable()) return null;
-        var rows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE stageNumber = ? AND nickName = ? LIMIT 1", stageNumber, nickName);
-        return rows.Count > 0 ? rows[0] : null;
+        if (EnsureTable())
+        {
+            var rows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE stageNumber = ? AND nickName = ? LIMIT 1", stageNumber, nickName);
+            if (rows.Count > 0) return rows[0];
+        }
+
+        var backup = LoadPrefsBackup();
+        for (int i = 0; i < backup.records.Count; i++)
+        {
+            var r = backup.records[i];
+            if (r.stageNumber == stageNumber && r.nickName == nickName) return r;
+        }
+        return null;
     }
 
     public List<HClearRecord> GetTop(int stageNumber, int count)
     {
-        if (!EnsureTable()) return new List<HClearRecord>();
-        return HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE stageNumber = ? ORDER BY clearTime ASC, recordedAt ASC, nickName ASC LIMIT ?", stageNumber, count);
+        var all = QueryStageOrdered(stageNumber);
+        if (all.Count > count) all.RemoveRange(count, all.Count - count);
+        return all;
     }
 
     public int GetRank(int stageNumber, string nickName)
     {
         var mine = Get(stageNumber, nickName);
         if (mine == null) return 0;
-        var rows = HLocalDBMng.I.Query<CountRow>("SELECT COUNT(*) AS count FROM ClearRecord WHERE stageNumber = ? AND clearTime < ?", stageNumber, mine.clearTime);
-        return (rows.Count > 0 ? rows[0].count : 0) + 1;
+
+        var all = QueryStageOrdered(stageNumber);
+        int fasterCount = 0;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i].clearTime < mine.clearTime) fasterCount++;
+        }
+        return fasterCount + 1;
     }
 
     public HRankingSlice<HClearRecord> GetStageRanking(int stageNumber, string nickName, int topCount, int aroundRange)
     {
-        if (!EnsureTable()) return new HRankingSlice<HClearRecord>();
-        var rows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE stageNumber = ? ORDER BY clearTime ASC, recordedAt ASC, nickName ASC", stageNumber);
-        return BuildSlice(rows, (a, b) => a.clearTime == b.clearTime, row => row.nickName == nickName, topCount, aroundRange);
+        var rows = QueryStageOrdered(stageNumber);
+        return BuildSlice(rows, (a, b) => Mathf.Approximately(a.clearTime, b.clearTime), row => row.nickName == nickName, topCount, aroundRange);
     }
 
     public HRankingSlice<HOverallRecord> GetOverallRanking(string nickName, int topCount, int aroundRange)
     {
-        if (!EnsureTable()) return new HRankingSlice<HOverallRecord>();
-        var rows = HLocalDBMng.I.Query<HOverallRecord>(
-            "SELECT nickName, COUNT(*) AS clearedCount, SUM(clearTime) AS totalTime FROM ClearRecord GROUP BY nickName ORDER BY clearedCount DESC, totalTime ASC, nickName ASC");
-        return BuildSlice(rows, (a, b) => a.clearedCount == b.clearedCount && a.totalTime == b.totalTime, row => row.nickName == nickName, topCount, aroundRange);
+        var allRecords = QueryAllRecords();
+        var map = new Dictionary<string, HOverallRecord>();
+        for (int i = 0; i < allRecords.Count; i++)
+        {
+            var rec = allRecords[i];
+            if (string.IsNullOrEmpty(rec.nickName) || rec.clearTime <= 0f) continue;
+            if (!map.TryGetValue(rec.nickName, out var ov))
+            {
+                ov = new HOverallRecord { nickName = rec.nickName, clearedCount = 0, totalTime = 0f };
+                map[rec.nickName] = ov;
+            }
+            ov.clearedCount++;
+            ov.totalTime += rec.clearTime;
+        }
+
+        var rows = new List<HOverallRecord>(map.Values);
+        rows.Sort((a, b) =>
+        {
+            int c = b.clearedCount.CompareTo(a.clearedCount);
+            if (c != 0) return c;
+            c = a.totalTime.CompareTo(b.totalTime);
+            if (c != 0) return c;
+            return string.CompareOrdinal(a.nickName, b.nickName);
+        });
+
+        return BuildSlice(rows, (a, b) => a.clearedCount == b.clearedCount && Mathf.Approximately(a.totalTime, b.totalTime), row => row.nickName == nickName, topCount, aroundRange);
     }
 
     /// <summary>정렬된 목록에 순위(동점은 같은 순위)를 매기고 상위/내 주변을 잘라냅니다.</summary>
@@ -165,26 +231,141 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
 
     public void DeleteAll()
     {
-        if (!EnsureTable()) return;
-        HLocalDBMng.I.Execute("DELETE FROM ClearRecord");
+        if (EnsureTable())
+        {
+            HLocalDBMng.I.Execute("DELETE FROM ClearRecord");
+        }
+        PlayerPrefs.DeleteKey(BackupPrefsKey);
+        PlayerPrefs.Save();
+    }
+
+    private List<HClearRecord> QueryStageOrdered(int stageNumber)
+    {
+        var all = QueryAllRecords();
+        var filtered = new List<HClearRecord>();
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i].stageNumber == stageNumber && all[i].clearTime > 0f && !string.IsNullOrEmpty(all[i].nickName))
+            {
+                filtered.Add(all[i]);
+            }
+        }
+        filtered.Sort((a, b) =>
+        {
+            int c = a.clearTime.CompareTo(b.clearTime);
+            if (c != 0) return c;
+            c = string.CompareOrdinal(a.recordedAt, b.recordedAt);
+            if (c != 0) return c;
+            return string.CompareOrdinal(a.nickName, b.nickName);
+        });
+        return filtered;
+    }
+
+    private List<HClearRecord> QueryAllRecords()
+    {
+        var merged = new Dictionary<string, HClearRecord>();
+
+        if (EnsureTable())
+        {
+            var dbRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns);
+            for (int i = 0; i < dbRows.Count; i++)
+            {
+                var r = dbRows[i];
+                if (r == null || string.IsNullOrEmpty(r.nickName) || r.clearTime <= 0f) continue;
+                string key = $"{r.stageNumber}_{r.nickName}";
+                merged[key] = r;
+            }
+        }
+
+        var backup = LoadPrefsBackup();
+        bool backupChanged = false;
+        for (int i = 0; i < backup.records.Count; i++)
+        {
+            var r = backup.records[i];
+            if (r == null || string.IsNullOrEmpty(r.nickName) || r.clearTime <= 0f) continue;
+            string key = $"{r.stageNumber}_{r.nickName}";
+            if (!merged.TryGetValue(key, out var existing) || r.clearTime < existing.clearTime)
+            {
+                merged[key] = r;
+                if (HLocalDBMng.I != null)
+                {
+                    HLocalDBMng.I.Execute(
+                        "INSERT OR REPLACE INTO ClearRecord (stageNumber, nickName, clearTime, recordedAt) VALUES (?, ?, ?, ?)",
+                        r.stageNumber, r.nickName, r.clearTime, r.recordedAt ?? DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"));
+                }
+            }
+        }
+
+        // DB에만 있던 기록이 있으면 백업에도 동기화
+        if (merged.Count > backup.records.Count)
+        {
+            backup.records = new List<HClearRecord>(merged.Values);
+            backupChanged = true;
+        }
+        if (backupChanged)
+        {
+            SavePrefsBackup(backup);
+        }
+
+        return new List<HClearRecord>(merged.Values);
+    }
+
+    private static HClearRecordBackupList LoadPrefsBackup()
+    {
+        string json = PlayerPrefs.GetString(BackupPrefsKey, string.Empty);
+        if (!string.IsNullOrEmpty(json))
+        {
+            try
+            {
+                var data = JsonUtility.FromJson<HClearRecordBackupList>(json);
+                if (data != null && data.records != null) return data;
+            }
+            catch (Exception) { }
+        }
+        return new HClearRecordBackupList();
+    }
+
+    private static void SavePrefsBackup(HClearRecordBackupList data)
+    {
+        if (data == null) return;
+        PlayerPrefs.SetString(BackupPrefsKey, JsonUtility.ToJson(data));
+        PlayerPrefs.Save();
+    }
+
+    private static bool SaveToPrefsBackupIfFaster(int stageNumber, string nickName, float clearTime, string recordedAt)
+    {
+        var backup = LoadPrefsBackup();
+        for (int i = 0; i < backup.records.Count; i++)
+        {
+            var r = backup.records[i];
+            if (r.stageNumber == stageNumber && r.nickName == nickName)
+            {
+                if (r.clearTime > 0f && clearTime >= r.clearTime)
+                    return false;
+                r.clearTime = clearTime;
+                r.recordedAt = recordedAt;
+                SavePrefsBackup(backup);
+                return true;
+            }
+        }
+
+        backup.records.Add(new HClearRecord
+        {
+            stageNumber = stageNumber,
+            nickName = nickName,
+            clearTime = clearTime,
+            recordedAt = recordedAt
+        });
+        SavePrefsBackup(backup);
+        return true;
     }
 
     private bool EnsureTable()
     {
-        if (HLocalDBMng.I == null)
-        {
-            var existing = UnityEngine.Object.FindFirstObjectByType<HLocalDBMng>();
-            if (existing == null && UnityEngine.Application.isPlaying)
-            {
-                var go = new UnityEngine.GameObject("[HLocalDBMng_Auto]");
-                UnityEngine.Object.DontDestroyOnLoad(go);
-                existing = go.AddComponent<HLocalDBMng>();
-                existing.Initialize();
-            }
-        }
-        if (HLocalDBMng.I == null) return false;
+        var db = HLocalDBMng.EnsureInstance();
+        if (db == null) return false;
         if (_isTableReady) return true;
-        HLocalDBMng.I.Execute(CreateTableQuery);
+        db.Execute(CreateTableQuery);
         _isTableReady = true;
         return true;
     }

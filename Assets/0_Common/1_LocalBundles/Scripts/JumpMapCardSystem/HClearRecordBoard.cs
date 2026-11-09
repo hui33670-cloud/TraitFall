@@ -12,7 +12,7 @@ public struct HClearRankResult
 }
 
 /// <summary>
-/// 층별 클리어 시간 순위표 + 닉네임 관리. 저장은 IClearRecordRepository에 맡기며 기본은 로컬 SQLite입니다.
+/// 층별 클리어 시간 순위표 + 닉네임 관리. 저장은 IClearRecordRepository에 맡기며 기본은 로컬 SQLite + PlayerPrefs 이중 백업입니다.
 /// </summary>
 public static class HClearRecordBoard
 {
@@ -32,13 +32,12 @@ public static class HClearRecordBoard
     {
         get
         {
-            string nick = string.Empty;
-            if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
+            // PlayerPrefs에 저장된 현재 닉네임을 최우선으로 사용하여 로비/인게임 간 항상 일관성 보장
+            string nick = UnityEngine.PlayerPrefs.GetString("PlayerNickName", string.Empty);
+            if (string.IsNullOrEmpty(nick) && HGameInstance.I != null && HGameInstance.I.playerInfo != null)
+            {
                 nick = HGameInstance.I.playerInfo.nickName;
-
-            if (string.IsNullOrEmpty(nick))
-                nick = UnityEngine.PlayerPrefs.GetString("PlayerNickName", string.Empty);
-
+            }
             return nick;
         }
     }
@@ -58,7 +57,10 @@ public static class HClearRecordBoard
         return cleaned.Length > MaxNickNameLength ? cleaned.Substring(0, MaxNickNameLength).Trim() : cleaned;
     }
 
-    /// <summary>닉네임을 검증해 저장합니다. 이전 닉네임의 기록은 새 닉네임으로 옮깁니다.</summary>
+    /// <summary>
+    /// 현재 플레이어의 닉네임을 검증해 저장합니다.
+    /// (기존 랭킹 기록은 다른 도전자 기록으로서 그대로 보존하여, 초기화 후 새 이름으로 플레이해도 이전 랭킹이 유지됩니다.)
+    /// </summary>
     public static bool TrySetNickName(string raw, out string error)
     {
         string nickName = SanitizeNickName(raw);
@@ -68,9 +70,7 @@ public static class HClearRecordBoard
             return false;
         }
 
-        string previous = StoredNickName;
-
-        // PlayerPrefs에 상시 저장 (HGameInstance 부재 시에도 안정적 보존)
+        // PlayerPrefs에 상시 저장
         UnityEngine.PlayerPrefs.SetString("PlayerNickName", nickName);
         UnityEngine.PlayerPrefs.Save();
 
@@ -80,23 +80,14 @@ public static class HClearRecordBoard
             if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
             {
                 HGameInstance.I.playerInfo.nickName = nickName;
-                if (HLocalDBMng.I != null)
-                    HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
+                var db = HLocalDBMng.EnsureInstance();
+                if (db != null)
+                    db.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
             }
         }
         catch (System.Exception ex)
         {
             UnityEngine.Debug.LogWarning($"[HClearRecordBoard] Player profile sync warning: {ex.Message}");
-        }
-
-        try
-        {
-            if (!string.IsNullOrEmpty(previous) && previous != nickName && Repository != null)
-                Repository.Rename(previous, nickName);
-        }
-        catch (System.Exception ex)
-        {
-            UnityEngine.Debug.LogWarning($"[HClearRecordBoard] Rename in repository warning: {ex.Message}");
         }
 
         error = null;
@@ -107,6 +98,8 @@ public static class HClearRecordBoard
     public static HClearRankResult Submit(int stageNumber, float clearTime)
     {
         string nickName = NickName;
+        if (clearTime <= 0.01f) clearTime = 0.1f;
+
         var result = new HClearRankResult { nickName = nickName, top = new List<HClearRecord>() };
 
         result.isNewPersonalRecord = Repository.SaveIfFaster(stageNumber, nickName, clearTime);
@@ -119,29 +112,32 @@ public static class HClearRecordBoard
     public const int RankingPageTopCount = 100;
     public const int RankingPageAroundRange = 3;
 
-    /// <summary>랭킹 페이지용 층별 순위(상위 10 + 내 주변).</summary>
+    /// <summary>랭킹 페이지용 층별 순위(상위 100 + 내 주변).</summary>
     public static HRankingSlice<HClearRecord> GetStageRanking(int stageNumber)
     {
         return Repository.GetStageRanking(stageNumber, NickName, RankingPageTopCount, RankingPageAroundRange);
     }
 
-    /// <summary>랭킹 페이지용 종합 순위(상위 10 + 내 주변).</summary>
+    /// <summary>랭킹 페이지용 종합 순위(상위 100 + 내 주변).</summary>
     public static HRankingSlice<HOverallRecord> GetOverallRanking()
     {
         return Repository.GetOverallRanking(NickName, RankingPageTopCount, RankingPageAroundRange);
     }
 
-    /// <summary>모든 순위 기록을 지웁니다. (던전 진행도 초기화용)</summary>
+    /// <summary>
+    /// 게임 진행도 및 현재 닉네임만 초기화합니다.
+    /// ★ 명예의 전당(랭킹 기록)은 초기화해도 삭제되지 않고 그대로 영구 보존됩니다!
+    /// </summary>
     public static void Reset()
     {
-        Repository.DeleteAll();
         UnityEngine.PlayerPrefs.DeleteKey("PlayerNickName");
         UnityEngine.PlayerPrefs.Save();
         if (HGameInstance.I != null && HGameInstance.I.playerInfo != null)
         {
             HGameInstance.I.playerInfo.nickName = string.Empty;
-            if (HLocalDBMng.I != null)
-                HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
+            var db = HLocalDBMng.EnsureInstance();
+            if (db != null)
+                db.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
         }
     }
 }

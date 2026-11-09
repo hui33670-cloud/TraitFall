@@ -1,21 +1,9 @@
 using KGSHLib;
+using UnityEngine;
 
 /// <summary>
 /// 로컬 저장 브릿지. 게임 코드는 이 클래스(HLocalDBMng.I)만 알면 되고,
 /// 실제 저장 구현(ILocalStorage)은 내부에서 교체 가능하다.
-/// <para>사용 예시:</para>
-/// <code>
-/// // 플레이어 저장 / 로드
-/// HLocalDBMng.I.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
-/// var info = HLocalDBMng.I.LoadJson&lt;HPlayerInfo&gt;(LocalDbCategory.Player, LocalDbRowKey.Main);
-///
-/// // 설정 저장
-/// HLocalDBMng.I.SaveJson(LocalDbCategory.Settings, "audio", audioSettings);
-///
-/// // 삭제
-/// HLocalDBMng.I.DeleteJson(LocalDbCategory.Settings, "audio");
-/// </code>
-/// <para>List/Dictionary 저장 시 래퍼 클래스 필요 — JsonUtility 제한 참고.</para>
 /// </summary>
 public class HLocalDBMng : Singleton<HLocalDBMng>
 {
@@ -23,10 +11,48 @@ public class HLocalDBMng : Singleton<HLocalDBMng>
 
     protected HLocalDBMng() { }
 
+    private void Awake()
+    {
+        if (m_Instance == null)
+        {
+            m_Instance = this;
+            if (Application.isPlaying)
+                DontDestroyOnLoad(gameObject);
+        }
+        else if (m_Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        _storage.Initialize();
+    }
+
+    /// <summary>
+    /// 어떤 씬(로비/인게임)에서 시작하더라도 HLocalDBMng 싱글톤이 파괴되지 않고 유지되도록 보장합니다.
+    /// </summary>
+    public static HLocalDBMng EnsureInstance()
+    {
+        if (m_Instance == null)
+        {
+            m_Instance = FindFirstObjectByType<HLocalDBMng>();
+            if (m_Instance == null && Application.isPlaying)
+            {
+                var go = new GameObject("[HLocalDBMng]");
+                DontDestroyOnLoad(go);
+                m_Instance = go.AddComponent<HLocalDBMng>();
+                m_Instance.Initialize();
+            }
+        }
+        return m_Instance;
+    }
+
     protected override void OnDestroy()
     {
-        base.OnDestroy();
-        _storage.Close();
+        if (m_Instance == this)
+        {
+            base.OnDestroy();
+            _storage.Close();
+        }
     }
 
     /// <summary>

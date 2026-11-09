@@ -5,8 +5,8 @@ using UnityEngine.UI;
 using DG.Tweening;
 
 /// <summary>
-/// 인게임 상단 스테이지 진행도 게이지, 클리어 타임, 데스 카운트, 크리스탈 심볼을
-/// 텍스트 남발 없이 깔끔하게 표시하는 HUD 컴포넌트입니다.
+/// 인게임 상단 스테이지 진행도 게이지, 클리어 타임, 추락 횟수를
+/// 고대비 다크 판타지 프레임과 큼직한 타이포그래피로 선명하게 표시하는 HUD 컴포넌트입니다.
 /// </summary>
 public class HStageStatusHUD : MonoBehaviour
 {
@@ -32,6 +32,7 @@ public class HStageStatusHUD : MonoBehaviour
     private Coroutine _bannerRoutine;
 
     private Image _progressBarFill;
+    private TextMeshProUGUI _progressPercentText;
     private int _collectedCrystals = 0;
     private int _totalCrystals = 3;
     private float _stageStartZ = 0f;
@@ -56,7 +57,9 @@ public class HStageStatusHUD : MonoBehaviour
             var oldStatus = canvas.transform.Find("StageStatusBar");
             if (oldStatus != null) Destroy(oldStatus.gameObject);
             var oldBadge = canvas.transform.Find("UIRoot/SafeAreaPanel/StageTitleBadge") ?? canvas.transform.Find("StageTitleBadge");
-            if (oldBadge != null && oldBadge.Find("ObjectiveText") != null) Destroy(oldBadge.gameObject);
+            if (oldBadge != null) Destroy(oldBadge.gameObject);
+            var oldStats = canvas.transform.Find("UIRoot/SafeAreaPanel/StageStatsPanel") ?? canvas.transform.Find("StageStatsPanel");
+            if (oldStats != null) Destroy(oldStats.gameObject);
             var oldToast = canvas.transform.Find("UIRoot/SafeAreaPanel/FeedbackToastBanner") ?? canvas.transform.Find("FeedbackToastBanner");
             if (oldToast != null) Destroy(oldToast.gameObject);
         }
@@ -70,6 +73,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         _isInitialized = true;
         RefreshCourseBounds();
+        UpdateProgressDisplay();
         UpdateStatsDisplay();
     }
 
@@ -78,6 +82,9 @@ public class HStageStatusHUD : MonoBehaviour
         if (!_isInitialized) return;
 
         if (HGameInstance.I != null && (!HGameInstance.I.isGameStarted || HGameInstance.I.isPaused))
+            return;
+
+        if (HTutorialVideoGuide.IsTutorialActive)
             return;
 
         _elapsedTime += Time.deltaTime;
@@ -110,23 +117,36 @@ public class HStageStatusHUD : MonoBehaviour
         return canvas.transform;
     }
 
+    private void StyleHighContrastHudBox(GameObject obj, Image bg)
+    {
+        var stoneSprite = Resources.Load<Sprite>("UI/panel_dungeon_stone");
+        if (stoneSprite != null)
+        {
+            bg.sprite = stoneSprite;
+            bg.type = Image.Type.Sliced;
+            bg.color = Color.white;
+        }
+        else
+        {
+            bg.color = new Color(0.07f, 0.06f, 0.05f, 0.95f);
+            var outline = obj.GetComponent<Outline>() ?? obj.AddComponent<Outline>();
+            outline.effectColor = new Color(0.92f, 0.70f, 0.28f, 0.95f);
+            outline.effectDistance = new Vector2(2f, -2f);
+        }
+        bg.raycastTarget = false;
+
+        var shadow = obj.GetComponent<Shadow>() ?? obj.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        shadow.effectDistance = new Vector2(0f, -3f);
+    }
+
     private void CreateStageBadge()
     {
         Transform parent = GetSafeUIParent();
         var existing = parent.Find("StageTitleBadge");
         if (existing != null)
         {
-            var t = existing.Find("TitleText");
-            if (t != null) stageTitleText = t.GetComponent<TextMeshProUGUI>();
-            var pf = existing.Find("ProgressBarBg/ProgressBarFill");
-            if (pf != null) _progressBarFill = pf.GetComponent<Image>();
-            var rectExist = existing.GetComponent<RectTransform>();
-            if (rectExist != null)
-            {
-                rectExist.anchoredPosition = new Vector2(24f, -20f);
-                rectExist.sizeDelta = new Vector2(370f, 68f);
-            }
-            return;
+            Destroy(existing.gameObject);
         }
 
         GameObject badgeObj = new GameObject("StageTitleBadge", typeof(RectTransform), typeof(Image));
@@ -137,41 +157,61 @@ public class HStageStatusHUD : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = new Vector2(24f, -20f);
-        rect.sizeDelta = new Vector2(370f, 68f);
+        rect.sizeDelta = new Vector2(420f, 82f);
 
         var bg = badgeObj.GetComponent<Image>();
-        HDungeonUITheme.StylePanel(bg, 3f);
-        bg.raycastTarget = false;
+        StyleHighContrastHudBox(badgeObj, bg);
 
         GameObject textObj = new GameObject("TitleText", typeof(RectTransform));
         textObj.transform.SetParent(badgeObj.transform, false);
         var textRect = textObj.GetComponent<RectTransform>();
-        textRect.anchorMin = new Vector2(0f, 0.25f);
-        textRect.anchorMax = new Vector2(1f, 1f);
-        textRect.offsetMin = new Vector2(16f, 2f);
-        textRect.offsetMax = new Vector2(-12f, -4f);
+        textRect.anchorMin = new Vector2(0f, 0.36f);
+        textRect.anchorMax = new Vector2(0.80f, 0.96f);
+        textRect.offsetMin = new Vector2(18f, 0f);
+        textRect.offsetMax = new Vector2(-8f, 0f);
 
         stageTitleText = textObj.AddComponent<TextMeshProUGUI>();
-        stageTitleText.alignment = TextAlignmentOptions.Left;
-        stageTitleText.fontSize = 22f;
-        stageTitleText.color = HDungeonUITheme.Gold;
+        stageTitleText.alignment = TextAlignmentOptions.MidlineLeft;
+        stageTitleText.fontSize = 24f;
+        stageTitleText.color = new Color(1.0f, 0.95f, 0.80f);
         stageTitleText.enableWordWrapping = false;
         stageTitleText.overflowMode = TextOverflowModes.Ellipsis;
         stageTitleText.raycastTarget = false;
         if (_koreanFont != null) stageTitleText.font = _koreanFont;
 
-        // 하단 슬림 코스 진행도 바 (글씨 없이 시각적 게이지로만 표시)
-        GameObject progBgObj = new GameObject("ProgressBarBg", typeof(RectTransform), typeof(Image));
+        // 우측 진행도 퍼센트 라벨
+        GameObject pctObj = new GameObject("ProgressPercentText", typeof(RectTransform));
+        pctObj.transform.SetParent(badgeObj.transform, false);
+        var pctRect = pctObj.GetComponent<RectTransform>();
+        pctRect.anchorMin = new Vector2(0.76f, 0.36f);
+        pctRect.anchorMax = new Vector2(1f, 0.96f);
+        pctRect.offsetMin = Vector2.zero;
+        pctRect.offsetMax = new Vector2(-16f, 0f);
+
+        _progressPercentText = pctObj.AddComponent<TextMeshProUGUI>();
+        _progressPercentText.alignment = TextAlignmentOptions.MidlineRight;
+        _progressPercentText.fontSize = 19f;
+        _progressPercentText.color = new Color(0.99f, 0.86f, 0.35f);
+        _progressPercentText.text = "<b>0%</b>";
+        _progressPercentText.raycastTarget = false;
+        if (_koreanFont != null) _progressPercentText.font = _koreanFont;
+
+        // 하단 고시인성 코스 진행도 바 (두께 12px + 골드 테두리)
+        GameObject progBgObj = new GameObject("ProgressBarBg", typeof(RectTransform), typeof(Image), typeof(Outline));
         progBgObj.transform.SetParent(badgeObj.transform, false);
         var progBgRect = progBgObj.GetComponent<RectTransform>();
         progBgRect.anchorMin = new Vector2(0f, 0f);
         progBgRect.anchorMax = new Vector2(1f, 0f);
         progBgRect.pivot = new Vector2(0.5f, 0f);
-        progBgRect.offsetMin = new Vector2(16f, 7f);
-        progBgRect.offsetMax = new Vector2(-14f, 12f);
+        progBgRect.offsetMin = new Vector2(18f, 12f);
+        progBgRect.offsetMax = new Vector2(-16f, 24f);
         var progBgImg = progBgObj.GetComponent<Image>();
-        progBgImg.color = HDungeonUITheme.Track;
+        progBgImg.color = new Color(0.03f, 0.02f, 0.02f, 0.98f);
         progBgImg.raycastTarget = false;
+
+        var progOut = progBgObj.GetComponent<Outline>();
+        progOut.effectColor = new Color(0.65f, 0.48f, 0.24f, 0.85f);
+        progOut.effectDistance = new Vector2(1.2f, -1.2f);
 
         GameObject progFillObj = new GameObject("ProgressBarFill", typeof(RectTransform), typeof(Image));
         progFillObj.transform.SetParent(progBgObj.transform, false);
@@ -182,7 +222,7 @@ public class HStageStatusHUD : MonoBehaviour
         progFillRect.anchoredPosition = Vector2.zero;
         progFillRect.sizeDelta = new Vector2(0f, 0f);
         _progressBarFill = progFillObj.GetComponent<Image>();
-        _progressBarFill.color = HDungeonUITheme.Ember;
+        _progressBarFill.color = new Color(0.98f, 0.72f, 0.18f, 1f);
         _progressBarFill.raycastTarget = false;
 
         RefreshBadgeTitleText();
@@ -194,15 +234,7 @@ public class HStageStatusHUD : MonoBehaviour
         var existing = parent.Find("StageStatsPanel");
         if (existing != null)
         {
-            var t = existing.Find("StatsText");
-            if (t != null) timerText = t.GetComponent<TextMeshProUGUI>();
-            var rectExist = existing.GetComponent<RectTransform>();
-            if (rectExist != null)
-            {
-                rectExist.sizeDelta = new Vector2(300f, 68f);
-                rectExist.anchoredPosition = new Vector2(-220f, -20f);
-            }
-            return;
+            Destroy(existing.gameObject);
         }
 
         GameObject panelObj = new GameObject("StageStatsPanel", typeof(RectTransform), typeof(Image));
@@ -213,24 +245,23 @@ public class HStageStatusHUD : MonoBehaviour
         rect.anchorMax = new Vector2(1f, 1f);
         rect.pivot = new Vector2(1f, 1f);
         rect.anchoredPosition = new Vector2(-220f, -20f);
-        rect.sizeDelta = new Vector2(300f, 68f);
+        rect.sizeDelta = new Vector2(330f, 74f);
 
         var bg = panelObj.GetComponent<Image>();
-        HDungeonUITheme.StylePanel(bg, 3f);
-        bg.raycastTarget = false;
+        StyleHighContrastHudBox(panelObj, bg);
 
         GameObject textObj = new GameObject("StatsText", typeof(RectTransform));
         textObj.transform.SetParent(panelObj.transform, false);
         var textRect = textObj.GetComponent<RectTransform>();
         textRect.anchorMin = Vector2.zero;
         textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(12f, 0f);
-        textRect.offsetMax = new Vector2(-12f, 0f);
+        textRect.offsetMin = new Vector2(14f, 0f);
+        textRect.offsetMax = new Vector2(-14f, 0f);
 
         timerText = textObj.AddComponent<TextMeshProUGUI>();
         timerText.alignment = TextAlignmentOptions.Center;
-        timerText.fontSize = 20f;
-        timerText.color = HDungeonUITheme.TextBody;
+        timerText.fontSize = 22.5f;
+        timerText.color = new Color(1.0f, 0.96f, 0.85f);
         timerText.enableWordWrapping = false;
         timerText.raycastTarget = false;
         if (_koreanFont != null) timerText.font = _koreanFont;
@@ -242,13 +273,7 @@ public class HStageStatusHUD : MonoBehaviour
         var existing = parent.Find("StageCenterBanner");
         if (existing != null)
         {
-            _centerBannerRoot = existing.gameObject;
-            _centerBannerGroup = _centerBannerRoot.GetComponent<CanvasGroup>();
-            var titleTr = existing.Find("BannerBox/BannerTitle");
-            var subTr = existing.Find("BannerBox/BannerSub");
-            if (titleTr != null) _centerBannerTitle = titleTr.GetComponent<TextMeshProUGUI>();
-            if (subTr != null) _centerBannerSub = subTr.GetComponent<TextMeshProUGUI>();
-            return;
+            Destroy(existing.gameObject);
         }
 
         _centerBannerRoot = new GameObject("StageCenterBanner", typeof(RectTransform), typeof(CanvasGroup));
@@ -259,7 +284,7 @@ public class HStageStatusHUD : MonoBehaviour
         rootRect.anchorMax = new Vector2(0.5f, 0.72f);
         rootRect.pivot = new Vector2(0.5f, 0.5f);
         rootRect.anchoredPosition = Vector2.zero;
-        rootRect.sizeDelta = new Vector2(620f, 120f);
+        rootRect.sizeDelta = new Vector2(680f, 132f);
 
         _centerBannerGroup = _centerBannerRoot.GetComponent<CanvasGroup>();
         _centerBannerGroup.alpha = 0f;
@@ -275,21 +300,20 @@ public class HStageStatusHUD : MonoBehaviour
         boxRect.offsetMax = Vector2.zero;
 
         var boxImg = boxObj.GetComponent<Image>();
-        HDungeonUITheme.StylePanel(boxImg, 1.6f);
-        boxImg.raycastTarget = false;
+        StyleHighContrastHudBox(boxObj, boxImg);
 
         GameObject titleObj = new GameObject("BannerTitle", typeof(RectTransform));
         titleObj.transform.SetParent(boxObj.transform, false);
         var titleRect = titleObj.GetComponent<RectTransform>();
-        titleRect.anchorMin = new Vector2(0f, 0.42f);
+        titleRect.anchorMin = new Vector2(0f, 0.44f);
         titleRect.anchorMax = new Vector2(1f, 0.94f);
-        titleRect.offsetMin = new Vector2(20f, 0f);
-        titleRect.offsetMax = new Vector2(-20f, 0f);
+        titleRect.offsetMin = new Vector2(24f, 0f);
+        titleRect.offsetMax = new Vector2(-24f, 0f);
 
         _centerBannerTitle = titleObj.AddComponent<TextMeshProUGUI>();
         _centerBannerTitle.alignment = TextAlignmentOptions.Center;
-        _centerBannerTitle.fontSize = 32f;
-        _centerBannerTitle.color = HDungeonUITheme.Gold;
+        _centerBannerTitle.fontSize = 35f;
+        _centerBannerTitle.color = new Color(1.0f, 0.94f, 0.72f);
         _centerBannerTitle.raycastTarget = false;
         if (_koreanFont != null) _centerBannerTitle.font = _koreanFont;
 
@@ -298,13 +322,13 @@ public class HStageStatusHUD : MonoBehaviour
         var subRect = subObj.GetComponent<RectTransform>();
         subRect.anchorMin = new Vector2(0f, 0.08f);
         subRect.anchorMax = new Vector2(1f, 0.44f);
-        subRect.offsetMin = new Vector2(20f, 0f);
-        subRect.offsetMax = new Vector2(-20f, 0f);
+        subRect.offsetMin = new Vector2(24f, 0f);
+        subRect.offsetMax = new Vector2(-24f, 0f);
 
         _centerBannerSub = subObj.AddComponent<TextMeshProUGUI>();
         _centerBannerSub.alignment = TextAlignmentOptions.Center;
-        _centerBannerSub.fontSize = 18f;
-        _centerBannerSub.color = HDungeonUITheme.Parchment;
+        _centerBannerSub.fontSize = 20f;
+        _centerBannerSub.color = new Color(0.96f, 0.90f, 0.78f);
         _centerBannerSub.raycastTarget = false;
         if (_koreanFont != null) _centerBannerSub.font = _koreanFont;
 
@@ -335,9 +359,9 @@ public class HStageStatusHUD : MonoBehaviour
         if (_koreanFont != null) stageTitleText.font = _koreanFont;
 
         if (!string.IsNullOrEmpty(_currentStageSubtitle))
-            stageTitleText.text = $"<b><color=#FBBF24>{_currentStageName}</color></b>  <size=80%><color=#D9BF8C>{_currentStageSubtitle}</color></size>";
+            stageTitleText.text = $"<b><color=#FDE047>{_currentStageName}</color></b>  <size=84%><color=#FFF4D0>{_currentStageSubtitle}</color></size>";
         else
-            stageTitleText.text = $"<b><color=#FBBF24>{_currentStageName}</color></b>";
+            stageTitleText.text = $"<b><color=#FDE047>{_currentStageName}</color></b>";
     }
 
     public void RefreshCourseBounds()
@@ -373,9 +397,15 @@ public class HStageStatusHUD : MonoBehaviour
 
         if (_progressBarFill != null && _progressBarFill.transform.parent is RectTransform bgRect)
         {
-            float fullWidth = bgRect.rect.width > 10f ? bgRect.rect.width : 248f;
+            float fullWidth = bgRect.rect.width > 10f ? bgRect.rect.width : 380f;
             _progressBarFill.rectTransform.sizeDelta = new Vector2(fullWidth * progress, 0f);
-            _progressBarFill.color = Color.Lerp(HDungeonUITheme.Ember, HDungeonUITheme.Gold, progress);
+            _progressBarFill.color = Color.Lerp(new Color(0.96f, 0.56f, 0.14f, 1f), new Color(1.0f, 0.86f, 0.28f, 1f), progress);
+        }
+
+        if (_progressPercentText != null)
+        {
+            int pct = Mathf.RoundToInt(progress * 100f);
+            _progressPercentText.text = $"<b>{pct}%</b>";
         }
     }
 
@@ -386,12 +416,8 @@ public class HStageStatusHUD : MonoBehaviour
         UpdateStatsDisplay();
     }
 
-    /// <summary>
-    /// 불필요한 텍스트 토스트 알림 비활성화 (시각 이펙트 중심으로 피드백 일원화)
-    /// </summary>
     public void ShowFeedbackToast(string message, Color accentColor)
     {
-        // 텍스트 과잉 표시를 막기 위해 의도적으로 출력하지 않음
     }
 
     public void ShowStageIntroBanner(string title, string subtitle)
@@ -468,7 +494,7 @@ public class HStageStatusHUD : MonoBehaviour
         if (timerText != null)
         {
             if (_koreanFont != null) timerText.font = _koreanFont;
-            timerText.text = $"<color=#A8977E>TIME</color> <b><color=#FFF4D0>{minutes:00}:{seconds:00}</color></b>   <color=#5A4A38>|</color>   <color=#A8977E>FALL</color> <b><color=#E8705A>{_deathCount}</color></b>";
+            timerText.text = $"<b><color=#FDE68A>시간</color> <color=#FFFFFF>{minutes:00}:{seconds:00}</color>   <color=#786854>|</color>   <color=#FDE68A>추락</color> <color=#FCA5A5>{_deathCount}회</color></b>";
         }
     }
 

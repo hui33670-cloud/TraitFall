@@ -77,11 +77,22 @@ public class HDungeonRankingPanel : MonoBehaviour
         return panel;
     }
 
-    /// <summary>화면을 열 때 호출합니다. 선택했던 층을 기본 층으로 보여줍니다.</summary>
+    /// <summary>화면을 열 때 호출합니다. 선택했던 층을 기본 층으로 보여주되, 해당 층에 기록이 없으면 기록이 있는 첫 층을 자동 표시합니다.</summary>
     public void Open()
     {
         gameObject.SetActive(true);
         _stageNumber = Mathf.Clamp(PlayerPrefs.GetInt("SelectedStage", 1), 1, _totalStages);
+        if (HClearRecordBoard.GetStageRanking(_stageNumber).totalCount == 0)
+        {
+            for (int s = 1; s <= _totalStages; s++)
+            {
+                if (HClearRecordBoard.GetStageRanking(s).totalCount > 0)
+                {
+                    _stageNumber = s;
+                    break;
+                }
+            }
+        }
         _tab = E_RankingTab.Stage;
         Refresh();
     }

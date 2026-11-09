@@ -694,7 +694,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
     public static void ShowTutorialPopup(Action onComplete = null)
     {
-        Instance.OpenTutorial(onComplete);
+        HTutorialVideoGuide.ShowTutorial(onComplete);
     }
 
     public void OpenTutorial(Action onComplete = null)
@@ -704,6 +704,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         {
             BuildCanvasAndUI();
         }
+        HTutorialVideoGuide.ShowTutorial(onComplete);
+        return;
         _onTutorialCompleteCallback = onComplete;
         _currentTutorialPage = 0;
 

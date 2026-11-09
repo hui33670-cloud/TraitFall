@@ -126,16 +126,18 @@ public static class HStageRecordStore
     public static void Reset()
     {
         _save = new HStageRecordSave();
-        if (HLocalDBMng.I != null)
-            HLocalDBMng.I.DeleteJson(LocalDbCategory.StageRecord, LocalDbRowKey.Main);
+        var db = HLocalDBMng.EnsureInstance();
+        if (db != null)
+            db.DeleteJson(LocalDbCategory.StageRecord, LocalDbRowKey.Main);
     }
 
     private static HStageRecordSave Load()
     {
         if (_save != null) return _save;
 
-        if (HLocalDBMng.I != null)
-            _save = HLocalDBMng.I.LoadJson<HStageRecordSave>(LocalDbCategory.StageRecord, LocalDbRowKey.Main);
+        var db = HLocalDBMng.EnsureInstance();
+        if (db != null)
+            _save = db.LoadJson<HStageRecordSave>(LocalDbCategory.StageRecord, LocalDbRowKey.Main);
         if (_save == null || _save.records == null)
             _save = new HStageRecordSave();
         return _save;
@@ -143,7 +145,8 @@ public static class HStageRecordStore
 
     private static void Persist()
     {
-        if (HLocalDBMng.I != null)
-            HLocalDBMng.I.SaveJson(LocalDbCategory.StageRecord, LocalDbRowKey.Main, _save);
+        var db = HLocalDBMng.EnsureInstance();
+        if (db != null)
+            db.SaveJson(LocalDbCategory.StageRecord, LocalDbRowKey.Main, _save);
     }
 }
