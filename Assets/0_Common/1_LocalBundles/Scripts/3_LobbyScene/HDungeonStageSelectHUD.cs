@@ -1382,10 +1382,10 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             switch (currentIndex)
             {
                 case 1: _stageDescText.text = "기본 점프와 슬라임 도약 카드로 고대 유적의 단차를 돌파하세요."; break;
-                case 2: _stageDescText.text = "타오르는 용암 해자와 순찰 가디언을 가속 발판 카드로 빠르게 돌파하세요."; break;
+                case 2: _stageDescText.text = "타오르는 용암 해자와 움직이는 발판을 가속 발판 카드로 빠르게 돌파하세요."; break;
                 case 3: _stageDescText.text = "미끄러운 빙판과 회전 톱날 함정을 브레이크 및 도약 카드로 극복하세요."; break;
                 case 4: _stageDescText.text = "결투장의 정예 가디언과 연속 화염 함정을 슈퍼 바운스 카드로 뛰어넘으세요."; break;
-                case 5: _stageDescText.text = "거대한 3단 복합 첨탑을 정복하고 옥좌 너머 황금 포탈로 마왕성을 탈출하세요!"; break;
+                case 5: _stageDescText.text = "마왕의 옥좌와 친위대를 돌파하고 황금 포탈로 마왕성을 탈출하세요!"; break;
             }
         }
 
