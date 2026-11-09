@@ -5,7 +5,8 @@ using DG.Tweening;
 
 /// <summary>
 /// 던전 테마 UI 버튼의 터치/클릭 인터랙션 및 애니메이션 관리자.
-/// 클릭 후 버튼이 눌린 채 멈추거나, 드래그/이탈 또는 패널 비활성화 시 스케일이 일그러지는 버그를 원천 방지합니다.
+/// 안드로이드/모바일 환경에 맞춰 마우스 오버 시 색상 변색(흰색 전환)을 원천 차단하고
+/// 오직 스케일 피드백 및 테마 고유 색상만을 유지하도록 관리합니다.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(RectTransform))]
@@ -15,8 +16,6 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     private Image _image;
     private Vector3 _originalScale = Vector3.one;
     private Color _normalColor = Color.white;
-    private static readonly Color PressedColor = new Color(0.85f, 0.85f, 0.88f, 1f);
-
     private bool _isPressed = false;
 
     private void Awake()
@@ -25,6 +24,20 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
         _image = GetComponent<Image>();
         _originalScale = Vector3.one;
         if (_image != null) _normalColor = _image.color;
+
+        DisableButtonTransitions();
+    }
+
+    private void DisableButtonTransitions()
+    {
+        var btn = GetComponent<Button>();
+        if (btn != null)
+        {
+            btn.transition = Selectable.Transition.None;
+            var nav = btn.navigation;
+            nav.mode = Navigation.Mode.None;
+            btn.navigation = nav;
+        }
     }
 
     /// <summary>
@@ -33,10 +46,12 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     public void SetNormalColor(Color color)
     {
         _normalColor = color;
-        if (_image != null && !_isPressed)
+        if (_image != null)
         {
+            _image.DOKill();
             _image.color = color;
         }
+        DisableButtonTransitions();
     }
 
     private void OnEnable()
@@ -65,6 +80,7 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
             _image.DOKill();
             _image.color = _normalColor;
         }
+        DisableButtonTransitions();
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -75,10 +91,10 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
             _rect.DOKill();
             _rect.DOScale(_originalScale * 0.96f, 0.08f).SetEase(Ease.OutQuad);
         }
+        // 모바일/안드로이드 환경: 호버/터치 시 흰색으로 변색되지 않고 테마 고유 색상 유지
         if (_image != null)
         {
-            _image.DOKill();
-            _image.color = PressedColor;
+            _image.color = _normalColor;
         }
     }
 
@@ -106,6 +122,7 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
             _image.DOKill();
             _image.color = _normalColor;
         }
+        DisableButtonTransitions();
     }
 
     /// <summary>

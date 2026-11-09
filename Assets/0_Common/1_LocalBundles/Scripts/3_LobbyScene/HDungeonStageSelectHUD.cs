@@ -826,6 +826,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             _stepNodeOutlines[i] = nOutline;
 
             var nBtn = nodeObj.GetComponent<Button>();
+            if (nBtn != null)
+            {
+                nBtn.transition = Selectable.Transition.None;
+                var nav = nBtn.navigation;
+                nav.mode = Navigation.Mode.None;
+                nBtn.navigation = nav;
+            }
             var ndBtn = nodeObj.GetComponent<HDungeonUIButton>();
             if (ndBtn != null) ndBtn.SetNormalColor(nBg.color);
             nBtn.onClick.AddListener(() =>
@@ -886,6 +893,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         StyleHighContrastButton(btnObj, img, new Color(0.14f, 0.11f, 0.08f, 0.96f), new Color(0.85f, 0.65f, 0.30f, 0.95f));
 
         var btn = btnObj.GetComponent<Button>();
+        if (btn != null)
+        {
+            btn.transition = Selectable.Transition.None;
+            var nav = btn.navigation;
+            nav.mode = Navigation.Mode.None;
+            btn.navigation = nav;
+        }
         var dBtn = btnObj.GetComponent<HDungeonUIButton>();
         btn.onClick.AddListener(() =>
         {
@@ -932,6 +946,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         StyleHighContrastCard(obj, img, new Color(0.10f, 0.08f, 0.06f, 0.96f), new Color(0.95f, 0.74f, 0.28f, 0.98f));
 
         var btn = obj.GetComponent<Button>();
+        if (btn != null)
+        {
+            btn.transition = Selectable.Transition.None;
+            var nav = btn.navigation;
+            nav.mode = Navigation.Mode.None;
+            btn.navigation = nav;
+        }
         var dBtn = obj.GetComponent<HDungeonUIButton>();
         btn.onClick.AddListener(() =>
         {
@@ -1191,6 +1212,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         playOutline.effectDistance = new Vector2(2f, -2f);
 
         _btnPlay = playBtnObj.GetComponent<Button>();
+        if (_btnPlay != null)
+        {
+            _btnPlay.transition = Selectable.Transition.None;
+            var nav = _btnPlay.navigation;
+            nav.mode = Navigation.Mode.None;
+            _btnPlay.navigation = nav;
+        }
         var pbDbtn = playBtnObj.GetComponent<HDungeonUIButton>();
 
         var pbtObj = new GameObject("Text_Main", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -1548,6 +1576,17 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void ResetAllButtons(GameObject panel)
     {
         if (panel == null) return;
+        var buttons = panel.GetComponentsInChildren<Button>(true);
+        foreach (var btn in buttons)
+        {
+            if (btn != null)
+            {
+                btn.transition = Selectable.Transition.None;
+                var nav = btn.navigation;
+                nav.mode = Navigation.Mode.None;
+                btn.navigation = nav;
+            }
+        }
         var dButtons = panel.GetComponentsInChildren<HDungeonUIButton>(true);
         foreach (var b in dButtons)
         {
