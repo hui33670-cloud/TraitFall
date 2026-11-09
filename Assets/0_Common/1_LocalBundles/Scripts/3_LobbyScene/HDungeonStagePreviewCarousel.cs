@@ -730,7 +730,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 
     private void AnimateSlotsToPositions()
     {
-        float spacing = 3.65f;
+        float spacing = 14.0f;
         float centerYOffset = 0.28f;
 
         for (int i = 0; i < _slots.Count; i++)
@@ -765,7 +765,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 
     private void UpdateSlotTransformsImmediate()
     {
-        float spacing = 3.65f;
+        float spacing = 14.0f;
         float centerYOffset = 0.28f;
 
         for (int i = 0; i < _slots.Count; i++)

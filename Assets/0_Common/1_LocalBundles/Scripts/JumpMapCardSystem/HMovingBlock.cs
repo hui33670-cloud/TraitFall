@@ -23,6 +23,7 @@ public class HMovingBlock : PuzzleInteractableObject
     private Vector3 _moveBasePosition;
     private float _moveCycleTimer = 0f;
     private bool _isSlowed = false;
+    private HPlatformerPlayer _activeRider = null;
 
     /// <summary>이 블록은 카드 없이도 항상 움직이므로 무조건 true — 체크포인트/리스폰 안전 판정에 사용됩니다.</summary>
     public override bool IsMovingPlatform => true;
@@ -33,12 +34,88 @@ public class HMovingBlock : PuzzleInteractableObject
         InitializePlatformBase();
         _moveOrigin = transform.position;
         _moveBasePosition = _moveOrigin;
+
+        // Kinematic Rigidbody를 등록하여 PhysX 엔진이 동적/키네마틱 오브젝트로 정확히 추적하도록 보장
+        var rb = GetComponent<Rigidbody>();
+        if (rb == null)
+        {
+            rb = gameObject.AddComponent<Rigidbody>();
+        }
+        rb.isKinematic = true;
+        rb.useGravity = false;
+    }
+
+    private HPlatformerPlayer DetectRider()
+    {
+        var player = HPlatformerPlayer.I;
+        if (player == null || !player.gameObject.activeInHierarchy)
+        {
+            player = FindFirstObjectByType<HPlatformerPlayer>();
+        }
+        if (player == null || !player.gameObject.activeInHierarchy)
+        {
+            _activeRider = null;
+            return null;
+        }
+
+        // 공중으로 점프 상승 중이면 탑승 해제
+        if (player.IsJumping || player.Velocity.y > 0.5f)
+        {
+            _activeRider = null;
+            return null;
+        }
+
+        Collider col = GetComponent<Collider>();
+        if (col == null)
+        {
+            _activeRider = null;
+            return null;
+        }
+
+        Bounds b = col.bounds;
+        Vector3 footPos = player.GetFootPosition();
+
+        // 1. 플레이어가 발 밑으로 쏜 레이캐스트가 이 발판에 닿아 있는지 확인 (가장 정확한 접지)
+        if (player.GetCurrentStandingPlatform() == this)
+        {
+            _activeRider = player;
+            return player;
+        }
+
+        // 2. 발판 표면 좌표 기준 정밀 탑승 판정 (발판 경계 + 캐릭터 캡슐 반경 여유 마진 0.45m)
+        float horizontalMargin = 0.45f;
+        bool inXZ = footPos.x >= b.min.x - horizontalMargin && footPos.x <= b.max.x + horizontalMargin &&
+                   footPos.z >= b.min.z - horizontalMargin && footPos.z <= b.max.z + horizontalMargin;
+
+        // 발판 상단 표면(b.max.y) 기준: 살짝 파묻힌 경우(-0.25m)부터 위로 뜬 경우(+0.30m)까지 접지 인정
+        bool inY = footPos.y >= b.max.y - 0.25f && footPos.y <= b.max.y + 0.30f;
+
+        if (inXZ && inY)
+        {
+            _activeRider = player;
+            return player;
+        }
+
+        // 3. 직전 프레임까지 탑승 중이었던 경우 프레임 오차 방지 히스테리시스 (완충 범위)
+        if (_activeRider == player)
+        {
+            bool bufferXZ = footPos.x >= b.min.x - 0.65f && footPos.x <= b.max.x + 0.65f &&
+                            footPos.z >= b.min.z - 0.65f && footPos.z <= b.max.z + 0.65f;
+            bool bufferY = footPos.y >= b.min.y && footPos.y <= b.max.y + 0.50f;
+
+            if (bufferXZ && bufferY && player.Velocity.y <= 0.2f)
+            {
+                return player;
+            }
+        }
+
+        _activeRider = null;
+        return null;
     }
 
     private void Update()
     {
         float effectiveSpeed = _isSlowed ? moveSpeed * slowSpeedMultiplier : moveSpeed;
-        var ridingPlayer = GetRidingPlayer();
 
         float oneWayTime = 1.0f / Mathf.Max(effectiveSpeed, 0.1f);
         float totalCycle = (oneWayTime + movePauseDuration) * 2f;
@@ -65,8 +142,26 @@ public class HMovingBlock : PuzzleInteractableObject
 
         Vector3 targetPos = _moveBasePosition + moveOffset * progress;
         Vector3 delta = targetPos - transform.position;
+
+        // 이동 전 탑승자 확인
+        var rider = DetectRider();
+
         transform.position = targetPos;
-        if (ridingPlayer != null) ridingPlayer.ApplyExternalMotion(delta);
+        // autoSyncTransforms=false 환경에서 PhysX 충돌체 좌표를 즉각 동기화하여 1프레임 지연/오차 방지
+        Physics.SyncTransforms();
+
+        if (rider != null)
+        {
+            // 발판 이동량만큼 플레이어를 정확히 이동
+            rider.ApplyExternalMotion(delta);
+
+            // 발판 상단 표면에 발바닥 밀착 동기화 (발판 파묻힘/허공 분리 방지)
+            Collider col = GetComponent<Collider>();
+            if (col != null)
+            {
+                rider.StickFeetToSurface(col.bounds.max.y);
+            }
+        }
     }
 
     /// <summary>감속 카드가 적용되면 호출되어 이동 속도를 늦춥니다.</summary>
@@ -98,5 +193,6 @@ public class HMovingBlock : PuzzleInteractableObject
         _moveCycleTimer = 0f;
         _moveBasePosition = _moveOrigin;
         transform.position = _moveOrigin;
+        _activeRider = null;
     }
 }

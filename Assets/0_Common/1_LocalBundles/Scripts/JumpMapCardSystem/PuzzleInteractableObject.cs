@@ -557,10 +557,32 @@ public class PuzzleInteractableObject : MonoBehaviour
         Collider col = GetComponent<Collider>();
         if (col == null) return null;
 
+        // 1. 단일 플레이어(HPlatformerPlayer.I) 빠른 직접 판정 (접지 레이캐스트 및 표면 좌표 검사)
+        var singletonPlayer = HPlatformerPlayer.I;
+        if (singletonPlayer != null && singletonPlayer.gameObject.activeInHierarchy)
+        {
+            if (singletonPlayer.Velocity.y <= 0.5f && !singletonPlayer.IsJumping)
+            {
+                if (singletonPlayer.GetCurrentStandingPlatform() == this)
+                {
+                    return singletonPlayer;
+                }
+
+                Bounds sb = col.bounds;
+                Vector3 sFoot = singletonPlayer.GetFootPosition();
+                if (sFoot.y >= sb.max.y - 0.25f && sFoot.y <= sb.max.y + 0.30f &&
+                    sFoot.x >= sb.min.x - 0.45f && sFoot.x <= sb.max.x + 0.45f &&
+                    sFoot.z >= sb.min.z - 0.45f && sFoot.z <= sb.max.z + 0.45f)
+                {
+                    return singletonPlayer;
+                }
+            }
+        }
+
+        // 2. 물리 오버랩 버퍼 폴백 검사 (멀티 충돌체 및 예외 케이스)
         Bounds b = col.bounds;
-        // 발판 윗면(b.max.y) 바로 위 0.08m의 얇은 접지면 영역만 검사 (허공 및 측면 감지 원천 차단)
-        Vector3 checkCenter = new Vector3(b.center.x, b.max.y + 0.08f, b.center.z);
-        Vector3 checkHalfExtents = new Vector3(Mathf.Max(0.1f, b.extents.x - 0.15f), 0.08f, Mathf.Max(0.1f, b.extents.z - 0.15f));
+        Vector3 checkCenter = new Vector3(b.center.x, b.max.y + 0.12f, b.center.z);
+        Vector3 checkHalfExtents = new Vector3(Mathf.Max(0.1f, b.extents.x + 0.2f), 0.18f, Mathf.Max(0.1f, b.extents.z + 0.2f));
 
         int hitCount = Physics.OverlapBoxNonAlloc(checkCenter, checkHalfExtents, _overlapBuffer, Quaternion.identity);
         for (int i = 0; i < hitCount; i++)
@@ -572,17 +594,14 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (player != null)
             {
                 // 공중에서 위로 날아오르고 있는 중이면 탑승 중이 아님
-                if (player.Velocity.y > 0.5f) continue;
+                if (player.Velocity.y > 0.5f || player.IsJumping) continue;
 
                 Vector3 footPos = player.GetFootPosition();
-                // 발바닥이 발판 상단 표면(b.max.y)에 실제로 닿아 있는지 정밀 검사 (-0.15m ~ +0.12m)
-                // 발판 상공에 떠 있거나 발판 옆 벽면에 매달린 경우는 절대 탑승으로 인정하지 않음
-                if (footPos.y >= b.max.y - 0.15f && footPos.y <= b.max.y + 0.12f)
+                if (footPos.y >= b.max.y - 0.25f && footPos.y <= b.max.y + 0.30f)
                 {
-                    // 플레이어 중심의 XZ 위치가 발판 상단 수평 경계 내에 있는지 확인
                     Vector3 pPos = player.transform.position;
-                    if (pPos.x >= b.min.x - 0.25f && pPos.x <= b.max.x + 0.25f &&
-                        pPos.z >= b.min.z - 0.25f && pPos.z <= b.max.z + 0.25f)
+                    if (pPos.x >= b.min.x - 0.45f && pPos.x <= b.max.x + 0.45f &&
+                        pPos.z >= b.min.z - 0.45f && pPos.z <= b.max.z + 0.45f)
                     {
                         return player;
                     }

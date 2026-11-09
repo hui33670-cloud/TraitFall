@@ -190,6 +190,8 @@ public class HPlatformerPlayer : HRoot
 
     public bool IsGrounded => _isGrounded;
 
+    public bool IsJumping => _isJumping;
+
     public Vector3 Velocity => _horizontalVelocity + Vector3.up * _velocity.y;
 
     public Vector3 HorizontalVelocity => _horizontalVelocity;
@@ -6080,17 +6082,13 @@ public class HPlatformerPlayer : HRoot
     /// </summary>
 
     public void ApplyExternalMotion(Vector3 deltaMove)
-
     {
-
+        if (_characterController == null) _characterController = GetComponent<CharacterController>();
         if (_characterController != null && _characterController.enabled)
-
         {
-
             _characterController.Move(deltaMove);
-
+            _carriedByPlatform = true;
         }
-
     }
 
 
@@ -6106,12 +6104,12 @@ public class HPlatformerPlayer : HRoot
     public void StickFeetToSurface(float platformTopY)
     {
         if (_characterController == null || !_characterController.enabled) return;
-        if (!_isGrounded || _isJumping || _isLaunched || _velocity.y > 1f || _isLedgeClimbing) return;
+        if (_isJumping || _isLaunched || _velocity.y > 0.5f || _isLedgeClimbing) return;
 
         float lift = platformTopY + 0.03f - GetFootPosition().y;
-        // 실제 발판 위에 서 있을 때의 발 파묻힘 미세 보정(최대 0.15m)만 허용
+        // 실제 발판 위에 서 있을 때의 발 파묻힘/뜸 미세 보정(최대 0.25m)만 허용
         // 발판 옆이나 허공에서 떨어지는 플레이어를 억지로 위로 끌어올리는 비정상 생존 차단
-        if (lift < -0.15f || lift > 0.15f) return;
+        if (lift < -0.25f || lift > 0.25f) return;
 
         if (lift > 0.02f)
         {
