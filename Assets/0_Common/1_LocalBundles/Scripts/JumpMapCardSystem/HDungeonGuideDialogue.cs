@@ -342,7 +342,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         _tutorialPageText = hTxtObj.GetComponent<TextMeshProUGUI>();
         _tutorialPageText.text = "<b><color=#FFF4D0> 던전 조작 가이드 & 튜토리얼 </color></b>";
-        _tutorialPageText.fontSize = 25f;
+        _tutorialPageText.fontSize = 29f;
         _tutorialPageText.characterSpacing = 4f;
         _tutorialPageText.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) _tutorialPageText.font = fontAsset;
@@ -511,7 +511,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
         dtRect.offsetMax = new Vector2(-24f, -16f);
 
         _tutorialDialogueText = dtObj.GetComponent<TextMeshProUGUI>();
-        _tutorialDialogueText.fontSize = 17f;
+        _tutorialDialogueText.fontSize = 23f;
         _tutorialDialogueText.lineSpacing = 4f;
         _tutorialDialogueText.enableWordWrapping = true;
         _tutorialDialogueText.overflowMode = TextOverflowModes.Ellipsis;
@@ -672,7 +672,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         _inGameSpeakerText = spkObj.GetComponent<TextMeshProUGUI>();
         _inGameSpeakerText.text = "<b><color=#F59E0B>[ 수습 기사 토마스 ]</color></b>";
-        _inGameSpeakerText.fontSize = 18.5f;
+        _inGameSpeakerText.fontSize = 23f;
         _inGameSpeakerText.alignment = TextAlignmentOptions.TopLeft;
         if (fontAsset != null) _inGameSpeakerText.font = fontAsset;
 
@@ -687,7 +687,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         _inGameMessageText = msgObj.GetComponent<TextMeshProUGUI>();
         _inGameMessageText.text = "발판에 카드를 올려놓으면 특성이 부여돼!";
-        _inGameMessageText.fontSize = 19f;
+        _inGameMessageText.fontSize = 24f;
         _inGameMessageText.alignment = TextAlignmentOptions.TopLeft;
         _inGameMessageText.color = HDungeonUITheme.TextBody;
         if (fontAsset != null) _inGameMessageText.font = fontAsset;

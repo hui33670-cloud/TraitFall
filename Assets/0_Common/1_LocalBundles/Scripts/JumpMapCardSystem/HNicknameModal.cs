@@ -140,29 +140,29 @@ public class HNicknameModal : MonoBehaviour
         rootCanvas.sortingOrder = 9999;
         _root.AddComponent<GraphicRaycaster>();
 
-        var window = CreateImage("Window", _root.transform, new Vector2(580f, 380f));
+        var window = CreateImage("Window", _root.transform, new Vector2(720f, 460f));
         HDungeonUITheme.StylePanel(window.GetComponent<Image>(), 1.2f);
 
-        CreateText("Title", window.transform, "<b>지휘관 이름 설정</b>", 28f, HDungeonUITheme.Gold, new Vector2(0f, 136f), new Vector2(460f, 44f));
-        CreateText("Guide", window.transform, "수습 기사 토마스를 조종할 지휘관님의 이름을 알려주세요. (1~10자)", 15f, HDungeonUITheme.Muted, new Vector2(0f, 90f), new Vector2(500f, 28f));
+        CreateText("Title", window.transform, "<b>지휘관 이름 설정</b>", 36f, HDungeonUITheme.Gold, new Vector2(0f, 168f), new Vector2(560f, 52f));
+        CreateText("Guide", window.transform, "수습 기사 토마스를 조종할 지휘관님의 이름을 알려주세요. (1~10자)", 21f, HDungeonUITheme.Muted, new Vector2(0f, 114f), new Vector2(620f, 34f));
 
         // 닫기 X 버튼 (명확한 영문 대문자 'X'를 사용하여 폰트 깨짐/네모 네모 현상 원천 방지)
-        CreateButton("Btn_CloseX", window.transform, "<b><color=#FAE6B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(252f, 150f), new Vector2(48f, 48f), Cancel, 24f);
+        CreateButton("Btn_CloseX", window.transform, "<b><color=#FAE6B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(318f, 188f), new Vector2(56f, 56f), Cancel, 28f);
 
         BuildInputField(window.transform);
 
         _errorText = CreateText("Error", window.transform, string.Empty, 15f, HDungeonUITheme.Blood, new Vector2(0f, -22f), new Vector2(460f, 26f));
 
-        CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-110f, -100f), new Vector2(210f, 56f), Submit, 20f);
-        _btnSkip = CreateButton("Btn_Skip", window.transform, "<b>기본 이름 쓰기</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(110f, -100f), new Vector2(210f, 56f), SkipWithDefault, 18f);
-        _btnCancel = CreateButton("Btn_Cancel", window.transform, "<b>취소</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(110f, -100f), new Vector2(210f, 56f), Cancel, 20f);
+        CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-130f, -145f), new Vector2(240f, 72f), Submit, 26f);
+        _btnSkip = CreateButton("Btn_Skip", window.transform, "<b>기본 이름 쓰기</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(130f, -145f), new Vector2(240f, 72f), SkipWithDefault, 22f);
+        _btnCancel = CreateButton("Btn_Cancel", window.transform, "<b>취소</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(130f, -145f), new Vector2(240f, 72f), Cancel, 24f);
 
         UpdateButtons(isRequired);
     }
 
     private void BuildInputField(Transform parent)
     {
-        var fieldObj = CreateImage("InputField", parent, new Vector2(440f, 58f));
+        var fieldObj = CreateImage("InputField", parent, new Vector2(560f, 74f));
         fieldObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 25f);
         var fieldImg = fieldObj.GetComponent<Image>();
         fieldImg.raycastTarget = true;
