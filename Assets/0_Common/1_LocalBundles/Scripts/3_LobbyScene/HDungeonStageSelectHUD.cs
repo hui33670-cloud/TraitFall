@@ -470,7 +470,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
         CreateTitleProfileBadge(titlePanel.transform);
         CreateTitleTopButtons(titlePanel.transform);
-        CreateTitleProgressPanel(titlePanel.transform);
+        // CreateTitleProgressPanel removed from Title Screen per user feedback (progress only shown in Stage Select)
     }
 
     private void CreateTitleProfileBadge(Transform parent)
@@ -673,10 +673,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             PlayButtonClickSound();
             obdBtn.AnimateClick(() =>
             {
-                Destroy(modalObj);
+                if (modalObj != null)
+                {
+                    if (Application.isPlaying) Destroy(modalObj);
+                    else DestroyImmediate(modalObj);
+                }
+                // 화면 겹침 방지: 기존 타이틀/스테이지 창을 완전히 비활성화한 뒤 단독 이름 입력 화면으로 전환
+                if (titlePanel != null) titlePanel.SetActive(false);
+                if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
+                if (subStageSelectPanel != null) subStageSelectPanel.SetActive(false);
+                if (rankingPanel != null) rankingPanel.SetActive(false);
+
                 HNicknameModal.Show(isRequired: false, onDone: () =>
                 {
-                    BuildDungeonUI();
+                    ShowTitle();
                 });
             });
         });

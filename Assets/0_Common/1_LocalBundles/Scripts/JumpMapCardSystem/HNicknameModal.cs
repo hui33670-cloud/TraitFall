@@ -134,10 +134,10 @@ public class HNicknameModal : MonoBehaviour
         rootRect.anchorMax = Vector2.one;
         rootRect.offsetMin = Vector2.zero;
         rootRect.offsetMax = Vector2.zero;
-        HDungeonUITheme.StyleDim(_root.GetComponent<Image>());
+        _root.GetComponent<Image>().color = new Color(0.05f, 0.04f, 0.03f, 0.92f);
         var rootCanvas = _root.AddComponent<Canvas>();
         rootCanvas.overrideSorting = true;
-        rootCanvas.sortingOrder = 950;
+        rootCanvas.sortingOrder = 9999;
         _root.AddComponent<GraphicRaycaster>();
 
         var window = CreateImage("Window", _root.transform, new Vector2(580f, 380f));

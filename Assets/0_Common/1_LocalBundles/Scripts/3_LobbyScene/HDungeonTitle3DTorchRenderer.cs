@@ -301,23 +301,7 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
         CreatePrimitiveMesh(PrimitiveType.Sphere, "EmberCoal_C", root, coalCenter, new Vector3(0.11f, 0.07f, 0.11f), _matEmberCoal);
         CreatePrimitiveMesh(PrimitiveType.Sphere, "EmberCoal_L", root, coalCenter + new Vector3(-0.04f, 0.01f, -0.01f), new Vector3(0.075f, 0.055f, 0.075f), _matEmberCoal);
         CreatePrimitiveMesh(PrimitiveType.Sphere, "EmberCoal_R", root, coalCenter + new Vector3(0.04f, 0.01f, 0.01f), new Vector3(0.075f, 0.055f, 0.075f), _matEmberCoal);
-
-        // 화로 바구니 바로 위에서 타오르는 날렵한 입체 3D 불꽃 심지 + 소프트 글로우 화염 파티클 조합
-        var flameCoreGroup = new GameObject("Inner3DFlameWick").transform;
-        flameCoreGroup.SetParent(root, false);
-        flameCoreGroup.localPosition = basketWorldOffset + new Vector3(0f, 0.06f, 0f);
-
-        var midFlame = CreatePrimitiveMesh(PrimitiveType.Sphere, "FlameMidWick", flameCoreGroup, new Vector3(0f, 0.03f, 0f), new Vector3(0.095f, 0.21f, 0.095f), _matFlameMid);
-        var coreFlame = CreatePrimitiveMesh(PrimitiveType.Sphere, "FlameBrightCore", flameCoreGroup, new Vector3(0f, -0.01f, -0.01f), new Vector3(0.062f, 0.13f, 0.062f), _matFlameCore);
-        var tongueL = CreatePrimitiveMesh(PrimitiveType.Sphere, "FlameTongueL", flameCoreGroup, new Vector3(-0.04f, 0.07f, 0f), new Vector3(0.050f, 0.14f, 0.050f), _matFlameMid);
-        tongueL.localRotation = Quaternion.Euler(0f, 0f, -14f);
-        var tongueR = CreatePrimitiveMesh(PrimitiveType.Sphere, "FlameTongueR", flameCoreGroup, new Vector3(0.04f, 0.06f, 0f), new Vector3(0.046f, 0.13f, 0.046f), _matFlameMid);
-        tongueR.localRotation = Quaternion.Euler(0f, 0f, 13f);
-
-        RegisterAnimatedFlame(midFlame);
-        RegisterAnimatedFlame(coreFlame);
-        RegisterAnimatedFlame(tongueL);
-        RegisterAnimatedFlame(tongueR);
+        // (기존 구형 메쉬 불꽃 심지 Inner3DFlameWick 완전 제거 - 새로 적용된 빨간 불 VFX 단일 사용)
 
         // C. 풍성한 3D 소프트 애디티브 화염 & 상승 불티(Sparks) 파티클 이펙트 (바구니 정중앙에서 피어오름)
         BuildFireAndEmberParticles(root, basketWorldOffset);
@@ -343,63 +327,7 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
 
     private void BuildFireAndEmberParticles(Transform torchRoot, Vector3 emitPos)
     {
-        // 1. 주 화염 파티클 (Soft Additive Fire Plume)
-        var fireGo = new GameObject("VFX_TorchFirePlume");
-        fireGo.transform.SetParent(torchRoot, false);
-        fireGo.transform.localPosition = emitPos;
-        fireGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-
-        var firePs = fireGo.AddComponent<ParticleSystem>();
-        var main = firePs.main;
-        main.loop = true;
-        main.playOnAwake = true;
-        main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.40f, 0.75f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.28f, 0.62f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.28f);
-        main.maxParticles = 65;
-
-        var emission = firePs.emission;
-        emission.rateOverTime = 42f;
-
-        var shape = firePs.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = 10f;
-        shape.radius = 0.04f;
-
-        var colLife = firePs.colorOverLifetime;
-        colLife.enabled = true;
-        Gradient grad = new Gradient();
-        grad.SetKeys(
-            new GradientColorKey[] {
-                new GradientColorKey(new Color(1.0f, 0.95f, 0.68f), 0.0f),
-                new GradientColorKey(new Color(1.0f, 0.52f, 0.10f), 0.45f),
-                new GradientColorKey(new Color(0.85f, 0.16f, 0.02f), 1.0f)
-            },
-            new GradientAlphaKey[] {
-                new GradientAlphaKey(0.0f, 0.0f),
-                new GradientAlphaKey(0.88f, 0.20f),
-                new GradientAlphaKey(0.55f, 0.65f),
-                new GradientAlphaKey(0.0f, 1.0f)
-            }
-        );
-        colLife.color = new ParticleSystem.MinMaxGradient(grad);
-
-        var sizeLife = firePs.sizeOverLifetime;
-        sizeLife.enabled = true;
-        AnimationCurve sizeCurve = new AnimationCurve(
-            new Keyframe(0.0f, 0.70f),
-            new Keyframe(0.28f, 1.0f),
-            new Keyframe(1.0f, 0.12f)
-        );
-        sizeLife.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
-
-        var firePsr = fireGo.GetComponent<ParticleSystemRenderer>();
-        firePsr.sharedMaterial = _matParticleAdditive;
-        firePsr.renderMode = ParticleSystemRenderMode.Billboard;
-
-        _particleSystems.Add(firePs);
+        // 주 화염은 Torch.001 내장 빨간 불 VFX(Fire_Effect)가 담당하므로 중복 파티클(VFX_TorchFirePlume) 제거
 
         // 2. 떠오르는 황금/오렌지 불티 스파크 (Rising Sparks & Embers)
         var sparkGo = new GameObject("VFX_TorchRisingSparks");
@@ -525,18 +453,6 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
     private void Update()
     {
         float t = Application.isPlaying ? Time.unscaledTime : (float)(System.DateTime.Now.Ticks % 100000000L) / 10000000f;
-
-        for (int i = 0; i < _animatedFlames.Count; i++)
-        {
-            var flame = _animatedFlames[i];
-            if (flame == null) continue;
-
-            Vector3 baseScale = _flameBaseScales[i];
-            float phase = i * 1.37f;
-            float scaleY = 1.0f + 0.18f * Mathf.Sin(t * 11.5f + phase) + 0.08f * Mathf.Cos(t * 19.3f + phase);
-            float scaleXZ = 1.0f - 0.07f * Mathf.Sin(t * 11.5f + phase);
-            flame.localScale = new Vector3(baseScale.x * scaleXZ, baseScale.y * scaleY, baseScale.z * scaleXZ);
-        }
 
         if (_leftPointLight != null)
         {

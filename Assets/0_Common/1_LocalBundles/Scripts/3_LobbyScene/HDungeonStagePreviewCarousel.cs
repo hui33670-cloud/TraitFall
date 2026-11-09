@@ -473,41 +473,29 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     // =========================================================================
     // 제 1 세계: 마왕의 성탑 (던전 테마 - 성벽, 어두운 석재, 횃불, 황금 보물 제단)
     // =========================================================================
-    private void BuildDungeonWorldDiorama(Transform parent)
+        private void BuildDungeonWorldDiorama(Transform parent)
     {
-        CreateFloatingIslandBase(parent, _matObsidian, _matBronze);
+        CreateFloatingIslandBase(parent, _matObsidian, _matBrickDark);
 
-        // 후방 중앙 고대 석조 아치 관문
+        // 1. 후방 중앙 고대 석조 아치 관문
         InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Wall_DoorStand", parent, new Vector3(0f, 0.04f, 0.44f), new Vector3(0.22f, 0.22f, 0.22f));
-        CreateBox("PortalGlow", parent, new Vector3(0f, 0.46f, 0.44f), new Vector3(0.32f, 0.70f, 0.03f), _matCyanPortal);
 
-        // 좌/우 고딕 석조 기둥 (Pillar_A)
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Pillar_A", parent, new Vector3(-0.65f, 0.04f, 0.42f), new Vector3(0.24f, 0.32f, 0.24f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Pillar_A", parent, new Vector3(0.65f, 0.04f, 0.42f), new Vector3(0.24f, 0.32f, 0.24f));
+        // 2. 좌/우 고딕 석조 기둥 (Column_Half)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.52f, 0.04f, 0.40f), new Vector3(0.20f, 0.26f, 0.20f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.52f, 0.04f, 0.40f), new Vector3(0.20f, 0.26f, 0.20f));
 
-        // 기둥 부착 횃불 (Torch)
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.65f, 0.35f, 0.38f), new Vector3(0.32f, 0.32f, 0.32f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.65f, 0.35f, 0.38f), new Vector3(0.32f, 0.32f, 0.32f));
+        // 3. 기둥 부착 횃불 (Torch.001 - Y=180도 회전하여 화로가 정면을 향함)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.52f, 0.34f, 0.32f), new Vector3(0.25f, 0.25f, 0.25f), Quaternion.Euler(6f, 180f, 0f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.52f, 0.34f, 0.32f), new Vector3(0.25f, 0.25f, 0.25f), Quaternion.Euler(6f, 180f, 0f));
 
-        // 전방 중앙 테라스 & 골드 몰딩
-        CreateBox("FrontTerrace", parent, new Vector3(0f, 0.12f, -0.15f), new Vector3(1.36f, 0.12f, 0.90f), _matBrickBase);
-        CreateBox("TerraceTrim", parent, new Vector3(0f, 0.18f, -0.15f), new Vector3(1.40f, 0.04f, 0.94f), _matGold);
+        // 4. 중앙 던전 보물 상자 (바닥 위에 단정하게 안착)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0f, 0.04f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0f, 0.16f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(-25f, 0f, 0f));
 
-        // 좌/우 특성 룬 발판 (슬라임 도약 & 텔레포트 룬)
-        CreateBox("SlimePad", parent, new Vector3(-0.42f, 0.22f, -0.15f), new Vector3(0.38f, 0.08f, 0.38f), _matSlimePad);
-        CreateBox("TeleportPad", parent, new Vector3(0.42f, 0.22f, -0.15f), new Vector3(0.38f, 0.08f, 0.38f), _matTeleportPad);
-
-        // 중앙 보물 상자 & 황금빛 회전 크리스탈
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Bottom", parent, new Vector3(0f, 0.21f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/SquareChest_Top", parent, new Vector3(0f, 0.33f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(-25f, 0f, 0f));
-
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.65f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(15f, 35f, 15f));
-        if (crystal != null) _spinningObjects.Add(crystal.transform);
-
-        // 오크통 장식
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_C", parent, new Vector3(-0.52f, 0.05f, -0.42f), new Vector3(0.34f, 0.34f, 0.34f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Barrel_A", parent, new Vector3(0.52f, 0.05f, -0.42f), new Vector3(0.34f, 0.34f, 0.34f));
+        // 5. 우측 연금술 솥단지 장식 (바닥 위에 자연스럽게 안착)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Cauldron", parent, new Vector3(0.50f, 0.04f, -0.15f), new Vector3(0.22f, 0.22f, 0.22f));
     }
+
 
     // =========================================================================
     // 제 2 세계: 신비의 고대숲 (자연 숲 테마 - 거목, 에메랄드 이끼, 자연 크리스탈)
