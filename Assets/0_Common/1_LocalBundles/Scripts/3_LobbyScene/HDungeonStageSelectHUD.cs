@@ -65,11 +65,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private TextMeshProUGUI _starRewardsText;
     private Image _starRewardsFill;
 
-    // 상단 층별 스텝 내비게이션 노드 (1~6)
-    private readonly Image[] _stepNodeBgs = new Image[6];
-    private readonly Outline[] _stepNodeOutlines = new Outline[6];
-    private readonly TextMeshProUGUI[] _stepNodeLabels = new TextMeshProUGUI[6];
-    private readonly TextMeshProUGUI[] _stepNodeSubLabels = new TextMeshProUGUI[6];
+    // 상단 층별 스텝 내비게이션 노드 (1~5)
+    private readonly Image[] _stepNodeBgs = new Image[5];
+    private readonly Outline[] _stepNodeOutlines = new Outline[5];
+    private readonly TextMeshProUGUI[] _stepNodeLabels = new TextMeshProUGUI[5];
+    private readonly TextMeshProUGUI[] _stepNodeSubLabels = new TextMeshProUGUI[5];
 
     // 좌우 화살표
     private Button _btnPrevStage;
@@ -798,13 +798,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         sbOut.effectColor = new Color(0.65f, 0.48f, 0.22f, 0.85f);
         sbOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-        string[] floorNames = { "1층", "2층", "3층", "4층", "5층", "신규 챕터" };
-        float nodeWidth = 146f;
-        float nodeSpacing = 8f;
-        float totalW = 6 * nodeWidth + 5 * nodeSpacing;
+        string[] floorNames = { "1층", "2층", "3층", "4층", "5층" };
+        float nodeWidth = 172f;
+        float nodeSpacing = 10f;
+        float totalW = 5 * nodeWidth + 4 * nodeSpacing;
         float startX = -totalW * 0.5f + nodeWidth * 0.5f;
 
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 5; i++)
         {
             int slotIndex = i + 1;
             var nodeObj = new GameObject($"FloorStep_{slotIndex}", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button), typeof(HDungeonUIButton));
@@ -1281,12 +1281,6 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     {
         int unlockedStage = PlayerPrefs.GetInt("UnlockedStage", 1);
 
-        if (currentIndex == 6)
-        {
-            ShowToast("마왕성 탈출 이후의 새로운 모험은 제작 예정입니다! 5층 엔딩을 달성해보세요.");
-            return;
-        }
-
         if (currentIndex > unlockedStage)
         {
             ShowToast($"이전 층을 먼저 클리어해야 도전할 수 있습니다! (현재 도전 가능: {unlockedStage}층)");
@@ -1301,7 +1295,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         RefreshCarouselUI(currentIndex);
     }
 
-    private void RefreshCarouselUI(int currentIndex)
+    public void RefreshCarouselUI(int currentIndex)
     {
         totalStages = 5;
         int unlockedStage = Mathf.Clamp(PlayerPrefs.GetInt("UnlockedStage", 1), 1, totalStages);
@@ -1314,17 +1308,16 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         }
         if (_arrowRightCg != null)
         {
-            _arrowRightCg.alpha = (currentIndex >= HDungeonStagePreviewCarousel.TotalCarouselSlots) ? 0.28f : 1.0f;
-            _arrowRightCg.interactable = (currentIndex < HDungeonStagePreviewCarousel.TotalCarouselSlots);
+            _arrowRightCg.alpha = (currentIndex >= totalStages) ? 0.28f : 1.0f;
+            _arrowRightCg.interactable = (currentIndex < totalStages);
         }
 
-        // 2. 상단 1~6 스텝 내비게이션 바 갱신 (높은 명도 대비 유지)
-        for (int i = 0; i < 6; i++)
+        // 2. 상단 1~5 스텝 내비게이션 바 갱신 (높은 명도 대비 유지)
+        for (int i = 0; i < 5; i++)
         {
             int slotNum = i + 1;
             bool isSelected = (slotNum == currentIndex);
             var rec = slotNum <= totalStages ? HStageRecordStore.Get(slotNum) : null;
-            int stars = slotNum <= totalStages ? HStageRecordStore.GetStars(slotNum) : 0;
             bool isCleared = slotNum <= totalStages && (slotNum < unlockedStage || rec != null);
             bool isUnlocked = slotNum <= unlockedStage;
 
@@ -1356,11 +1349,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
             if (_stepNodeSubLabels[i] != null)
             {
-                if (slotNum == 6)
-                {
-                    _stepNodeSubLabels[i].text = "<b><color=#D6C7B2>준비 중</color></b>";
-                }
-                else if (!isUnlocked)
+                if (!isUnlocked)
                 {
                     _stepNodeSubLabels[i].text = "<b><color=#B8AFA6>잠김</color></b>";
                 }
@@ -1385,7 +1374,6 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                 case 3: _stageTitleText.text = "<b>3층 : 중력의 균열</b>  <size=20><color=#FDBA74>[중급]</color></size>"; break;
                 case 4: _stageTitleText.text = "<b>4층 : 마왕의 결투장</b>  <size=20><color=#FCA5A5>[상급]</color></size>"; break;
                 case 5: _stageTitleText.text = "<b><color=#FDE047>5층 : 마왕의 옥좌</color></b>  <size=20><color=#F87171>[최종장]</color></size>"; break;
-                case 6: _stageTitleText.text = "<b><color=#E6D5B8>신규 챕터 : 차원의 너머</color></b>"; break;
             }
         }
 
@@ -1398,7 +1386,6 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                 case 3: _stageDescText.text = "미끄러운 빙판과 회전 톱날 함정을 브레이크 및 도약 카드로 극복하세요."; break;
                 case 4: _stageDescText.text = "결투장의 정예 가디언과 연속 화염 함정을 슈퍼 바운스 카드로 뛰어넘으세요."; break;
                 case 5: _stageDescText.text = "거대한 3단 복합 첨탑을 정복하고 옥좌 너머 황금 포탈로 마왕성을 탈출하세요!"; break;
-                case 6: _stageDescText.text = "마왕성을 탈출한 이후 펼쳐질 새로운 차원의 던전은 현재 개발 중입니다."; break;
             }
         }
 
@@ -1407,57 +1394,41 @@ public class HDungeonStageSelectHUD : MonoBehaviour
 
         if (_stageStatusText != null && _statusBadgeBg != null)
         {
-            if (currentIndex == 6)
+            bool isCleared = currentIndex < unlockedStage || record != null;
+            bool isCurrent = currentIndex == unlockedStage;
+
+            if (isCleared)
             {
-                _statusBadgeBg.color = new Color(0.24f, 0.22f, 0.20f, 1f);
-                _stageStatusText.text = "<b>준비 중</b>";
-                _stageStatusText.color = new Color(0.95f, 0.85f, 0.65f);
+                _statusBadgeBg.color = new Color(0.08f, 0.42f, 0.26f, 1f);
+                _stageStatusText.text = "<b>완료</b>";
+                _stageStatusText.color = new Color(0.75f, 1.0f, 0.86f);
+            }
+            else if (isCurrent)
+            {
+                _statusBadgeBg.color = new Color(0.62f, 0.36f, 0.08f, 1f);
+                _stageStatusText.text = "<b>도전 가능</b>";
+                _stageStatusText.color = new Color(1.0f, 0.96f, 0.80f);
             }
             else
             {
-                bool isCleared = currentIndex < unlockedStage || record != null;
-                bool isCurrent = currentIndex == unlockedStage;
-
-                if (isCleared)
-                {
-                    _statusBadgeBg.color = new Color(0.08f, 0.42f, 0.26f, 1f);
-                    _stageStatusText.text = "<b>완료</b>";
-                    _stageStatusText.color = new Color(0.75f, 1.0f, 0.86f);
-                }
-                else if (isCurrent)
-                {
-                    _statusBadgeBg.color = new Color(0.62f, 0.36f, 0.08f, 1f);
-                    _stageStatusText.text = "<b>도전 가능</b>";
-                    _stageStatusText.color = new Color(1.0f, 0.96f, 0.80f);
-                }
-                else
-                {
-                    _statusBadgeBg.color = new Color(0.22f, 0.20f, 0.18f, 1f);
-                    _stageStatusText.text = "<b>잠김</b>";
-                    _stageStatusText.color = new Color(0.82f, 0.78f, 0.74f);
-                }
+                _statusBadgeBg.color = new Color(0.22f, 0.20f, 0.18f, 1f);
+                _stageStatusText.text = "<b>잠김</b>";
+                _stageStatusText.color = new Color(0.82f, 0.78f, 0.74f);
             }
         }
 
         // 5. 하단 최고 기록 갱신 (제공 카드 등 지저분한 요소 제거, 내 최고 기록만 깔끔하게 중앙 정렬)
         if (_stageRecordText != null)
         {
-            if (currentIndex == 6)
+            string myTimeStr = "<color=#B8AFA6>기록 없음</color>";
+            if (record != null && record.bestTime > 0f)
             {
-                _stageRecordText.text = "<b><color=#FFF4D0>새로운 차원의 던전 업데이트 준비 중</color></b>";
+                int m = Mathf.FloorToInt(record.bestTime / 60f);
+                float sec = record.bestTime % 60f;
+                myTimeStr = $"<color=#FBBF24>{m:00}:{sec:00.00}</color>";
             }
-            else
-            {
-                string myTimeStr = "<color=#B8AFA6>기록 없음</color>";
-                if (record != null && record.bestTime > 0f)
-                {
-                    int m = Mathf.FloorToInt(record.bestTime / 60f);
-                    float sec = record.bestTime % 60f;
-                    myTimeStr = $"<color=#FBBF24>{m:00}:{sec:00.00}</color>";
-                }
 
-                _stageRecordText.text = $"<b><color=#D9BF8C>내 최고 기록 :</color> {myTimeStr}</b>";
-            }
+            _stageRecordText.text = $"<b><color=#D9BF8C>내 최고 기록 :</color> {myTimeStr}</b>";
         }
 
         if (_stageCardsInfoText != null)
@@ -1478,13 +1449,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // 7. 우측 던전 입장 버튼 상태 갱신
         if (_btnPlayText != null)
         {
-            if (currentIndex == 6)
-            {
-                _btnPlayText.text = "<b><size=34><color=#D6C7B2>준비 중</color></size></b>";
-                if (_btnPlaySubText != null) _btnPlaySubText.text = "<b><color=#A8977E>업데이트 예정</color></b>";
-                if (_btnPlayImg != null) _btnPlayImg.color = new Color(0.68f, 0.64f, 0.60f, 1f);
-            }
-            else if (currentIndex > unlockedStage)
+            if (currentIndex > unlockedStage)
             {
                 _btnPlayText.text = "<b><size=34><color=#D6C7B2>잠김</color></size></b>";
                 if (_btnPlaySubText != null) _btnPlaySubText.text = $"<b><color=#FCA5A5>{currentIndex - 1}층 클리어 필요</color></b>";
