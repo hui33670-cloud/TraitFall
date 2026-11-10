@@ -99,6 +99,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
     private Light _flashLight;
 
     private AudioSource _audioSource;
+    private Coroutine _soundFadeRoutine;
 
 
 
@@ -291,15 +292,16 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
 
         if (lightningSfx == null)
-
         {
-
-            lightningSfx = Resources.Load<AudioClip>("Sounds/etfx_shoot_lightning");
-
+            lightningSfx = Resources.Load<AudioClip>("Sounds/천둥번개");
+#if UNITY_EDITOR
             if (lightningSfx == null)
-
+                lightningSfx = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Jong/천둥번개.wav");
+#endif
+            if (lightningSfx == null)
+                lightningSfx = Resources.Load<AudioClip>("Sounds/etfx_shoot_lightning");
+            if (lightningSfx == null)
                 lightningSfx = Resources.Load<AudioClip>("Sounds/etfx_shoot_lightning2");
-
         }
 
 
@@ -1152,12 +1154,57 @@ public class HStormAbyssAtmosphere : MonoBehaviour
     {
         if (_audioSource != null)
         {
-            var clip = Resources.Load<AudioClip>("Sounds/etfx_explosion_lightning");
-            if (clip != null)
+            if (lightningSfx == null)
             {
-                _audioSource.PlayOneShot(clip, 0.65f);
+                lightningSfx = Resources.Load<AudioClip>("Sounds/천둥번개");
+#if UNITY_EDITOR
+                if (lightningSfx == null)
+                    lightningSfx = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Jong/천둥번개.wav");
+#endif
+            }
+
+            if (lightningSfx != null)
+            {
+                if (_soundFadeRoutine != null)
+                    StopCoroutine(_soundFadeRoutine);
+                _soundFadeRoutine = StartCoroutine(PlayLightningSoundWithDecayRoutine());
             }
         }
+    }
+
+    /// <summary>
+    /// 번개 이펙트의 섬광과 진동에 맞춰 천둥번개 사운드를 재생하며,
+    /// 이펙트 종료 직후 잔음(reverb rumble)이 잠깐 자연스럽게 울려 퍼지다 서서히 페이드아웃되어 꺼지도록 조절합니다.
+    /// </summary>
+    private IEnumerator PlayLightningSoundWithDecayRoutine()
+    {
+        if (_audioSource == null || lightningSfx == null) yield break;
+
+        _audioSource.clip = lightningSfx;
+        _audioSource.volume = 0.82f;
+        _audioSource.pitch = Random.Range(0.97f, 1.03f);
+        _audioSource.Play();
+
+        // 1. 본 번개 타격 및 섬광 구간 (약 0.46초 동안 풀 볼륨 유지)
+        float holdDuration = 0.46f;
+        yield return new WaitForSeconds(holdDuration);
+
+        // 2. 잔음 감쇠 구간: 우르릉하는 잔향이 잠깐 귀에 감돌다가 부드럽게 페이드아웃 (약 0.38초)
+        float fadeDuration = 0.38f;
+        float elapsed = 0f;
+        float startVol = _audioSource.volume;
+        while (elapsed < fadeDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / fadeDuration;
+            // 지수 감쇠 곡선으로 잔음이 자연스럽게 잦아듦
+            _audioSource.volume = Mathf.Lerp(startVol, 0f, t * t);
+            yield return null;
+        }
+
+        _audioSource.volume = 0f;
+        _audioSource.Stop();
+        _soundFadeRoutine = null;
     }
 
 
