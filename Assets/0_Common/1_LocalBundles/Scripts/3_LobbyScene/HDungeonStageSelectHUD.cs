@@ -487,49 +487,40 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             }
         }
 
-        // 2. 스테이지 캐러셀 선택 패널 버튼 바인딩
+        // 2. 스테이지 캐러셀 선택 패널 전체 필드 & 이벤트 바인딩
         if (stageSelectPanel != null)
         {
+            var carousel = HDungeonStagePreviewCarousel.CreateOrGet();
+
+            // A. DioramaRawImage & 스와이프 핸들러
+            var rawObj = stageSelectPanel.transform.Find("DioramaRawImage");
+            if (rawObj != null)
+            {
+                _dioramaRawImage = rawObj.GetComponent<RawImage>();
+                if (_dioramaRawImage != null && carousel != null)
+                {
+                    _dioramaRawImage.texture = carousel.GetRenderTexture();
+                    _dioramaRawImage.color = Color.white;
+                    _dioramaRawImage.raycastTarget = true;
+                }
+
+                var swipe = rawObj.GetComponent<HCarouselSwipeHandler>();
+                if (swipe == null) swipe = rawObj.gameObject.AddComponent<HCarouselSwipeHandler>();
+                if (carousel != null)
+                {
+                    swipe.Init(
+                        onSwipeLeft: () => carousel.NextStage(),
+                        onSwipeRight: () => carousel.PrevStage()
+                    );
+                }
+            }
+
+            // B. 상단 네비게이션: 뒤로가기 & 프로필 뱃지
             var btnBack = stageSelectPanel.transform.Find("Btn_BackToTitle")?.GetComponent<Button>();
             if (btnBack != null)
             {
                 btnBack.onClick.RemoveAllListeners();
                 btnBack.onClick.AddListener(() => ShowTitle());
-            }
-
-            var btnPrev = stageSelectPanel.transform.Find("Btn_PrevStage")?.GetComponent<Button>();
-            if (btnPrev != null)
-            {
-                btnPrev.onClick.RemoveAllListeners();
-                btnPrev.onClick.AddListener(() =>
-                {
-                    PlayButtonClickSound();
-                    if (HDungeonStagePreviewCarousel.Instance != null)
-                        HDungeonStagePreviewCarousel.Instance.PrevStage();
-                });
-            }
-
-            var btnNext = stageSelectPanel.transform.Find("Btn_NextStage")?.GetComponent<Button>();
-            if (btnNext != null)
-            {
-                btnNext.onClick.RemoveAllListeners();
-                btnNext.onClick.AddListener(() =>
-                {
-                    PlayButtonClickSound();
-                    if (HDungeonStagePreviewCarousel.Instance != null)
-                        HDungeonStagePreviewCarousel.Instance.NextStage();
-                });
-            }
-
-            var btnPlay = stageSelectPanel.transform.Find("Btn_PLAY")?.GetComponent<Button>();
-            if (btnPlay != null)
-            {
-                btnPlay.onClick.RemoveAllListeners();
-                btnPlay.onClick.AddListener(() =>
-                {
-                    int idx = HDungeonStagePreviewCarousel.Instance != null ? HDungeonStagePreviewCarousel.Instance.CurrentIndex : 0;
-                    OnPlayButtonClicked(idx);
-                });
             }
 
             var stageProfile = stageSelectPanel.transform.Find("UserProfileBadge")?.GetComponent<Button>();
@@ -541,6 +532,121 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                     PlayButtonClickSound();
                     ShowNickNameResetConfirmPopup();
                 });
+            }
+
+            // C. 상단 3대 테마(월드) 네비게이션 바 (WorldStep_1, WorldStep_2, WorldStep_3)
+            for (int i = 0; i < 3; i++)
+            {
+                int slotIndex = i + 1;
+                var nodeTr = stageSelectPanel.transform.Find($"WorldStepNavigationBar/WorldStep_{slotIndex}");
+                if (nodeTr != null)
+                {
+                    _stepNodeBgs[i] = nodeTr.GetComponent<Image>();
+                    _stepNodeOutlines[i] = nodeTr.GetComponent<Outline>();
+                    _stepNodeLabels[i] = nodeTr.Find("Label")?.GetComponent<TextMeshProUGUI>();
+                    _stepNodeSubLabels[i] = nodeTr.Find("SubStatus")?.GetComponent<TextMeshProUGUI>();
+
+                    var nodeBtn = nodeTr.GetComponent<Button>();
+                    if (nodeBtn != null)
+                    {
+                        nodeBtn.onClick.RemoveAllListeners();
+                        nodeBtn.onClick.AddListener(() =>
+                        {
+                            PlayButtonClickSound();
+                            if (carousel != null) carousel.SetIndex(slotIndex);
+                        });
+                    }
+                }
+            }
+
+            // D. 좌/우 캐러셀 이동 화살표
+            var prevTr = stageSelectPanel.transform.Find("Btn_PrevStage");
+            if (prevTr != null)
+            {
+                _btnPrevStage = prevTr.GetComponent<Button>();
+                _arrowLeftCg = prevTr.GetComponent<CanvasGroup>();
+                if (_btnPrevStage != null)
+                {
+                    _btnPrevStage.onClick.RemoveAllListeners();
+                    _btnPrevStage.onClick.AddListener(() =>
+                    {
+                        PlayButtonClickSound();
+                        if (carousel != null) carousel.PrevStage();
+                    });
+                }
+            }
+
+            var nextTr = stageSelectPanel.transform.Find("Btn_NextStage");
+            if (nextTr != null)
+            {
+                _btnNextStage = nextTr.GetComponent<Button>();
+                _arrowRightCg = nextTr.GetComponent<CanvasGroup>();
+                if (_btnNextStage != null)
+                {
+                    _btnNextStage.onClick.RemoveAllListeners();
+                    _btnNextStage.onClick.AddListener(() =>
+                    {
+                        PlayButtonClickSound();
+                        if (carousel != null) carousel.NextStage();
+                    });
+                }
+            }
+
+            // E. 하단 중앙 브리핑 카드
+            var card = stageSelectPanel.transform.Find("CenterStageInfoCard");
+            if (card != null)
+            {
+                _statusBadgeBg = card.Find("StatusBadgePill")?.GetComponent<Image>();
+                _stageStatusText = card.Find("StatusBadgePill/Text_Status")?.GetComponent<TextMeshProUGUI>();
+                _stageTitleText = card.Find("Text_StageTitle")?.GetComponent<TextMeshProUGUI>();
+                _stageDescText = card.Find("Text_StageDesc")?.GetComponent<TextMeshProUGUI>();
+                _stageRecordText = card.Find("BottomInfoStrip/Text_StageRecord")?.GetComponent<TextMeshProUGUI>();
+            }
+
+            // F. 하단 좌측 별 수집 정보
+            var starPanel = stageSelectPanel.transform.Find("BottomLeftStarAndGuidePanel");
+            if (starPanel != null)
+            {
+                _starRewardsText = starPanel.Find("TotalStarText")?.GetComponent<TextMeshProUGUI>();
+            }
+
+            // G. 던전 입장 (PLAY) 버튼
+            var playTr = stageSelectPanel.transform.Find("Btn_PLAY");
+            if (playTr != null)
+            {
+                _btnPlay = playTr.GetComponent<Button>();
+                _btnPlayImg = playTr.GetComponent<Image>();
+                _btnPlayText = playTr.Find("Text_Main")?.GetComponent<TextMeshProUGUI>();
+                _btnPlaySubText = playTr.Find("Text_Sub")?.GetComponent<TextMeshProUGUI>();
+
+                var playDbtn = playTr.GetComponent<HDungeonUIButton>();
+                if (_btnPlay != null)
+                {
+                    _btnPlay.onClick.RemoveAllListeners();
+                    _btnPlay.onClick.AddListener(() =>
+                    {
+                        int currentIdx = carousel != null ? carousel.CurrentIndex : 1;
+                        if (playDbtn != null) playDbtn.AnimateClick(() => OnPlayButtonClicked(currentIdx));
+                        else OnPlayButtonClicked(currentIdx);
+                    });
+                }
+            }
+
+            // H. 토스트 컨테이너
+            var toastTr = stageSelectPanel.transform.Find("ToastContainer");
+            if (toastTr != null)
+            {
+                _toastRoot = toastTr.gameObject;
+                _toastText = toastTr.Find("ToastText")?.GetComponent<TextMeshProUGUI>();
+                _toastCg = toastTr.GetComponent<CanvasGroup>();
+            }
+
+            // I. 캐러셀 이벤트 등록 및 즉시 갱신
+            if (carousel != null)
+            {
+                carousel.OnStageChanged -= OnCarouselStageChanged;
+                carousel.OnStageChanged += OnCarouselStageChanged;
+                RefreshCarouselUI(carousel.CurrentIndex);
             }
         }
 
