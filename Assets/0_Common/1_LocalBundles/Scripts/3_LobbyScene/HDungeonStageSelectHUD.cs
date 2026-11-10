@@ -399,6 +399,11 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                     _rankingPanelView = existingRank.GetComponent<HDungeonRankingPanel>();
                 }
             }
+            if (subStageSelectPanel == null)
+            {
+                var existingSub = _safeAreaContentTransform.Find("Panel_SubStageSelect");
+                if (existingSub != null) subStageSelectPanel = existingSub.gameObject;
+            }
         }
 
         var fixedField = GameObject.Find("FixedField");
@@ -408,19 +413,157 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         var oldExitBtn = GameObject.Find("ExitBtn");
         if (oldExitBtn != null) oldExitBtn.SetActive(false);
 
-        // 1. 타이틀 화면 (기존 패널이 없을 때만 생성)
+        // 1. 타이틀 화면 (기존 프리팹 패널이 없을 때만 생성)
         if (titlePanel == null)
             CreateTitlePanel();
 
-        // 2. 3D 부유 섬 미니어처 캐러셀 스테이지 선택 화면 (기존 패널이 없을 때만 생성)
+        // 2. 3D 부유 섬 미니어처 캐러셀 스테이지 선택 화면 (기존 프리팹 패널이 없을 때만 생성)
         if (stageSelectPanel == null)
             CreateStageCarouselPanel();
 
-        // 3. 랭킹 화면 (기존 패널이 없을 때만 생성)
+        // 3. 랭킹 화면 (기존 프리팹 패널이 없을 때만 생성)
         if (rankingPanel == null || _rankingPanelView == null)
         {
             _rankingPanelView = HDungeonRankingPanel.Create(_safeAreaContentTransform, koreanFont, headerFont, btnBackSprite, totalStages, ShowTitle);
             rankingPanel = _rankingPanelView.gameObject;
+        }
+
+        // 프리팹 패널들에 이벤트 바인딩 연결
+        WirePrefabPanelEvents();
+    }
+
+    /// <summary>
+    /// SafeAreaPanel 하위에 프리팹으로 배치된 각 UI 패널들의 버튼 이벤트와 상태를 코드로 안전하게 연결합니다.
+    /// </summary>
+    private void WirePrefabPanelEvents()
+    {
+        // 1. 타이틀 패널 버튼 바인딩
+        if (titlePanel != null)
+        {
+            var btnStart = titlePanel.transform.Find("TitleMenuButtons/Btn_던전 탐사 시작")?.GetComponent<Button>();
+            if (btnStart != null)
+            {
+                btnStart.onClick.RemoveAllListeners();
+                btnStart.onClick.AddListener(() => OnGameStartButtonClicked());
+            }
+
+            var btnSettings = titlePanel.transform.Find("TitleMenuButtons/Btn_설정")?.GetComponent<Button>();
+            if (btnSettings != null)
+            {
+                btnSettings.onClick.RemoveAllListeners();
+                btnSettings.onClick.AddListener(() => HDungeonSettingsModal.Open(isGameScene: false));
+            }
+
+            var btnQuit = titlePanel.transform.Find("TitleMenuButtons/Btn_게임 종료")?.GetComponent<Button>();
+            if (btnQuit != null)
+            {
+                btnQuit.onClick.RemoveAllListeners();
+                btnQuit.onClick.AddListener(() => Application.Quit());
+            }
+
+            var titleProfile = titlePanel.transform.Find("UserProfileBadge")?.GetComponent<Button>();
+            if (titleProfile != null)
+            {
+                titleProfile.onClick.RemoveAllListeners();
+                titleProfile.onClick.AddListener(() =>
+                {
+                    PlayButtonClickSound();
+                    ShowNickNameResetConfirmPopup();
+                });
+            }
+
+            var topSettings = titlePanel.transform.Find("Btn_TopSettings")?.GetComponent<Button>();
+            if (topSettings != null)
+            {
+                topSettings.onClick.RemoveAllListeners();
+                topSettings.onClick.AddListener(() => HDungeonSettingsModal.Open(isGameScene: false));
+            }
+
+            var topRanking = titlePanel.transform.Find("Btn_TopRanking")?.GetComponent<Button>();
+            if (topRanking != null)
+            {
+                topRanking.onClick.RemoveAllListeners();
+                topRanking.onClick.AddListener(() => ShowRanking());
+            }
+        }
+
+        // 2. 스테이지 캐러셀 선택 패널 버튼 바인딩
+        if (stageSelectPanel != null)
+        {
+            var btnBack = stageSelectPanel.transform.Find("Btn_BackToTitle")?.GetComponent<Button>();
+            if (btnBack != null)
+            {
+                btnBack.onClick.RemoveAllListeners();
+                btnBack.onClick.AddListener(() => ShowTitle());
+            }
+
+            var btnPrev = stageSelectPanel.transform.Find("Btn_PrevStage")?.GetComponent<Button>();
+            if (btnPrev != null)
+            {
+                btnPrev.onClick.RemoveAllListeners();
+                btnPrev.onClick.AddListener(() =>
+                {
+                    PlayButtonClickSound();
+                    if (HDungeonStagePreviewCarousel.Instance != null)
+                        HDungeonStagePreviewCarousel.Instance.PrevStage();
+                });
+            }
+
+            var btnNext = stageSelectPanel.transform.Find("Btn_NextStage")?.GetComponent<Button>();
+            if (btnNext != null)
+            {
+                btnNext.onClick.RemoveAllListeners();
+                btnNext.onClick.AddListener(() =>
+                {
+                    PlayButtonClickSound();
+                    if (HDungeonStagePreviewCarousel.Instance != null)
+                        HDungeonStagePreviewCarousel.Instance.NextStage();
+                });
+            }
+
+            var btnPlay = stageSelectPanel.transform.Find("Btn_PLAY")?.GetComponent<Button>();
+            if (btnPlay != null)
+            {
+                btnPlay.onClick.RemoveAllListeners();
+                btnPlay.onClick.AddListener(() =>
+                {
+                    int idx = HDungeonStagePreviewCarousel.Instance != null ? HDungeonStagePreviewCarousel.Instance.CurrentIndex : 0;
+                    OnPlayButtonClicked(idx);
+                });
+            }
+
+            var stageProfile = stageSelectPanel.transform.Find("UserProfileBadge")?.GetComponent<Button>();
+            if (stageProfile != null)
+            {
+                stageProfile.onClick.RemoveAllListeners();
+                stageProfile.onClick.AddListener(() =>
+                {
+                    PlayButtonClickSound();
+                    ShowNickNameResetConfirmPopup();
+                });
+            }
+        }
+
+        // 3. 서브 스테이지 패널 버튼 바인딩
+        if (subStageSelectPanel != null)
+        {
+            var btnBackWorld = subStageSelectPanel.transform.Find("Btn_BackToWorldSelect")?.GetComponent<Button>();
+            if (btnBackWorld != null)
+            {
+                btnBackWorld.onClick.RemoveAllListeners();
+                btnBackWorld.onClick.AddListener(() => ShowStageSelect());
+            }
+
+            var subProfile = subStageSelectPanel.transform.Find("UserProfileBadge")?.GetComponent<Button>();
+            if (subProfile != null)
+            {
+                subProfile.onClick.RemoveAllListeners();
+                subProfile.onClick.AddListener(() =>
+                {
+                    PlayButtonClickSound();
+                    ShowNickNameResetConfirmPopup();
+                });
+            }
         }
     }
 
