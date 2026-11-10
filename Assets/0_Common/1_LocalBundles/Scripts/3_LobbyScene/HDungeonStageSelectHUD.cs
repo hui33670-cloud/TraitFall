@@ -603,11 +603,13 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                 _stageRecordText = card.Find("BottomInfoStrip/Text_StageRecord")?.GetComponent<TextMeshProUGUI>();
             }
 
-            // F. 하단 좌측 별 수집 정보
+            // F. 하단 좌측 별 수집 정보 및 게이지 바
             var starPanel = stageSelectPanel.transform.Find("BottomLeftStarAndGuidePanel");
             if (starPanel != null)
             {
                 _starRewardsText = starPanel.Find("TotalStarText")?.GetComponent<TextMeshProUGUI>();
+                _starGaugeFillRect = starPanel.Find("StarGaugeTrack/StarGaugeFill")?.GetComponent<RectTransform>();
+                _starGaugeNumberText = starPanel.Find("StarGaugeTrack/GaugeNumberText")?.GetComponent<TextMeshProUGUI>();
             }
 
             // G. 던전 입장 (PLAY) 버튼
