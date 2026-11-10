@@ -69932,6 +69932,58 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 504965178}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &505678144
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 505678145}
+  - component: {fileID: 505678146}
+  m_Layer: 0
+  m_Name: S2_Arena_Mob3_Diag
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &505678145
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 505678144}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.38268346, z: -0, w: 0.9238795}
+  m_LocalPosition: {x: 87, y: 12.1, z: 53.5}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &505678146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 505678144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 2.3
+  patrolSpeed: 1.5
+  timeOffset: 2
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1001 &509124361
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -71853,6 +71905,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 935806930815462672, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
   m_PrefabInstance: {fileID: 541071394}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &542590239
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 542590240}
+  - component: {fileID: 542590241}
+  m_Layer: 0
+  m_Name: S2_Arena_Mob1_X
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &542590240
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 542590239}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 87, y: 12.1, z: 51.8}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &542590241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 542590239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 2.1
+  patrolSpeed: 1.5
+  timeOffset: 0
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1001 &545155205
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -80135,6 +80239,13 @@ Transform:
   - {fileID: 1960000033}
   - {fileID: 1337965606}
   - {fileID: 693850720}
+  - {fileID: 912624092}
+  - {fileID: 738221818}
+  - {fileID: 2087628517}
+  - {fileID: 1119797755}
+  - {fileID: 542590240}
+  - {fileID: 1995757890}
+  - {fileID: 505678145}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &619164038
@@ -86203,6 +86314,58 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 738187408}
   m_CullTransparentMesh: 1
+--- !u!1 &738221817
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 738221818}
+  - component: {fileID: 738221819}
+  m_Layer: 0
+  m_Name: S2_Hub_Mob1_X
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &738221818
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738221817}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 78, y: 8.7, z: 32.5}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &738221819
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738221817}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 1.6
+  patrolSpeed: 1.4
+  timeOffset: 0
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1001 &738809491
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -99322,6 +99485,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 668735768885291391, guid: 91ad7bf144749b04ab484a680630a040, type: 3}
   m_PrefabInstance: {fileID: 910884426}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &912624091
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 912624092}
+  - component: {fileID: 912624093}
+  m_Layer: 0
+  m_Name: S2_PatrolMob_Start
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &912624092
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 912624091}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 70, y: 1.15, z: 6.2}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &912624093
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 912624091}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 0.9
+  patrolSpeed: 1.2
+  timeOffset: 0
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1001 &914602566
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -124893,6 +125108,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 668735768885291391, guid: 91ad7bf144749b04ab484a680630a040, type: 3}
   m_PrefabInstance: {fileID: 1118145873}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1119797754
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1119797755}
+  - component: {fileID: 1119797756}
+  m_Layer: 0
+  m_Name: S2_Hub_Mob3_Diag
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1119797755
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1119797754}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.38268346, z: -0, w: 0.9238795}
+  m_LocalPosition: {x: 78, y: 8.7, z: 34}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1119797756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1119797754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 1.8
+  patrolSpeed: 1.4
+  timeOffset: 1.8
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1001 &1120599956
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -348561,6 +348828,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 9100074794992775766, guid: 4daecac5922e4cf46914efecc3de4129, type: 3}
   m_PrefabInstance: {fileID: 1995712369}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1995757889
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1995757890}
+  - component: {fileID: 1995757891}
+  m_Layer: 0
+  m_Name: S2_Arena_Mob2_Z
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1995757890
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1995757889}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 87, y: 12.1, z: 55.2}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1995757891
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1995757889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 2.1
+  patrolSpeed: 1.5
+  timeOffset: 1
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1001 &1996622748
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -352136,6 +352455,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8582451509887590953, guid: f8c0297a8d99e2747baeb5697c8ecb66, type: 3}
   m_PrefabInstance: {fileID: 2086022016}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2087628516
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2087628517}
+  - component: {fileID: 2087628518}
+  m_Layer: 0
+  m_Name: S2_Hub_Mob2_Z
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2087628517
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2087628516}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 78, y: 8.7, z: 35.5}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2087628518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2087628516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 2100000, guid: de8158839c354fccaa9384126c2a726c, type: 2}
+  beamMaterial: {fileID: 2100000, guid: 90a8258b19ce4f2c890c08aeac12c1b1, type: 2}
+  patrolRange: 1.6
+  patrolSpeed: 1.4
+  timeOffset: 0.9
+  contactRadius: 0.85
+  stompBounce: 11
+  bodyColor: {r: 0.85, g: 0.25, b: 0.3, a: 1}
 --- !u!1 &2087702613
 GameObject:
   m_ObjectHideFlags: 0
