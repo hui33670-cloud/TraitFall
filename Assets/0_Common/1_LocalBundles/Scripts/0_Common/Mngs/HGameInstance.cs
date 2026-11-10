@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using kgsh.debug.log;
 using UnityEngine;
 using KGSHLib;
@@ -106,6 +106,24 @@ public class HGameInstance : Singleton<HGameInstance>
     private void Update()
     {
         NetworkStateCheck();
+        CheckGlobalCheatKeys();
+    }
+
+    private void CheckGlobalCheatKeys()
+    {
+        if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f1Key.wasPressedThisFrame)
+        {
+            var hud = FindFirstObjectByType<HDungeonStageSelectHUD>();
+            if (hud != null)
+            {
+                hud.TriggerClearRankingCheat();
+            }
+            else
+            {
+                HClearRecordBoard.ClearAllRankings();
+                Debug.Log("[Cheat] F1 pressed: All rankings cleared successfully.");
+            }
+        }
     }
 
     private void OnEnable()

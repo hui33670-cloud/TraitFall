@@ -283,6 +283,26 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
         PlayerPrefs.Save();
     }
 
+    private static bool IsInvalidOrDummyNickName(string nickName)
+    {
+        if (string.IsNullOrWhiteSpace(nickName)) return true;
+        string trimmed = nickName.Trim();
+        return string.Equals(trimmed, "Deleted", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "Delete", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void CleanDeletedDummyRecords()
+    {
+        try
+        {
+            if (EnsureTable())
+            {
+                HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE LOWER(nickName) = 'deleted' OR LOWER(nickName) = 'delete'");
+            }
+        }
+        catch (Exception) { }
+    }
+
     private List<HClearRecord> QueryStageOrdered(int stageNumber)
     {
         var all = QueryAllRecords();
@@ -307,6 +327,7 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
 
     private List<HClearRecord> QueryAllRecords()
     {
+        CleanDeletedDummyRecords();
         var merged = new Dictionary<string, HClearRecord>();
 
         if (EnsureTable())
@@ -315,7 +336,7 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
             for (int i = 0; i < dbRows.Count; i++)
             {
                 var r = dbRows[i];
-                if (r == null || string.IsNullOrEmpty(r.nickName) || r.clearTime <= 0f) continue;
+                if (r == null || IsInvalidOrDummyNickName(r.nickName) || r.clearTime <= 0f) continue;
                 string key = $"{r.stageNumber}_{r.nickName}";
                 merged[key] = r;
             }
@@ -323,10 +344,16 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
 
         var backup = LoadPrefsBackup();
         bool backupChanged = false;
-        for (int i = 0; i < backup.records.Count; i++)
+        for (int i = backup.records.Count - 1; i >= 0; i--)
         {
             var r = backup.records[i];
-            if (r == null || string.IsNullOrEmpty(r.nickName) || r.clearTime <= 0f) continue;
+            if (r == null || IsInvalidOrDummyNickName(r.nickName))
+            {
+                backup.records.RemoveAt(i);
+                backupChanged = true;
+                continue;
+            }
+            if (r.clearTime <= 0f) continue;
             string key = $"{r.stageNumber}_{r.nickName}";
             if (!merged.TryGetValue(key, out var existing) || r.clearTime < existing.clearTime)
             {

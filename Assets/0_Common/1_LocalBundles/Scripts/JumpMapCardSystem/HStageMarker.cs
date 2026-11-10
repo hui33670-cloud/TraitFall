@@ -1,520 +1,186 @@
 using System.Collections.Generic;
-
-
-
 using TMPro;
-
-
-
 using UnityEngine;
 
-
-
-
-
-
-
 public enum E_StageMarkerType
-
-
-
 {
-
-
-
     Start,
-
-
-
     Goal,
-
-
-
     Checkpoint
-
-
-
 }
 
-
-
-
-
-
-
 /// <summary>
-
-
-
-/// 스테이지의 시작 지점 / 끝(골) 지점 / 중간 체크포인트를 월드에서 한눈에 구분되게 하는 표식.
-
-
-
-/// 발판 윗면 중앙에 배치하면(오브젝트 원점 = 발판 윗면) 패드 + 기둥 문 + 빛기둥 + 문구를 코드로 생성합니다.
-
-
-
-/// 체크포인트 타입은 플레이어가 닿으면 해당 위치를 낙하 리스폰 지점으로 등록합니다.
-
-
-
+/// 스테이지의 시작 지점 / 끝(골) 지점 / 중간 체크포인트를 월드에서 명확하게 표시하는 마커.
+/// - 시작 지점: 시야나 이동을 가로막는 상공 오브젝트 없이, 바닥에 깔끔하고 세련되게 밀착된 고대 황금 룬 스타트 패드.
+/// - 체크포인트: 대기 시 깃발이 깃대 하단에 내려가 있다가, 플레이어가 도달하면 깃대를 타고 꼭대기로 스르륵 게양되는 인터랙티브 깃발.
+/// - 골: 상단 세련된 ✦ GOAL ✦ 빌보드 텍스트.
 /// </summary>
-
-
-
 public class HStageMarker : MonoBehaviour
-
-
-
 {
-
-
-
     [Header("[종류]")]
-
-
-
     public E_StageMarkerType markerType = E_StageMarkerType.Start;
 
-
-
-    [Tooltip("표시 문구. 비워두면 종류별 기본 문구(START / GOAL / CHECKPOINT)")]
-
-
-
+    [Tooltip("표시 문구. 비워두면 종류별 기본 문구")]
     public string labelText = "";
 
-
-
-
-
-
+    [Tooltip("텍스트 폰트 에셋. 비워두면 게임 기본 깔끔한 폰트(Malgun_Clean_SDF) 적용")]
+    public TMP_FontAsset fontAsset;
 
     [Header("[머티리얼]")]
-
-
-
-    [Tooltip("불투명 + 이미션 머티리얼(색은 코드에서 MaterialPropertyBlock으로 지정)")]
-
-
-
+    [Tooltip("기본 고체 머티리얼")]
     public Material solidMaterial;
 
-
-
-    [Tooltip("반투명 빛기둥 머티리얼")]
-
-
-
+    [Tooltip("빛기둥/파티클 머티리얼")]
     public Material beamMaterial;
 
-
-
-
-
-
-
     [Header("[체크포인트 판정]")]
-
-
-
-    public float triggerRadius = 2.8f;
-
-
-
-
-
-
+    public float triggerRadius = 2.6f;
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-
-
-
     private static readonly int ColorId = Shader.PropertyToID("_Color");
-
-
-
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
+    // 색상 팔레트
+    private static readonly Color StartBaseColor = new Color(0.95f, 0.72f, 0.18f, 1f);        // 황금 호박색
+    private static readonly Color GoalColor = new Color(1.0f, 0.85f, 0.25f, 1f);             // 골드
+    private static readonly Color FlagIdleClothColor = new Color(0.35f, 0.45f, 0.55f, 1f);   // 대기 시 차분한 회청색
+    private static readonly Color FlagActiveClothColor = new Color(0.15f, 0.95f, 0.65f, 1f);  // 활성화 시 선명한 에메랄드 민트
+    private static readonly Color PoleColor = new Color(0.75f, 0.72f, 0.68f, 1f);             // 메탈릭 실버/스톤
 
-
-
-
-
-
-    private static readonly Color StartColor = new Color(0.95f, 0.65f, 0.15f, 1f);
-
-
-
-    private static readonly Color GoalColor = new Color(1.0f, 0.78f, 0.15f, 1f);
-
-
-
-    private static readonly Color CheckpointIdleColor = new Color(0.3f, 0.55f, 0.75f, 1f);
-
-
-
-    private static readonly Color CheckpointActiveColor = new Color(0.35f, 1.0f, 0.95f, 1f);
-
-
-
-
-
-
-
-    private readonly List<Renderer> _solidRenderers = new List<Renderer>();
-
-
-
-    private readonly List<Renderer> _beamRenderers = new List<Renderer>();
-
-
-
+    private readonly List<Renderer> _floorRuneRenderers = new List<Renderer>();
+    private Renderer _flagClothRenderer;
+    private Renderer _poleFinialRenderer;
     private TextMeshPro _label;
-
-
-
     private MaterialPropertyBlock _block;
-
-
-
     private bool _isActivated;
 
-
-
-
-
-
+    // 체크포인트 깃발 인터랙션 관련
+    private Transform _flagHoistRoot;
+    private Transform _flagClothTransform;
+    private float _flagCurrentY = 0.45f;
+    private const float FlagDownY = 0.45f;
+    private const float FlagUpY = 2.05f;
 
     public bool IsActivated => _isActivated;
 
-
-
-
-
-
-
     private void Awake()
-
-
-
     {
-
-
-
         _block = new MaterialPropertyBlock();
-
-
+        _isActivated = false;
+        _flagCurrentY = FlagDownY;
 
         BuildVisuals();
 
-
-
-
-
-
-
         if (markerType == E_StageMarkerType.Checkpoint)
-
-
-
         {
-
-
-
             var trigger = gameObject.AddComponent<SphereCollider>();
-
-
-
             trigger.isTrigger = true;
-
-
-
             trigger.radius = triggerRadius;
-
-
-
-            trigger.center = Vector3.up * 1.0f;
-
-
-
+            trigger.center = Vector3.up * 0.8f;
         }
 
-
-
-
-
-
-
         ApplyColors();
-
-
-
     }
 
+    private void Update()
+    {
+        float time = Time.time;
 
+        // 1. 체크포인트 깃발 게양 (하단 -> 꼭대기 슬라이드 업) 애니메이션
+        if (markerType == E_StageMarkerType.Checkpoint)
+        {
+            float targetY = _isActivated ? FlagUpY : FlagDownY;
+            if (Mathf.Abs(_flagCurrentY - targetY) > 0.001f)
+            {
+                float speed = _isActivated ? 4.8f : 2.5f;
+                _flagCurrentY = Mathf.MoveTowards(_flagCurrentY, targetY, Time.deltaTime * speed);
+                if (_flagHoistRoot != null)
+                {
+                    _flagHoistRoot.localPosition = new Vector3(0f, _flagCurrentY, 0f);
+                }
+            }
 
+            // 깃발 천 바람에 펄럭이는 애니메이션
+            if (_flagClothTransform != null)
+            {
+                float flutterSpeed = _isActivated ? 8.5f : 3.0f;
+                float flutterAngle = _isActivated ? 16.0f : 4.5f;
+                float angle = Mathf.Sin(time * flutterSpeed) * flutterAngle;
+                _flagClothTransform.localRotation = Quaternion.Euler(0f, angle, 0f);
+            }
+        }
 
-
-
+        // 2. 시작 지점 바닥 룬 은은한 호흡 펄스
+        if (markerType == E_StageMarkerType.Start && _floorRuneRenderers.Count > 0)
+        {
+            float pulse = 0.85f + Mathf.Sin(time * 2.4f) * 0.25f;
+            Color pulseEmission = StartBaseColor * pulse;
+            foreach (var rend in _floorRuneRenderers)
+            {
+                if (rend != null)
+                {
+                    rend.GetPropertyBlock(_block);
+                    _block.SetColor(EmissionColorId, pulseEmission);
+                    rend.SetPropertyBlock(_block);
+                }
+            }
+        }
+    }
 
     private void LateUpdate()
-
-
-
     {
-
-
-
         if (_label == null) return;
 
-
-
-
-
-
-
         Camera cam = Camera.main;
-
-
-
         if (cam == null && HQuarterViewCamera.I != null)
-
-
-
             cam = HQuarterViewCamera.I.GetComponent<Camera>();
 
-
-
         if (cam != null)
-
-
-
             _label.transform.rotation = cam.transform.rotation;
-
-
-
     }
-
-
-
-
-
-
 
     private void OnTriggerEnter(Collider other)
-
-
-
     {
-
-
-
         TryActivate(other);
-
-
-
     }
-
-
-
-
-
-
 
     private void OnTriggerStay(Collider other)
-
-
-
     {
-
-
-
         TryActivate(other);
-
-
-
     }
 
-
-
-
-
-
-
     private void TryActivate(Collider other)
-
-
-
     {
-
-
-
         if (markerType != E_StageMarkerType.Checkpoint || _isActivated) return;
 
-
-
-
-
-
-
         var player = other.GetComponent<HPlatformerPlayer>();
-
-
-
         if (player == null) player = other.GetComponentInParent<HPlatformerPlayer>();
-
-
-
         if (player == null) return;
 
-
-
-
-
-
-
         _isActivated = true;
-
-
-
-        player.SetStageCheckpoint(transform.position + Vector3.up * 0.1f);
-
-
+        player.SetStageCheckpoint(transform.position + Vector3.up * 0.15f);
 
         ApplyColors();
 
         HSoundMng.PlayButtonClick();
         if (HQuarterViewCamera.I != null)
         {
-            HQuarterViewCamera.I.TriggerFovPunch(4.8f);
-            HQuarterViewCamera.I.TriggerShake(0.15f, 0.18f);
+            HQuarterViewCamera.I.TriggerFovPunch(4.0f);
+            HQuarterViewCamera.I.TriggerShake(0.12f, 0.15f);
         }
-        HVfxManager.PlayCheckpointActivateVfx(transform.position);
+        HVfxManager.PlayCheckpointActivateVfx(transform.position + Vector3.up * 1.2f);
 
-        Debug.Log($"<color=cyan>[체크포인트]</color> '{name}' 등록 — 낙하 시 이 지점에서 부활합니다.");
-
-
-
+        Debug.Log($"<color=cyan>[체크포인트]</color> '{name}' 활성화 — 깃발이 꼭대기로 게양됩니다!");
     }
 
-
-
-
-
-
-
-    /// <summary>스테이지 재시작 시 체크포인트를 미등록 상태로 되돌립니다.</summary>
-
-
-
+    /// <summary>스테이지 재시작 시 체크포인트를 초기 상태로 되돌립니다.</summary>
     public void ResetMarker()
-
-
-
     {
-
-
-
         if (!_isActivated) return;
 
-
-
         _isActivated = false;
-
-
-
         ApplyColors();
-
-
-
     }
-
-
-
-
-
-
-
-    private Color CurrentColor()
-
-
-
-    {
-
-
-
-        switch (markerType)
-
-
-
-        {
-
-
-
-            case E_StageMarkerType.Start: return StartColor;
-
-
-
-            case E_StageMarkerType.Goal: return GoalColor;
-
-
-
-            default: return _isActivated ? CheckpointActiveColor : CheckpointIdleColor;
-
-
-
-        }
-
-
-
-    }
-
-
-
-
-
-
-
-    private string DefaultLabel()
-
-
-
-    {
-
-
-
-        switch (markerType)
-
-
-
-        {
-
-
-
-            case E_StageMarkerType.Start: return "START";
-
-
-
-            case E_StageMarkerType.Goal: return "GOAL";
-
-
-
-            default: return "CHECKPOINT";
-
-
-
-        }
-
-
-
-    }
-
-
-
-
-
-
 
     private void EnsureBaseMaterials()
     {
@@ -525,449 +191,346 @@ public class HStageMarker : MonoBehaviour
     }
 
     private void BuildVisuals()
-
-
-
     {
-
-
-
-        // 이미 자식 비주얼이 생성되어 있으면 중복 생성 방지
-
-
-
         for (int i = transform.childCount - 1; i >= 0; i--)
-
-
-
         {
-
-
-
             Destroy(transform.GetChild(i).gameObject);
-
-
-
         }
 
+        _floorRuneRenderers.Clear();
+        _flagClothRenderer = null;
+        _poleFinialRenderer = null;
+        _flagHoistRoot = null;
+        _flagClothTransform = null;
+        _label = null;
 
-
-        _solidRenderers.Clear();
-
-
-
-        _beamRenderers.Clear();
-
-
-
-
-
-
+        EnsureBaseMaterials();
 
         if (markerType == E_StageMarkerType.Goal)
-
-
-
         {
-
-
-
-            // 결승점은 던전 성문(Wall_DoorStand + Door_Middle)이 문 역할을 하므로 상단 GOAL 텍스트만 표시
-
-
-
-            CreateLabel(5.0f);
-
-
-
+            // 결승점: 상단 깔끔한 GOAL 라벨 (특수문자 도형 제외)
+            CreateLabel(5.0f, 4.2f, "GOAL");
             return;
-
-
-
         }
-
-
-
-
-
-
 
         if (markerType == E_StageMarkerType.Start)
-
         {
-
-            // [사용자 요청] 스타트 지점을 던전 느낌 나게 바꾸고 단순화
-
-            var stoneMat = Resources.Load<Material>("Materials/M_DungeonAltar");
-
-
-
-            // 1. 외곽 고대 석판 제단 원반 (어두운 던전 조각 석판 - 알타는 단색 페인트하지 않고 고유 텍스처 보존)
-
-            GameObject altar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-
-            altar.name = "DungeonStartAltar";
-
-            var altCol = altar.GetComponent<Collider>();
-
-            if (altCol != null) Destroy(altCol);
-
-            altar.transform.SetParent(transform, false);
-
-            altar.transform.localPosition = new Vector3(0f, 0.06f, 0f);
-
-            altar.transform.localScale = new Vector3(4.4f, 0.10f, 4.4f);
-
-            var aRend = altar.GetComponent<Renderer>();
-
-            aRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            aRend.receiveShadows = false;
-
-            if (stoneMat != null) aRend.sharedMaterial = stoneMat;
-
-
-
-            // 2. 내부 룬 서클 링 & 코어 (은은한 던전 호박색/골드 룬 발광)
-
-            AddPart(PrimitiveType.Cylinder, "RuneRing", new Vector3(0f, 0.12f, 0f), new Vector3(3.2f, 0.03f, 3.2f), false);
-
-            AddPart(PrimitiveType.Cylinder, "RuneCore", new Vector3(0f, 0.14f, 0f), new Vector3(1.6f, 0.03f, 1.6f), false);
-
-
-
-            // 시작 지점 이동 경로를 막던 좌우 횃불 제거 (제단 원반 + 룬 서클만 유지)
-
-
-
-            // 거대한 네온 녹색 START 간판을 제거하여 단순하고 웅장한 던전 제단 조성
-
+            // 시작 지점: 위에 아무것도 튀어나오지 않고 바닥에만 납작하게 깔린 깔끔한 룬 스타트 패드
+            BuildCleanStartPad();
             return;
-
         }
 
+        // 체크포인트: 게양되는 인터랙티브 깃발 (특수문자 도형 제외, 단독 텍스트)
+        BuildCheckpointFlag();
+        CreateLabel(2.85f, 2.8f, "CHECKPOINT");
+    }
 
+    /// <summary>
+    /// [시작 지점] 바닥에만 납작하게 깔끔하게 밀착된 고대 황금 룬 스타트 패드
+    /// (상공에 기둥, 텍스트, 큐브 등 거추장스러운 요소 일체 없음)
+    /// </summary>
+    private void BuildCleanStartPad()
+    {
+        var stoneMat = Resources.Load<Material>("Materials/M_DungeonAltar") ?? solidMaterial;
 
-        bool isCheckpoint = markerType == E_StageMarkerType.Checkpoint;
+        // 1. 최하단 어두운 석재 베이스 원반 (지름 3.8m, 바닥 두께 0.02m)
+        CreateFlatDisk("StartPad_Base", new Vector3(0f, 0.010f, 0f), new Vector3(3.8f, 0.020f, 3.8f), stoneMat);
 
+        // 2. 황금 룬 테두리 링 (지름 3.3m, 바닥 두께 0.025m)
+        var outerGoldRing = CreateFlatDisk("StartPad_GoldRing", new Vector3(0f, 0.013f, 0f), new Vector3(3.3f, 0.022f, 3.3f), solidMaterial);
+        _floorRuneRenderers.Add(outerGoldRing.GetComponent<Renderer>());
 
+        // 3. 내부 석재 안판 (지름 2.6m, 바닥 두께 0.028m)
+        CreateFlatDisk("StartPad_InnerPlate", new Vector3(0f, 0.015f, 0f), new Vector3(2.6f, 0.024f, 2.6f), stoneMat);
 
-        float padDiameter = isCheckpoint ? 2.6f : 4.4f;
+        // 4. 중심 황금 룬 코어 원반 (지름 1.3m, 바닥 두께 0.032m)
+        var centerCore = CreateFlatDisk("StartPad_CenterCore", new Vector3(0f, 0.018f, 0f), new Vector3(1.3f, 0.026f, 1.3f), solidMaterial);
+        _floorRuneRenderers.Add(centerCore.GetComponent<Renderer>());
 
+        // 5. 바닥 마법진 십자 룬 문양 (평평한 얇은 바)
+        var crossH = CreateFlatCube("StartPad_RuneCrossH", new Vector3(0f, 0.020f, 0f), new Vector3(2.6f, 0.022f, 0.16f), solidMaterial);
+        var crossV = CreateFlatCube("StartPad_RuneCrossV", new Vector3(0f, 0.020f, 0f), new Vector3(0.16f, 0.022f, 2.6f), solidMaterial);
+        _floorRuneRenderers.Add(crossH.GetComponent<Renderer>());
+        _floorRuneRenderers.Add(crossV.GetComponent<Renderer>());
 
-
-
-
-
-
-        // 발판 윗면에 깔리는 발광 패드
-
-
-
-        AddPart(PrimitiveType.Cylinder, "Pad", new Vector3(0f, 0.04f, 0f), new Vector3(padDiameter, 0.02f, padDiameter), false);
-
-
-
-
-
-
-
-        if (isCheckpoint)
-
-
-
+        // 6. 4방향 룬 도트 (모서리 악센트)
+        float dotDist = 1.05f;
+        Vector3[] dotPositions = {
+            new Vector3(dotDist, 0.022f, dotDist),
+            new Vector3(-dotDist, 0.022f, dotDist),
+            new Vector3(dotDist, 0.022f, -dotDist),
+            new Vector3(-dotDist, 0.022f, -dotDist)
+        };
+        for (int i = 0; i < dotPositions.Length; i++)
         {
-
-
-
-            // 깃대 + 깃발
-
-
-
-            AddPart(PrimitiveType.Cube, "Pole", new Vector3(0f, 1.1f, 0f), new Vector3(0.12f, 2.2f, 0.12f), false);
-
-
-
-            AddPart(PrimitiveType.Cube, "Flag", new Vector3(0.45f, 1.85f, 0f), new Vector3(0.9f, 0.5f, 0.06f), false);
-
-
-
-            AddPart(PrimitiveType.Cylinder, "Beam", new Vector3(0f, 2.5f, 0f), new Vector3(1.4f, 2.5f, 1.4f), true);
-
-
-
+            var dot = CreateFlatDisk($"StartPad_Dot_{i}", dotPositions[i], new Vector3(0.25f, 0.022f, 0.25f), solidMaterial);
+            _floorRuneRenderers.Add(dot.GetComponent<Renderer>());
         }
-
-
-
-
-
-
-
-        CreateLabel(3.0f);
-
-
-
     }
 
-
-
-
-
-
-
-    private void AddPart(PrimitiveType primitive, string partName, Vector3 localPosition, Vector3 localScale, bool isBeam)
+    /// <summary>
+    /// [체크포인트] 깃발이 아래에 내려가 있다가 도달 시 꼭대기로 게양되는 인터랙티브 깃발
+    /// </summary>
+    private void BuildCheckpointFlag()
     {
-        EnsureBaseMaterials();
-        GameObject part = GameObject.CreatePrimitive(primitive);
-
-
-
-        part.name = partName;
-
-
-
-
-
-
-
-        var collider = part.GetComponent<Collider>();
-
-
-
-        if (collider != null) Destroy(collider);
-
-
-
-
-
-
-
-        part.transform.SetParent(transform, false);
-
-
-
-        part.transform.localPosition = localPosition;
-
-
-
-        part.transform.localScale = localScale;
-
-
-
-
-
-
-
-        var rend = part.GetComponent<Renderer>();
-
-
-
-        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-
-
-        rend.receiveShadows = false;
-
-
-
-        if (isBeam)
-
-
-
-            rend.enabled = false;
-
-
-
-
-
-
-
-        Material mat = isBeam ? beamMaterial : solidMaterial;
-
-
-
-        if (mat != null) rend.sharedMaterial = mat;
-
-
-
-
-
-
-
-        (isBeam ? _beamRenderers : _solidRenderers).Add(rend);
-
-
-
+        var stoneMat = Resources.Load<Material>("Materials/M_DungeonAltar") ?? solidMaterial;
+
+        // 1. 바닥 깔끔한 마운트 패드 (직경 1.2m, 두께 0.03m)
+        CreateFlatDisk("Checkpoint_BaseMount", new Vector3(0f, 0.015f, 0f), new Vector3(1.2f, 0.030f, 1.2f), stoneMat);
+
+        // 깃대 고정 소켓
+        var socket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        socket.name = "PoleSocket";
+        RemoveCollider(socket);
+        socket.transform.SetParent(transform, false);
+        socket.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+        socket.transform.localScale = new Vector3(0.24f, 0.12f, 0.24f);
+        var socketRend = socket.GetComponent<Renderer>();
+        socketRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) socketRend.sharedMaterial = solidMaterial;
+
+        // 2. 세련된 깃대 (Pole: 높이 2.5m, 굵기 0.06m)
+        var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pole.name = "FlagPole";
+        RemoveCollider(pole);
+        pole.transform.SetParent(transform, false);
+        pole.transform.localPosition = new Vector3(0f, 1.25f, 0f);
+        pole.transform.localScale = new Vector3(0.06f, 1.25f, 0.06f);
+        var poleRend = pole.GetComponent<Renderer>();
+        poleRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) poleRend.sharedMaterial = solidMaterial;
+        Paint(poleRend, PoleColor, PoleColor * 0.2f);
+
+        // 3. 깃대 맨 꼭대기 황금 보주 캡 (Finial)
+        var finial = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        finial.name = "PoleFinial";
+        RemoveCollider(finial);
+        finial.transform.SetParent(transform, false);
+        finial.transform.localPosition = new Vector3(0f, 2.55f, 0f);
+        finial.transform.localScale = new Vector3(0.18f, 0.18f, 0.18f);
+        _poleFinialRenderer = finial.GetComponent<Renderer>();
+        _poleFinialRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) _poleFinialRenderer.sharedMaterial = solidMaterial;
+
+        // 4. 슬라이드 게양되는 깃발 루트 (초기 Y: FlagDownY)
+        var hoistObj = new GameObject("FlagHoistRoot");
+        hoistObj.transform.SetParent(transform, false);
+        hoistObj.transform.localPosition = new Vector3(0f, _flagCurrentY, 0f);
+        _flagHoistRoot = hoistObj.transform;
+
+        // 깃대 연결 링 2개 (상단/하단 메탈 마운트 링)
+        CreateHoistRing(hoistObj.transform, 0.36f);
+        CreateHoistRing(hoistObj.transform, -0.36f);
+
+        // 5. 깃발 천 (바람에 펄럭이는 회전 적용 트랜스폼)
+        var clothObj = new GameObject("FlagCloth");
+        clothObj.transform.SetParent(hoistObj.transform, false);
+        clothObj.transform.localPosition = new Vector3(0.04f, 0f, 0f); // 깃대 바로 오른쪽에서 펄럭임
+        _flagClothTransform = clothObj.transform;
+
+        // 절차적 중세 제비꼬리 기사 배너(Swallowtail Banner) 메시 생성
+        var meshFilter = clothObj.AddComponent<MeshFilter>();
+        meshFilter.sharedMesh = CreateSwallowtailFlagMesh();
+
+        _flagClothRenderer = clothObj.AddComponent<MeshRenderer>();
+        _flagClothRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        _flagClothRenderer.receiveShadows = false;
+        if (solidMaterial != null) _flagClothRenderer.sharedMaterial = solidMaterial;
     }
 
-
-
-
-
-
-
-    private void CreateLabel(float height)
-
-
-
+    private void CreateHoistRing(Transform parent, float localY)
     {
+        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.name = "HoistRing";
+        RemoveCollider(ring);
+        ring.transform.SetParent(parent, false);
+        ring.transform.localPosition = new Vector3(0f, localY, 0f);
+        ring.transform.localScale = new Vector3(0.10f, 0.035f, 0.10f);
+        var r = ring.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (solidMaterial != null) r.sharedMaterial = solidMaterial;
+        Paint(r, PoleColor, PoleColor * 0.3f);
+    }
 
+    /// <summary>
+    /// 세련된 중세 제비꼬리(Swallowtail) 양면 깃발 메시 생성
+    /// </summary>
+    private Mesh CreateSwallowtailFlagMesh()
+    {
+        var mesh = new Mesh();
+        mesh.name = "SwallowtailFlag";
 
+        // 폭 1.15m, 높이 0.84m의 양면 제비꼬리 배너
+        Vector3[] verts = new Vector3[]
+        {
+            // 앞면 정점
+            new Vector3(0f, 0.42f, 0f),       // 0: 좌상단
+            new Vector3(0f, -0.42f, 0f),      // 1: 좌하단
+            new Vector3(1.15f, 0.42f, 0f),    // 2: 우상단 꼬리
+            new Vector3(1.15f, -0.42f, 0f),   // 3: 우하단 꼬리
+            new Vector3(0.85f, 0.0f, 0f),     // 4: 안쪽으로 파인 꼬리 중앙
+            // 뒷면 정점
+            new Vector3(0f, 0.42f, 0f),       // 5
+            new Vector3(0f, -0.42f, 0f),      // 6
+            new Vector3(1.15f, 0.42f, 0f),    // 7
+            new Vector3(1.15f, -0.42f, 0f),   // 8
+            new Vector3(0.85f, 0.0f, 0f),     // 9
+        };
 
+        int[] tris = new int[]
+        {
+            // 앞면
+            0, 2, 4,
+            0, 4, 1,
+            1, 4, 3,
+            // 뒷면
+            5, 9, 7,
+            5, 6, 9,
+            6, 8, 9
+        };
+
+        Vector2[] uvs = new Vector2[]
+        {
+            new Vector2(0f, 1f),
+            new Vector2(0f, 0f),
+            new Vector2(1f, 1f),
+            new Vector2(1f, 0f),
+            new Vector2(0.74f, 0.5f),
+
+            new Vector2(0f, 1f),
+            new Vector2(0f, 0f),
+            new Vector2(1f, 1f),
+            new Vector2(1f, 0f),
+            new Vector2(0.74f, 0.5f),
+        };
+
+        mesh.vertices = verts;
+        mesh.triangles = tris;
+        mesh.uv = uvs;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private GameObject CreateFlatDisk(string diskName, Vector3 pos, Vector3 scale, Material mat)
+    {
+        var disk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        disk.name = diskName;
+        RemoveCollider(disk);
+        disk.transform.SetParent(transform, false);
+        disk.transform.localPosition = pos;
+        disk.transform.localScale = scale;
+        var r = disk.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        if (mat != null) r.sharedMaterial = mat;
+        return disk;
+    }
+
+    private GameObject CreateFlatCube(string cubeName, Vector3 pos, Vector3 scale, Material mat)
+    {
+        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.name = cubeName;
+        RemoveCollider(cube);
+        cube.transform.SetParent(transform, false);
+        cube.transform.localPosition = pos;
+        cube.transform.localScale = scale;
+        var r = cube.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        if (mat != null) r.sharedMaterial = mat;
+        return cube;
+    }
+
+    private void RemoveCollider(GameObject target)
+    {
+        var col = target.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+    }
+
+    private void CreateLabel(float height, float fontSize, string defaultText)
+    {
         var labelObj = new GameObject("Label");
-
-
-
         labelObj.transform.SetParent(transform, false);
-
-
-
         labelObj.transform.localPosition = new Vector3(0f, height, 0f);
 
-
-
-
-
-
-
         _label = labelObj.AddComponent<TextMeshPro>();
-
-
-
         _label.alignment = TextAlignmentOptions.Center;
-
-
-
-        _label.fontSize = markerType == E_StageMarkerType.Checkpoint ? 3.2f : 6.0f;
-
-
-
+        _label.fontSize = fontSize;
         _label.fontStyle = FontStyles.Bold;
+        _label.text = string.IsNullOrEmpty(labelText) ? defaultText : labelText;
 
-
-
-        _label.text = string.IsNullOrEmpty(labelText) ? DefaultLabel() : labelText;
-
-
-
-
-
-
-
-        var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
-
-
-
+        // 게임 메인 표준 폰트 적용 (인스펙터 지정 > Malgun_Clean_SDF > Oswald_Bold_SDF > Maplestory Bold SDF)
+        TMP_FontAsset font = fontAsset;
+        if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+        if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts/Oswald_Bold_SDF");
         if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
 
+        if (font != null)
+        {
+            _label.font = font;
+            if (font.material != null)
+            {
+                _label.fontSharedMaterial = font.material;
+            }
+        }
 
-
-        if (font != null) _label.font = font;
-
-
-
+        // 시인성을 위한 깔끔한 블랙 아웃라인
+        _label.outlineWidth = 0.22f;
+        _label.outlineColor = new Color32(0, 0, 0, 220);
     }
-
-
-
-
-
-
 
     private void ApplyColors()
-
-
-
     {
+        if (markerType == E_StageMarkerType.Start)
+        {
+            // 시작 지점 바닥 룬 색상
+            foreach (var rend in _floorRuneRenderers)
+            {
+                if (rend != null) Paint(rend, StartBaseColor, StartBaseColor * 0.9f);
+            }
+            return;
+        }
 
+        if (markerType == E_StageMarkerType.Goal)
+        {
+            if (_label != null)
+            {
+                _label.text = string.IsNullOrEmpty(labelText) ? "GOAL" : labelText;
+                _label.color = GoalColor;
+            }
+            return;
+        }
 
+        // 체크포인트 깃발
+        Color clothColor = _isActivated ? FlagActiveClothColor : FlagIdleClothColor;
+        float clothEmission = _isActivated ? 1.6f : 0.2f;
 
-        Color color = CurrentColor();
+        if (_flagClothRenderer != null)
+        {
+            Paint(_flagClothRenderer, clothColor, clothColor * clothEmission);
+        }
 
+        if (_poleFinialRenderer != null)
+        {
+            Color finialColor = _isActivated ? FlagActiveClothColor : new Color(0.85f, 0.75f, 0.25f, 1f);
+            Paint(_poleFinialRenderer, finialColor, finialColor * (_isActivated ? 1.8f : 0.4f));
+        }
 
-
-        float emission = (markerType == E_StageMarkerType.Checkpoint && !_isActivated) ? 0.35f : 1.6f;
-
-
-
-
-
-
-
-        foreach (var rend in _solidRenderers)
-
-
-
-            Paint(rend, color, color * emission);
-
-
-
-
-
-
-
-        Color beamColor = new Color(color.r, color.g, color.b, markerType == E_StageMarkerType.Checkpoint && !_isActivated ? 0.06f : 0.2f);
-
-
-
-        foreach (var rend in _beamRenderers)
-
-
-
-            Paint(rend, beamColor, beamColor * 0.6f);
-
-
-
-
-
-
-
-        if (_label != null) _label.color = color;
-
-
-
+        if (_label != null)
+        {
+            // 특수문자 도형을 완전히 제거하고 깔끔하게 텍스트만 표시
+            _label.text = string.IsNullOrEmpty(labelText) ? "CHECKPOINT" : labelText;
+            _label.color = _isActivated ? FlagActiveClothColor : new Color(0.70f, 0.78f, 0.88f, 0.85f);
+        }
     }
-
-
-
-
-
-
 
     private void Paint(Renderer rend, Color color, Color emission)
-
-
-
     {
-
-
-
         rend.GetPropertyBlock(_block);
-
-
-
         _block.SetColor(BaseColorId, color);
-
-
-
         _block.SetColor(ColorId, color);
-
-
-
         _block.SetColor(EmissionColorId, emission);
-
-
-
         rend.SetPropertyBlock(_block);
-
-
-
     }
-
-
-
 }
-
-
-

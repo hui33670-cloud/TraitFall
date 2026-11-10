@@ -37,8 +37,8 @@ public class HDungeonSettingsModal : MonoBehaviour
 
     private float _lastSfxTestTime = 0f;
 
-    // 로비는 버튼이 4개(스토리/닉네임/초기화/닫기)라 게임 중 설정 창(550)보다 조금 더 큼. 오디오 줄과 버튼 사이 여백을 쓰므로 한 줄 전체(62)만큼 키우지 않음
-    private const float LobbyWindowHeight = 770f;
+    // 로비는 오프닝 스토리/게임 다시 시작 2개 버튼 구성 (X 버튼으로 닫기 가능, 랭킹은 타이틀에서 확인 가능)
+    private const float LobbyWindowHeight = 620f;
 
     private static readonly Color MutedTint = new Color(1f, 0.55f, 0.48f, 1f);
 
@@ -483,7 +483,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
                 _onExitToTitle?.Invoke();
             });
 
-        // 6. 로비/타이틀 전용 액션 버튼 컨테이너 (타이틀에 던전 탐험·조작 가이드 버튼이 있으므로 스토리/초기화/닫기 3종 구성)
+        // 6. 로비/타이틀 전용 액션 버튼 컨테이너 (오프닝 스토리 / 게임 다시 시작 2종 구성)
         _lobbyActionsContainer = new GameObject("LobbyActions", typeof(RectTransform));
         _lobbyActionsContainer.transform.SetParent(winObj.transform, false);
         var laRect = _lobbyActionsContainer.GetComponent<RectTransform>();
@@ -491,7 +491,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         laRect.anchorMax = new Vector2(0.5f, 0f);
         laRect.pivot = new Vector2(0.5f, 0f);
         laRect.anchoredPosition = new Vector2(0f, 26f);
-        laRect.sizeDelta = new Vector2(700f, 290f);
+        laRect.sizeDelta = new Vector2(700f, 150f);
 
         var laVLayout = _lobbyActionsContainer.AddComponent<VerticalLayoutGroup>();
         laVLayout.spacing = 11f;
@@ -500,16 +500,6 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         laVLayout.childControlHeight = true;
         laVLayout.childForceExpandWidth = true;
         laVLayout.childForceExpandHeight = false;
-
-        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyRanking", "<b><color=#FBBF24>명예의 전당 (랭킹)</color></b>",
-            HDungeonUITheme.ButtonStyle.Secondary, () =>
-            {
-                Close();
-                if (HDungeonStageSelectHUD.Instance != null)
-                {
-                    HDungeonStageSelectHUD.Instance.ShowRanking();
-                }
-            });
 
         CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyStory", "<b><color=#FAE6B3>오프닝 스토리 다시보기</color></b>",
             HDungeonUITheme.ButtonStyle.Secondary, () =>
@@ -540,12 +530,6 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
                 {
                     HDungeonStoryIntroCutscene.ShowCutscene();
                 }
-            });
-
-        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyClose", "<b><color=#FFF4D0>설정 닫기</color></b>",
-            HDungeonUITheme.ButtonStyle.Primary, () =>
-            {
-                Close();
             });
 
         _modalRoot.SetActive(false);

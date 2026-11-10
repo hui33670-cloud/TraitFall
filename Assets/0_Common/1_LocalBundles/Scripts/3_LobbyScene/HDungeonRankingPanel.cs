@@ -317,7 +317,7 @@ public class HDungeonRankingPanel : MonoBehaviour
         Refresh();
     }
 
-    private void Refresh()
+    public void Refresh()
     {
         bool isStageTab = _tab == E_RankingTab.Stage;
         HDungeonUITheme.StyleButton(_stageTabImage, isStageTab ? HDungeonUITheme.ButtonStyle.Primary : HDungeonUITheme.ButtonStyle.Secondary, 1.4f);

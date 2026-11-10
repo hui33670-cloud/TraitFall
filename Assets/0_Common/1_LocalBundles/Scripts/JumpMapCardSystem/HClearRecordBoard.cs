@@ -163,4 +163,13 @@ public static class HClearRecordBoard
                 db.SaveJson(LocalDbCategory.Player, LocalDbRowKey.Main, HGameInstance.I.playerInfo);
         }
     }
+
+    /// <summary>
+    /// 모든 랭킹(순위표) 기록을 완전 삭제 초기화합니다. (치트키 F1 등에서 호출)
+    /// </summary>
+    public static void ClearAllRankings()
+    {
+        Repository?.DeleteAll();
+        UnityEngine.Debug.Log("[HClearRecordBoard] All ranking records cleared successfully by cheat key.");
+    }
 }
