@@ -17,12 +17,56 @@ public class HSpikeHazard : HStageObject
     [Tooltip("가시 아래에 어두운 바닥 슬랩을 깔지 여부(스테이지 바닥용)")]
     public bool hasBaseSlab = false;
 
-    private static readonly Color IronPlateColor = new Color(0.09f, 0.10f, 0.12f, 1f);
-    private static readonly Color IronPlateEmission = new Color(0.01f, 0.01f, 0.02f, 1f);
-    private static readonly Color SteelBladeColor = new Color(0.82f, 0.87f, 0.94f, 1f);
-    private static readonly Color SteelBladeEmission = new Color(0.10f, 0.13f, 0.18f, 1f);
-    private static readonly Color CrimsonTipColor = new Color(0.85f, 0.10f, 0.08f, 1f);
-    private static readonly Color CrimsonTipEmission = new Color(0.75f, 0.06f, 0.04f, 1f);
+    private static readonly Color IronPlateColor = new Color(0.16f, 0.17f, 0.20f, 1f);
+    private static readonly Color IronPlateEmission = new Color(0.02f, 0.02f, 0.03f, 1f);
+    private static readonly Color SteelBladeColor = new Color(0.90f, 0.94f, 0.98f, 1f);
+    private static readonly Color SteelBladeEmission = new Color(0.12f, 0.15f, 0.20f, 1f);
+    private static readonly Color CrimsonTipColor = new Color(0.96f, 0.15f, 0.10f, 1f);
+    private static readonly Color CrimsonTipEmission = new Color(0.90f, 0.12f, 0.08f, 1f);
+
+    private static Material _ironBaseMaterial;
+    private static Material _steelBladeMaterial;
+    private static Material _crimsonTipMaterial;
+
+    protected override void EnsureBaseMaterials()
+    {
+#if UNITY_EDITOR
+        if (_ironBaseMaterial == null)
+            _ironBaseMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_Hazard_SpikeIronBase.mat");
+        if (_steelBladeMaterial == null)
+            _steelBladeMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_Hazard_SpikeBlade.mat");
+        if (_crimsonTipMaterial == null)
+            _crimsonTipMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_Hazard_Spike.mat");
+#endif
+        if (_ironBaseMaterial == null || _steelBladeMaterial == null || _crimsonTipMaterial == null)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (_ironBaseMaterial == null && shader != null)
+            {
+                _ironBaseMaterial = new Material(shader) { name = "M_SpikeIronBase_Clean" };
+                _ironBaseMaterial.SetColor("_BaseColor", IronPlateColor);
+                _ironBaseMaterial.SetFloat("_Metallic", 0.85f);
+                _ironBaseMaterial.SetFloat("_Smoothness", 0.45f);
+            }
+            if (_steelBladeMaterial == null && shader != null)
+            {
+                _steelBladeMaterial = new Material(shader) { name = "M_SpikeBlade_Steel" };
+                _steelBladeMaterial.SetColor("_BaseColor", SteelBladeColor);
+                _steelBladeMaterial.SetFloat("_Metallic", 0.95f);
+                _steelBladeMaterial.SetFloat("_Smoothness", 0.85f);
+            }
+            if (_crimsonTipMaterial == null && shader != null)
+            {
+                _crimsonTipMaterial = new Material(shader) { name = "M_SpikeTip_Crimson" };
+                _crimsonTipMaterial.SetColor("_BaseColor", CrimsonTipColor);
+                _crimsonTipMaterial.EnableKeyword("_EMISSION");
+                _crimsonTipMaterial.SetColor("_EmissionColor", CrimsonTipEmission * 1.6f);
+                _crimsonTipMaterial.SetFloat("_Metallic", 0.4f);
+                _crimsonTipMaterial.SetFloat("_Smoothness", 0.75f);
+            }
+        }
+        solidMaterial = _steelBladeMaterial;
+    }
 
     private void Awake()
     {
@@ -82,8 +126,7 @@ public class HSpikeHazard : HStageObject
         baseObj.GetComponent<MeshFilter>().sharedMesh = ironBaseMesh;
         var baseRend = baseObj.GetComponent<MeshRenderer>();
         baseRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (solidMaterial != null) baseRend.sharedMaterial = solidMaterial;
-        Paint(baseRend, IronPlateColor, IronPlateEmission);
+        baseRend.sharedMaterial = _ironBaseMaterial ?? solidMaterial;
 
         // 2. 8면체 연마 강철 스파이크 몸체
         var bladeObj = new GameObject("Spikes", typeof(MeshFilter), typeof(MeshRenderer));
@@ -91,8 +134,7 @@ public class HSpikeHazard : HStageObject
         bladeObj.GetComponent<MeshFilter>().sharedMesh = steelBladeMesh;
         var bladeRend = bladeObj.GetComponent<MeshRenderer>();
         bladeRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (solidMaterial != null) bladeRend.sharedMaterial = solidMaterial;
-        Paint(bladeRend, SteelBladeColor, SteelBladeEmission);
+        bladeRend.sharedMaterial = _steelBladeMaterial ?? solidMaterial;
 
         // 3. 예리한 핏빛 강철 창끝 포인트
         var tipObj = new GameObject("SpikeTips", typeof(MeshFilter), typeof(MeshRenderer));
@@ -100,8 +142,7 @@ public class HSpikeHazard : HStageObject
         tipObj.GetComponent<MeshFilter>().sharedMesh = crimsonTipMesh;
         var tipRend = tipObj.GetComponent<MeshRenderer>();
         tipRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (solidMaterial != null) tipRend.sharedMaterial = solidMaterial;
-        Paint(tipRend, CrimsonTipColor, CrimsonTipEmission);
+        tipRend.sharedMaterial = _crimsonTipMaterial ?? solidMaterial;
     }
 
     private void BuildHighDetailSpikeTrap(out Mesh ironBaseMesh, out Mesh steelBladeMesh, out Mesh crimsonTipMesh)

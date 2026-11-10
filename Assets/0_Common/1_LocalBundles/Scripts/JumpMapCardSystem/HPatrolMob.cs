@@ -181,7 +181,20 @@ public class HPatrolMob : HStageObject
             }
         }
 
-        transform.position = GetPatrolBase() + GetPatrolAxis() * x;
+        Vector3 basePos = GetPatrolBase();
+        Vector3 targetPos = basePos + GetPatrolAxis() * x;
+
+        // [낭떠러지/발판 이탈 방지] 목표 위치 아래 1.2m 이내에 땅(Collider)이 있을 때만 이동 허용
+        Vector3 rayStart = targetPos + Vector3.up * 0.35f;
+        if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 1.2f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        {
+            transform.position = targetPos;
+        }
+        else
+        {
+            // 발판 끝자락 도달 시 허공으로 걸어나가지 않고 기준 위치 방향으로 안전하게 클램프
+            transform.position = Vector3.MoveTowards(transform.position, basePos, Time.deltaTime * patrolSpeed);
+        }
     }
 
     private void TryBindRidePlatform()
