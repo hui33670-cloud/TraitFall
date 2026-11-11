@@ -1617,9 +1617,12 @@ public class GameScene : Singleton<GameScene>
 
         var result = new PopupResultRequest
         {
-            title = $"<b>[ 클리어 ]</b>  {HStageRecordStore.ToRichText(clearResult.totalMask)}",
+            title = "<b>[ 던전 클리어 ]</b>",
             summary = BuildClearSummary(clearResult, rankResult),
-            cancelable = false
+            cancelable = false,
+            showStarsAnimation = true,
+            starMask = clearResult.totalMask,
+            newStarMask = clearResult.newMask
         };
 
         // 다음 스테이지가 존재하면 [다음 스테이지] 버튼 추가

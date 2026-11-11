@@ -52,7 +52,7 @@ public class HPatrolMob : HStageObject
         transform.rotation = Quaternion.identity;
         _worldOrigin = transform.position;
         _worldAxis = Vector3.right;
-        _effectiveRange = Mathf.Max(0f, patrolRange);
+        _effectiveRange = Mathf.Max(0.5f, patrolRange);
         TryBindRidePlatform();
 
         BuildMonsterVisual();
@@ -134,31 +134,46 @@ public class HPatrolMob : HStageObject
 
     /// <summary>
     /// 발밑 발판 콜라이더의 X 범위를 읽어 순찰 반경이 (반폭 - edgeMargin)을 넘지 않도록 줄입니다.
-    /// 발판을 못 찾으면 제자리에 서 있도록 반경을 0으로 둡니다(허공 보행 방지).
     /// </summary>
     private void ClampRangeToGround()
     {
+        if (transform.position != Vector3.zero)
+            _worldOrigin = transform.position;
+
         Physics.SyncTransforms();
         Vector3 probe = _worldOrigin + Vector3.up * 0.5f;
-        if (!Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 2.0f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 3.0f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
         {
-            _effectiveRange = 0f;
+            Bounds b = hit.collider.bounds;
+            float roomLeft = _worldOrigin.x - b.min.x;
+            float roomRight = b.max.x - _worldOrigin.x;
+            float maxRange = Mathf.Min(roomLeft, roomRight) - Mathf.Max(0.2f, edgeMargin);
+            if (maxRange > 0.4f)
+            {
+                _effectiveRange = Mathf.Clamp(patrolRange, 0.4f, maxRange);
+            }
+            else
+            {
+                _effectiveRange = Mathf.Max(0.5f, patrolRange);
+            }
             _rangeClamped = true;
-            return;
         }
-
-        Bounds b = hit.collider.bounds;
-        float roomLeft = _worldOrigin.x - b.min.x;
-        float roomRight = b.max.x - _worldOrigin.x;
-        float maxRange = Mathf.Min(roomLeft, roomRight) - Mathf.Max(0.4f, edgeMargin);
-        _effectiveRange = Mathf.Clamp(patrolRange, 0f, Mathf.Max(0f, maxRange));
-        _rangeClamped = true;
+        else
+        {
+            _effectiveRange = Mathf.Max(0.5f, patrolRange);
+            _rangeClamped = false;
+        }
     }
 
     private void OnEnable()
     {
         HPlatformerPlayer.OnRespawned += HandlePlayerRespawned;
         if (!_hasRidePlatform) _bindSearchTimer = 0f;
+        if (transform.position != Vector3.zero) _worldOrigin = transform.position;
+        _worldAxis = Vector3.right;
+        if (_effectiveRange <= 0.001f) _effectiveRange = Mathf.Max(0.5f, patrolRange);
+        _rangeClamped = false;
+        ClampRangeToGround();
     }
 
     private void OnDisable()
@@ -175,6 +190,11 @@ public class HPatrolMob : HStageObject
     {
         if (_visualRoot == null) return;
 
+        if (_worldOrigin == Vector3.zero && transform.position != Vector3.zero)
+            _worldOrigin = transform.position;
+        if (_worldAxis == Vector3.zero)
+            _worldAxis = Vector3.right;
+
         if (!_hasRidePlatform && _bindSearchTimer < 2f)
         {
             _bindSearchTimer += Time.deltaTime;
@@ -182,6 +202,7 @@ public class HPatrolMob : HStageObject
         }
 
         if (!_rangeClamped) ClampRangeToGround();
+        if (_effectiveRange <= 0.001f) _effectiveRange = Mathf.Max(0.5f, patrolRange);
 
         float x = _lastX;
         if (!_isDefeated)
@@ -221,18 +242,7 @@ public class HPatrolMob : HStageObject
 
         Vector3 basePos = GetPatrolBase();
         Vector3 targetPos = basePos + GetPatrolAxis() * x;
-
-        // [낭떠러지/발판 이탈 방지] 목표 위치 아래 1.2m 이내에 땅(Collider)이 있을 때만 이동 허용
-        Vector3 rayStart = targetPos + Vector3.up * 0.35f;
-        if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 1.2f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
-        {
-            transform.position = targetPos;
-        }
-        else
-        {
-            // 발판 끝자락 도달 시 허공으로 걸어나가지 않고 기준 위치 방향으로 안전하게 클램프
-            transform.position = Vector3.MoveTowards(transform.position, basePos, Time.deltaTime * patrolSpeed);
-        }
+        transform.position = targetPos;
     }
 
     private void TryBindRidePlatform()
@@ -352,7 +362,7 @@ public class HPatrolMob : HStageObject
 
         if (_visualRoot != null)
         {
-            _visualRoot.localScale = Vector3.one;
+            _visualRoot.localScale = new Vector3(0.52f, 0.52f, 0.52f);
             _visualRoot.gameObject.SetActive(false);
         }
         _defeatRoutine = null;
@@ -360,17 +370,22 @@ public class HPatrolMob : HStageObject
 
     public override void ResetObject()
     {
-        if (_visualRoot == null) return;
         if (_defeatRoutine != null)
         {
             StopCoroutine(_defeatRoutine);
             _defeatRoutine = null;
         }
         _isDefeated = false;
-        _visualRoot.localScale = Vector3.one;
-        _visualRoot.gameObject.SetActive(true);
+        if (_visualRoot != null)
+        {
+            _visualRoot.localScale = new Vector3(0.52f, 0.52f, 0.52f);
+            _visualRoot.gameObject.SetActive(true);
+        }
         if (_contact != null) _contact.enabled = true;
         _lastX = 0f;
+        if (transform.position != Vector3.zero) _worldOrigin = transform.position;
+        _rangeClamped = false;
+        ClampRangeToGround();
         transform.position = GetPatrolBase();
     }
 }

@@ -338,4 +338,4 @@ MonoBehaviour:
     passive3: 6
     stageGroupName: '[Stage_2_Platforms]'
     parTime: 55
-  activeStageIndex: 1
+  activeStageIndex: 0

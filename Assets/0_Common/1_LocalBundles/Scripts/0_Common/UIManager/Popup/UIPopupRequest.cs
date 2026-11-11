@@ -93,6 +93,11 @@ public class PopupResultRequest : UIPopupRequest
     public string summaryKey;
     public string summary;
     public List<PopupButton> buttons = new List<PopupButton>();
+
+    // [클리어 별 DOTween 순차 연출 옵션]
+    public bool showStarsAnimation;
+    public int starMask;
+    public int newStarMask;
 }
 
 /// <summary>결과창 + 보상 아이템 목록.</summary>
