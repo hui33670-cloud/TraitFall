@@ -7,8 +7,8 @@
         {
           "kind": "basic",
           "name": "S2_01_Basic",
-          "center": [70.0, 0.7, 6.0],
-          "size": [4.5, 0.8, 3.6],
+          "center": [70.0, 0.8, 6.5],
+          "size": [4.0, 0.8, 3.4],
           "mobs": 1,
           "mobRange": 1.2,
           "mobLane": 0.0,
@@ -17,41 +17,39 @@
         {
           "kind": "basic",
           "name": "S2_02_Basic",
-          "center": [68.0, 1.5, 12.0],
+          "center": [67.0, 1.6, 12.5],
           "size": [3.6, 0.8, 3.4]
         },
         {
-          "kind": "moving",
-          "name": "S2_03_Moving",
-          "center": [66.5, 2.3, 18.0],
-          "size": [3.6, 0.8, 3.2],
-          "move": [2.5, 0.0, 0.0],
-          "speed": 1.3
+          "kind": "basic",
+          "name": "S2_03_Basic",
+          "center": [64.0, 2.4, 18.5],
+          "size": [3.6, 0.8, 3.4]
         },
         {
           "kind": "basic",
           "name": "S2_04_Basic",
-          "center": [65.0, 3.1, 24.0],
-          "size": [3.4, 0.8, 3.4]
-        },
-        {
-          "kind": "basic",
-          "name": "S2_05_Basic",
-          "center": [65.0, 3.8, 34.5],
-          "size": [3.4, 0.8, 3.4]
+          "center": [64.0, 3.2, 29.0],
+          "size": [3.6, 0.8, 3.4]
         },
         {
           "kind": "moving",
-          "name": "S2_06_Moving",
-          "center": [67.5, 4.8, 41.0],
+          "name": "S2_05_Moving",
+          "center": [67.0, 4.0, 35.0],
           "size": [3.6, 0.8, 3.2],
-          "move": [0.0, 0.0, 2.0],
-          "speed": 1.4
+          "move": [2.0, 0.0, 0.0],
+          "speed": 1.3
+        },
+        {
+          "kind": "basic",
+          "name": "S2_06_Basic",
+          "center": [70.0, 4.8, 41.5],
+          "size": [3.6, 0.8, 3.4]
         },
         {
           "kind": "plaza",
           "name": "S2_Hub",
-          "center": [72.0, 5.8, 49.0],
+          "center": [72.0, 5.8, 48.0],
           "size": [6.5, 1.0, 6.5],
           "checkpoint": true,
           "mobs": 3,
@@ -60,36 +58,27 @@
           "speed": 1.5
         },
         {
+          "kind": "basic",
+          "name": "S2_08_Basic",
+          "center": [74.0, 7.0, 54.0],
+          "size": [3.6, 0.8, 3.4]
+        },
+        {
           "kind": "moving",
-          "name": "S2_08_Moving",
-          "center": [74.5, 7.0, 57.5],
+          "name": "S2_09_Moving",
+          "center": [72.0, 11.5, 61.5],
           "size": [3.6, 0.8, 3.2],
-          "move": [2.0, 0.0, 0.0],
-          "speed": 1.5
+          "move": [1.8, 0.0, 0.0],
+          "speed": 1.3
         },
         {
           "kind": "basic",
-          "name": "S2_09_LadderBase",
-          "center": [74.0, 10.8, 65.0],
-          "size": [3.6, 0.8, 3.6]
-        },
-        {
-          "kind": "pillar",
-          "name": "S2_10_Pillar",
-          "center": [76.5, 14.5, 65.0],
-          "width": 3.0,
-          "height": 8.0
+          "name": "S2_10_Basic",
+          "center": [69.0, 12.8, 68.5],
+          "size": [3.6, 0.8, 3.4]
         }
       ],
-      "extras": [
-        {
-          "kind": "ladder",
-          "name": "S2_Ladder",
-          "center": [75.0, 11.2, 65.0],
-          "height": 3.5,
-          "dir": "+x"
-        }
-      ]
+      "extras": []
     },
     {
       "stageNumber": 3,

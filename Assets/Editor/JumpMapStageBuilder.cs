@@ -21,7 +21,7 @@ public static class JumpMapStageBuilder
     private const string LayoutPath = "Assets/Editor/JumpMapStageLayouts.json";
     private const string PlatformPrefabDir = "Assets/0_Common/1_LocalBundles/Prefabs/PuzzlePlatforms/";
     private const string HazardPrefabDir = "Assets/0_Common/1_LocalBundles/Prefabs/Hazards/";
-    private const float MobScale = 0.75f;
+    private const float MobScale = 1.0f;
 
 #pragma warning disable 0649 // JsonUtility 가 채우는 데이터 필드
     [System.Serializable]
@@ -172,6 +172,8 @@ public static class JumpMapStageBuilder
                     patrol.patrolRange = item.mobRange;
                     patrol.patrolSpeed = item.speed > 0f ? item.speed : 1.5f;
                     patrol.timeOffset = m * (2f * Mathf.PI * Mathf.Max(0.5f, item.mobRange) / patrol.patrolSpeed) / 3f;
+                    patrol.contactRadius = 0.65f;
+                    patrol.stompBounce = 13.0f;
                     EditorUtility.SetDirty(patrol);
                 }
                 afterGoal.Add(mob.transform);

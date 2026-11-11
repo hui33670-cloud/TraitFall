@@ -21,7 +21,7 @@ public class HPatrolMob : HStageObject
 
     [Header("[전투 및 스톰프 도약]")]
     [Tooltip("플레이어 감지 및 스톰프 트리거 반경")]
-    public float contactRadius = 0.85f;
+    public float contactRadius = 0.65f;
     [Tooltip("밟아서 처치했을 때 플레이어가 튕겨 오르는 힘")]
     public float stompBounce = 13.0f;
     public Color bodyColor = new Color(0.82f, 0.18f, 0.26f, 1f);
@@ -60,7 +60,7 @@ public class HPatrolMob : HStageObject
         var contact = gameObject.AddComponent<SphereCollider>();
         contact.isTrigger = true;
         contact.radius = contactRadius;
-        contact.center = new Vector3(0f, 0.35f, 0f);
+        contact.center = new Vector3(0f, 0.55f, 0f);
         _contact = contact;
     }
 
@@ -68,7 +68,7 @@ public class HPatrolMob : HStageObject
     {
         _visualRoot = new GameObject("Visual").transform;
         _visualRoot.SetParent(transform, false);
-        _visualRoot.localScale = new Vector3(0.52f, 0.52f, 0.52f); // 아기자기하고 귀여운 미니 몬스터 비율
+        _visualRoot.localScale = Vector3.one; // 묵직하고 당당한 몬스터 비율 (플레이어에게 위협적인 크기)
 
         Color armorDark = new Color(0.16f, 0.17f, 0.22f, 1f);
         Color hornGold = new Color(0.95f, 0.76f, 0.22f, 1f);
@@ -294,28 +294,25 @@ public class HPatrolMob : HStageObject
 
         Vector3 mobPos = transform.position;
         Vector3 playerFoot = player.GetFootPosition();
-        Vector3 playerCenter = player.transform.position;
 
-        // 관대한 스톰프(머리 밟기) 판정:
-        // 1) 플레이어의 발 위치가 몬스터 중심부(y + 0.10f) 이상이거나 플레이어 중심이 몬스터보다 확실히 위에 있을 때
-        // 2) 플레이어가 낙하 중이거나 정점 부근 체공 중(Velocity.y <= 1.5f)일 때
-        // 3) 낙하 속도가 있는 상태(Velocity.y < -0.1f)에서 몬스터 상단 영역으로 진입했을 때
-        bool isAbove = (playerFoot.y >= mobPos.y + 0.08f) || (playerCenter.y >= mobPos.y + 0.30f);
-        bool isFallingOrApex = player.Velocity.y <= 1.5f;
+        // 머리를 위에서 밟았을 때(Stomp)만 처치:
+        // 1) 플레이어가 바닥에 서서 걷는 상태가 아니라 공중에 떠 있어야 함 (!player.IsGrounded)
+        // 2) 플레이어가 아래로 하강 중이거나 점프 최고 정점 부근이어야 함 (Velocity.y <= 0.2f)
+        // 3) 플레이어의 발 위치가 몬스터 가슴/머리 상단(mobPos.y + 0.50m) 이상이어야 함
+        // ※ 지상에서 수평으로 걸어들어오거나(IsGrounded==true), 아래에서 위로 솟구치며 닿은 경우 무조건 플레이어 사망!
+        bool isAirborne = !player.IsGrounded;
+        bool isFallingOrApex = player.Velocity.y <= 0.2f;
+        float relativeFootY = playerFoot.y - mobPos.y;
+        bool isAboveHead = relativeFootY >= 0.50f;
 
-        if (isAbove && isFallingOrApex)
+        if (isAirborne && isFallingOrApex && isAboveHead)
         {
-            Defeat(player);
-        }
-        else if (player.Velocity.y < -0.15f && playerCenter.y > mobPos.y)
-        {
-            // 위에서 낙하하며 닿은 경우 무조건 스톰프 성공 처리!
             Defeat(player);
         }
         else
         {
-            // 완전 지상에서 옆구리로 걸어들어왔거나, 아래에서 위로 솟구치며 부딪힌 경우에만 사망
-            KillPlayer(player, "몹에게 닿았습니다", HPlatformerPlayer.EDeathCause.Monster, transform.position);
+            // 지상 보행 충돌 또는 측면/하단 충돌 시 플레이어 사망
+            KillPlayer(player, "몬스터와 충돌했습니다", HPlatformerPlayer.EDeathCause.Monster, transform.position);
         }
     }
 
@@ -336,7 +333,7 @@ public class HPatrolMob : HStageObject
         player.GrantStompAirJump();
 
         // 2. 3D 충격파 링 & 스타버스트 타격 이펙트 폭발
-        HVfxManager.PlayBounceVfx(transform.position + Vector3.up * 0.35f, isSuper: false, isPerfect: true);
+        HVfxManager.PlayBounceVfx(transform.position + Vector3.up * 0.55f, isSuper: false, isPerfect: true);
 
         // 3. 납작하게 찌그러진 뒤 펑 터지는 스쿼시 처치 모션
         if (_defeatRoutine != null) StopCoroutine(_defeatRoutine);
@@ -362,7 +359,7 @@ public class HPatrolMob : HStageObject
 
         if (_visualRoot != null)
         {
-            _visualRoot.localScale = new Vector3(0.52f, 0.52f, 0.52f);
+            _visualRoot.localScale = Vector3.one;
             _visualRoot.gameObject.SetActive(false);
         }
         _defeatRoutine = null;
@@ -378,7 +375,7 @@ public class HPatrolMob : HStageObject
         _isDefeated = false;
         if (_visualRoot != null)
         {
-            _visualRoot.localScale = new Vector3(0.52f, 0.52f, 0.52f);
+            _visualRoot.localScale = Vector3.one;
             _visualRoot.gameObject.SetActive(true);
         }
         if (_contact != null) _contact.enabled = true;
