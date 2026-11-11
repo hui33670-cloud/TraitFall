@@ -2549,7 +2549,14 @@ private void OnDestroy()
         if (oldGroup != null) Destroy(oldGroup.gameObject);
 
         var existingBtn = canvasTrans.Find("Btn_SettingsGear");
-        if (existingBtn != null) return;
+        if (existingBtn != null)
+        {
+            // FixedField에 배치된 프리팹(HUD_SettingsGear/HUD_RetryStage)이면 클릭 이벤트만 연결
+            WireSettingsGearButton(existingBtn.GetComponent<Button>());
+            WireRetryStageButton(canvasTrans.Find("Btn_RetryStage"));
+            EnsureSettingsMenuModal();
+            return;
+        }
 
         GameObject btnObj = new GameObject("Btn_SettingsGear", typeof(RectTransform), typeof(Image), typeof(Button));
         btnObj.transform.SetParent(canvasTrans, false);
@@ -2610,7 +2617,11 @@ private void OnDestroy()
 
         // 모바일/PC 즉시 재도전(↺) 버튼 생성
         var existingRetryBtn = canvasTrans.Find("Btn_RetryStage");
-        if (existingRetryBtn == null)
+        if (existingRetryBtn != null)
+        {
+            WireRetryStageButton(existingRetryBtn);
+        }
+        else
         {
             GameObject retryObj = new GameObject("Btn_RetryStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
             retryObj.transform.SetParent(canvasTrans, false);
@@ -2663,6 +2674,36 @@ private void OnDestroy()
 
         // 인게임 메뉴 모달 선행 준비
         EnsureSettingsMenuModal();
+    }
+
+    private void WireSettingsGearButton(Button button)
+    {
+        if (button == null) return;
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(() =>
+        {
+            HSoundMng.PlayButtonClick();
+            ToggleSettingsMenu();
+        });
+    }
+
+    private void WireRetryStageButton(Transform retry)
+    {
+        if (retry == null) return;
+        var button = retry.GetComponent<Button>();
+        if (button == null) return;
+        var dButton = retry.GetComponent<HDungeonUIButton>();
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(() =>
+        {
+            HSoundMng.PlayButtonClick();
+            System.Action restart = () =>
+            {
+                if (GameScene.I != null) GameScene.I.RestartStage(keepCards: true);
+            };
+            if (dButton != null) dButton.AnimateClick(() => restart());
+            else restart();
+        });
     }
 
     /// <summary>

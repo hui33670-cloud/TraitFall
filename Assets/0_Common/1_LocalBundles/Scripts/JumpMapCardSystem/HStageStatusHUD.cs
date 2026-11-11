@@ -169,6 +169,8 @@ public class HStageStatusHUD : MonoBehaviour
         var existing = parent.Find("StageTitleBadge");
         if (existing != null)
         {
+            // 씬에 배치된 프리팹(HUD_StageTitleBadge)이 있으면 그대로 연결해서 사용
+            if (BindStageBadge(existing)) return;
             Destroy(existing.gameObject);
         }
 
@@ -257,6 +259,7 @@ public class HStageStatusHUD : MonoBehaviour
         var existing = parent.Find("StageStatsPanel");
         if (existing != null)
         {
+            if (BindStatsPanel(existing)) return;
             Destroy(existing.gameObject);
         }
 
@@ -296,6 +299,7 @@ public class HStageStatusHUD : MonoBehaviour
         var existing = parent.Find("StageCenterBanner");
         if (existing != null)
         {
+            if (BindCenterBanner(existing)) return;
             Destroy(existing.gameObject);
         }
 
@@ -645,7 +649,11 @@ public class HStageStatusHUD : MonoBehaviour
     {
         Transform parent = GetSafeUIParent();
         var existing = parent.Find("StageQuestPanel");
-        if (existing != null) Destroy(existing.gameObject);
+        if (existing != null)
+        {
+            if (BindQuestPanel(existing)) return;
+            Destroy(existing.gameObject);
+        }
 
         // 루트: 화면 우측 끝(톱니바퀴 버튼 바로 아래)에 붙는 헤더 크기의 앵커
         _questPanel = new GameObject("StageQuestPanel", typeof(RectTransform));
@@ -777,6 +785,67 @@ public class HStageStatusHUD : MonoBehaviour
             string stars = Gold + (isDeathOk ? Gold : Lost) + (isTimeOk ? Gold : (_questParTime > 0f ? Lost : Grey));
             _questHeaderText.text = $"<b><color=#FDE68A>퀘스트</color></b>  {stars}";
         }
+    }
+
+    // =========================================================================
+    // 프리팹 바인딩 — 씬의 FixedField/FrontField에 배치된 HUD 프리팹을 찾아 참조만 연결합니다.
+    // (프리팹이 없거나 구조가 다르면 false → 기존처럼 코드로 생성)
+    // =========================================================================
+
+    private bool BindStageBadge(Transform root)
+    {
+        stageTitleText = root.Find("TitleText")?.GetComponent<TextMeshProUGUI>();
+        _progressPercentText = root.Find("ProgressPercentText")?.GetComponent<TextMeshProUGUI>();
+        _progressBarFill = root.Find("ProgressBarBg/ProgressBarFill")?.GetComponent<Image>();
+        if (stageTitleText == null || _progressPercentText == null || _progressBarFill == null) return false;
+        RefreshBadgeTitleText();
+        return true;
+    }
+
+    private bool BindStatsPanel(Transform root)
+    {
+        timerText = root.Find("StatsText")?.GetComponent<TextMeshProUGUI>();
+        return timerText != null;
+    }
+
+    private bool BindCenterBanner(Transform root)
+    {
+        _centerBannerRoot = root.gameObject;
+        _centerBannerGroup = root.GetComponent<CanvasGroup>();
+        _centerBannerTitle = root.Find("BannerBox/BannerTitle")?.GetComponent<TextMeshProUGUI>();
+        _centerBannerSub = root.Find("BannerBox/BannerSub")?.GetComponent<TextMeshProUGUI>();
+        if (_centerBannerGroup == null || _centerBannerTitle == null || _centerBannerSub == null) return false;
+        _centerBannerGroup.alpha = 0f;
+        _centerBannerRoot.SetActive(false);
+        return true;
+    }
+
+    private bool BindQuestPanel(Transform root)
+    {
+        var header = root.Find("QuestHeader");
+        var body = root.Find("QuestBody");
+        if (header == null || body == null) return false;
+
+        _questHeaderText = header.Find("HeaderText")?.GetComponent<TextMeshProUGUI>();
+        _questArrow = header.Find("Arrow")?.GetComponent<TextMeshProUGUI>();
+        _questBodyRect = body as RectTransform;
+        _questBodyGroup = body.GetComponent<CanvasGroup>();
+        _questRecordText = body.Find("QuestRecord/Text")?.GetComponent<TextMeshProUGUI>();
+        for (int i = 0; i < 3; i++)
+        {
+            _questLabels[i] = body.Find($"QuestRow{i + 1}/Label")?.GetComponent<TextMeshProUGUI>();
+            _questStates[i] = body.Find($"QuestRow{i + 1}/State")?.GetComponent<TextMeshProUGUI>();
+            if (_questLabels[i] == null || _questStates[i] == null) return false;
+        }
+        var button = header.GetComponent<Button>();
+        if (_questHeaderText == null || _questBodyRect == null || _questBodyGroup == null || button == null) return false;
+
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(ToggleQuestPanel);
+        _questPanel = root.gameObject;
+        _questPanel.SetActive(_questActive);
+        SetQuestExpanded(_questExpanded, false);
+        return true;
     }
 
     private void OnDestroy()
