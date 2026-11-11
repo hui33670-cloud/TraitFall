@@ -28,7 +28,7 @@
             "passive2": "Bridge",
             "passive3": "Scale",
             "stageGroupName": "[Stage_2_Platforms]",
-            "parTime": 55.0
+            "parTime": 60.0
         },
         {
             "stageNumber": 3,
@@ -43,7 +43,7 @@
             "passive2": "Bridge",
             "passive3": "SuperBounce",
             "stageGroupName": "[Stage_3_Platforms]",
-            "parTime": 65.0
+            "parTime": 60.0
         },
         {
             "stageNumber": 4,
@@ -58,7 +58,7 @@
             "passive2": "Catapult",
             "passive3": "Updraft",
             "stageGroupName": "[Stage_4_Platforms]",
-            "parTime": 75.0
+            "parTime": 105.0
         },
         {
             "stageNumber": 5,
@@ -73,7 +73,7 @@
             "passive2": "Catapult",
             "passive3": "Updraft",
             "stageGroupName": "[Stage_5_Platforms]",
-            "parTime": 110.0
+            "parTime": 115.0
         },
         {
             "stageNumber": 6,

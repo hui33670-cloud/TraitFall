@@ -34,7 +34,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 2
     stageGroupName: '[Stage_2_Platforms]'
-    parTime: 55
+    parTime: 60
   - stageNumber: 3
     stageName: "3\uCE35: \uC911\uB825\uC758 \uADE0\uC5F4"
     stageSubtitle: "\uACF5\uC911 \uBD80\uC720\uC640 \uB300\uC9C0 \uAC00\uAD50, \uC288\uD37C
@@ -45,7 +45,7 @@ MonoBehaviour:
     passive2: 11
     passive3: 4
     stageGroupName: '[Stage_3_Platforms]'
-    parTime: 65
+    parTime: 60
   - stageNumber: 4
     stageName: "4\uCE35: \uB9C8\uC655\uC758 \uACB0\uD22C\uC7A5"
     stageSubtitle: "\uACF5\uAC04 \uB3C4\uC57D\uACFC \uD22C\uC11D\uAE30, \uC0C1\uC2B9
@@ -56,7 +56,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 12
     stageGroupName: '[Stage_4_Platforms]'
-    parTime: 75
+    parTime: 105
   - stageNumber: 5
     stageName: "5\uCE35: \uB9C8\uC655\uC758 \uC625\uC88C - \uD0C8\uCD9C\uAD6C"
     stageSubtitle: "\uACF5\uC911 \uBD80\uC720\uC640 \uC0C1\uC2B9 \uAE30\uB958, \uD22C\uC11D\uAE30
@@ -67,7 +67,7 @@ MonoBehaviour:
     passive2: 8
     passive3: 12
     stageGroupName: '[Stage_5_Platforms]'
-    parTime: 110
+    parTime: 115
   - stageNumber: 6
     stageName: "6\uCE35: \uD68C\uC804\uD558\uB294 \uCE7C\uB0A0\uB85C"
     stageSubtitle: "Rotate, Conveyor, Teleport \uD328\uC2DC\uBE0C \uCE74\uB4DC\uB97C
