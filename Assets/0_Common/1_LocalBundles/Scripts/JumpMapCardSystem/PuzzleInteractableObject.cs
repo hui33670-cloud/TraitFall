@@ -497,7 +497,17 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.Scale:
             case E_CardEffect.Rotate:
-                transform.localScale = Vector3.Lerp(transform.localScale, _targetScale, Time.deltaTime * scaleSpeed);
+                Vector3 candidate = Vector3.Lerp(transform.localScale, _targetScale, Time.deltaTime * scaleSpeed);
+                // 실시간으로 다른 발판/벽과 닿기 직전(0.06m)인지 감지 -> 닿기 직전에 확장 즉시 정지
+                if (IsScaleNearObstacle(candidate, 0.06f))
+                {
+                    _targetScale = transform.localScale;
+                }
+                else
+                {
+                    transform.localScale = candidate;
+                }
+
                 if (_currentTrait == E_CardEffect.Rotate)
                 {
                     float angle = rotateSpeed * Time.deltaTime;
@@ -813,11 +823,11 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (trait)
         {
             case E_CardEffect.Scale:
-                _targetScale = new Vector3(_initialScale.x * scaleMultiplier.x, _initialScale.y * scaleMultiplier.y, _initialScale.z * scaleMultiplier.z);
+                _targetScale = CalculateSafeScaleLimit(_initialScale, scaleMultiplier, 0.10f);
                 break;
 
             case E_CardEffect.Rotate:
-                _targetScale = new Vector3(_initialScale.x * 2.4f, _initialScale.y, _initialScale.z * 0.9f);
+                _targetScale = CalculateSafeScaleLimit(_initialScale, new Vector3(2.4f, 1.0f, 0.9f), 0.10f);
                 break;
 
             case E_CardEffect.Float:
@@ -2531,6 +2541,137 @@ public class PuzzleInteractableObject : MonoBehaviour
                 _renderer.SetPropertyBlock(null);
             }
         }
+    }
+
+    /// <summary>
+    /// [블럭 겹침 방지 및 닿기 직전 확장 알고리즘]
+    /// 확장(Scale) 시 주변의 다른 발판, 기둥, 벽, 골 등 어떤 장애물과도 절대 겹치지 않고
+    /// 장애물에 닿기 직전(안전 여유 간격 safetyMargin, 기본 0.10m)까지만 정확히 확장되도록 스케일을 제한합니다.
+    /// </summary>
+    private Vector3 CalculateSafeScaleLimit(Vector3 baseScale, Vector3 multiplier, float safetyMargin = 0.10f)
+    {
+        EnsureComponentsCached();
+        Collider myCol = GetComponent<Collider>();
+        Vector3 center = myCol != null ? myCol.bounds.center : transform.position;
+
+        float desiredMaxHalfX = (baseScale.x * multiplier.x) * 0.5f;
+        float desiredMaxHalfZ = (baseScale.z * multiplier.z) * 0.5f;
+        float maxHalfX = desiredMaxHalfX;
+        float maxHalfZ = desiredMaxHalfZ;
+        float halfY = (baseScale.y * multiplier.y) * 0.5f;
+
+        // 씬 내 모든 장애물 콜라이더 순회
+        var allCols = Object.FindObjectsByType<Collider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < allCols.Length; i++)
+        {
+            var c = allCols[i];
+            if (c == null || c.isTrigger || !c.enabled) continue;
+            if (c == myCol || c.transform.IsChildOf(transform)) continue;
+            if (c.GetComponentInParent<HPlatformerPlayer>() != null) continue;
+            if (c.GetComponentInParent<HPatrolMob>() != null) continue;
+
+            Bounds b = c.bounds;
+            // 이동 발판인 경우 왕복 이동 궤적 전체를 장애물 영역으로 합산 고려
+            var mover = c.GetComponent<HMovingBlock>();
+            if (mover != null && mover.moveOffset != Vector3.zero)
+            {
+                b.Encapsulate(new Bounds(b.center + mover.moveOffset, b.size));
+            }
+
+            // 높이(Y축) 영역이 겹치지 않는 오브젝트는 수평 확장을 제한하지 않음
+            if (b.max.y < center.y - halfY - 0.05f || b.min.y > center.y + halfY + 0.05f)
+                continue;
+
+            // X축 범위가 겹칠 수 있는 위치에 있는 장애물 -> Z축 확장 한계 제한
+            float minX = center.x - maxHalfX;
+            float maxX = center.x + maxHalfX;
+            if (b.max.x > minX && b.min.x < maxX)
+            {
+                if (b.min.z > center.z)
+                {
+                    float dist = b.min.z - center.z;
+                    float allowedHalf = Mathf.Max(baseScale.z * 0.5f, dist - safetyMargin);
+                    maxHalfZ = Mathf.Min(maxHalfZ, allowedHalf);
+                }
+                else if (b.max.z < center.z)
+                {
+                    float dist = center.z - b.max.z;
+                    float allowedHalf = Mathf.Max(baseScale.z * 0.5f, dist - safetyMargin);
+                    maxHalfZ = Mathf.Min(maxHalfZ, allowedHalf);
+                }
+            }
+
+            // Z축 범위가 겹칠 수 있는 위치에 있는 장애물 -> X축 확장 한계 제한
+            float minZ = center.z - maxHalfZ;
+            float maxZ = center.z + maxHalfZ;
+            if (b.max.z > minZ && b.min.z < maxZ)
+            {
+                if (b.min.x > center.x)
+                {
+                    float dist = b.min.x - center.x;
+                    float allowedHalf = Mathf.Max(baseScale.x * 0.5f, dist - safetyMargin);
+                    maxHalfX = Mathf.Min(maxHalfX, allowedHalf);
+                }
+                else if (b.max.x < center.x)
+                {
+                    float dist = center.x - b.max.x;
+                    float allowedHalf = Mathf.Max(baseScale.x * 0.5f, dist - safetyMargin);
+                    maxHalfX = Mathf.Min(maxHalfX, allowedHalf);
+                }
+            }
+        }
+
+        Vector3 candidateScale = new Vector3(maxHalfX * 2f, baseScale.y, maxHalfZ * 2f);
+        return RefineScaleWithPhysics(center, candidateScale, baseScale, safetyMargin);
+    }
+
+    private Vector3 RefineScaleWithPhysics(Vector3 center, Vector3 candidateScale, Vector3 baseScale, float margin)
+    {
+        Collider myCol = GetComponent<Collider>();
+        int iterations = 0;
+        while (iterations < 15)
+        {
+            Vector3 halfExtents = new Vector3((candidateScale.x * 0.5f) + margin * 0.5f, candidateScale.y * 0.5f, (candidateScale.z * 0.5f) + margin * 0.5f);
+            var hits = Physics.OverlapBox(center, halfExtents, transform.rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            bool hasBlocked = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var h = hits[i];
+                if (h == myCol || h.transform.IsChildOf(transform) || h.isTrigger) continue;
+                if (h.GetComponentInParent<HPlatformerPlayer>() != null) continue;
+                if (h.GetComponentInParent<HPatrolMob>() != null) continue;
+
+                hasBlocked = true;
+                break;
+            }
+
+            if (!hasBlocked) break;
+
+            candidateScale.x = Mathf.Max(baseScale.x, candidateScale.x - 0.08f);
+            candidateScale.z = Mathf.Max(baseScale.z, candidateScale.z - 0.08f);
+            iterations++;
+        }
+
+        return candidateScale;
+    }
+
+    private bool IsScaleNearObstacle(Vector3 candidateScale, float margin)
+    {
+        Collider myCol = GetComponent<Collider>();
+        Vector3 center = myCol != null ? myCol.bounds.center : transform.position;
+        Vector3 halfExtents = new Vector3((candidateScale.x * 0.5f) + margin, candidateScale.y * 0.5f, (candidateScale.z * 0.5f) + margin);
+
+        var hits = Physics.OverlapBox(center, halfExtents, transform.rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            var h = hits[i];
+            if (h == myCol || h.transform.IsChildOf(transform) || h.isTrigger) continue;
+            if (h.GetComponentInParent<HPlatformerPlayer>() != null) continue;
+            if (h.GetComponentInParent<HPatrolMob>() != null) continue;
+
+            return true;
+        }
+        return false;
     }
 }
 
