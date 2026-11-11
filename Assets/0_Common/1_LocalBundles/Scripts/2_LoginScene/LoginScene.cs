@@ -13,6 +13,7 @@ public class LoginScene : Singleton<LoginScene>
 
     void Start()
     {
+        HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 0.5f);
     }
 
     void Update()

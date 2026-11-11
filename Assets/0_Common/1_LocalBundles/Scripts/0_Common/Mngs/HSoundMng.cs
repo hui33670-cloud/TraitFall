@@ -146,11 +146,16 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             persistent.AdoptClips(GameSoundList);
             SetSingletonInstance(persistent);
             enabled = false;
-            Destroy(this);
+            Destroy(gameObject);
             return;
         }
 
         SetSingletonInstance(this);
+        if (Application.isPlaying)
+        {
+            transform.SetParent(null);
+            DontDestroyOnLoad(gameObject);
+        }
         EnsureCrossfadeSource();
         EnsureFallbackSources();
         LoadSettingsInternal();

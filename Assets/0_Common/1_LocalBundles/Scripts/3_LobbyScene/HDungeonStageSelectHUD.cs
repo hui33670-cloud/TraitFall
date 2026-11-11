@@ -2649,6 +2649,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     {
         if (titlePanel == null || stageSelectPanel == null) BuildDungeonUI();
         RefreshProfileBadges();
+        HSoundMng.PlayBgmTrack(SoundClipNames.Bgm, fadeIn: 0.5f);
         if (_fullscreenBgImage != null && bgTitleSprite != null)
         {
             _fullscreenBgImage.sprite = bgTitleSprite;

@@ -1174,65 +1174,15 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
             if (lightningSfx != null)
             {
-                if (_soundFadeRoutine != null)
-                    StopCoroutine(_soundFadeRoutine);
-                _soundFadeRoutine = StartCoroutine(PlayLightningSoundWithDecayRoutine());
+                if (lightningSfx.loadState == AudioDataLoadState.Unloaded)
+                    lightningSfx.LoadAudioData();
+
+                float sfxVolume = HSoundMng.IsSfxMuted() ? 0f : HSoundMng.GetSfxVolume();
+                float peakVolume = thunderPeakVolume * sfxVolume;
+                _audioSource.pitch = Random.Range(0.97f, 1.03f);
+                _audioSource.PlayOneShot(lightningSfx, peakVolume);
             }
         }
-    }
-
-    /// <summary>
-    /// 번개 이펙트의 섬광과 진동에 맞춰 천둥번개 사운드를 재생하며,
-    /// 이펙트 종료 직후 잔음(reverb rumble)이 잠깐 자연스럽게 울려 퍼지다 서서히 페이드아웃되어 꺼지도록 조절합니다.
-    /// </summary>
-    private IEnumerator PlayLightningSoundWithDecayRoutine()
-    {
-        if (_audioSource == null || lightningSfx == null) yield break;
-
-        if (lightningSfx.loadState == AudioDataLoadState.Unloaded)
-            lightningSfx.LoadAudioData();
-
-        float sfxVolume = HSoundMng.IsSfxMuted() ? 0f : HSoundMng.GetSfxVolume();
-        float peakVolume = thunderPeakVolume * sfxVolume;
-
-        _audioSource.Stop();
-        _audioSource.clip = lightningSfx;
-        _audioSource.loop = false;
-        _audioSource.volume = peakVolume;
-        _audioSource.pitch = Random.Range(0.97f, 1.03f);
-        _audioSource.Play();
-
-        // 천둥번개.wav 앞부분 약 0.3초 무음을 건너뛰어, 벼락 소리가 섬광(Phase 2) 직후에 바로 터지도록 맞춤
-        float startOffset = Mathf.Clamp(thunderStartOffset, 0f, Mathf.Max(0f, lightningSfx.length - 0.1f));
-        if (startOffset > 0f) _audioSource.time = startOffset;
-
-        // 1. 본 벼락 + 첫 우르릉 구간: 섬광/화면 흔들림 동안 풀 볼륨 유지
-        float holdElapsed = 0f;
-        while (holdElapsed < thunderHoldDuration)
-        {
-            if (_audioSource == null) yield break;
-            holdElapsed += Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        // 2. 잔음(리버브 럼블) 구간: 잠깐 귀에 남아 울리다가 지수 곡선으로 부드럽게 0까지 페이드아웃
-        const float k = 4f;
-        float tailEnd = Mathf.Exp(-k);
-        float elapsed = 0f;
-        float startVol = _audioSource.volume;
-        while (elapsed < thunderTailDuration)
-        {
-            if (_audioSource == null) yield break;
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / thunderTailDuration);
-            float gain = (Mathf.Exp(-k * t) - tailEnd) / (1f - tailEnd);
-            _audioSource.volume = startVol * gain;
-            yield return null;
-        }
-
-        _audioSource.volume = 0f;
-        _audioSource.Stop();
-        _soundFadeRoutine = null;
     }
 
 

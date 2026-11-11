@@ -65327,6 +65327,7 @@ Transform:
   - {fileID: 274734769}
   - {fileID: 349699578}
   - {fileID: 707273920}
+  - {fileID: 1772271367}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &619164038
@@ -173326,6 +173327,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8582451509887590953, guid: f8c0297a8d99e2747baeb5697c8ecb66, type: 3}
   m_PrefabInstance: {fileID: 1770912610}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1772271366
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1772271367}
+  - component: {fileID: 1772271368}
+  m_Layer: 0
+  m_Name: S2_PatrolMob_Start
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1772271367
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1772271366}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 70, y: 1.15, z: 6.2}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 615790009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1772271368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1772271366}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f34dbb6807e24c35981d8ae838bded1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HPatrolMob
+  solidMaterial: {fileID: 0}
+  beamMaterial: {fileID: 0}
+  patrolRange: 0.8
+  patrolSpeed: 1.3
+  timeOffset: 0
+  edgeMargin: 0.5
+  contactRadius: 0.85
+  stompBounce: 13
+  bodyColor: {r: 0.82, g: 0.18, b: 0.26, a: 1}
 --- !u!1001 &1772907493
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -310213,6 +310267,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Btn_RetryStage
       objectReference: {fileID: 0}
+    - target: {fileID: 3433002121906991241, guid: 9de9e0244e57b964380123df7acd39ec, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 5631574348259543069, guid: 9de9e0244e57b964380123df7acd39ec, type: 3}
       propertyPath: m_Pivot.x
       value: 1
@@ -310701,6 +310759,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: StageTitleBadge
       objectReference: {fileID: 0}
+    - target: {fileID: 8341682083785462394, guid: 5f1528c20280f4d42b65d61071ce05e1, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4291621631
+      objectReference: {fileID: 0}
+    - target: {fileID: 8341682083785462394, guid: 5f1528c20280f4d42b65d61071ce05e1, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 8477922875235330351, guid: 5f1528c20280f4d42b65d61071ce05e1, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4284079100
+      objectReference: {fileID: 0}
+    - target: {fileID: 8477922875235330351, guid: 5f1528c20280f4d42b65d61071ce05e1, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -310867,6 +310941,10 @@ PrefabInstance:
     - target: {fileID: 6658323317441941165, guid: 74b10176e1703c34d9b0b3e57135e7fd, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7025981073016712435, guid: 74b10176e1703c34d9b0b3e57135e7fd, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
