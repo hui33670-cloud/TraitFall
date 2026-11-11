@@ -162,16 +162,16 @@ public static class JumpMapStageBuilder
             for (int m = 0; m < item.mobs; m++)
             {
                 var mob = Instantiate(scene, root, HazardPrefabDir + "PF_Mob_Patrol.prefab");
-                mob.name = $"{item.name}_Mob{m + 1}_X";
-                float lane = (m - (item.mobs - 1) * 0.5f) * item.mobLane;
+                mob.name = item.mobs == 1 ? $"{item.name}_Mob_X" : $"{item.name}_Mob{m + 1}_X";
+                float lane = item.mobs == 1 ? 0f : (m - (item.mobs - 1) * 0.5f) * item.mobLane;
                 mob.transform.SetPositionAndRotation(new Vector3(c.x, top + 0.05f, c.z + lane), Quaternion.identity);
                 mob.transform.localScale = Vector3.one * MobScale;
                 var patrol = mob.GetComponent<HPatrolMob>();
                 if (patrol != null)
                 {
                     patrol.patrolRange = item.mobRange;
-                    patrol.patrolSpeed = 1.5f;
-                    patrol.timeOffset = m * (2f * Mathf.PI * item.mobRange / 1.5f) / 3f;
+                    patrol.patrolSpeed = item.speed > 0f ? item.speed : 1.5f;
+                    patrol.timeOffset = m * (2f * Mathf.PI * Mathf.Max(0.5f, item.mobRange) / patrol.patrolSpeed) / 3f;
                     EditorUtility.SetDirty(patrol);
                 }
                 afterGoal.Add(mob.transform);
@@ -186,17 +186,33 @@ public static class JumpMapStageBuilder
 
         foreach (var extra in stage.extras)
         {
-            if (extra.kind != "ladder") continue;
-            var ladder = Instantiate(scene, root, PlatformPrefabDir + "PF_Ladder.prefab");
-            ladder.name = extra.name;
-            ladder.transform.SetPositionAndRotation(ToVector(extra.center), Quaternion.Euler(0f, LadderYaw(extra.dir), 0f));
-            var hl = ladder.GetComponent<HLadder>();
-            if (hl != null) { hl.height = extra.height; EditorUtility.SetDirty(hl); }
-            afterGoal.Add(ladder.transform);
+            if (extra.kind == "ladder")
+            {
+                var ladder = Instantiate(scene, root, PlatformPrefabDir + "PF_Ladder.prefab");
+                ladder.name = extra.name;
+                ladder.transform.SetPositionAndRotation(ToVector(extra.center), Quaternion.Euler(0f, LadderYaw(extra.dir), 0f));
+                var hl = ladder.GetComponent<HLadder>();
+                if (hl != null) { hl.height = extra.height; EditorUtility.SetDirty(hl); }
+                afterGoal.Add(ladder.transform);
+            }
+            else if (extra.kind == "spikeStrip")
+            {
+                var spike = Instantiate(scene, root, HazardPrefabDir + "PF_Hazard_SpikeStrip.prefab");
+                spike.name = extra.name;
+                spike.transform.SetPositionAndRotation(ToVector(extra.center), Quaternion.identity);
+                var hazard = spike.GetComponent<HSpikeHazard>();
+                if (hazard != null)
+                {
+                    hazard.size = new Vector2(extra.width > 0f ? extra.width : 3.6f, extra.height > 0f ? extra.height : 1.2f);
+                    hazard.BuildSpikes();
+                    EditorUtility.SetDirty(hazard);
+                }
+                afterGoal.Add(spike.transform);
+            }
         }
         foreach (var t in afterGoal) t.SetSiblingIndex(order++);
 
-        return $"  {n}층: 발판 {platformCount}개, 몹 {mobCount}마리, 체크포인트 {checkpointCount}개, 사다리 {stage.extras.Count}개, 권장 기준 시간 {stage.parTime}초";
+        return $"  {n}층: 발판 {platformCount}개, 몹 {mobCount}마리, 체크포인트 {checkpointCount}개, 부가요소(사다리/가시) {stage.extras.Count}개, 권장 기준 시간 {stage.parTime}초";
     }
 
     private static GameObject CreatePlatform(Scene scene, Transform root, LayoutItem item)

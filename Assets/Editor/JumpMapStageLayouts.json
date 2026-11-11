@@ -1,1674 +1,403 @@
 {
- "stages": [
-  {
-   "stageNumber": 2,
-   "parTime": 70,
-   "items": [
+  "stages": [
     {
-     "kind": "basic",
-     "name": "S2_01_Basic",
-     "center": [
-      69.0,
-      1.1,
-      7.55
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
+      "stageNumber": 2,
+      "parTime": 60.0,
+      "items": [
+        {
+          "kind": "basic",
+          "name": "S2_01_Basic",
+          "center": [70.0, 0.7, 6.0],
+          "size": [4.5, 0.8, 3.6],
+          "mobs": 1,
+          "mobRange": 1.2,
+          "mobLane": 0.0,
+          "speed": 1.3
+        },
+        {
+          "kind": "basic",
+          "name": "S2_02_Basic",
+          "center": [68.0, 1.5, 12.0],
+          "size": [3.6, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S2_03_Moving",
+          "center": [66.5, 2.3, 18.0],
+          "size": [3.6, 0.8, 3.2],
+          "move": [2.5, 0.0, 0.0],
+          "speed": 1.3
+        },
+        {
+          "kind": "basic",
+          "name": "S2_04_Basic",
+          "center": [65.0, 3.1, 24.0],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "basic",
+          "name": "S2_05_Basic",
+          "center": [65.0, 3.8, 34.5],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S2_06_Moving",
+          "center": [67.5, 4.8, 41.0],
+          "size": [3.6, 0.8, 3.2],
+          "move": [0.0, 0.0, 2.0],
+          "speed": 1.4
+        },
+        {
+          "kind": "plaza",
+          "name": "S2_Hub",
+          "center": [72.0, 5.8, 49.0],
+          "size": [6.5, 1.0, 6.5],
+          "checkpoint": true,
+          "mobs": 3,
+          "mobLane": 1.2,
+          "mobRange": 1.8,
+          "speed": 1.5
+        },
+        {
+          "kind": "moving",
+          "name": "S2_08_Moving",
+          "center": [74.5, 7.0, 57.5],
+          "size": [3.6, 0.8, 3.2],
+          "move": [2.0, 0.0, 0.0],
+          "speed": 1.5
+        },
+        {
+          "kind": "basic",
+          "name": "S2_09_Basic",
+          "center": [74.0, 10.5, 64.0],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "basic",
+          "name": "S2_10_LadderBase",
+          "center": [74.0, 10.8, 65.0],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "pillar",
+          "name": "S2_11_Pillar",
+          "center": [76.5, 14.5, 65.0],
+          "width": 3.0,
+          "height": 8.0
+        }
+      ],
+      "extras": [
+        {
+          "kind": "ladder",
+          "name": "S2_Ladder",
+          "center": [75.0, 11.2, 65.0],
+          "height": 3.5,
+          "dir": "+x"
+        }
+      ]
     },
     {
-     "kind": "basic",
-     "name": "S2_02_Basic",
-     "center": [
-      67.5,
-      2.1,
-      13.55
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
+      "stageNumber": 3,
+      "parTime": 60.0,
+      "items": [
+        {
+          "kind": "basic",
+          "name": "S3_01_Basic",
+          "center": [140.0, 0.7, 6.5],
+          "size": [3.8, 0.8, 3.6]
+        },
+        {
+          "kind": "sinking",
+          "name": "S3_02_Sinking",
+          "center": [138.0, 1.5, 12.5],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "basic",
+          "name": "S3_03_Basic",
+          "center": [136.0, 2.3, 18.5],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "sinking",
+          "name": "S3_04_Sinking",
+          "center": [136.0, 5.8, 24.5],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S3_05_Moving",
+          "center": [139.0, 6.8, 31.0],
+          "size": [3.4, 0.8, 3.2],
+          "move": [2.5, 0.0, 0.0],
+          "speed": 1.4
+        },
+        {
+          "kind": "basic",
+          "name": "S3_06_Basic",
+          "center": [143.0, 7.8, 38.0],
+          "size": [4.8, 0.8, 4.0]
+        },
+        {
+          "kind": "plaza",
+          "name": "S3_Hub",
+          "center": [143.0, 9.0, 48.0],
+          "size": [6.5, 1.0, 6.5],
+          "checkpoint": true,
+          "mobs": 3,
+          "mobLane": 1.2,
+          "mobRange": 1.8,
+          "speed": 1.5
+        },
+        {
+          "kind": "sinking",
+          "name": "S3_08_Sinking",
+          "center": [140.0, 10.2, 57.0],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "basic",
+          "name": "S3_09_Basic",
+          "center": [140.0, 11.0, 67.5],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "basic",
+          "name": "S3_10_LadderBase",
+          "center": [137.0, 12.0, 72.0],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "pillar",
+          "name": "S3_11_Pillar",
+          "center": [137.0, 15.6, 75.0],
+          "width": 3.0,
+          "height": 8.0
+        }
+      ],
+      "extras": [
+        {
+          "kind": "spikeStrip",
+          "name": "S3_SpikeHurdle",
+          "center": [143.0, 8.25, 38.0],
+          "width": 3.6,
+          "height": 1.2
+        },
+        {
+          "kind": "ladder",
+          "name": "S3_Ladder",
+          "center": [137.0, 12.4, 73.5],
+          "height": 3.5,
+          "dir": "+z"
+        }
+      ]
     },
     {
-     "kind": "stone",
-     "name": "S2_03_Stone",
-     "center": [
-      66.5,
-      3.1,
-      19.05
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
+      "stageNumber": 4,
+      "parTime": 75.0,
+      "items": [
+        {
+          "kind": "basic",
+          "name": "S4_01_Basic",
+          "center": [210.0, 0.8, 6.5],
+          "size": [3.8, 0.8, 3.6]
+        },
+        {
+          "kind": "moving",
+          "name": "S4_02_Moving",
+          "center": [212.5, 1.7, 12.5],
+          "size": [3.4, 0.8, 3.2],
+          "move": [2.5, 0.0, 0.0],
+          "speed": 1.6
+        },
+        {
+          "kind": "basic",
+          "name": "S4_03_Basic",
+          "center": [215.0, 2.6, 18.5],
+          "size": [4.8, 0.8, 4.0]
+        },
+        {
+          "kind": "sinking",
+          "name": "S4_04_Sinking",
+          "center": [215.0, 3.5, 25.0],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S4_05_Moving",
+          "center": [215.0, 4.4, 35.5],
+          "size": [3.4, 0.8, 3.2],
+          "move": [0.0, 0.0, 2.0],
+          "speed": 1.6
+        },
+        {
+          "kind": "plaza",
+          "name": "S4_Hub",
+          "center": [218.0, 5.8, 45.0],
+          "size": [6.5, 1.0, 6.5],
+          "checkpoint": true,
+          "mobs": 3,
+          "mobLane": 1.2,
+          "mobRange": 1.8,
+          "speed": 1.8
+        },
+        {
+          "kind": "sinking",
+          "name": "S4_07_Sinking",
+          "center": [220.5, 7.0, 54.0],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S4_08_Moving",
+          "center": [220.5, 8.0, 60.5],
+          "size": [3.4, 0.8, 3.2],
+          "move": [2.5, 0.0, 0.0],
+          "speed": 1.8
+        },
+        {
+          "kind": "basic",
+          "name": "S4_09_Basic",
+          "center": [217.0, 9.0, 71.0],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "basic",
+          "name": "S4_10_LadderBase",
+          "center": [214.0, 10.0, 71.0],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "pillar",
+          "name": "S4_11_Pillar",
+          "center": [214.0, 14.5, 74.0],
+          "width": 3.0,
+          "height": 9.0
+        }
+      ],
+      "extras": [
+        {
+          "kind": "spikeStrip",
+          "name": "S4_SpikeHurdle",
+          "center": [215.0, 3.05, 18.5],
+          "width": 3.6,
+          "height": 1.2
+        },
+        {
+          "kind": "ladder",
+          "name": "S4_Ladder",
+          "center": [214.0, 10.4, 72.5],
+          "height": 4.2,
+          "dir": "+z"
+        }
+      ]
     },
     {
-     "kind": "basic",
-     "name": "S2_04_ScaleBase",
-     "center": [
-      67.0,
-      3.8,
-      24.65
-     ],
-     "size": [
-      3.2,
-      0.8,
-      3.2
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S2_05_Basic",
-     "center": [
-      67.0,
-      4.2,
-      36.05
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Scale"
-    },
-    {
-     "kind": "basic",
-     "name": "S2_06_Basic",
-     "center": [
-      68.0,
-      5.2,
-      42.05
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S2_07_Moving",
-     "center": [
-      73.8,
-      6.2,
-      42.05
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      0,
-      0,
-      3.0
-     ],
-     "speed": 1.6
-    },
-    {
-     "kind": "basic",
-     "name": "S2_08_Basic",
-     "center": [
-      79.9,
-      6.9,
-      42.0
-     ],
-     "size": [
-      3.2,
-      0.8,
-      3.2
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S2_09_Basic",
-     "center": [
-      92.8,
-      8.1,
-      42.0
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Teleport"
-    },
-    {
-     "kind": "stone",
-     "name": "S2_10_Stone",
-     "center": [
-      91.0,
-      9.2,
-      47.5
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "plaza",
-     "name": "S2_Arena",
-     "center": [
-      91.0,
-      10.0,
-      54.5
-     ],
-     "size": [
-      6.0,
-      1.0,
-      6.0
-     ],
-     "mobs": 3,
-     "mobLane": 1.7,
-     "mobRange": 1.8
-    },
-    {
-     "kind": "rest",
-     "name": "S2_Rest",
-     "center": [
-      91.0,
-      10.7,
-      62.35
-     ],
-     "size": [
-      4.5,
-      0.8,
-      4.5
-     ],
-     "checkpoint": true
-    },
-    {
-     "kind": "sinking",
-     "name": "S2_13_Sinking",
-     "center": [
-      84.45,
-      11.7,
-      61.5
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "sinking",
-     "name": "S2_14_Sinking",
-     "center": [
-      78.65,
-      12.5,
-      60.0
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S2_15_Basic",
-     "center": [
-      72.75,
-      13.2,
-      58.4
-     ],
-     "size": [
-      3.2,
-      0.8,
-      3.2
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S2_16_Basic",
-     "center": [
-      78.6,
-      13.5,
-      70.1
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Bridge"
+      "stageNumber": 5,
+      "parTime": 90.0,
+      "items": [
+        {
+          "kind": "basic",
+          "name": "S5_01_Basic",
+          "center": [280.0, 0.8, 6.5],
+          "size": [3.8, 0.8, 3.6]
+        },
+        {
+          "kind": "moving",
+          "name": "S5_02_Moving",
+          "center": [282.5, 1.8, 12.5],
+          "size": [3.4, 0.8, 3.2],
+          "move": [2.5, 0.0, 0.0],
+          "speed": 1.7
+        },
+        {
+          "kind": "basic",
+          "name": "S5_03_Basic",
+          "center": [285.0, 2.8, 18.5],
+          "size": [4.8, 0.8, 4.0]
+        },
+        {
+          "kind": "sinking",
+          "name": "S5_04_Sinking",
+          "center": [285.0, 3.8, 25.0],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S5_05_Moving",
+          "center": [285.0, 4.8, 35.5],
+          "size": [3.4, 0.8, 3.2],
+          "move": [0.0, 0.0, 2.5],
+          "speed": 1.7
+        },
+        {
+          "kind": "plaza",
+          "name": "S5_Hub",
+          "center": [288.0, 6.2, 45.0],
+          "size": [7.0, 1.0, 7.0],
+          "checkpoint": true,
+          "mobs": 3,
+          "mobLane": 1.3,
+          "mobRange": 2.0,
+          "speed": 2.0
+        },
+        {
+          "kind": "sinking",
+          "name": "S5_07_Sinking",
+          "center": [291.0, 7.5, 54.5],
+          "size": [3.4, 0.8, 3.4]
+        },
+        {
+          "kind": "moving",
+          "name": "S5_08_Moving",
+          "center": [291.0, 8.6, 61.0],
+          "size": [3.4, 0.8, 3.2],
+          "move": [2.5, 0.0, 0.0],
+          "speed": 1.8
+        },
+        {
+          "kind": "basic",
+          "name": "S5_09_Basic",
+          "center": [288.0, 9.5, 71.5],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "basic",
+          "name": "S5_10_LadderBase",
+          "center": [284.0, 10.5, 71.5],
+          "size": [3.6, 0.8, 3.6]
+        },
+        {
+          "kind": "pillar",
+          "name": "S5_11_Pillar",
+          "center": [284.0, 17.2, 67.5],
+          "width": 3.0,
+          "height": 12.0
+        },
+        {
+          "kind": "basic",
+          "name": "S5_12_Basic",
+          "center": [286.0, 18.0, 62.0],
+          "size": [3.6, 0.8, 3.6]
+        }
+      ],
+      "extras": [
+        {
+          "kind": "spikeStrip",
+          "name": "S5_SpikeHurdle",
+          "center": [285.0, 3.25, 18.5],
+          "width": 3.6,
+          "height": 1.2
+        },
+        {
+          "kind": "ladder",
+          "name": "S5_Ladder",
+          "center": [284.0, 10.9, 69.0],
+          "height": 6.5,
+          "dir": "-z"
+        }
+      ]
     }
-   ],
-   "extras": [],
-   "gates": [
-    {
-     "from": "S2_04_ScaleBase",
-     "to": "S2_05_Basic",
-     "card": "Scale"
-    },
-    {
-     "from": "S2_08_Basic",
-     "to": "S2_09_Basic",
-     "card": "Teleport"
-    },
-    {
-     "from": "S2_15_Basic",
-     "to": "S2_16_Basic",
-     "card": "Bridge"
-    }
-   ]
-  },
-  {
-   "stageNumber": 3,
-   "parTime": 70,
-   "items": [
-    {
-     "kind": "basic",
-     "name": "S3_01_Basic",
-     "center": [
-      138.5,
-      0.7,
-      7.95
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S3_02_Stone",
-     "center": [
-      136.5,
-      1.4,
-      13.85
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "round",
-     "name": "S3_03_Round",
-     "center": [
-      135.5,
-      1.95,
-      19.55
-     ],
-     "size": [
-      2.6,
-      0.5,
-      2.6
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S3_04_Basic",
-     "center": [
-      135.5,
-      2.2,
-      25.55
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S3_05_Basic",
-     "center": [
-      135.5,
-      7.2,
-      30.95
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Float"
-    },
-    {
-     "kind": "moving",
-     "name": "S3_06_Moving",
-     "center": [
-      141.5,
-      7.6,
-      30.95
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      0,
-      0,
-      4.0
-     ],
-     "speed": 1.8
-    },
-    {
-     "kind": "basic",
-     "name": "S3_07_Basic",
-     "center": [
-      147.6,
-      7.7,
-      30.95
-     ],
-     "size": [
-      3.2,
-      0.8,
-      3.2
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S3_08_Basic",
-     "center": [
-      159.5,
-      7.9,
-      30.95
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Bridge"
-    },
-    {
-     "kind": "sinking",
-     "name": "S3_09_Sinking",
-     "center": [
-      159.0,
-      8.4,
-      36.95
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "beam",
-     "name": "S3_10_Beam",
-     "center": [
-      159.0,
-      8.75,
-      44.95
-     ],
-     "size": [
-      0.9,
-      0.5,
-      7.0
-     ]
-    },
-    {
-     "kind": "fire",
-     "name": "S3_11_Fire",
-     "center": [
-      158.5,
-      8.9,
-      52.85
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S3_12_Basic",
-     "center": [
-      158.5,
-      9.2,
-      58.75
-     ],
-     "size": [
-      4.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "pillar",
-     "name": "S3_13_Pillar",
-     "center": [
-      158.5,
-      12.4,
-      62.25
-     ],
-     "size": [
-      3.0,
-      0.4,
-      3.0
-     ],
-     "height": 26.0,
-     "width": 3.0
-    },
-    {
-     "kind": "plaza",
-     "name": "S3_Arena",
-     "center": [
-      151.0,
-      12.1,
-      62.25
-     ],
-     "size": [
-      6.0,
-      1.0,
-      6.0
-     ],
-     "mobs": 3,
-     "mobLane": 1.7,
-     "mobRange": 1.8
-    },
-    {
-     "kind": "rest",
-     "name": "S3_Rest",
-     "center": [
-      142.75,
-      12.2,
-      62.25
-     ],
-     "size": [
-      4.5,
-      0.8,
-      4.5
-     ],
-     "checkpoint": true
-    },
-    {
-     "kind": "basic",
-     "name": "S3_16_Basic",
-     "center": [
-      135.9,
-      11.8,
-      62.25
-     ],
-     "size": [
-      3.2,
-      0.8,
-      3.2
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S3_17_Basic",
-     "center": [
-      140.0,
-      17.4,
-      67.95
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "SuperBounce"
-    },
-    {
-     "kind": "stone",
-     "name": "S3_18_Stone",
-     "center": [
-      140.0,
-      17.9,
-      72.85
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    }
-   ],
-   "extras": [
-    {
-     "kind": "ladder",
-     "name": "S3_13_Ladder",
-     "center": [
-      158.5,
-      9.6,
-      60.75
-     ],
-     "height": 2.8,
-     "dir": "+z"
-    }
-   ],
-   "gates": [
-    {
-     "from": "S3_04_Basic",
-     "to": "S3_05_Basic",
-     "card": "Float"
-    },
-    {
-     "from": "S3_07_Basic",
-     "to": "S3_08_Basic",
-     "card": "Bridge"
-    },
-    {
-     "from": "S3_16_Basic",
-     "to": "S3_17_Basic",
-     "card": "SuperBounce"
-    }
-   ]
-  },
-  {
-   "stageNumber": 4,
-   "parTime": 110,
-   "items": [
-    {
-     "kind": "stone",
-     "name": "S4_01_Stone",
-     "center": [
-      206.5,
-      0.9,
-      7.65
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_02_Basic",
-     "center": [
-      204.5,
-      1.6,
-      13.75
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "ice",
-     "name": "S4_03_Ice",
-     "center": [
-      203.5,
-      2.2,
-      20.25
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S4_04_Stone",
-     "center": [
-      203.0,
-      3.0,
-      26.45
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S4_05_Moving",
-     "center": [
-      203.5,
-      3.6,
-      32.55
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      0,
-      2.0,
-      0
-     ],
-     "speed": 1.5
-    },
-    {
-     "kind": "round",
-     "name": "S4_06_Round",
-     "center": [
-      203.0,
-      4.35,
-      38.95
-     ],
-     "size": [
-      2.6,
-      0.5,
-      2.6
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_07_Basic",
-     "center": [
-      203.0,
-      4.8,
-      45.35
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_08_Basic",
-     "center": [
-      203.0,
-      5.3,
-      58.75
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Teleport"
-    },
-    {
-     "kind": "sinking",
-     "name": "S4_09_Sinking",
-     "center": [
-      203.5,
-      6.1,
-      65.35
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S4_10_Stone",
-     "center": [
-      203.0,
-      6.8,
-      71.65
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_11_Basic",
-     "center": [
-      203.5,
-      7.2,
-      77.75
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_12_Basic",
-     "center": [
-      210.1,
-      7.7,
-      72.0
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "plaza",
-     "name": "S4_Arena_North",
-     "center": [
-      218.2,
-      8.1,
-      72.0
-     ],
-     "size": [
-      6.0,
-      1.0,
-      6.0
-     ],
-     "mobs": 3,
-     "mobLane": 1.7,
-     "mobRange": 1.8
-    },
-    {
-     "kind": "rest",
-     "name": "S4_Rest_North",
-     "center": [
-      226.45,
-      8.6,
-      72.0
-     ],
-     "size": [
-      4.5,
-      0.8,
-      4.5
-     ],
-     "checkpoint": true
-    },
-    {
-     "kind": "stone",
-     "name": "S4_15_Stone",
-     "center": [
-      233.3,
-      9.3,
-      71.0
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_16_Basic",
-     "center": [
-      237.5,
-      9.5,
-      64.9
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "fire",
-     "name": "S4_17_Fire",
-     "center": [
-      237.5,
-      9.8,
-      58.6
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S4_18_Stone",
-     "center": [
-      238.0,
-      10.2,
-      52.4
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S4_19_Moving",
-     "center": [
-      237.5,
-      10.4,
-      46.3
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      -3.5,
-      0,
-      0
-     ],
-     "speed": 1.8
-    },
-    {
-     "kind": "basic",
-     "name": "S4_20_Basic",
-     "center": [
-      237.5,
-      10.5,
-      39.7
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_21_Basic",
-     "center": [
-      237.5,
-      16.1,
-      34.1
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Updraft"
-    },
-    {
-     "kind": "beam",
-     "name": "S4_22_Beam",
-     "center": [
-      237.5,
-      16.55,
-      25.9
-     ],
-     "size": [
-      0.9,
-      0.5,
-      7.0
-     ]
-    },
-    {
-     "kind": "sinking",
-     "name": "S4_23_Sinking",
-     "center": [
-      238.0,
-      16.7,
-      17.3
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "ice",
-     "name": "S4_24_Ice",
-     "center": [
-      237.5,
-      16.8,
-      11.0
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_25_Basic",
-     "center": [
-      230.4,
-      17.0,
-      11.0
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "plaza",
-     "name": "S4_Arena_South",
-     "center": [
-      222.3,
-      17.1,
-      11.0
-     ],
-     "size": [
-      6.0,
-      1.0,
-      6.0
-     ],
-     "mobs": 3,
-     "mobLane": 1.7,
-     "mobRange": 1.8
-    },
-    {
-     "kind": "rest",
-     "name": "S4_Rest_South",
-     "center": [
-      221.0,
-      17.4,
-      19.25
-     ],
-     "size": [
-      4.5,
-      0.8,
-      4.5
-     ],
-     "checkpoint": true
-    },
-    {
-     "kind": "stone",
-     "name": "S4_28_Stone",
-     "center": [
-      220.5,
-      17.5,
-      26.1
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_29_Basic",
-     "center": [
-      220.0,
-      17.5,
-      32.2
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_30_Basic",
-     "center": [
-      220.0,
-      17.9,
-      45.8
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Catapult"
-    },
-    {
-     "kind": "round",
-     "name": "S4_31_Round",
-     "center": [
-      219.5,
-      18.25,
-      52.2
-     ],
-     "size": [
-      2.6,
-      0.5,
-      2.6
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S4_32_Moving",
-     "center": [
-      219.0,
-      18.3,
-      58.6
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      3.0,
-      0,
-      0
-     ],
-     "speed": 2.0
-    },
-    {
-     "kind": "stone",
-     "name": "S4_33_Stone",
-     "center": [
-      218.5,
-      18.5,
-      64.9
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S4_34_Basic",
-     "center": [
-      217.5,
-      18.5,
-      71.0
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    }
-   ],
-   "extras": [],
-   "gates": [
-    {
-     "from": "S4_07_Basic",
-     "to": "S4_08_Basic",
-     "card": "Teleport"
-    },
-    {
-     "from": "S4_20_Basic",
-     "to": "S4_21_Basic",
-     "card": "Updraft"
-    },
-    {
-     "from": "S4_29_Basic",
-     "to": "S4_30_Basic",
-     "card": "Catapult"
-    }
-   ]
-  },
-  {
-   "stageNumber": 5,
-   "parTime": 115,
-   "items": [
-    {
-     "kind": "stone",
-     "name": "S5_01_Stone",
-     "center": [
-      277.0,
-      0.7,
-      7.65
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S5_02_Stone",
-     "center": [
-      274.5,
-      1.3,
-      13.25
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "sinking",
-     "name": "S5_03_Sinking",
-     "center": [
-      273.5,
-      1.7,
-      19.35
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S5_04_Stone",
-     "center": [
-      272.5,
-      2.3,
-      25.65
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S5_05_Moving",
-     "center": [
-      272.0,
-      2.8,
-      31.75
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      3.5,
-      0,
-      0
-     ],
-     "speed": 2.0
-    },
-    {
-     "kind": "basic",
-     "name": "S5_06_Basic",
-     "center": [
-      273.0,
-      3.2,
-      38.35
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_07_Basic",
-     "center": [
-      273.0,
-      8.2,
-      43.75
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Float"
-    },
-    {
-     "kind": "beam",
-     "name": "S5_08_Beam",
-     "center": [
-      273.5,
-      8.75,
-      51.95
-     ],
-     "size": [
-      0.9,
-      0.5,
-      7.0
-     ]
-    },
-    {
-     "kind": "fire",
-     "name": "S5_09_Fire",
-     "center": [
-      273.0,
-      8.9,
-      60.45
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "round",
-     "name": "S5_10_Round",
-     "center": [
-      273.5,
-      9.45,
-      66.95
-     ],
-     "size": [
-      2.6,
-      0.5,
-      2.6
-     ]
-    },
-    {
-     "kind": "sinking",
-     "name": "S5_11_Sinking",
-     "center": [
-      272.5,
-      9.7,
-      73.55
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_12_Basic",
-     "center": [
-      279.1,
-      10.0,
-      78.3
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "plaza",
-     "name": "S5_Arena_North",
-     "center": [
-      287.2,
-      10.3,
-      78.3
-     ],
-     "size": [
-      6.0,
-      1.0,
-      6.0
-     ],
-     "mobs": 3,
-     "mobLane": 1.7,
-     "mobRange": 1.8
-    },
-    {
-     "kind": "rest",
-     "name": "S5_Rest_North",
-     "center": [
-      295.45,
-      10.7,
-      78.3
-     ],
-     "size": [
-      4.5,
-      0.8,
-      4.5
-     ],
-     "checkpoint": true
-    },
-    {
-     "kind": "moving",
-     "name": "S5_15_Moving",
-     "center": [
-      302.8,
-      11.2,
-      77.5
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      0,
-      0,
-      -3.0
-     ],
-     "speed": 1.8
-    },
-    {
-     "kind": "stone",
-     "name": "S5_16_Stone",
-     "center": [
-      309.1,
-      11.7,
-      76.5
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_17_Basic",
-     "center": [
-      307.0,
-      12.0,
-      70.4
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "ice",
-     "name": "S5_18_Ice",
-     "center": [
-      307.0,
-      12.5,
-      63.9
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S5_19_Stone",
-     "center": [
-      307.5,
-      13.1,
-      57.7
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "beam",
-     "name": "S5_20_Beam",
-     "center": [
-      307.0,
-      13.55,
-      49.8
-     ],
-     "size": [
-      0.9,
-      0.5,
-      7.0
-     ]
-    },
-    {
-     "kind": "round",
-     "name": "S5_21_Round",
-     "center": [
-      306.5,
-      14.05,
-      41.4
-     ],
-     "size": [
-      2.6,
-      0.5,
-      2.6
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_22_Basic",
-     "center": [
-      307.0,
-      14.3,
-      35.0
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_23_Basic",
-     "center": [
-      307.0,
-      19.7,
-      29.4
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Updraft"
-    },
-    {
-     "kind": "sinking",
-     "name": "S5_24_Sinking",
-     "center": [
-      307.5,
-      20.2,
-      22.6
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "stone",
-     "name": "S5_25_Stone",
-     "center": [
-      307.0,
-      20.6,
-      16.3
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S5_26_Moving",
-     "center": [
-      307.0,
-      20.9,
-      10.2
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      0,
-      1.6,
-      0
-     ],
-     "speed": 1.4
-    },
-    {
-     "kind": "fire",
-     "name": "S5_27_Fire",
-     "center": [
-      307.0,
-      21.1,
-      3.7
-     ],
-     "size": [
-      4.0,
-      0.8,
-      2.8
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_28_Basic",
-     "center": [
-      299.9,
-      21.4,
-      3.7
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "plaza",
-     "name": "S5_Arena_South",
-     "center": [
-      291.8,
-      21.6,
-      3.7
-     ],
-     "size": [
-      6.0,
-      1.0,
-      6.0
-     ],
-     "mobs": 3,
-     "mobLane": 1.7,
-     "mobRange": 1.8
-    },
-    {
-     "kind": "rest",
-     "name": "S5_Rest_South",
-     "center": [
-      289.0,
-      21.9,
-      11.95
-     ],
-     "size": [
-      4.5,
-      0.8,
-      4.5
-     ],
-     "checkpoint": true
-    },
-    {
-     "kind": "stone",
-     "name": "S5_31_Stone",
-     "center": [
-      288.5,
-      22.2,
-      18.4
-     ],
-     "size": [
-      2.0,
-      0.6,
-      2.0
-     ]
-    },
-    {
-     "kind": "round",
-     "name": "S5_32_Round",
-     "center": [
-      289.5,
-      21.95,
-      23.9
-     ],
-     "size": [
-      2.6,
-      0.5,
-      2.6
-     ]
-    },
-    {
-     "kind": "moving",
-     "name": "S5_33_Moving",
-     "center": [
-      289.0,
-      22.2,
-      29.9
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ],
-     "move": [
-      -3.0,
-      0,
-      0
-     ],
-     "speed": 2.2
-    },
-    {
-     "kind": "beam",
-     "name": "S5_34_Beam",
-     "center": [
-      288.5,
-      22.45,
-      37.9
-     ],
-     "size": [
-      0.9,
-      0.5,
-      7.0
-     ]
-    },
-    {
-     "kind": "sinking",
-     "name": "S5_35_Sinking",
-     "center": [
-      288.5,
-      22.6,
-      46.1
-     ],
-     "size": [
-      3.0,
-      0.6,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_36_Basic",
-     "center": [
-      288.0,
-      22.6,
-      52.3
-     ],
-     "size": [
-      3.0,
-      0.8,
-      3.0
-     ]
-    },
-    {
-     "kind": "basic",
-     "name": "S5_37_Basic",
-     "center": [
-      287.5,
-      23.2,
-      64.3
-     ],
-     "size": [
-      3.6,
-      0.8,
-      3.0
-     ],
-     "gateCard": "Catapult"
-    }
-   ],
-   "extras": [],
-   "gates": [
-    {
-     "from": "S5_06_Basic",
-     "to": "S5_07_Basic",
-     "card": "Float"
-    },
-    {
-     "from": "S5_22_Basic",
-     "to": "S5_23_Basic",
-     "card": "Updraft"
-    },
-    {
-     "from": "S5_36_Basic",
-     "to": "S5_37_Basic",
-     "card": "Catapult"
-    }
-   ]
-  }
- ]
+  ]
 }

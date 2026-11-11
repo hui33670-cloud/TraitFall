@@ -114,7 +114,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         var plat2 = FindPlatformByKeyword("Plat_2");
         if (plat2 != null)
         {
-            plat2.SetActive(false);
+            plat2.SetActive(true);
             plat2.transform.position = new Vector3(18.0f, 1.2f, 8.0f);
             plat2.transform.localScale = new Vector3(4.0f, 0.8f, 4.5f);
             var p = EnsurePuzzleComponent(plat2);
