@@ -14,6 +14,19 @@ using kgsh;
 /// 렌더링된다 — 인게임 결과창/단순 메시지용 관례 슬롯이라 SafeArea 안쪽에 뜬다. MsgBox와 달리
 /// 풀링하지 않고 타입당 1개 인스턴스를 씬 로드 시 워밍업해 캐시한다.</para>
 /// </summary>
+/// <summary>
+/// UIRoot 레이어. Fixed=항상 떠 있는 고정 UI / Normal0=고정 UI에서 여는 세부 UI /
+/// Normal1=세부 UI에서 여는 팝업 UI / Front=단순 팝업(FrontField) / MsgBox=메시지 박스.
+/// </summary>
+public enum E_UIField
+{
+    Fixed,
+    Normal0,
+    Normal1,
+    Front,
+    MsgBox,
+}
+
 public static class UIMng
 {
     /// <summary>팝업이 렌더링되는 NormalField 인덱스 — FrontField(결과창/단순 메시지용 관례 슬롯).</summary>
@@ -241,6 +254,70 @@ public static class UIMng
     }
 
     static bool IsValidField(int fieldIndex) => fieldIndex >= 0 && fieldIndex < _fieldInstances.Length;
+
+    // =========================================================================
+    // 레이어 트랜스폼 조회 (씬에 상시 배치하는 프리팹 패널을 올바른 필드에 붙일 때 사용)
+    // =========================================================================
+
+    /// <summary>
+    /// 레이어 트랜스폼을 반환한다. UIRoot.Awake(Bind) 이전에 호출돼도 동작하도록,
+    /// 바인딩 전이면 씬의 UIRoot 하위 경로(SafeAreaPanel/FixedField 등)로 직접 찾는다.
+    /// 찾은 필드가 비활성이면 활성화한다(FixedField는 항상 켜져 있어야 함).
+    /// </summary>
+    public static Transform GetField(E_UIField field)
+    {
+        Transform result = null;
+        switch (field)
+        {
+            case E_UIField.Fixed: result = _fixedField; break;
+            case E_UIField.Normal0: result = _normalFields.Length > 0 ? _normalFields[0] : null; break;
+            case E_UIField.Normal1: result = _normalFields.Length > 1 ? _normalFields[1] : null; break;
+            case E_UIField.Front: result = _normalFields.Length > PopupFieldIndex ? _normalFields[PopupFieldIndex] : null; break;
+            case E_UIField.MsgBox: result = _msgBoxField; break;
+        }
+
+        if (result == null)
+        {
+            var root = UnityEngine.Object.FindFirstObjectByType<UIRoot>(FindObjectsInactive.Include);
+            if (root != null)
+            {
+                switch (field)
+                {
+                    case E_UIField.Fixed: result = root.transform.Find("SafeAreaPanel/FixedField"); break;
+                    case E_UIField.Normal0: result = root.transform.Find("SafeAreaPanel/NormalField 0"); break;
+                    case E_UIField.Normal1: result = root.transform.Find("SafeAreaPanel/NormalField 1"); break;
+                    case E_UIField.Front: result = root.transform.Find("SafeAreaPanel/FrontField"); break;
+                    case E_UIField.MsgBox: result = root.transform.Find("MsgBoxField"); break;
+                }
+            }
+        }
+
+        if (result != null && !result.gameObject.activeSelf)
+            result.gameObject.SetActive(true);
+        return result;
+    }
+
+    /// <summary>메시지 박스가 떠 있는지. 떠 있는 동안 다른 UI의 ESC/뒤로가기 처리는 무시해야 한다.</summary>
+    public static bool IsMsgBoxOpen => _activeMsgBox != null;
+
+    /// <summary>MsgBox를 띄울 수 있는 상태인지(UIRoot 바인딩 + MsgBox 프리팹 연결).</summary>
+    public static bool CanShowMsgBox => _msgBoxPool != null;
+
+    /// <summary>
+    /// [확인]/[취소] 2버튼 확인용 MsgBox. 되돌릴 수 없는 동작(진행도 초기화, 타이틀로 나가기 등) 전에 사용한다.
+    /// MsgBox를 띄울 수 없는 상태면 false를 반환한다(호출부가 대체 처리).
+    /// </summary>
+    public static bool ShowConfirm(string message, Action onConfirm, string confirmLabel = "확인", string cancelLabel = "취소", Action onCancel = null)
+    {
+        if (!CanShowMsgBox)
+            return false;
+
+        var request = new MsgBoxRequest { message = message };
+        request.buttons.Add(new MsgBoxButtonData(MsgBoxButtonType.Cancel, label: cancelLabel, onClick: onCancel));
+        request.buttons.Add(new MsgBoxButtonData(MsgBoxButtonType.Ok, label: confirmLabel, onClick: onConfirm));
+        ShowMsgBox(request);
+        return true;
+    }
 
     // =========================================================================
     // Cancel (PC ESC / 모바일 뒤로가기)

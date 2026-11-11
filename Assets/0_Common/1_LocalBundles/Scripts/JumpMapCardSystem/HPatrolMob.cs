@@ -11,11 +11,13 @@ using UnityEngine.Rendering;
 public class HPatrolMob : HStageObject
 {
     [Header("[순찰]")]
-    [Tooltip("원점에서 좌우로 움직이는 거리(m)")]
+    [Tooltip("원점에서 좌우(월드 X축)로 움직이는 거리(m). 발판 폭을 넘으면 시작 시 자동으로 줄어듭니다.")]
     public float patrolRange = 1.6f;
     public float patrolSpeed = 1.4f;
     [Tooltip("여러 마리를 놓을 때 서로 위치가 어긋나도록 주는 시작 위상(초)")]
     public float timeOffset = 0f;
+    [Tooltip("발판 가장자리로부터 확보할 최소 여유 거리(m). 순찰 반경은 (발판 반폭 - 이 값)을 넘지 않습니다.")]
+    public float edgeMargin = 0.5f;
 
     [Header("[전투 및 스톰프 도약]")]
     [Tooltip("플레이어 감지 및 스톰프 트리거 반경")]
@@ -41,10 +43,16 @@ public class HPatrolMob : HStageObject
     private float _lastX;
     private Coroutine _defeatRoutine;
 
+    private float _effectiveRange;
+    private bool _rangeClamped;
+
     private void Awake()
     {
+        // 순찰은 항상 월드 X축(가로) 단순 왕복. 배치 회전(Z/대각선)은 무시하고 정면 회전을 초기화합니다.
+        transform.rotation = Quaternion.identity;
         _worldOrigin = transform.position;
-        _worldAxis = transform.right;
+        _worldAxis = Vector3.right;
+        _effectiveRange = Mathf.Max(0f, patrolRange);
         TryBindRidePlatform();
 
         BuildMonsterVisual();
@@ -119,6 +127,34 @@ public class HPatrolMob : HStageObject
         _footR = footRObj.transform;
     }
 
+    private void Start()
+    {
+        ClampRangeToGround();
+    }
+
+    /// <summary>
+    /// 발밑 발판 콜라이더의 X 범위를 읽어 순찰 반경이 (반폭 - edgeMargin)을 넘지 않도록 줄입니다.
+    /// 발판을 못 찾으면 제자리에 서 있도록 반경을 0으로 둡니다(허공 보행 방지).
+    /// </summary>
+    private void ClampRangeToGround()
+    {
+        Physics.SyncTransforms();
+        Vector3 probe = _worldOrigin + Vector3.up * 0.5f;
+        if (!Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 2.0f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        {
+            _effectiveRange = 0f;
+            _rangeClamped = true;
+            return;
+        }
+
+        Bounds b = hit.collider.bounds;
+        float roomLeft = _worldOrigin.x - b.min.x;
+        float roomRight = b.max.x - _worldOrigin.x;
+        float maxRange = Mathf.Min(roomLeft, roomRight) - Mathf.Max(0.4f, edgeMargin);
+        _effectiveRange = Mathf.Clamp(patrolRange, 0f, Mathf.Max(0f, maxRange));
+        _rangeClamped = true;
+    }
+
     private void OnEnable()
     {
         HPlatformerPlayer.OnRespawned += HandlePlayerRespawned;
@@ -145,12 +181,14 @@ public class HPatrolMob : HStageObject
             TryBindRidePlatform();
         }
 
+        if (!_rangeClamped) ClampRangeToGround();
+
         float x = _lastX;
         if (!_isDefeated)
         {
-            float range = Mathf.Max(0.1f, patrolRange);
-            float phase = (Time.time + timeOffset) * patrolSpeed / range;
-            x = Mathf.Sin(phase) * range;
+            float range = _effectiveRange;
+            float phase = (Time.time + timeOffset) * patrolSpeed / Mathf.Max(0.1f, range);
+            x = range > 0.001f ? Mathf.Sin(phase) * range : 0f;
 
             float deltaX = x - _lastX;
             if (Mathf.Abs(deltaX) > 0.0001f)

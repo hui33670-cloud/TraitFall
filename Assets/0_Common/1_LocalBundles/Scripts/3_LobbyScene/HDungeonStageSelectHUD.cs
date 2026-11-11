@@ -377,37 +377,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         FindOrCreateCanvas();
         EnsureFullscreenBackground();
 
-        // SafeAreaPanel 아래 기존 프리팹/오브젝트가 있으면 우선 바인딩하여 프리팹 기반 관리 지원
-        if (_safeAreaContentTransform != null)
+        // UIRoot 레이어별 프리팹 패널 바인딩
+        //  - FixedField     : Panel_DungeonTitle (항상 떠 있는 타이틀 메뉴)
+        //  - NormalField 0  : Panel_StageSelect / Panel_Ranking (타이틀 메뉴에서 여는 세부 UI)
+        //  - NormalField 1  : Panel_SubStageSelect (스테이지 선택에서 여는 팝업 UI)
+        // 구버전 씬 호환을 위해 지정 필드에 없으면 FrontField에서도 찾아 지정 필드로 옮깁니다.
+        if (titlePanel == null) titlePanel = FindPanelInField("Panel_DungeonTitle", E_UIField.Fixed);
+        if (stageSelectPanel == null) stageSelectPanel = FindPanelInField("Panel_StageSelect", E_UIField.Normal0);
+        if (rankingPanel == null)
         {
-            if (titlePanel == null)
-            {
-                var existingTitle = _safeAreaContentTransform.Find("Panel_DungeonTitle");
-                if (existingTitle != null) titlePanel = existingTitle.gameObject;
-            }
-            if (stageSelectPanel == null)
-            {
-                var existingStage = _safeAreaContentTransform.Find("Panel_StageSelect");
-                if (existingStage != null) stageSelectPanel = existingStage.gameObject;
-            }
-            if (rankingPanel == null)
-            {
-                var existingRank = _safeAreaContentTransform.Find("Panel_Ranking");
-                if (existingRank != null)
-                {
-                    rankingPanel = existingRank.gameObject;
-                    _rankingPanelView = existingRank.GetComponent<HDungeonRankingPanel>();
-                }
-            }
-            if (subStageSelectPanel == null)
-            {
-                var existingSub = _safeAreaContentTransform.Find("Panel_SubStageSelect");
-                if (existingSub != null) subStageSelectPanel = existingSub.gameObject;
-            }
+            rankingPanel = FindPanelInField("Panel_Ranking", E_UIField.Normal0);
+            if (rankingPanel != null) _rankingPanelView = rankingPanel.GetComponent<HDungeonRankingPanel>();
         }
+        if (subStageSelectPanel == null) subStageSelectPanel = FindPanelInField("Panel_SubStageSelect", E_UIField.Normal1);
 
-        var fixedField = GameObject.Find("FixedField");
-        if (fixedField != null) fixedField.SetActive(false);
         var oldStartBtn = GameObject.Find("GotoGameSceneBtn");
         if (oldStartBtn != null) oldStartBtn.SetActive(false);
         var oldExitBtn = GameObject.Find("ExitBtn");
@@ -424,12 +407,39 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         // 3. 랭킹 화면 (기존 프리팹 패널이 없을 때만 생성)
         if (rankingPanel == null || _rankingPanelView == null)
         {
-            _rankingPanelView = HDungeonRankingPanel.Create(_safeAreaContentTransform, koreanFont, headerFont, btnBackSprite, totalStages, ShowTitle);
+            _rankingPanelView = HDungeonRankingPanel.Create(GetFieldOrContent(E_UIField.Normal0), koreanFont, headerFont, btnBackSprite, totalStages, ShowTitle);
             rankingPanel = _rankingPanelView.gameObject;
         }
 
         // 프리팹 패널들에 이벤트 바인딩 연결
         WirePrefabPanelEvents();
+    }
+
+    /// <summary>UIRoot 레이어 트랜스폼. 레이어가 없는 구버전 씬이면 기존 콘텐츠 부모(FrontField/SafeAreaPanel)를 반환합니다.</summary>
+    private Transform GetFieldOrContent(E_UIField field)
+    {
+        var tr = UIMng.GetField(field);
+        return tr != null ? tr : _safeAreaContentTransform;
+    }
+
+    /// <summary>
+    /// 지정 레이어에서 패널(프리팹 인스턴스)을 찾고, 없으면 FrontField(구버전 배치 위치)에서 찾아 지정 레이어로 옮깁니다.
+    /// </summary>
+    private GameObject FindPanelInField(string panelName, E_UIField field)
+    {
+        var target = GetFieldOrContent(field);
+        Transform found = null;
+        if (target != null) found = target.Find(panelName);
+        if (found == null)
+        {
+            var front = UIMng.GetField(E_UIField.Front);
+            if (front != null) found = front.Find(panelName);
+        }
+        if (found == null && _safeAreaContentTransform != null) found = _safeAreaContentTransform.Find(panelName);
+
+        if (found != null && target != null && found.parent != target)
+            found.SetParent(target, false);
+        return found != null ? found.gameObject : null;
     }
 
     /// <summary>
@@ -681,7 +691,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateTitlePanel()
     {
         titlePanel = new GameObject("Panel_DungeonTitle", typeof(RectTransform));
-        titlePanel.transform.SetParent(_safeAreaContentTransform, false);
+        titlePanel.transform.SetParent(GetFieldOrContent(E_UIField.Fixed), false);
 
         var rect = titlePanel.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero;
@@ -828,7 +838,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         tRect.offsetMin = new Vector2(116f, 8f);
         tRect.offsetMax = new Vector2(-16f, -8f);
         var tm = tObj.GetComponent<TextMeshProUGUI>();
-        tm.text = $"<b><size=22><color=#FDE68A>수습기사</color> <color=#A8977E>[이름 변경]</color></size></b>\n<b><size=32><color=#FFFFFF>{currentNick}</color></size></b>";
+        tm.text = BuildProfileBadgeText(currentNick);
         tm.lineSpacing = 4f;
         tm.alignment = TextAlignmentOptions.MidlineLeft;
         tm.raycastTarget = false;
@@ -841,6 +851,20 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     /// </summary>
     private void ShowNickNameResetConfirmPopup()
     {
+        // MsgBoxField의 메시지 박스로 확인 (UIRoot에 MsgBox 프리팹이 없는 구버전 씬이면 아래 자체 모달로 대체)
+        bool shown = UIMng.ShowConfirm(
+            "<b>지휘관 닉네임을 재설정 할까요?</b>\n\n<size=80%>기존 클리어 기록과 랭킹은 새 이름으로 자동 이관됩니다.</size>",
+            () =>
+            {
+                if (titlePanel != null) titlePanel.SetActive(false);
+                if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
+                if (subStageSelectPanel != null) subStageSelectPanel.SetActive(false);
+                if (rankingPanel != null) rankingPanel.SetActive(false);
+                HNicknameModal.Show(isRequired: false, onDone: () => ShowTitle());
+            },
+            confirmLabel: "재설정");
+        if (shown) return;
+
         var existing = GameObject.Find("Modal_NickNameResetConfirm");
         if (existing != null)
         {
@@ -1248,7 +1272,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateStageCarouselPanel()
     {
         stageSelectPanel = new GameObject("Panel_StageSelect", typeof(RectTransform));
-        stageSelectPanel.transform.SetParent(_safeAreaContentTransform, false);
+        stageSelectPanel.transform.SetParent(GetFieldOrContent(E_UIField.Normal0), false);
 
         var rect = stageSelectPanel.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero;
@@ -1885,6 +1909,12 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     public void ShowToast(string message)
     {
         if (_toastRoot == null || _toastCg == null || _toastText == null) return;
+
+        // 토스트는 단순 팝업 → FrontField (세부/팝업 UI 위에 보이도록)
+        var front = UIMng.GetField(E_UIField.Front);
+        if (front != null && _toastRoot.transform.parent != front)
+            _toastRoot.transform.SetParent(front, false);
+        _toastRoot.transform.SetAsLastSibling();
         _toastText.text = message;
 
         _toastRoot.transform.DOKill();
@@ -2027,7 +2057,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     private void CreateSubStageSelectPanel()
     {
         subStageSelectPanel = new GameObject("Panel_SubStageSelect", typeof(RectTransform));
-        subStageSelectPanel.transform.SetParent(_safeAreaContentTransform, false);
+        subStageSelectPanel.transform.SetParent(GetFieldOrContent(E_UIField.Normal1), false);
         var rect = subStageSelectPanel.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
@@ -2246,6 +2276,26 @@ public class HDungeonStageSelectHUD : MonoBehaviour
                 DOTween.To(() => scroll.horizontalNormalizedPosition, x => scroll.horizontalNormalizedPosition = x, targetPos, 0.25f).SetEase(Ease.OutCubic);
             });
         });
+
+        // 버튼 이벤트(뒤로가기/좌우 스크롤)와 카드 목록은 프리팹 셸에서도 동일하게 쓰도록 분리
+        WireSubStagePanelButtons();
+        BuildSubStageCards(cardsContainer.transform);
+        subStageSelectPanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// 세부 스테이지 카드 5장을 현재 해금/기록 상태로 다시 만듭니다. (Panel_SubStageSelect 프리팹 셸의 Content 아래)
+    /// 패널을 열 때마다 호출해 최신 별/기록/잠금 상태를 반영합니다.
+    /// </summary>
+    private void BuildSubStageCards(Transform cardsContainer)
+    {
+        for (int c = cardsContainer.childCount - 1; c >= 0; c--)
+        {
+            var old = cardsContainer.GetChild(c).gameObject;
+            if (Application.isPlaying) Destroy(old); else DestroyImmediate(old);
+        }
+        var headerPlateSprite = Resources.Load<Sprite>("UI/panel_dungeon_header");
+        var figmaBackSprite = Resources.Load<Sprite>("UI/btn_back");
 
         string[] stageNames = { "1층: 잊혀진 회랑", "2층: 룬의 디딤돌", "3층: 중력의 균열", "4층: 마왕의 결투장", "5층: 마왕의 옥좌" };
         string[] stageTags = { "입문", "초급", "중급", "상급", "최종장" };
@@ -2503,28 +2553,73 @@ public class HDungeonStageSelectHUD : MonoBehaviour
             pbtTmp.alignment = TextAlignmentOptions.Center;
             if (koreanFont != null) pbtTmp.font = koreanFont;
         }
+    }
 
-        subStageSelectPanel.SetActive(false);
+    /// <summary>세부 스테이지 패널(프리팹 셸)의 뒤로가기/좌우 스크롤 버튼 이벤트를 연결합니다.</summary>
+    private void WireSubStagePanelButtons()
+    {
+        if (subStageSelectPanel == null) return;
+        var root = subStageSelectPanel.transform;
+        var scroll = root.Find("SubStageCardsScrollView")?.GetComponent<ScrollRect>();
+
+        var back = root.Find("Btn_BackToWorldSelect");
+        if (back != null)
+        {
+            var btn = back.GetComponent<Button>();
+            var dBtn = back.GetComponent<HDungeonUIButton>();
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(() =>
+            {
+                PlayButtonClickSound();
+                if (dBtn != null) dBtn.AnimateClick(() => CloseSubStageSelect());
+                else CloseSubStageSelect();
+            });
+        }
+
+        void WireScroll(string name, float delta)
+        {
+            var tr = root.Find(name);
+            if (tr == null || scroll == null) return;
+            var btn = tr.GetComponent<Button>();
+            var dBtn = tr.GetComponent<HDungeonUIButton>();
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(() =>
+            {
+                PlayButtonClickSound();
+                System.Action move = () =>
+                {
+                    float targetPos = Mathf.Clamp01(scroll.horizontalNormalizedPosition + delta);
+                    DOTween.To(() => scroll.horizontalNormalizedPosition, x => scroll.horizontalNormalizedPosition = x, targetPos, 0.25f).SetEase(Ease.OutCubic);
+                };
+                if (dBtn != null) dBtn.AnimateClick(() => move()); else move();
+            });
+        }
+        WireScroll("Btn_ScrollLeft", -0.25f);
+        WireScroll("Btn_ScrollRight", 0.25f);
     }
 
     public void ShowSubStageSelect()
     {
-        if (subStageSelectPanel != null)
-        {
-            if (Application.isPlaying) Destroy(subStageSelectPanel);
-            else DestroyImmediate(subStageSelectPanel);
-            subStageSelectPanel = null;
-        }
-        CreateSubStageSelectPanel();
+        // NormalField 1의 Panel_SubStageSelect 프리팹 셸을 재사용하고, 카드만 최신 기록으로 다시 채웁니다.
+        if (subStageSelectPanel == null)
+            subStageSelectPanel = FindPanelInField("Panel_SubStageSelect", E_UIField.Normal1);
+        if (subStageSelectPanel == null)
+            CreateSubStageSelectPanel();
 
-        if (stageSelectPanel != null) stageSelectPanel.SetActive(false);
-        if (subStageSelectPanel != null) subStageSelectPanel.SetActive(false);
+        var content = subStageSelectPanel.transform.Find("SubStageCardsScrollView/Viewport/Content");
+        if (content != null) BuildSubStageCards(content);
+        WireSubStagePanelButtons();
+        var subScroll = subStageSelectPanel.transform.Find("SubStageCardsScrollView")?.GetComponent<ScrollRect>();
+        if (subScroll != null) subScroll.horizontalNormalizedPosition = 0f;
+
+        RefreshProfileBadges();
+        // 세부 UI(스테이지 선택, NormalField 0)는 그대로 두고 그 위(NormalField 1)에 팝업처럼 띄웁니다
         if (titlePanel != null) titlePanel.SetActive(false);
         if (rankingPanel != null) rankingPanel.SetActive(false);
-        if (subStageSelectPanel != null) subStageSelectPanel.SetActive(false);
 
         ResetAllButtons(subStageSelectPanel);
         subStageSelectPanel.SetActive(true);
+        subStageSelectPanel.transform.SetAsLastSibling();
     }
 
     public void CloseSubStageSelect()
@@ -2533,9 +2628,27 @@ public class HDungeonStageSelectHUD : MonoBehaviour
         ShowStageSelect();
     }
 
+    private static string BuildProfileBadgeText(string nick)
+    {
+        return $"<b><size=22><color=#FDE68A>수습기사</color> <color=#A8977E>[이름 변경]</color></size></b>\n<b><size=32><color=#FFFFFF>{nick}</color></size></b>";
+    }
+
+    /// <summary>프리팹으로 저장된 패널의 프로필 배지 닉네임을 현재 닉네임으로 갱신합니다 (프리팹에 저장된 이름이 그대로 보이지 않도록).</summary>
+    private void RefreshProfileBadges()
+    {
+        string nick = HClearRecordBoard.HasNickName ? HClearRecordBoard.NickName : "지휘관";
+        foreach (var panel in new[] { titlePanel, stageSelectPanel, subStageSelectPanel })
+        {
+            if (panel == null) continue;
+            var text = panel.transform.Find("UserProfileBadge/Text")?.GetComponent<TextMeshProUGUI>();
+            if (text != null) text.text = BuildProfileBadgeText(nick);
+        }
+    }
+
     public void ShowTitle()
     {
         if (titlePanel == null || stageSelectPanel == null) BuildDungeonUI();
+        RefreshProfileBadges();
         if (_fullscreenBgImage != null && bgTitleSprite != null)
         {
             _fullscreenBgImage.sprite = bgTitleSprite;
@@ -2565,6 +2678,7 @@ public class HDungeonStageSelectHUD : MonoBehaviour
     public void ShowStageSelect()
     {
         if (titlePanel == null || stageSelectPanel == null) BuildDungeonUI();
+        RefreshProfileBadges();
 
         if (_fullscreenBgImage != null && bgStagesSprite != null)
         {

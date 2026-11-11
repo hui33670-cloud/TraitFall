@@ -1104,6 +1104,8 @@ public class GameScene : Singleton<GameScene>
 
 
             stageStatusHUD.SetStageName(stageData.stageName, stageData.stageSubtitle, showBanner: true);
+            // 스테이지 퀘스트(별 3개 목표) 브리핑 + 실시간 추적 패널
+            stageStatusHUD.SetQuestGoals(stageData.stageNumber, stageData.parTime, HStageRecordStore.MaxDeathsForStar, showBriefing: true);
 
 
 

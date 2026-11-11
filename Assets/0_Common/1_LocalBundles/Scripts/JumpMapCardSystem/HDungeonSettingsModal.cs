@@ -195,7 +195,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
 
         // ESC 키로 닫기
         var kb = Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame)
+        if (kb != null && kb.escapeKey.wasPressedThisFrame && !UIMng.IsMsgBoxOpen)
         {
             if (_onResume != null) _onResume.Invoke();
             Close();
@@ -265,7 +265,11 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         // raycastTarget은 true로 유지하여 후방 게임/로비 클릭을 안전하게 차단합니다.
         _modalRoot = new GameObject("SettingsModalRoot", typeof(RectTransform), typeof(Image));
         _modalRoot.hideFlags = HideFlags.DontSave;
-        _modalRoot.transform.SetParent(targetCanvas.transform, false);
+        // 설정 창은 고정 UI(타이틀 메뉴 / 인게임 톱니바퀴)에서 여는 세부 UI → NormalField 0.
+        // UIRoot가 없는 씬이면 기존처럼 최상위 캔버스에 붙이고 별도 정렬 캔버스로 HUD 위에 그립니다.
+        var normalField = UIMng.GetField(E_UIField.Normal0);
+        bool isInUIRoot = normalField != null && Application.isPlaying;
+        _modalRoot.transform.SetParent(isInUIRoot ? normalField : targetCanvas.transform, false);
 
         var mRect = _modalRoot.GetComponent<RectTransform>();
         mRect.anchorMin = Vector2.zero;
@@ -277,11 +281,15 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         HDungeonUITheme.StyleDim(mImg);
         mImg.raycastTarget = true;
 
-        // 카드 핸드 등 같은 Canvas의 다른 HUD보다 항상 위에 그려지도록 정렬 분리
-        var modalCanvas = _modalRoot.AddComponent<Canvas>();
-        modalCanvas.overrideSorting = true;
-        modalCanvas.sortingOrder = 900;
-        _modalRoot.AddComponent<GraphicRaycaster>();
+        // UIRoot 레이어 안이면 하이어라키 순서(Fixed < Normal0 < Normal1 < Front < MsgBox)로 그려지므로
+        // 별도 정렬 캔버스를 쓰지 않습니다 (써버리면 확인용 MsgBox가 설정 창 아래에 깔림).
+        if (!isInUIRoot)
+        {
+            var modalCanvas = _modalRoot.AddComponent<Canvas>();
+            modalCanvas.overrideSorting = true;
+            modalCanvas.sortingOrder = 900;
+            _modalRoot.AddComponent<GraphicRaycaster>();
+        }
 
         // 2. 중앙 윈도우 패널 (모바일 터치 최적화 600 x 550)
         GameObject winObj = new GameObject("Window", typeof(RectTransform), typeof(Image));
@@ -479,8 +487,14 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         CreateActionButton(_gameActionsContainer.transform, "Btn_ToTitle", "<b><color=#E8705A>타이틀로</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
-                Close();
-                _onExitToTitle?.Invoke();
+                // 진행 중인 기록이 사라지므로 메시지 박스로 한 번 더 확인
+                System.Action exit = () =>
+                {
+                    Close();
+                    _onExitToTitle?.Invoke();
+                };
+                if (!UIMng.ShowConfirm("<b>타이틀로 나갈까요?</b>\n\n<size=80%>이번 도전의 시간과 추락 기록은 저장되지 않습니다.</size>", exit, confirmLabel: "나가기"))
+                    exit();
             });
 
         // 6. 로비/타이틀 전용 액션 버튼 컨테이너 (오프닝 스토리 / 게임 다시 시작 2종 구성)
@@ -511,28 +525,38 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyReset", "<b><color=#E8705A>게임 다시 시작 (진행도 & 이름 초기화)</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
-                PlayerPrefs.SetInt("UnlockedStage", 1);
-                HStageRecordStore.Reset();
-                HClearRecordBoard.Reset();
-                PlayerPrefs.SetInt("SelectedStage", 1);
-                PlayerPrefs.SetInt("TutorialCompleted", 0);
-                PlayerPrefs.SetInt("IntroStorySeen", 0);
-                PlayerPrefs.Save();
-                Close();
-                if (HDungeonStageSelectHUD.Instance != null)
-                {
-                    HDungeonStageSelectHUD.Instance.RefreshStageSelectButtons();
-                    HDungeonStageSelectHUD.Instance.BuildDungeonUI();
-                    HDungeonStageSelectHUD.Instance.ShowTitle();
-                    HDungeonStageSelectHUD.Instance.StartNewGameIntroAndNameFlow();
-                }
-                else
-                {
-                    HDungeonStoryIntroCutscene.ShowCutscene();
-                }
+                // 되돌릴 수 없는 초기화 → 메시지 박스로 확인
+                if (UIMng.ShowConfirm("<b>정말 처음부터 다시 시작할까요?</b>\n\n<size=80%>진행도, 별, 클리어 기록, 닉네임이 모두 초기화되며 되돌릴 수 없습니다.</size>",
+                        ResetAllProgress, confirmLabel: "초기화"))
+                    return;
+                ResetAllProgress();
             });
 
         _modalRoot.SetActive(false);
+    }
+
+    /// <summary>던전 진행도·별·클리어 기록·튜토리얼/스토리 시청 여부를 초기화하고 처음 흐름(스토리 → 닉네임)으로 돌아갑니다.</summary>
+    private void ResetAllProgress()
+    {
+        PlayerPrefs.SetInt("UnlockedStage", 1);
+        HStageRecordStore.Reset();
+        HClearRecordBoard.Reset();
+        PlayerPrefs.SetInt("SelectedStage", 1);
+        PlayerPrefs.SetInt("TutorialCompleted", 0);
+        PlayerPrefs.SetInt("IntroStorySeen", 0);
+        PlayerPrefs.Save();
+        Close();
+        if (HDungeonStageSelectHUD.Instance != null)
+        {
+            HDungeonStageSelectHUD.Instance.RefreshStageSelectButtons();
+            HDungeonStageSelectHUD.Instance.BuildDungeonUI();
+            HDungeonStageSelectHUD.Instance.ShowTitle();
+            HDungeonStageSelectHUD.Instance.StartNewGameIntroAndNameFlow();
+        }
+        else
+        {
+            HDungeonStoryIntroCutscene.ShowCutscene();
+        }
     }
 
     private void CreateAudioRow(

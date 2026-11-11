@@ -38,6 +38,23 @@ public class HStageStatusHUD : MonoBehaviour
     private float _stageStartZ = 0f;
     private float _stageGoalZ = 50f;
 
+    // --- 스테이지 퀘스트(별 3개 목표) ---
+    private int _questStageNumber;
+    private float _questParTime;
+    private int _questMaxDeaths = HStageRecordStore.MaxDeathsForStar;
+    private bool _questActive;
+    private GameObject _questPanel;
+    private readonly TextMeshProUGUI[] _questLabels = new TextMeshProUGUI[3];
+    private readonly TextMeshProUGUI[] _questStates = new TextMeshProUGUI[3];
+    private TextMeshProUGUI _questHeaderText;
+    private TextMeshProUGUI _questArrow;
+    private TextMeshProUGUI _questRecordText;
+    private RectTransform _questBodyRect;
+    private CanvasGroup _questBodyGroup;
+    private bool _questExpanded;
+    private bool _questUserToggled;
+    private Coroutine _questAutoRoutine;
+
     public float ElapsedTime => _elapsedTime;
     public int DeathCount => _deathCount;
 
@@ -66,6 +83,7 @@ public class HStageStatusHUD : MonoBehaviour
 
         CreateStageBadge();
         CreateStatsPanel();
+        CreateQuestPanel();
         CreateCenterBannerUI();
 
         HPlatformerPlayer.OnRespawned -= HandlePlayerRespawn;
@@ -102,7 +120,11 @@ public class HStageStatusHUD : MonoBehaviour
         }
     }
 
-    private Transform GetSafeUIParent()
+    /// <summary>
+    /// HUD를 붙일 UIRoot 레이어. 배지/시간·추락/퀘스트는 항상 떠 있는 고정 UI(FixedField),
+    /// 층 이름 안내 배너는 단순 팝업(FrontField). UIRoot가 없는 씬이면 SafeAreaPanel/Canvas로 대체합니다.
+    /// </summary>
+    private Transform GetSafeUIParent(E_UIField field = E_UIField.Fixed)
     {
         var canvas = GetComponentInParent<Canvas>();
         if (canvas == null) return transform;
@@ -112,7 +134,8 @@ public class HStageStatusHUD : MonoBehaviour
             var saComp = safeArea.GetComponent<Crystal.SafeArea>();
             if (saComp == null) saComp = safeArea.gameObject.AddComponent<Crystal.SafeArea>();
             saComp.enabled = true;
-            return safeArea;
+            var layer = UIMng.GetField(field);
+            return layer != null ? layer : safeArea;
         }
         return canvas.transform;
     }
@@ -269,7 +292,7 @@ public class HStageStatusHUD : MonoBehaviour
 
     private void CreateCenterBannerUI()
     {
-        Transform parent = GetSafeUIParent();
+        Transform parent = GetSafeUIParent(E_UIField.Front);
         var existing = parent.Find("StageCenterBanner");
         if (existing != null)
         {
@@ -495,6 +518,264 @@ public class HStageStatusHUD : MonoBehaviour
         {
             if (_koreanFont != null) timerText.font = _koreanFont;
             timerText.text = $"<b><color=#FDE68A>시간</color> <color=#FFFFFF>{minutes:00}:{seconds:00}</color>   <color=#786854>|</color>   <color=#FDE68A>추락</color> <color=#FCA5A5>{_deathCount}회</color></b>";
+        }
+
+        UpdateQuestTracker();
+    }
+
+    // =========================================================================
+    // 스테이지 퀘스트 (별 3개 목표) — 우측 끝 접이식 패널 (FixedField)
+    //  헤더(퀘스트 + 아직 지킬 수 있는 별 요약 + ▼)를 누르면 목표가 아래로 펼쳐지고, 다시 누르면 접힙니다.
+    //  스테이지 시작 시 층 이름 배너가 끝나면 자동으로 펼쳐 목표를 보여준 뒤 몇 초 후 접습니다.
+    // =========================================================================
+
+    private const float QuestPanelWidth = 340f;
+    private const float QuestHeaderHeight = 56f;
+    private const float QuestBodyHeight = 158f;
+    private const float QuestBodyGap = 6f;
+    private const float QuestAutoPeekDelay = 2.3f;
+    private const float QuestAutoCollapseDelay = 4.5f;
+
+    /// <summary>
+    /// 이번 스테이지의 별 목표를 설정합니다. ★1 클리어, ★2 추락 maxDeaths회 이하, ★3 parTime 이내 클리어.
+    /// showBriefing 이면 스테이지 배너 뒤에 퀘스트 패널을 잠깐 펼쳐 보여줍니다.
+    /// </summary>
+    public void SetQuestGoals(int stageNumber, float parTime, int maxDeaths, bool showBriefing = true)
+    {
+        _questStageNumber = stageNumber;
+        _questParTime = parTime;
+        _questMaxDeaths = Mathf.Max(0, maxDeaths);
+        _questActive = true;
+
+        if (_questPanel == null) CreateQuestPanel();
+        if (_questPanel != null) _questPanel.SetActive(true);
+        RefreshQuestRecordLine();
+        UpdateQuestTracker();
+        SetQuestExpanded(false, false);
+
+        if (_questAutoRoutine != null) StopCoroutine(_questAutoRoutine);
+        _questAutoRoutine = showBriefing ? StartCoroutine(QuestAutoPeekRoutine()) : null;
+    }
+
+    /// <summary>퀘스트 헤더를 눌렀을 때: 펼침/접힘 전환.</summary>
+    public void ToggleQuestPanel()
+    {
+        _questUserToggled = true;
+        HSoundMng.PlayButtonClick();
+        SetQuestExpanded(!_questExpanded, true);
+    }
+
+    private IEnumerator QuestAutoPeekRoutine()
+    {
+        _questUserToggled = false;
+        yield return new WaitForSeconds(QuestAutoPeekDelay);
+        if (!_questUserToggled) SetQuestExpanded(true, true);
+        yield return new WaitForSeconds(QuestAutoCollapseDelay);
+        if (!_questUserToggled) SetQuestExpanded(false, true);
+        _questAutoRoutine = null;
+    }
+
+    private void SetQuestExpanded(bool isExpanded, bool animate)
+    {
+        _questExpanded = isExpanded;
+        if (_questBodyRect == null || _questBodyGroup == null) return;
+
+        float targetHeight = isExpanded ? QuestBodyHeight : 0f;
+        float targetAlpha = isExpanded ? 1f : 0f;
+        float targetRot = isExpanded ? 180f : 0f;
+
+        _questBodyRect.DOKill();
+        _questBodyGroup.DOKill();
+        if (_questArrow != null) _questArrow.rectTransform.DOKill();
+        _questBodyGroup.blocksRaycasts = false;
+
+        if (!animate)
+        {
+            _questBodyRect.sizeDelta = new Vector2(_questBodyRect.sizeDelta.x, targetHeight);
+            _questBodyGroup.alpha = targetAlpha;
+            if (_questArrow != null) _questArrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, targetRot);
+            return;
+        }
+
+        // 펼칠 때는 살짝 튕기듯(OutBack), 접을 때는 빠르게 말려 올라가듯(InCubic)
+        _questBodyRect.DOSizeDelta(new Vector2(_questBodyRect.sizeDelta.x, targetHeight), isExpanded ? 0.34f : 0.24f)
+            .SetEase(isExpanded ? Ease.OutBack : Ease.InCubic);
+        _questBodyGroup.DOFade(targetAlpha, isExpanded ? 0.22f : 0.18f).SetDelay(isExpanded ? 0.04f : 0f);
+        if (_questArrow != null)
+            _questArrow.rectTransform.DOLocalRotate(new Vector3(0f, 0f, targetRot), 0.25f).SetEase(Ease.OutQuad);
+        if (_questPanel != null)
+        {
+            _questPanel.transform.DOKill(true);
+            _questPanel.transform.DOPunchScale(new Vector3(0.03f, 0.03f, 0f), 0.22f, 6, 0.5f);
+        }
+    }
+
+    private string GoalTimeLabel() => $"{FormatTime(_questParTime)} 안에 클리어";
+    private string GoalDeathLabel() => _questMaxDeaths == 0 ? "한 번도 떨어지지 않기" : $"추락 {_questMaxDeaths}회 이하";
+
+    private static string FormatTime(float seconds)
+    {
+        seconds = Mathf.Max(0f, seconds);
+        int m = Mathf.FloorToInt(seconds / 60f);
+        int s = Mathf.FloorToInt(seconds % 60f);
+        return $"{m}:{s:00}";
+    }
+
+    private TextMeshProUGUI CreateQuestText(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, TextAlignmentOptions align, float size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var r = go.GetComponent<RectTransform>();
+        r.anchorMin = anchorMin;
+        r.anchorMax = anchorMax;
+        r.offsetMin = Vector2.zero;
+        r.offsetMax = Vector2.zero;
+        var t = go.AddComponent<TextMeshProUGUI>();
+        t.alignment = align;
+        t.fontSize = size;
+        t.color = new Color(1.0f, 0.96f, 0.85f);
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.overflowMode = TextOverflowModes.Overflow;
+        t.raycastTarget = false;
+        if (_koreanFont != null) t.font = _koreanFont;
+        return t;
+    }
+
+    private void CreateQuestPanel()
+    {
+        Transform parent = GetSafeUIParent();
+        var existing = parent.Find("StageQuestPanel");
+        if (existing != null) Destroy(existing.gameObject);
+
+        // 루트: 화면 우측 끝(톱니바퀴 버튼 바로 아래)에 붙는 헤더 크기의 앵커
+        _questPanel = new GameObject("StageQuestPanel", typeof(RectTransform));
+        _questPanel.transform.SetParent(parent, false);
+        var rect = _questPanel.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(1f, 1f);
+        rect.anchoredPosition = new Vector2(-24f, -106f);
+        rect.sizeDelta = new Vector2(QuestPanelWidth, QuestHeaderHeight);
+
+        // 헤더 버튼 (누르면 펼침/접힘)
+        var header = new GameObject("QuestHeader", typeof(RectTransform), typeof(Image), typeof(Button));
+        header.transform.SetParent(_questPanel.transform, false);
+        var hr = header.GetComponent<RectTransform>();
+        hr.anchorMin = new Vector2(0f, 1f);
+        hr.anchorMax = new Vector2(1f, 1f);
+        hr.pivot = new Vector2(0.5f, 1f);
+        hr.anchoredPosition = Vector2.zero;
+        hr.sizeDelta = new Vector2(0f, QuestHeaderHeight);
+        var hImg = header.GetComponent<Image>();
+        StyleHighContrastHudBox(header, hImg);
+        hImg.raycastTarget = true;
+        var hBtn = header.GetComponent<Button>();
+        hBtn.transition = Selectable.Transition.None;
+        var nav = hBtn.navigation;
+        nav.mode = Navigation.Mode.None;
+        hBtn.navigation = nav;
+        hBtn.onClick.AddListener(ToggleQuestPanel);
+
+        _questHeaderText = CreateQuestText(header.transform, "HeaderText", new Vector2(0f, 0f), new Vector2(0.84f, 1f), TextAlignmentOptions.MidlineLeft, 20f);
+        _questHeaderText.rectTransform.offsetMin = new Vector2(18f, 0f);
+        _questArrow = CreateQuestText(header.transform, "Arrow", new Vector2(0.84f, 0f), new Vector2(1f, 1f), TextAlignmentOptions.Center, 20f);
+        _questArrow.text = "<color=#FDE68A>▼</color>";
+
+        // 본문: 헤더 아래로 높이가 0 → QuestBodyHeight 로 늘어나며 펼쳐짐 (RectMask2D로 잘라서 아래로 드러나는 느낌)
+        var body = new GameObject("QuestBody", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(CanvasGroup));
+        body.transform.SetParent(_questPanel.transform, false);
+        _questBodyRect = body.GetComponent<RectTransform>();
+        _questBodyRect.anchorMin = new Vector2(0f, 1f);
+        _questBodyRect.anchorMax = new Vector2(1f, 1f);
+        _questBodyRect.pivot = new Vector2(0.5f, 1f);
+        _questBodyRect.anchoredPosition = new Vector2(0f, -(QuestHeaderHeight + QuestBodyGap));
+        _questBodyRect.sizeDelta = new Vector2(0f, 0f);
+        StyleHighContrastHudBox(body, body.GetComponent<Image>());
+        _questBodyGroup = body.GetComponent<CanvasGroup>();
+        _questBodyGroup.alpha = 0f;
+        _questBodyGroup.blocksRaycasts = false;
+        _questBodyGroup.interactable = false;
+
+        for (int i = 0; i < 3; i++)
+        {
+            var row = new GameObject($"QuestRow{i + 1}", typeof(RectTransform));
+            row.transform.SetParent(body.transform, false);
+            var rr = row.GetComponent<RectTransform>();
+            rr.anchorMin = new Vector2(0f, 1f);
+            rr.anchorMax = new Vector2(1f, 1f);
+            rr.pivot = new Vector2(0.5f, 1f);
+            rr.anchoredPosition = new Vector2(0f, -12f - i * 38f);
+            rr.sizeDelta = new Vector2(-32f, 36f);
+            _questLabels[i] = CreateQuestText(row.transform, "Label", new Vector2(0f, 0f), new Vector2(0.66f, 1f), TextAlignmentOptions.MidlineLeft, 18f);
+            _questStates[i] = CreateQuestText(row.transform, "State", new Vector2(0.60f, 0f), new Vector2(1f, 1f), TextAlignmentOptions.MidlineRight, 18f);
+        }
+
+        var recordRow = new GameObject("QuestRecord", typeof(RectTransform));
+        recordRow.transform.SetParent(body.transform, false);
+        var rcr = recordRow.GetComponent<RectTransform>();
+        rcr.anchorMin = new Vector2(0f, 1f);
+        rcr.anchorMax = new Vector2(1f, 1f);
+        rcr.pivot = new Vector2(0.5f, 1f);
+        rcr.anchoredPosition = new Vector2(0f, -12f - 3 * 38f - 2f);
+        rcr.sizeDelta = new Vector2(-32f, 26f);
+        _questRecordText = CreateQuestText(recordRow.transform, "Text", Vector2.zero, Vector2.one, TextAlignmentOptions.MidlineRight, 15f);
+
+        _questPanel.SetActive(_questActive);
+        SetQuestExpanded(_questExpanded, false);
+    }
+
+    private void RefreshQuestRecordLine()
+    {
+        if (_questRecordText == null) return;
+        var record = HStageRecordStore.Get(_questStageNumber);
+        _questRecordText.text = record != null && record.clearCount > 0
+            ? $"<color=#A8977E>최고 기록</color> {HStageRecordStore.ToRichText(record.starMask)}" +
+              (record.bestTime > 0f ? $" <color=#A8977E>{FormatTime(record.bestTime)}</color>" : "")
+            : "<color=#A8977E>첫 도전 — 별 3개를 노려보세요!</color>";
+    }
+
+    private void UpdateQuestTracker()
+    {
+        if (!_questActive || _questPanel == null || _questLabels[0] == null) return;
+
+        const string Gold = "<color=#FBBF24>★</color>";
+        const string Lost = "<color=#7F1D1D>☆</color>";
+        const string Grey = "<color=#6B6256>☆</color>";
+
+        // ★1 클리어
+        _questLabels[0].text = $"{Gold} 골인 지점 도달";
+        _questStates[0].text = "<color=#D6CBB8>진행 중</color>";
+
+        // ★2 추락 횟수
+        bool isDeathOk = _deathCount <= _questMaxDeaths;
+        _questLabels[1].text = $"{(isDeathOk ? Gold : Lost)} {GoalDeathLabel()}";
+        _questStates[1].text = isDeathOk
+            ? $"<b><color=#86EFAC>{_deathCount}/{_questMaxDeaths}</color></b>"
+            : "<b><color=#F87171>실패</color></b>";
+
+        // ★3 기준 시간
+        bool isTimeOk = false;
+        if (_questParTime > 0f)
+        {
+            float remain = _questParTime - _elapsedTime;
+            isTimeOk = remain >= 0f;
+            _questLabels[2].text = $"{(isTimeOk ? Gold : Lost)} {GoalTimeLabel()}";
+            string remainColor = remain > 10f ? "#86EFAC" : "#FCD34D";
+            _questStates[2].text = isTimeOk
+                ? $"<b><color={remainColor}>남은 {FormatTime(Mathf.Ceil(remain))}</color></b>"
+                : "<b><color=#F87171>시간 초과</color></b>";
+        }
+        else
+        {
+            _questLabels[2].text = $"{Grey} 시간 목표 없음";
+            _questStates[2].text = "";
+        }
+
+        // 헤더: 아직 지킬 수 있는 별 개수를 한눈에 (잃은 별은 빈 별)
+        if (_questHeaderText != null)
+        {
+            string stars = Gold + (isDeathOk ? Gold : Lost) + (isTimeOk ? Gold : (_questParTime > 0f ? Lost : Grey));
+            _questHeaderText.text = $"<b><color=#FDE68A>퀘스트</color></b>  {stars}";
         }
     }
 

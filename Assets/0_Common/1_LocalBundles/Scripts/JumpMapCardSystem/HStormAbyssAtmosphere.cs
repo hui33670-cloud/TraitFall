@@ -56,6 +56,15 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
     public float maxStrikeInterval = 11.5f;
 
+    [Header("[천둥 사운드 (Assets/Jong/천둥번개.wav)]")]
+    [Tooltip("클립 앞부분 무음을 건너뛰는 시작 지점(초)")]
+    public float thunderStartOffset = 0.42f;
+    [Tooltip("벼락 + 첫 우르릉 구간을 풀 볼륨으로 유지하는 시간(초)")]
+    public float thunderHoldDuration = 0.95f;
+    [Tooltip("잔음(리버브)이 부드럽게 사라지는 페이드아웃 시간(초)")]
+    public float thunderTailDuration = 1.7f;
+    [Range(0f, 1f)] public float thunderPeakVolume = 0.85f;
+
 
 
     private class CloudPuff
@@ -1180,25 +1189,44 @@ public class HStormAbyssAtmosphere : MonoBehaviour
     {
         if (_audioSource == null || lightningSfx == null) yield break;
 
+        if (lightningSfx.loadState == AudioDataLoadState.Unloaded)
+            lightningSfx.LoadAudioData();
+
+        float sfxVolume = HSoundMng.IsSfxMuted() ? 0f : HSoundMng.GetSfxVolume();
+        float peakVolume = thunderPeakVolume * sfxVolume;
+
+        _audioSource.Stop();
         _audioSource.clip = lightningSfx;
-        _audioSource.volume = 0.82f;
+        _audioSource.loop = false;
+        _audioSource.volume = peakVolume;
         _audioSource.pitch = Random.Range(0.97f, 1.03f);
         _audioSource.Play();
 
-        // 1. 본 번개 타격 및 섬광 구간 (약 0.46초 동안 풀 볼륨 유지)
-        float holdDuration = 0.46f;
-        yield return new WaitForSeconds(holdDuration);
+        // 천둥번개.wav 앞부분 약 0.3초 무음을 건너뛰어, 벼락 소리가 섬광(Phase 2) 직후에 바로 터지도록 맞춤
+        float startOffset = Mathf.Clamp(thunderStartOffset, 0f, Mathf.Max(0f, lightningSfx.length - 0.1f));
+        if (startOffset > 0f) _audioSource.time = startOffset;
 
-        // 2. 잔음 감쇠 구간: 우르릉하는 잔향이 잠깐 귀에 감돌다가 부드럽게 페이드아웃 (약 0.38초)
-        float fadeDuration = 0.38f;
+        // 1. 본 벼락 + 첫 우르릉 구간: 섬광/화면 흔들림 동안 풀 볼륨 유지
+        float holdElapsed = 0f;
+        while (holdElapsed < thunderHoldDuration)
+        {
+            if (_audioSource == null) yield break;
+            holdElapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        // 2. 잔음(리버브 럼블) 구간: 잠깐 귀에 남아 울리다가 지수 곡선으로 부드럽게 0까지 페이드아웃
+        const float k = 4f;
+        float tailEnd = Mathf.Exp(-k);
         float elapsed = 0f;
         float startVol = _audioSource.volume;
-        while (elapsed < fadeDuration)
+        while (elapsed < thunderTailDuration)
         {
-            elapsed += Time.deltaTime;
-            float t = elapsed / fadeDuration;
-            // 지수 감쇠 곡선으로 잔음이 자연스럽게 잦아듦
-            _audioSource.volume = Mathf.Lerp(startVol, 0f, t * t);
+            if (_audioSource == null) yield break;
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / thunderTailDuration);
+            float gain = (Mathf.Exp(-k * t) - tailEnd) / (1f - tailEnd);
+            _audioSource.volume = startVol * gain;
             yield return null;
         }
 

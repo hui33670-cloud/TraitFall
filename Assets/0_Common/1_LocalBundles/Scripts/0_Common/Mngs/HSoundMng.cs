@@ -79,8 +79,8 @@ public class AudioSettingsSave
 public class HSoundMng : GameSoundMng<HSoundMng>
 {
     // --- 볼륨·음소거 내부 상태 ---
-    float _bgmVolume = 0.75f;
-    float _sfxVolume = 0.85f;
+    float _bgmVolumeSetting = 0.75f;
+    float _sfxVolumeSetting = 0.85f;
     bool _muteBgm;
     bool _muteSfx;
 
@@ -128,12 +128,81 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         catch { }
     }
 
+    /// <summary>인게임 BGM(bgm_game)을 쓰는 씬 이름. 그 외 씬(로고/로그인/로비)은 타이틀 BGM(bgm)을 씁니다.</summary>
+    public const string GameSceneName = "4_GameScene";
+
+    // 이미 살아있는(DontDestroyOnLoad) 매니저가 있어 스스로 물러난 씬 배치 복제본 여부
+    bool _isDuplicate;
+
     public void Awake()
     {
+        // [중복 매니저 방지] 로비 등 씬에 배치된 HSoundMng 가 영구(DontDestroyOnLoad) 매니저의 싱글톤을 가로채면,
+        // 이전 매니저가 재생하던 인게임 BGM 이 정지되지 않고 로비 BGM 과 겹쳐 계속 흘러나옵니다.
+        // → 영구 매니저가 이미 있으면 그쪽에 클립만 넘기고 이 복제본은 제거합니다.
+        var persistent = FindPersistentOther();
+        if (persistent != null)
+        {
+            _isDuplicate = true;
+            persistent.AdoptClips(GameSoundList);
+            SetSingletonInstance(persistent);
+            enabled = false;
+            Destroy(this);
+            return;
+        }
+
         SetSingletonInstance(this);
         EnsureCrossfadeSource();
         EnsureFallbackSources();
         LoadSettingsInternal();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedApplyBgmPolicy;
+    }
+
+    void Start()
+    {
+        if (_isDuplicate) return;
+        ApplyBgmPolicy(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+    }
+
+    protected override void OnDestroy()
+    {
+        // 물러난 복제본은 영구 매니저의 싱글톤 캐시를 비우지 않도록 base 정리를 건너뜁니다.
+        if (_isDuplicate) return;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedApplyBgmPolicy;
+        base.OnDestroy();
+    }
+
+    HSoundMng FindPersistentOther()
+    {
+        var all = FindObjectsByType<HSoundMng>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var other in all)
+        {
+            if (other == null || other == this || other._isDuplicate) continue;
+            if (other.gameObject.scene.buildIndex == -1 && other.gameObject.scene != gameObject.scene)
+                return other; // DontDestroyOnLoad 씬에 살아있는 매니저
+        }
+        return null;
+    }
+
+    void AdoptClips(List<AudioClip> clips)
+    {
+        if (clips == null) return;
+        foreach (var clip in clips) RegisterClipInternal(clip);
+    }
+
+    void OnSceneLoadedApplyBgmPolicy(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        if (mode != UnityEngine.SceneManagement.LoadSceneMode.Single) return;
+        ApplyBgmPolicy(scene.name);
+    }
+
+    /// <summary>
+    /// 씬별 BGM 정책: 4_GameScene 은 GameScene.Start 에서 bgm_game 으로 전환하고,
+    /// 그 외 씬(로고/로그인/타이틀·로비)은 항상 타이틀 BGM(bgm)으로 되돌립니다.
+    /// </summary>
+    void ApplyBgmPolicy(string sceneName)
+    {
+        if (sceneName == GameSceneName) return;
+        PlayBgmInternal(SoundClipNames.Bgm, 1.0f);
     }
 
     // =========================================================================
@@ -185,7 +254,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         {
             var src = _fallbackSfxSources[_fallbackSfxIndex];
             _fallbackSfxIndex = (_fallbackSfxIndex + 1) % _fallbackSfxSources.Count;
-            src.volume = _muteSfx ? 0f : _sfxVolume;
+            src.volume = _muteSfx ? 0f : _sfxVolumeSetting;
             src.PlayOneShot(clip);
         }
     }
@@ -345,7 +414,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         var inst = EnsureInstance();
         if (inst != null)
         {
-            inst._bgmVolume = Mathf.Clamp01(volume);
+            inst._bgmVolumeSetting = Mathf.Clamp01(volume);
             inst.ApplyVolumes();
             inst.SaveSettingsInternal();
         }
@@ -356,14 +425,14 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         var inst = EnsureInstance();
         if (inst != null)
         {
-            inst._sfxVolume = Mathf.Clamp01(volume);
+            inst._sfxVolumeSetting = Mathf.Clamp01(volume);
             inst.ApplyVolumes();
             inst.SaveSettingsInternal();
         }
     }
 
-    public static float GetBgmVolume() => I != null ? I._bgmVolume : 0.75f;
-    public static float GetSfxVolume() => I != null ? I._sfxVolume : 0.85f;
+    public static float GetBgmVolume() => I != null ? I._bgmVolumeSetting : 0.75f;
+    public static float GetSfxVolume() => I != null ? I._sfxVolumeSetting : 0.85f;
     public static bool IsBgmMuted() => I != null ? I._muteBgm : false;
     public static bool IsSfxMuted() => I != null ? I._muteSfx : false;
 
@@ -394,8 +463,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
                 var saved = HLocalDBMng.I.LoadJson<AudioSettingsSave>(LocalDbCategory.Settings, LocalDbRowKey.Audio);
                 if (saved != null)
                 {
-                    _bgmVolume = Mathf.Clamp01(saved.bgmVolume);
-                    _sfxVolume = Mathf.Clamp01(saved.sfxVolume);
+                    _bgmVolumeSetting = Mathf.Clamp01(saved.bgmVolume);
+                    _sfxVolumeSetting = Mathf.Clamp01(saved.sfxVolume);
                     _muteBgm = saved.muteBgm;
                     _muteSfx = saved.muteSfx;
                     ApplyVolumes();
@@ -406,8 +475,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         catch { }
 
         // PlayerPrefs 폴백
-        _bgmVolume = PlayerPrefs.GetFloat("Settings_BgmVolume", 0.75f);
-        _sfxVolume = PlayerPrefs.GetFloat("Settings_SfxVolume", 0.85f);
+        _bgmVolumeSetting = PlayerPrefs.GetFloat("Settings_BgmVolume", 0.75f);
+        _sfxVolumeSetting = PlayerPrefs.GetFloat("Settings_SfxVolume", 0.85f);
         _muteBgm = PlayerPrefs.GetInt("Settings_MuteBgm", 0) == 1;
         _muteSfx = PlayerPrefs.GetInt("Settings_MuteSfx", 0) == 1;
         ApplyVolumes();
@@ -421,8 +490,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             {
                 HLocalDBMng.I.SaveJson(LocalDbCategory.Settings, LocalDbRowKey.Audio, new AudioSettingsSave
                 {
-                    bgmVolume = _bgmVolume,
-                    sfxVolume = _sfxVolume,
+                    bgmVolume = _bgmVolumeSetting,
+                    sfxVolume = _sfxVolumeSetting,
                     muteBgm = _muteBgm,
                     muteSfx = _muteSfx
                 });
@@ -430,8 +499,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         }
         catch { }
 
-        PlayerPrefs.SetFloat("Settings_BgmVolume", _bgmVolume);
-        PlayerPrefs.SetFloat("Settings_SfxVolume", _sfxVolume);
+        PlayerPrefs.SetFloat("Settings_BgmVolume", _bgmVolumeSetting);
+        PlayerPrefs.SetFloat("Settings_SfxVolume", _sfxVolumeSetting);
         PlayerPrefs.SetInt("Settings_MuteBgm", _muteBgm ? 1 : 0);
         PlayerPrefs.SetInt("Settings_MuteSfx", _muteSfx ? 1 : 0);
         PlayerPrefs.Save();
@@ -439,8 +508,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
 
     void ApplyVolumes()
     {
-        float effBgm = _muteBgm ? 0f : _bgmVolume;
-        float effSfx = _muteSfx ? 0f : _sfxVolume;
+        float effBgm = _muteBgm ? 0f : _bgmVolumeSetting;
+        float effSfx = _muteSfx ? 0f : _sfxVolumeSetting;
 
         try { SetVolume(effBgm, true); } catch { }
         try { SetVolume(effSfx, false); } catch { }
@@ -492,7 +561,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             EnsureFallbackSources();
             var src = _fallbackSfxSources[_fallbackSfxIndex];
             _fallbackSfxIndex = (_fallbackSfxIndex + 1) % _fallbackSfxSources.Count;
-            src.volume = _muteSfx ? 0f : _sfxVolume;
+            src.volume = _muteSfx ? 0f : _sfxVolumeSetting;
             src.PlayOneShot(clip);
             return;
         }
@@ -668,7 +737,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         catch { }
     }
 
-    float GetEffectiveBgmVolume() => _muteBgm ? 0f : _bgmVolume;
+    float GetEffectiveBgmVolume() => _muteBgm ? 0f : _bgmVolumeSetting;
 
     void PlayBgmInternal(string clipName, float fadeIn)
     {
@@ -679,6 +748,13 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         {
             DebugMng.I.D($"[HSoundMng] PlayBgm clip not found: {clipName}");
             return;
+        }
+
+        // 진행 중이던 크로스페이드 보조 채널이 이전 곡(예: bgm_game)을 계속 재생하지 않도록 정리
+        if (_crossfadeBgmSource != null && _crossfadeBgmSource.isPlaying)
+        {
+            _crossfadeBgmSource.Stop();
+            _crossfadeBgmSource.clip = null;
         }
 
         var bgm = GetBgmSource();

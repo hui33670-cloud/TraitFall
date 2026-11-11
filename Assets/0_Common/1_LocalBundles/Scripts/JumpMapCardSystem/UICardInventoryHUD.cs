@@ -507,7 +507,7 @@ public class UICardInventoryHUD : MonoBehaviour
                     GameScene.I.RestartStage(keepCards: true);
                 }
             }
-            if (kb.escapeKey.wasPressedThisFrame)
+            if (kb.escapeKey.wasPressedThisFrame && !UIMng.IsMsgBoxOpen)
             {
                 ToggleSettingsMenu();
             }
@@ -515,7 +515,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
         try
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (Input.GetKeyDown(KeyCode.Escape) && !UIMng.IsMsgBoxOpen)
             {
                 ToggleSettingsMenu();
             }
@@ -2523,7 +2523,9 @@ public class UICardInventoryHUD : MonoBehaviour
                 var saComp = safeArea.GetComponent<Crystal.SafeArea>();
                 if (saComp == null) saComp = safeArea.gameObject.AddComponent<Crystal.SafeArea>();
                 saComp.enabled = true;
-                return safeArea;
+                // 카드 핸드 / 톱니바퀴 / 재도전 버튼은 항상 떠 있는 고정 UI → FixedField
+                var fixedField = UIMng.GetField(E_UIField.Fixed);
+                return fixedField != null ? fixedField : safeArea;
             }
         }
         return canvasTrans;
@@ -2680,8 +2682,10 @@ private void OnDestroy()
         }
 
         // 전체 화면 딤(Dim) 배경 (후방 입력 차단, 배경 클릭으로 닫히지 않음)
+        // 톱니바퀴(고정 UI)에서 여는 세부 UI → NormalField 0
+        var menuField = UIMng.GetField(E_UIField.Normal0);
         _settingsMenuRoot = new GameObject("SettingsMenuModal", typeof(RectTransform), typeof(Image));
-        _settingsMenuRoot.transform.SetParent(canvasTrans, false);
+        _settingsMenuRoot.transform.SetParent(menuField != null ? menuField : canvasTrans, false);
 
         var modalRect = _settingsMenuRoot.GetComponent<RectTransform>();
         modalRect.anchorMin = Vector2.zero;
@@ -2810,8 +2814,14 @@ private void OnDestroy()
         CreateMenuActionButton(btnGroupObj.transform, "Btn_ToTitle", "<b><color=#E8705A>타이틀로</color> <color=#A8977E>(ESC)</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
-                CloseSettingsMenu();
-                ExitToTitle();
+                // 진행 중 기록이 사라지므로 메시지 박스로 확인
+                System.Action exit = () =>
+                {
+                    CloseSettingsMenu();
+                    ExitToTitle();
+                };
+                if (!UIMng.ShowConfirm("<b>타이틀로 나갈까요?</b>\n\n<size=80%>이번 도전의 시간과 추락 기록은 저장되지 않습니다.</size>", exit, confirmLabel: "나가기"))
+                    exit();
             });
 
         _settingsMenuRoot.SetActive(false);
