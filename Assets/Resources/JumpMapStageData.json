@@ -18,22 +18,22 @@
         {
             "stageNumber": 2,
             "stageName": "2층: 룬의 디딤돌",
-            "stageSubtitle": "공간 도약(텔레포트)과 대지 가교, 발판 거대화 카드로 용암 협곡을 돌파하세요!",
+            "stageSubtitle": "도미노 브릿지·바위 거대화·공중 부유 카드로 넓은 틈과 절벽을 건너세요! 불 발판과 가시, 순찰 몬스터를 조심하세요.",
             "spawnPosition": {
                 "x": 70.0,
                 "y": 1.0,
                 "z": 0.0
             },
-            "passive1": "Teleport",
-            "passive2": "Bridge",
-            "passive3": "Scale",
+            "passive1": "Bridge",
+            "passive2": "Scale",
+            "passive3": "Float",
             "stageGroupName": "[Stage_2_Platforms]",
             "parTime": 60.0
         },
         {
             "stageNumber": 3,
             "stageName": "3층: 중력의 균열",
-            "stageSubtitle": "공중 부유와 대지 가교, 슈퍼 바운스 카드로 심연의 균열을 극복하세요!",
+            "stageSubtitle": "공중 부유·도미노 브릿지·슈퍼 바운스로 심연의 균열을 넘으세요! 높은 절벽에 쓸 카드를 아껴두는 것이 관건입니다.",
             "spawnPosition": {
                 "x": 140.0,
                 "y": 1.0,
@@ -43,12 +43,12 @@
             "passive2": "Bridge",
             "passive3": "SuperBounce",
             "stageGroupName": "[Stage_3_Platforms]",
-            "parTime": 60.0
+            "parTime": 70.0
         },
         {
             "stageNumber": 4,
             "stageName": "4층: 마왕의 결투장",
-            "stageSubtitle": "공간 도약과 투석기, 상승 기류 카드를 활용해 결투장의 정예 수호자를 제압하세요!",
+            "stageSubtitle": "먼 협곡엔 공간 도약이나 투석기, 높은 벽엔 상승 기류! 결투장의 수호자 무리와 화염·가시 함정을 뚫고 나아가세요.",
             "spawnPosition": {
                 "x": 210.0,
                 "y": 1.0,
@@ -58,12 +58,12 @@
             "passive2": "Catapult",
             "passive3": "Updraft",
             "stageGroupName": "[Stage_4_Platforms]",
-            "parTime": 75.0
+            "parTime": 80.0
         },
         {
             "stageNumber": 5,
             "stageName": "5층: 마왕의 옥좌 - 탈출구",
-            "stageSubtitle": "공중 부유와 상승 기류, 투석기 카드로 최후의 옥좌와 탈출 포탈에 도달하세요!",
+            "stageSubtitle": "두 개의 거대한 절벽과 마지막 대도약! 부유·상승 기류·투석기를 알맞게 배분해 옥좌의 탈출구에 도달하세요.",
             "spawnPosition": {
                 "x": 280.0,
                 "y": 1.0,
@@ -73,7 +73,7 @@
             "passive2": "Catapult",
             "passive3": "Updraft",
             "stageGroupName": "[Stage_5_Platforms]",
-            "parTime": 90.0
+            "parTime": 95.0
         },
         {
             "stageNumber": 6,

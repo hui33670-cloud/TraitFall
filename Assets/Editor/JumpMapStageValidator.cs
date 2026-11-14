@@ -125,6 +125,7 @@ public static class JumpMapStageValidator
         }
 
         isOk &= CheckCheckpointRespawn(report, markers);
+        isOk &= CheckCheckpointMobClearance(report, markers);
         isOk &= CheckParTimes(report, db);
 
         Object.DestroyImmediate(setupObj);
@@ -348,6 +349,8 @@ public static class JumpMapStageValidator
     private static bool CanUseAbilityFrom(PlatformInfo p)
     {
         if (p.pillar != null) return true;
+        // 가라앉는 블록은 카드를 받지 않고, 무빙 블록은 감속 카드만 받으므로 카드 구간의 출발점이 될 수 없음
+        if (p.puzzle is HSinkingBlock || p.puzzle is HMovingBlock) return false;
         return p.puzzle != null && !p.puzzle.IsAbilityRestricted;
     }
 
@@ -591,6 +594,48 @@ public static class JumpMapStageValidator
         if (flat <= 3.5f) return true;
         report.AppendLine($"  [실패] {message} (표식 '{marker.name}', 수평 {flat:F1}m)");
         return false;
+    }
+
+    /// <summary>
+    /// 체크포인트 리스폰 지점이 순찰 몹의 왕복 경로(월드 X축, 원점 ± patrolRange)와 겹치면 부활 즉시 사망합니다.
+    /// 몹 접촉 반경 + 플레이어 반경(0.5) + 여유(0.2)보다 가까운 경우 실패로 처리합니다.
+    /// </summary>
+    private static bool CheckCheckpointMobClearance(StringBuilder report, HStageMarker[] markers)
+    {
+        const float PlayerRadius = 0.5f;
+        const float Margin = 0.2f;
+        var mobs = Object.FindObjectsByType<HPatrolMob>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        bool isOk = true;
+        int checkedCount = 0;
+
+        foreach (var m in markers)
+        {
+            if (m.markerType != E_StageMarkerType.Checkpoint) continue;
+            checkedCount++;
+            Vector3 cp = m.transform.position;
+
+            foreach (var mob in mobs)
+            {
+                Vector3 o = mob.transform.position;
+                if (Mathf.Abs(o.y - cp.y) > 1.5f) continue; // 다른 층/발판 높이
+
+                Vector3 s = mob.transform.lossyScale;
+                float reach = mob.contactRadius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+                float range = Mathf.Max(0.5f, mob.patrolRange);
+                float dx = Mathf.Max(0f, Mathf.Abs(cp.x - o.x) - range);
+                float dz = cp.z - o.z;
+                float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                float need = reach + PlayerRadius + Margin;
+                if (dist < need)
+                {
+                    report.AppendLine($"[실패] 체크포인트 '{m.name}'가 몹 '{mob.name}' 순찰 경로와 너무 가깝습니다 (거리 {dist:F2}m < 필요 {need:F2}m) — 리스폰 즉시 사망합니다.");
+                    isOk = false;
+                }
+            }
+        }
+
+        if (isOk) report.AppendLine($"[통과] 체크포인트-몹 간격 — 체크포인트 {checkedCount}개 모두 순찰 경로와 겹치지 않음");
+        return isOk;
     }
 
     private static bool CheckCheckpointRespawn(StringBuilder report, HStageMarker[] markers)
