@@ -73,7 +73,7 @@ public class HNicknameModal : MonoBehaviour
 
         // 토마스가 지휘관의 이름을 언급하며 환영하는 메시지 출력
         string registeredName = HClearRecordBoard.NickName;
-        HDungeonGuideDialogue.ShowInGameDialogue($"\"{registeredName} 님! 제 목소리가 들리시나요? 앞으로 {registeredName} 님의 조종을 믿고 던전을 탈출하겠습니다!\"", 4.0f, false, "수습 기사 토마스");
+        HRenewGuideDialogue.Show($"{registeredName} 님, 제 목소리가 들리십니까. 앞으로 잘 부탁드립니다.", 3.5f, false, "수습 기사 토마스", "Vo_Guide_Welcome");
 
         CloseModal(invokeCallback: true);
     }
@@ -89,7 +89,7 @@ public class HNicknameModal : MonoBehaviour
         // 기본 이름 사용: 기본 닉네임 설정 후 게임 진행
         HClearRecordBoard.TrySetNickName(HClearRecordBoard.DefaultNickName, out _);
         string defaultName = HClearRecordBoard.NickName;
-        HDungeonGuideDialogue.ShowInGameDialogue($"\"{defaultName} 님! 제 목소리가 들리시나요? 앞으로 {defaultName} 님의 조종을 믿고 던전을 탈출하겠습니다!\"", 4.0f, false, "수습 기사 토마스");
+        HRenewGuideDialogue.Show($"{defaultName} 님, 제 목소리가 들리십니까. 앞으로 잘 부탁드립니다.", 3.5f, false, "수습 기사 토마스", "Vo_Guide_Welcome");
         CloseModal(invokeCallback: true);
     }
 
@@ -140,36 +140,42 @@ public class HNicknameModal : MonoBehaviour
         rootCanvas.sortingOrder = 9999;
         _root.AddComponent<GraphicRaycaster>();
 
-        var window = CreateImage("Window", _root.transform, new Vector2(720f, 460f));
-        HDungeonUITheme.StylePanel(window.GetComponent<Image>(), 1.2f);
+        var window = CreateImage("Window", _root.transform, new Vector2(720f, 480f));
+        HDungeonUITheme.StylePanel(window.GetComponent<Image>(), 1f);
 
-        CreateText("Title", window.transform, "<b>지휘관 이름 설정</b>", 36f, HDungeonUITheme.Gold, new Vector2(0f, 168f), new Vector2(560f, 52f));
-        CreateText("Guide", window.transform, "수습 기사 토마스를 조종할 지휘관님의 이름을 알려주세요. (1~10자)", 21f, HDungeonUITheme.Muted, new Vector2(0f, 114f), new Vector2(620f, 34f));
+        var ribbonObj = CreateImage("TitleRibbon", window.transform, new Vector2(360f, 56f));
+        var ribbonRect = ribbonObj.GetComponent<RectTransform>();
+        ribbonRect.anchorMin = new Vector2(0.5f, 1f);
+        ribbonRect.anchorMax = new Vector2(0.5f, 1f);
+        ribbonRect.pivot = new Vector2(0.5f, 0.5f);
+        ribbonRect.anchoredPosition = new Vector2(0f, -6f);
+        HDungeonUITheme.StyleHeader(ribbonObj.GetComponent<Image>(), 1f);
 
-        // 닫기 X 버튼 (명확한 영문 대문자 'X'를 사용하여 폰트 깨짐/네모 네모 현상 원천 방지)
-        CreateButton("Btn_CloseX", window.transform, "<b><color=#FAE6B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(318f, 188f), new Vector2(56f, 56f), Cancel, 28f);
+        var ribbonTitle = CreateText("Title", ribbonObj.transform, "<b>지휘관 이름 설정</b>", 28f, new Color(1f, 0.961f, 0.839f, 1f), Vector2.zero, Vector2.zero);
+        Stretch(ribbonTitle.rectTransform);
+        CreateText("Guide", window.transform, "수습 기사 토마스를 조종할 지휘관님의 이름을 알려주세요. (1~10자)", 21f, HDungeonUITheme.Parchment, new Vector2(0f, 128f), new Vector2(620f, 36f));
+
+        // 닫기 X 버튼 (인게임 PF_R_SettingsModal과 동일 위치/크기)
+        CreateButton("Btn_CloseX", window.transform, "<b><color=#FFE7B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(315f, 196f), new Vector2(62f, 60f), Cancel, 26f);
 
         BuildInputField(window.transform);
 
-        _errorText = CreateText("Error", window.transform, string.Empty, 15f, HDungeonUITheme.Blood, new Vector2(0f, -22f), new Vector2(460f, 26f));
+        _errorText = CreateText("Error", window.transform, string.Empty, 17f, HDungeonUITheme.Blood, new Vector2(0f, -34f), new Vector2(560f, 28f));
 
-        CreateButton("Btn_Confirm", window.transform, "<b>확인</b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-130f, -145f), new Vector2(240f, 72f), Submit, 26f);
-        _btnSkip = CreateButton("Btn_Skip", window.transform, "<b>기본 이름 쓰기</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(130f, -145f), new Vector2(240f, 72f), SkipWithDefault, 22f);
-        _btnCancel = CreateButton("Btn_Cancel", window.transform, "<b>취소</b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(130f, -145f), new Vector2(240f, 72f), Cancel, 24f);
+        CreateButton("Btn_Confirm", window.transform, "<b><color=#FFF5D6>확인</color></b>", HDungeonUITheme.ButtonStyle.Primary, new Vector2(-132f, -142f), new Vector2(240f, 70f), Submit, 26f);
+        _btnSkip = CreateButton("Btn_Skip", window.transform, "<b><color=#FFF5D6>기본 이름 쓰기</color></b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(132f, -142f), new Vector2(240f, 70f), SkipWithDefault, 22f);
+        _btnCancel = CreateButton("Btn_Cancel", window.transform, "<b><color=#FFF5D6>취소</color></b>", HDungeonUITheme.ButtonStyle.Secondary, new Vector2(132f, -142f), new Vector2(240f, 70f), Cancel, 24f);
 
         UpdateButtons(isRequired);
     }
 
     private void BuildInputField(Transform parent)
     {
-        var fieldObj = CreateImage("InputField", parent, new Vector2(560f, 74f));
-        fieldObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 25f);
+        var fieldObj = CreateImage("InputField", parent, new Vector2(580f, 78f));
+        fieldObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 28f);
         var fieldImg = fieldObj.GetComponent<Image>();
         fieldImg.raycastTarget = true;
-        HDungeonUITheme.StyleInset(fieldImg);
-        var outline = fieldObj.AddComponent<Outline>();
-        outline.effectColor = HDungeonUITheme.Bronze;
-        outline.effectDistance = new Vector2(2f, -2f);
+        HDungeonUITheme.StyleInset(fieldImg, 1f);
 
         var viewport = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
         viewport.transform.SetParent(fieldObj.transform, false);
@@ -268,7 +274,7 @@ public class HNicknameModal : MonoBehaviour
     {
         var obj = CreateImage(name, parent, size);
         obj.GetComponent<RectTransform>().anchoredPosition = position;
-        HDungeonUITheme.StyleButton(obj.GetComponent<Image>(), style, 1.4f);
+        HDungeonUITheme.StyleButton(obj.GetComponent<Image>(), style, 1f);
         var button = obj.AddComponent<Button>();
         button.transition = Selectable.Transition.None;
         var dungeonButton = obj.AddComponent<HDungeonUIButton>();

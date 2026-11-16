@@ -22,6 +22,12 @@ public abstract class UIPopupBase : MonoBehaviour
 
     protected UIPopupRequest Request { get; private set; }
 
+    /// <summary>
+    /// true면 열 때 HDungeonUITheme이 코드로 스프라이트·색을 덮어쓴다(기존 팝업).
+    /// [리뉴얼] 프리팹에서 모양을 정한 팝업은 false로 재정의해 정렬(캔버스)만 맞춘다.
+    /// </summary>
+    protected virtual bool UsesLegacyTheme => true;
+
     protected virtual void Awake()
     {
         if (_canvasGroup == null)
@@ -35,7 +41,8 @@ public abstract class UIPopupBase : MonoBehaviour
     {
         Request = request;
         Apply(request);
-        HDungeonUITheme.ApplyToPopup(transform);
+        if (UsesLegacyTheme) HDungeonUITheme.ApplyToPopup(transform);
+        else HDungeonUITheme.EnsurePopupSorting(transform);
         Canvas.ForceUpdateCanvases();
         StartCoroutine(EnterNextFrame());
     }
@@ -93,7 +100,8 @@ public abstract class UIPopupBase : MonoBehaviour
         }
         else if (text != null)
         {
-            text.text = plain ?? string.Empty;
+            string value = plain ?? string.Empty;
+            text.text = text.richText ? value : UIMsgBox.StripRichTextTags(value);
         }
     }
 

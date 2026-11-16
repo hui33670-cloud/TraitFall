@@ -77,33 +77,33 @@ public class HDungeonGuideDialogue : MonoBehaviour
         {
             speakerName = "수습 기사 토마스",
             title = "[ 지휘관 조작 가이드 1/3: 이동 & 점프 ]",
-            dialogue = "제 목소리가 들리시나요, {PLAYER} 님! 전 수습 기사 토마스예요!\n" +
-                       "마법서의 링크를 통해 {PLAYER} 님이 절 조종해주셔야만 이 위험천만한 던전을 탈출할 수 있어요!\n\n" +
-                       "화면 <color=#FFE880><b>[좌측 가상 조이스틱]</b></color>으로 절 자유롭게 이동시켜 주시고, " +
-                       "<color=#FFE880><b>[우측 JUMP 버튼]</b></color>을 터치해 발판들을 뛰어넘게 해주세요!\n" +
-                       "발판 모서리에 닿았을 땐 점프 버튼이 황금색으로 바뀌며 <color=#FFB35C><b>[오르기]</b></color>로 절 끌어올려 주실 수 있어요!",
+            dialogue = "제 목소리가 들리십니까, {PLAYER} 님. 전 수습 기사 토마스입니다.\n" +
+                       "마법서의 링크로 {PLAYER} 님이 저를 지휘해 주셔야만 이 던전을 헤쳐 나갈 수 있습니다.\n\n" +
+                       "화면 <color=#FFE880><b>[좌측 가상 조이스틱]</b></color>으로 이동시키고, " +
+                       "<color=#FFE880><b>[우측 JUMP 버튼]</b></color>으로 발판을 가볍게 뛰어넘게 해주십시오.\n" +
+                       "발판 모서리에 닿았을 때 점프 버튼을 한 번 더 누르면 <color=#FFB35C><b>[오르기]</b></color>로 벽을 짚고 올라설 수 있습니다.",
             isSurprised = false
         },
         new TutorialStep
         {
             speakerName = "수습 기사 토마스",
             title = "[ 지휘관 조작 가이드 2/3: 카드 터치 배치 ]",
-            dialogue = "그리고 {PLAYER} 님의 핵심 마법! 바로 <color=#FFB35C><b>'특성 카드 드래그 앤 드롭'</b></color>이에요!\n" +
-                       "화면 아래 슬롯의 카드를 손가락으로 원하는 발판 위로 끌어다 놓아주세요!\n" +
-                       "노란색 <color=#FFEE00><b>[배치 가능]</b></color> 화살표가 뜰 때 손을 떼면 발판에 마법 특성이 부여돼요!\n\n" +
-                       "<color=#4ADE80><b>점프 카드</b></color>로 절 하늘 높이 쏴주시고, " +
-                       "<color=#38BDF8><b>감속 카드</b></color>는 미친 듯이 움직이는 블록을 멈춰 제가 건널 수 있게 도와줘요!\n" +
-                       "<color=#FDE68A><b>팁:</b></color> 카드가 설치된 발판을 직접 터치하면 언제든 카드를 회수할 수 있어요!",
+            dialogue = "그리고 {PLAYER} 님의 핵심 전력, 바로 <color=#FFB35C><b>'특성 카드 드래그 앤 드롭'</b></color>입니다.\n" +
+                       "화면 아래 슬롯의 카드를 원하는 발판 위로 끌어다 놓아주십시오.\n" +
+                       "노란색 <color=#FFEE00><b>[배치 가능]</b></color> 화살표가 뜰 때 손을 떼면 발판에 마법 특성이 깃듭니다.\n\n" +
+                       "<color=#4ADE80><b>점프 카드</b></color>로 저를 높은 곳까지 올려주시고, " +
+                       "<color=#38BDF8><b>감속 카드</b></color>로 빠르게 움직이는 발판을 진정시켜 길을 열어주실 수 있습니다.\n" +
+                       "<color=#FDE68A><b>팁:</b></color> 카드가 설치된 발판을 다시 터치하면 언제든 회수할 수 있습니다.",
             isSurprised = false
         },
         new TutorialStep
         {
             speakerName = "수습 기사 토마스",
             title = "[ 지휘관 조작 가이드 3/3: 던전 생존 수칙 ]",
-            dialogue = "{PLAYER} 님, 주의할 점이 있어요! <color=#E8705A><b>용암과 불 발판, 가시 함정</b></color>에는 카드를 쓸 수 없어요!\n" +
-                       "혹시 제가 떨어지거나 다치더라도 우측 상단 <color=#FFE880><b>[재도전]</b></color> 버튼으로 언제든 다시 절 이끌어주실 수 있어요!\n\n" +
-                       "사다리는 가까이 다가가 조이스틱을 위로 밀면 자동으로 오를 수 있답니다!\n" +
-                       "자, {PLAYER} 님의 손끝에 제 운명이 걸려있어요! 황금빛 골 지점을 향해 멋지게 절 조종해주세요! 출발~!",
+            dialogue = "{PLAYER} 님, 주의하실 점이 있습니다. <color=#E8705A><b>용암과 불 발판, 가시 함정</b></color>에는 카드를 배치할 수 없습니다.\n" +
+                       "설령 함정에 쓰러지더라도 가장 최근에 점화한 체크포인트에서 다시 일어서겠습니다.\n\n" +
+                       "사다리는 가까이 다가가 위쪽으로 이동하면 바로 타고 오를 수 있습니다.\n" +
+                       "자, {PLAYER} 님과 함께라면 저 황금빛 골 지점까지 반드시 올라갈 수 있습니다.",
             isSurprised = true
         }
     };
@@ -135,58 +135,82 @@ public class HDungeonGuideDialogue : MonoBehaviour
         CardDragDropSlot.OnCardApplied -= HandleCardApplied;
     }
 
-    private static readonly string[] CardAppliedHumorLines = new string[]
+    private const int CardReactionInterval = 3;
+    private const int RespawnReactionInterval = 3;
+    private const float MinReactionVoiceCooldown = 9f;
+
+    private static int _cardAppliedCount;
+    private static int _respawnCount;
+    private static float _lastReactionVoiceTime = -999f;
+    private static int _cardLineCursor;
+    private static int _deathLineCursor;
+
+    private static readonly (string text, string voice)[] CardAppliedHumorLines =
     {
-        "나이스 지휘예요, {PLAYER} 님! 길을 만들어주셔서 감사해요!",
-        "{PLAYER} 님이 부여해주신 카드의 힘! 바로 뛰어넘어갈게요!",
-        "완벽한 판단이에요, {PLAYER} 님! 믿고 도약합니다!",
-        "{PLAYER} 님의 전략대로, 다음 발판을 향해 뛰어볼게요!"
+        ("좋습니다, {PLAYER} 님. 열어주신 길로 바로 나아가겠습니다.", "Vo_Guide_Card0"),
+        ("{PLAYER} 님의 마법이군요. 믿고 힘껏 뛰어오르겠습니다.", "Vo_Guide_Card1"),
+        ("든든한 배치입니다, {PLAYER} 님. 이 발판을 딛고 올라가 보겠습니다.", "Vo_Guide_Card2")
+    };
+
+    private static readonly (string text, string voice)[] LavaHumorLines =
+    {
+        ("앗, 용암의 열기가 매섭습니다... {PLAYER} 님, 발판을 이어 조심히 건너가겠습니다.", "Vo_Guide_Lava0"),
+        ("휴, 불길이 생각보다 뜨겁군요... {PLAYER} 님, 안전한 길을 열어주십시오.", "Vo_Guide_Lava1")
+    };
+
+    private static readonly (string text, string voice)[] MonsterHumorLines =
+    {
+        ("윽, 마물에게 빈틈을 보이고 말았습니다... 움직임을 잘 살피며 다시 노려보겠습니다.", "Vo_Guide_Monster0"),
+        ("마물의 공격이 꽤 날카롭군요. 타이밍을 맞춰 침착하게 넘어가겠습니다.", "Vo_Guide_Monster1")
+    };
+
+    private static readonly (string text, string voice)[] SpikeHumorLines =
+    {
+        ("아야... 바닥에 날카로운 가시가 숨어 있었습니다. 다음엔 타이밍을 맞춰 뛰어넘겠습니다.", "Vo_Guide_Spike0"),
+        ("윽, 가시 함정에 스쳤습니다... 발끝을 더 주의하며 나아가겠습니다.", "Vo_Guide_Spike1")
+    };
+
+    private static readonly (string text, string voice)[] FallHumorLines =
+    {
+        ("휴, 아찔한 추락이었습니다... {PLAYER} 님, 다행히 괜찮으니 다시 올라가 보겠습니다.", "Vo_Guide_Fall0"),
+        ("발을 헛디디고 말았군요... 숨을 고르고 다시 도전하겠습니다.", "Vo_Guide_Fall1"),
+        ("아직 포기하기엔 이릅니다. {PLAYER} 님과 함께라면 끝까지 오를 수 있습니다.", "Vo_Guide_Fall2")
     };
 
     private void HandlePlayerRespawned()
     {
+        if (HRenewGuideDialogue.I != null) return;
         if (_tutorialModalRoot != null && _tutorialModalRoot.activeSelf) return;
 
-        string line;
-        var cause = HPlatformerPlayer.LastDeathCause;
-        switch (cause)
-        {
-            case HPlatformerPlayer.EDeathCause.Lava:
-                line = UnityEngine.Random.value < 0.5f
-                    ? "뜨거워어어! {PLAYER} 님, 용암에 빠졌었어요! 다음엔 조금만 더 침착하게 조종해주세요!"
-                    : "으악! 용암이 생각보다 너무 뜨거워요! {PLAYER} 님, 불길을 피해서 절 이끌어주세요!";
-                break;
-            case HPlatformerPlayer.EDeathCause.Monster:
-                line = UnityEngine.Random.value < 0.5f
-                    ? "으악! 몬스터한테 정통으로 맞았어요! {PLAYER} 님, 몬스터 움직임을 보고 뛰어넘게 해주세요!"
-                    : "저 녀석 공격이 너무 매서워요! {PLAYER} 님, 타이밍을 맞춰서 절 대피시켜 주세요!";
-                break;
-            case HPlatformerPlayer.EDeathCause.Spike:
-                line = UnityEngine.Random.value < 0.5f
-                    ? "아야야! 가시 함정에 찔렸어요! {PLAYER} 님, 가시 발판은 꼭 피해서 조종해주세요!"
-                    : "바닥에 뾰족한 가시가 숨어있었어요! {PLAYER} 님, 조심해서 발판을 디뎌볼게요!";
-                break;
-            default:
-                string[] generalLines = new string[]
-                {
-                    "으악! 발 밑이 허공이었어요! {PLAYER} 님, 다시 한 번 저를 이끌어주세요!",
-                    "괜찮아요, {PLAYER} 님! 전 쓰러지지 않아요! 이번엔 꼭 돌파해봐요!",
-                    "바닥이 너무 미끄러웠어요! {PLAYER} 님의 컨트롤을 믿고 다시 출발합니다!",
-                    "{PLAYER} 님! 이번엔 실수 없이 꼭 골 지점까지 달려볼게요!"
-                };
-                line = generalLines[UnityEngine.Random.Range(0, generalLines.Length)];
-                break;
-        }
+        _respawnCount++;
+        if (_respawnCount % RespawnReactionInterval != 0) return;
+        if (Time.unscaledTime - _lastReactionVoiceTime < MinReactionVoiceCooldown || HSoundMng.IsVoicePlaying()) return;
 
-        DisplayInGameMessage(line, 3.4f, true);
+        (string text, string voice)[] lines;
+        switch (HPlatformerPlayer.LastDeathCause)
+        {
+            case HPlatformerPlayer.EDeathCause.Lava: lines = LavaHumorLines; break;
+            case HPlatformerPlayer.EDeathCause.Monster: lines = MonsterHumorLines; break;
+            case HPlatformerPlayer.EDeathCause.Spike: lines = SpikeHumorLines; break;
+            default: lines = FallHumorLines; break;
+        }
+        _lastReactionVoiceTime = Time.unscaledTime;
+        var chosen = lines[(_deathLineCursor++ & 0x7fffffff) % lines.Length];
+        DisplayInGameMessage(chosen.text, 3.4f, true, "수습 기사 토마스", chosen.voice);
     }
 
     private void HandleCardApplied(CardData card, PuzzleInteractableObject target)
     {
+        if (HRenewGuideDialogue.I != null) return;
         if (_tutorialModalRoot != null && _tutorialModalRoot.activeSelf) return;
 
-        string line = CardAppliedHumorLines[UnityEngine.Random.Range(0, CardAppliedHumorLines.Length)];
-        DisplayInGameMessage(line, 3.0f, false);
+        _cardAppliedCount++;
+        if (_cardAppliedCount % CardReactionInterval != 0) return;
+        if (Time.unscaledTime - _lastReactionVoiceTime < MinReactionVoiceCooldown || HSoundMng.IsVoicePlaying()) return;
+
+        _lastReactionVoiceTime = Time.unscaledTime;
+        var chosen = CardAppliedHumorLines[(_cardLineCursor++ & 0x7fffffff) % CardAppliedHumorLines.Length];
+        DisplayInGameMessage(chosen.text, 3.0f, false, "수습 기사 토마스", chosen.voice);
     }
 
 
@@ -486,7 +510,6 @@ public class HDungeonGuideDialogue : MonoBehaviour
         CreateKeyBadge(keyContainer.transform, "조이스틱", "이동");
         CreateKeyBadge(keyContainer.transform, "JUMP", "점프/오르기");
         CreateKeyBadge(keyContainer.transform, "터치 드래그", "카드 배치");
-        CreateKeyBadge(keyContainer.transform, "재도전", "즉시 재시작");
 
         // 설명 텍스트 박스 (대화 풍선 스타일)
         GameObject dialogueBox = new GameObject("DialogueBox", typeof(RectTransform), typeof(Image));
@@ -627,8 +650,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         rRect.anchorMin = new Vector2(0.5f, 1f);
         rRect.anchorMax = new Vector2(0.5f, 1f);
         rRect.pivot = new Vector2(0.5f, 1f);
-        rRect.anchoredPosition = new Vector2(0f, -76f);
-        rRect.sizeDelta = new Vector2(880f, 100f);
+        rRect.anchoredPosition = new Vector2(-50f, -20f);
+        rRect.sizeDelta = new Vector2(580f, 96f);
 
         _inGameDialogueGroup = _inGameDialogueRoot.AddComponent<CanvasGroup>();
         _inGameDialogueGroup.alpha = 0f;
@@ -672,7 +695,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         _inGameSpeakerText = spkObj.GetComponent<TextMeshProUGUI>();
         _inGameSpeakerText.text = "<b><color=#F59E0B>[ 수습 기사 토마스 ]</color></b>";
-        _inGameSpeakerText.fontSize = 23f;
+        _inGameSpeakerText.fontSize = 20f;
         _inGameSpeakerText.alignment = TextAlignmentOptions.TopLeft;
         if (fontAsset != null) _inGameSpeakerText.font = fontAsset;
 
@@ -687,7 +710,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         _inGameMessageText = msgObj.GetComponent<TextMeshProUGUI>();
         _inGameMessageText.text = "발판에 카드를 올려놓으면 특성이 부여돼!";
-        _inGameMessageText.fontSize = 24f;
+        _inGameMessageText.fontSize = 21f;
         _inGameMessageText.alignment = TextAlignmentOptions.TopLeft;
         _inGameMessageText.color = HDungeonUITheme.TextBody;
         if (fontAsset != null) _inGameMessageText.font = fontAsset;
@@ -806,14 +829,31 @@ public class HDungeonGuideDialogue : MonoBehaviour
     // 공개 API: 인게임 하단 반응형 대화 메시지 (유머 & 해설)
     // =========================================================================
 
-    public static void ShowInGameDialogue(string message, float duration = 3.5f, bool isSurprised = false, string speaker = "수습 기사 토마스")
+    public static void ShowInGameDialogue(string message, float duration = 3.5f, bool isSurprised = false, string speaker = "수습 기사 토마스", string voiceClip = null)
     {
-        Instance.DisplayInGameMessage(message, duration, isSurprised, speaker);
+        if (HRenewGuideDialogue.I != null)
+        {
+            HRenewGuideDialogue.Show(message, duration, isSurprised, speaker, voiceClip);
+            return;
+        }
+        Instance.DisplayInGameMessage(message, duration, isSurprised, speaker, voiceClip);
     }
 
-    public void DisplayInGameMessage(string message, float duration = 3.5f, bool isSurprised = false, string speaker = "수습 기사 토마스")
+    public void DisplayInGameMessage(string message, float duration = 3.5f, bool isSurprised = false, string speaker = "수습 기사 토마스", string voiceClip = null)
     {
+        if (HRenewGuideDialogue.I != null)
+        {
+            HRenewGuideDialogue.Show(message, duration, isSurprised, speaker, voiceClip);
+            return;
+        }
+
         EnsureSpritesAndFont();
+
+        string resolvedVoice = !string.IsNullOrEmpty(voiceClip) ? voiceClip : HRenewGuideDialogue.ResolveVoiceClip(message);
+        if (!string.IsNullOrEmpty(resolvedVoice))
+        {
+            HSoundMng.PlayVoice(resolvedVoice);
+        }
 
         // 등록된 플레이어 닉네임 자동 치환
         message = FormatPlayerName(message);
@@ -845,14 +885,16 @@ public class HDungeonGuideDialogue : MonoBehaviour
 
         // 상단에서 부드럽게 슬라이드 다운 페이드인
         var rect = _inGameDialogueRoot.GetComponent<RectTransform>();
-        rect.anchoredPosition = new Vector2(0f, -40f);
-        rect.DOAnchorPosY(-76f, 0.25f).SetEase(Ease.OutBack).SetUpdate(true);
+        rect.DOKill();
+        _inGameDialogueGroup.DOKill();
+        rect.anchoredPosition = new Vector2(-50f, 110f);
+        rect.DOAnchorPosY(-20f, 0.25f).SetEase(Ease.OutBack).SetUpdate(true);
         _inGameDialogueGroup.DOFade(1f, 0.25f).SetUpdate(true);
 
         yield return new WaitForSecondsRealtime(duration);
 
         // 상단으로 슬라이드 업 페이드아웃
-        rect.DOAnchorPosY(-40f, 0.2f).SetEase(Ease.InQuad).SetUpdate(true);
+        rect.DOAnchorPosY(110f, 0.2f).SetEase(Ease.InQuad).SetUpdate(true);
         yield return _inGameDialogueGroup.DOFade(0f, 0.2f).SetUpdate(true).WaitForCompletion();
 
         _inGameDialogueRoot.SetActive(false);

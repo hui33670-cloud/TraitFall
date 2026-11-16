@@ -81,12 +81,6 @@ public static class JumpMapStageValidator
         float moveSpeed = player != null ? player.moveSpeed : 8.5f;
         report.AppendLine($"[플레이어 성능] 점프높이 {jumpHeight:F2}m / 중력 {gravity:F1} / 이동속도 {moveSpeed:F1} / 평지 최대 도약거리 {MaxReach(0f, jumpHeight, gravity, moveSpeed):F1}m");
 
-        var goals = Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        var markers = Object.FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        var hazards = Object.FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        var ladders = Object.FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        var platforms = CollectPlatforms(goals);
-
         var db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(JumpMapStageDatabase.ASSET_PATH);
         if (db != null) db.LoadFromJson(); // 런타임과 동일하게 JSON(JumpMapStageData.json)을 우선 반영 (메모리 상에서만)
         if (db == null || db.stages == null || db.stages.Count == 0)
@@ -97,41 +91,147 @@ public static class JumpMapStageValidator
             return false;
         }
 
-        foreach (var stage in db.stages)
+        // 모든 스테이지가 단일 던전([Stage_1_DungeonMap], X=0)에서 코스 루트만 켜고 끄므로,
+        // 검증 시에도 코스 루트의 원래 활성 상태를 저장해 두고 각 코스별로 단독 활성화하여 검증합니다.
+        var rootObjects = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+        var originalActive = new Dictionary<GameObject, bool>();
+        foreach (var r in rootObjects)
         {
-            // 여러 층이 같은 맵(같은 스폰 위치)을 재사용하는 경우, 첫 번째 층만 검증하고 나머지는 건너뜀
-            int firstSameSpawn = db.stages.FindIndex(o => Mathf.Approximately(o.spawnPosition.x, stage.spawnPosition.x) && Mathf.Approximately(o.spawnPosition.z, stage.spawnPosition.z));
-            if (firstSameSpawn != db.stages.IndexOf(stage)) continue;
-
-            report.AppendLine($"=== {stage.stageName} (스폰 {stage.spawnPosition}) ===");
-            var stagePlatforms = platforms.FindAll(p => NearestStageIndex(db, p.bounds.center) == db.stages.IndexOf(stage));
-            var stageGoals = System.Array.FindAll(goals, g => NearestStageIndex(db, g.transform.position) == db.stages.IndexOf(stage));
-            var stageMarkers = System.Array.FindAll(markers, m => NearestStageIndex(db, m.transform.position) == db.stages.IndexOf(stage));
-
-            report.AppendLine($"  발판 {stagePlatforms.Count}개 / 골 {stageGoals.Length}개 / 표식 {stageMarkers.Length}개");
-            if (stageGoals.Length != 1) { report.AppendLine("  [실패] 스테이지당 골은 정확히 1개여야 합니다."); isOk = false; continue; }
-
-            var startPlat = FindBelow(stagePlatforms, stage.spawnPosition);
-            var goalPlat = FindBelow(stagePlatforms, stageGoals[0].transform.position);
-            if (startPlat == null || goalPlat == null) { report.AppendLine("  [실패] 시작 또는 골 발판을 찾지 못했습니다."); isOk = false; continue; }
-
-            var ladderPairs = new List<KeyValuePair<PlatformInfo, PlatformInfo>>();
-            isOk &= CollectLadderPairs(report, stagePlatforms, System.Array.FindAll(ladders, l => NearestStageIndex(db, l.transform.position) == db.stages.IndexOf(stage)), ladderPairs);
-            isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed, ladderPairs);
-            isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
-            isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat, stageMarkers, System.Array.FindAll(hazards, h => NearestStageIndex(db, h.transform.position) == db.stages.IndexOf(stage)));
-            isOk &= CheckHazards(report, System.Array.FindAll(hazards, h => NearestStageIndex(db, h.transform.position) == db.stages.IndexOf(stage)));
-            isOk &= CheckInsideWalls(report, db.stages.IndexOf(stage) + 1, stagePlatforms, stageGoals);
+            if (r == null) continue;
+            if (IsCoursePlatformRoot(r.name) || r.name.EndsWith("_DungeonMap]"))
+            {
+                originalActive[r] = r.activeSelf;
+            }
         }
 
-        isOk &= CheckCheckpointRespawn(report, markers);
-        isOk &= CheckCheckpointMobClearance(report, markers);
+        var allCheckpoints = new List<HStageMarker>();
+        var seenGroups = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            for (int stageIdx = 0; stageIdx < db.stages.Count; stageIdx++)
+            {
+                var stage = db.stages[stageIdx];
+                string groupKey = !string.IsNullOrEmpty(stage.stageGroupName)
+                    ? stage.stageGroupName.Trim()
+                    : $"X:{stage.spawnPosition.x:F2},Z:{stage.spawnPosition.z:F2}";
+                if (!seenGroups.Add(groupKey)) continue;
+
+                int courseNumber = stageIdx + 1;
+                ActivateCourseRootsOnly(rootObjects, courseNumber);
+                if (courseNumber == 1)
+                {
+                    setup.SetupExcitingJumpMapCourse();
+                }
+                Physics.SyncTransforms();
+
+                var stageGoals = FilterNotInDungeonMap(Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
+                var stageMarkers = FilterNotInDungeonMap(Object.FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
+                var stageHazards = FilterNotInDungeonMap(Object.FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
+                var stageLadders = FilterNotInDungeonMap(Object.FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
+                var stagePlatforms = CollectPlatforms(stageGoals);
+
+                foreach (var m in stageMarkers)
+                {
+                    if (m != null && m.markerType == E_StageMarkerType.Checkpoint)
+                        allCheckpoints.Add(m);
+                }
+
+                report.AppendLine($"=== {stage.stageName} ({groupKey}, 스폰 {stage.spawnPosition}) ===");
+                report.AppendLine($"  발판 {stagePlatforms.Count}개 / 골 {stageGoals.Length}개 / 표식 {stageMarkers.Length}개");
+                if (stageGoals.Length != 1) { report.AppendLine("  [실패] 스테이지당 골은 정확히 1개여야 합니다."); isOk = false; continue; }
+
+                var startPlat = FindBelow(stagePlatforms, stage.spawnPosition);
+                var goalPlat = FindBelow(stagePlatforms, stageGoals[0].transform.position);
+                if (startPlat == null || goalPlat == null) { report.AppendLine("  [실패] 시작 또는 골 발판을 찾지 못했습니다."); isOk = false; continue; }
+
+                var ladderPairs = new List<KeyValuePair<PlatformInfo, PlatformInfo>>();
+                isOk &= CollectLadderPairs(report, stagePlatforms, stageLadders, ladderPairs);
+                isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed, ladderPairs);
+                isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
+                isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat, stageMarkers, stageHazards);
+                isOk &= CheckHazards(report, stageHazards);
+                isOk &= CheckInsideWalls(report, courseNumber, stagePlatforms, stageGoals);
+                isOk &= CheckCheckpointMobClearance(report, stageMarkers, stageHazards);
+            }
+        }
+        finally
+        {
+            foreach (var kv in originalActive)
+            {
+                if (kv.Key != null) kv.Key.SetActive(kv.Value);
+            }
+            Physics.SyncTransforms();
+        }
+
+        isOk &= CheckCheckpointRespawn(report, allCheckpoints.ToArray());
         isOk &= CheckParTimes(report, db);
 
         Object.DestroyImmediate(setupObj);
         report.Insert(0, isOk ? "<color=green>[점프맵 스테이지 검증 통과]</color>\n" : "<color=red>[점프맵 스테이지 검증 실패]</color>\n");
         Debug.Log(report.ToString());
         return isOk;
+    }
+
+    private static bool IsCoursePlatformRoot(string rootName)
+    {
+        if (string.IsNullOrEmpty(rootName)) return false;
+        return string.Equals(rootName, "Environment", System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(rootName, "[CustomPuzzlePlatforms]", System.StringComparison.OrdinalIgnoreCase)
+            || (rootName.StartsWith("[Stage_") && rootName.EndsWith("_Platforms]"));
+    }
+
+    private static void ActivateCourseRootsOnly(GameObject[] rootObjects, int courseNumber)
+    {
+        string expectedStagePlatforms = $"[Stage_{courseNumber}_Platforms]";
+        string expectedDungeonMap = $"[Stage_{courseNumber}_DungeonMap]";
+        bool hasCourseDungeonMap = false;
+        foreach (var r in rootObjects)
+        {
+            if (r != null && string.Equals(r.name, expectedDungeonMap, System.StringComparison.OrdinalIgnoreCase))
+            {
+                hasCourseDungeonMap = true;
+                break;
+            }
+        }
+
+        foreach (var r in rootObjects)
+        {
+            if (r == null) continue;
+            if (r.name.EndsWith("_DungeonMap]"))
+            {
+                bool shouldBeActive = hasCourseDungeonMap
+                    ? string.Equals(r.name, expectedDungeonMap, System.StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(r.name, "[Stage_1_DungeonMap]", System.StringComparison.OrdinalIgnoreCase);
+                r.SetActive(shouldBeActive);
+                continue;
+            }
+            if (!IsCoursePlatformRoot(r.name)) continue;
+
+            bool isCourseOne = courseNumber == 1 &&
+                (string.Equals(r.name, "Environment", System.StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(r.name, "[CustomPuzzlePlatforms]", System.StringComparison.OrdinalIgnoreCase));
+            bool isTargetStageRoot = string.Equals(r.name, expectedStagePlatforms, System.StringComparison.OrdinalIgnoreCase);
+            r.SetActive(isCourseOne || isTargetStageRoot);
+        }
+    }
+
+    private static T[] FilterNotInDungeonMap<T>(T[] items) where T : Component
+    {
+        var list = new List<T>(items.Length);
+        foreach (var item in items)
+        {
+            if (item == null) continue;
+            bool inDungeonMap = false;
+            Transform cur = item.transform;
+            while (cur != null)
+            {
+                if (cur.name.EndsWith("_DungeonMap]")) { inDungeonMap = true; break; }
+                cur = cur.parent;
+            }
+            if (!inDungeonMap) list.Add(item);
+        }
+        return list.ToArray();
     }
 
     private static List<PlatformInfo> CollectPlatforms(HJumpMapGoal[] goals)
@@ -499,7 +599,7 @@ public static class JumpMapStageValidator
     /// <summary>스테이지 발판과 골(문·기둥 포함)이 바깥 성벽 안쪽에 완전히 들어와 있는지 — 벽에 끼거나 맵 밖에 놓이는 것을 막습니다.</summary>
     private static bool CheckInsideWalls(StringBuilder report, int stageNumber, List<PlatformInfo> stagePlatforms, HJumpMapGoal[] stageGoals)
     {
-        var root = GameObject.Find($"[Stage_{stageNumber}_DungeonMap]");
+        var root = GameObject.Find($"[Stage_{stageNumber}_DungeonMap]") ?? GameObject.Find("[Stage_1_DungeonMap]");
         if (root == null) { report.AppendLine("  [정보] 던전 성벽 루트를 찾지 못해 벽 안쪽 검사를 건너뜁니다."); return true; }
 
         float north = float.MaxValue, south = float.MinValue, east = float.MaxValue, west = float.MinValue;
@@ -549,10 +649,15 @@ public static class JumpMapStageValidator
     private static bool CheckHazards(StringBuilder report, HStageObject[] stageHazards)
     {
         bool isOk = true;
-        int spikeFloors = 0, ice = 0, fire = 0, mobs = 0, strips = 0;
+        int spikeFloors = 0, ice = 0, fire = 0, mobs = 0, strips = 0, sawblades = 0;
 
         foreach (var h in stageHazards)
         {
+            if (h is HDungeonSawbladeTrap)
+            {
+                sawblades++;
+                continue;
+            }
             if (h.solidMaterial == null || h.beamMaterial == null)
             {
                 report.AppendLine($"  [실패] 함정/몹 '{h.name}'에 머티리얼이 연결되지 않았습니다.");
@@ -583,7 +688,7 @@ public static class JumpMapStageValidator
         }
         else
         {
-            report.AppendLine($"  [통과] 함정/몹 — 바닥 가시 1 / 가시 발판 {strips} / 빙판 {ice} / 불 발판 {fire} / 몹 {mobs}");
+            report.AppendLine($"  [통과] 함정/몹 — 바닥 가시 1 / 가시 발판 {strips} / 빙판 {ice} / 불 발판 {fire} / 톱날 {sawblades} / 몹 {mobs}");
         }
         return isOk;
     }
@@ -600,11 +705,15 @@ public static class JumpMapStageValidator
     /// 체크포인트 리스폰 지점이 순찰 몹의 왕복 경로(월드 X축, 원점 ± patrolRange)와 겹치면 부활 즉시 사망합니다.
     /// 몹 접촉 반경 + 플레이어 반경(0.5) + 여유(0.2)보다 가까운 경우 실패로 처리합니다.
     /// </summary>
-    private static bool CheckCheckpointMobClearance(StringBuilder report, HStageMarker[] markers)
+    private static bool CheckCheckpointMobClearance(StringBuilder report, HStageMarker[] markers, HStageObject[] stageHazards)
     {
         const float PlayerRadius = 0.5f;
         const float Margin = 0.2f;
-        var mobs = Object.FindObjectsByType<HPatrolMob>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var mobs = new List<HPatrolMob>();
+        foreach (var h in stageHazards)
+        {
+            if (h is HPatrolMob mob) mobs.Add(mob);
+        }
         bool isOk = true;
         int checkedCount = 0;
 
@@ -628,13 +737,13 @@ public static class JumpMapStageValidator
                 float need = reach + PlayerRadius + Margin;
                 if (dist < need)
                 {
-                    report.AppendLine($"[실패] 체크포인트 '{m.name}'가 몹 '{mob.name}' 순찰 경로와 너무 가깝습니다 (거리 {dist:F2}m < 필요 {need:F2}m) — 리스폰 즉시 사망합니다.");
+                    report.AppendLine($"  [실패] 체크포인트 '{m.name}'가 몹 '{mob.name}' 순찰 경로와 너무 가깝습니다 (거리 {dist:F2}m < 필요 {need:F2}m) — 리스폰 즉시 사망합니다.");
                     isOk = false;
                 }
             }
         }
 
-        if (isOk) report.AppendLine($"[통과] 체크포인트-몹 간격 — 체크포인트 {checkedCount}개 모두 순찰 경로와 겹치지 않음");
+        if (isOk) report.AppendLine($"  [통과] 체크포인트-몹 간격 — 체크포인트 {checkedCount}개 모두 순찰 경로와 겹치지 않음");
         return isOk;
     }
 

@@ -88,6 +88,9 @@ public class PuzzleInteractableObject : MonoBehaviour
     private Light _catapultPointLight = null;
     private float _playerDepartedCooldown = 0f;
     private bool _hasPlayerVisited = false;
+    private float _lastMagnetSoundTime = -999f;
+    private float _lastUpdraftSoundTime = -999f;
+    private const float FieldSoundCooldown = 0.9f;
     // 부스터가 조준할 가장 가까운 이웃 발판 (매 프레임 위치만 갱신)
     private PuzzleInteractableObject _conveyorTargetPlatform;
     public PuzzleInteractableObject ConveyorTargetPlatform => _conveyorTargetPlatform;
@@ -674,7 +677,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         Bounds b = col.bounds;
 
-        foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
             if (IsOnTop(marker.transform.position, b, 0.5f))
                 return marker.markerType == E_StageMarkerType.Checkpoint ? "체크포인트 지점" : "스테이지의 시작/끝 지점";
@@ -687,7 +690,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (GetComponent<HSpikeHazard>() != null || GetComponentInChildren<HSpikeHazard>(true) != null || GetComponentInParent<HSpikeHazard>() != null)
             return "함정이 설치된 발판";
 
-        foreach (var trap in FindObjectsByType<HStageObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var trap in FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
             if (trap == null || trap.gameObject == gameObject) continue;
             if (!(trap is HSpikeHazard) && !(trap is HFirePlatform)) continue;
@@ -695,7 +698,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (IsOnTop(trap.transform.position, b, 1.0f)) return "함정이 설치된 발판";
         }
         // 사다리(HLadder) 및 사다리가 설치된 기둥(HPillar) 주변 — 사다리가 있는 곳에는 블록(능력) 설치 불가
-        foreach (var ladder in FindObjectsByType<HLadder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var ladder in FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
             if (ladder == null) continue;
 
@@ -1191,6 +1194,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                         HQuarterViewCamera.I.TriggerFovPunch(5.5f);
                         HQuarterViewCamera.I.TriggerShake(0.18f, 0.20f);
                     }
+                    HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
                     HVfxManager.PlayCatapultLaunchVfx(player.transform.position, launchDir, player);
                     player.LaunchInDirection(launchDir, speed, upForce);
                     Debug.Log($"<color=orange>[오우거 투석기 스마트 발사]</color> '{gameObject.name}' -> {launchDir} 방향! 거리={targetDist:F1}m, 높이차={deltaY:F1}m, 속도={speed:F1}m/s, 상향력={upForce:F1}");
@@ -1243,26 +1247,47 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         Vector3 currentPos = transform.position;
 
-        // 1. 스테이지 번호 판별 (부모 계층 또는 X좌표 기준)
-        int stageNum = 1;
-        if (transform.parent != null && transform.parent.name.StartsWith("[Stage_"))
+        // 1. 스테이지 번호 판별 (부모 계층 우선 -> 활성 스테이지 -> X좌표 폴백)
+        int stageNum = 0;
+        Transform cursor = transform.parent;
+        while (cursor != null)
         {
-            string pName = transform.parent.name;
-            int under = pName.IndexOf('_');
-            if (under >= 0 && under + 1 < pName.Length)
+            string pName = cursor.name;
+            if (string.Equals(pName, "[CustomPuzzlePlatforms]", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(pName, "Environment", System.StringComparison.OrdinalIgnoreCase))
             {
-                int.TryParse(pName.Substring(under + 1, 1), out stageNum);
+                stageNum = 1;
+                break;
             }
+            if (pName.StartsWith("[Stage_") && pName.EndsWith("_Platforms]"))
+            {
+                int firstUnder = pName.IndexOf('_');
+                int secondUnder = pName.IndexOf('_', firstUnder + 1);
+                if (firstUnder >= 0 && secondUnder > firstUnder + 1 &&
+                    int.TryParse(pName.Substring(firstUnder + 1, secondUnder - firstUnder - 1), out int parsedStage))
+                {
+                    stageNum = parsedStage;
+                    break;
+                }
+            }
+            cursor = cursor.parent;
         }
-        else
+        if (stageNum <= 0)
         {
-            float x = currentPos.x;
-            if (x > 320f) stageNum = 6;
-            else if (x > 250f) stageNum = 5;
-            else if (x > 180f) stageNum = 4;
-            else if (x > 110f) stageNum = 3;
-            else if (x > 45f) stageNum = 2;
-            else stageNum = 1;
+            if (GameScene.I != null && GameScene.I.currentStageNumber > 0)
+            {
+                stageNum = ((GameScene.I.currentStageNumber - 1) % 6) + 1;
+            }
+            else
+            {
+                float x = currentPos.x;
+                if (x > 320f) stageNum = 6;
+                else if (x > 250f) stageNum = 5;
+                else if (x > 180f) stageNum = 4;
+                else if (x > 110f) stageNum = 3;
+                else if (x > 45f) stageNum = 2;
+                else stageNum = 1;
+            }
         }
 
         List<Transform> stones = new List<Transform>();
@@ -1295,7 +1320,8 @@ public class PuzzleInteractableObject : MonoBehaviour
                     if (!ch.gameObject.activeInHierarchy) continue;
                     string chName = ch.name;
                     if (chName.Contains("SpikeFloor") || chName.Contains("Mob") || chName.Contains("Spikes") ||
-                        chName.Contains("Marker") || chName.Contains("Ladder") || chName.Contains("DynamicPuzzleBlocks"))
+                        chName.Contains("Marker") || chName.Contains("Ladder") || chName.Contains("DynamicPuzzleBlocks") ||
+                        chName.Contains("Decorations") || chName.Contains("Sawblade") || chName.Contains("Traphome"))
                         continue;
                     if (chName.Contains("Goal")) { goal = ch; continue; }
                     stones.Add(ch);
@@ -1540,17 +1566,16 @@ public class PuzzleInteractableObject : MonoBehaviour
             return bestGoal.transform.position;
         }
 
-        // 3. 폴백: 부모 오브젝트의 Goal 이름 검색 (예: Stage_2_Plat_Goal, Stage_3_Plat_Goal, Plat_5_Goal)
-        var stage2Goal = GameObject.Find("Stage_2_Plat_Goal");
-        if (stage2Goal != null && Mathf.Abs(stage2Goal.transform.position.x - currentPos.x) <= 25.0f)
-            return stage2Goal.transform.position;
-
-        var stage3Goal = GameObject.Find("Stage_3_Plat_Goal");
-        if (stage3Goal != null && Mathf.Abs(stage3Goal.transform.position.x - currentPos.x) <= 25.0f)
-            return stage3Goal.transform.position;
+        // 3. 폴백: 활성 스테이지의 Goal 이름 검색 (예: Stage_2_Plat_Goal ~ Stage_6_Plat_Goal, Plat_5_Goal)
+        for (int n = 2; n <= 6; n++)
+        {
+            var stageGoal = GameObject.Find($"Stage_{n}_Plat_Goal");
+            if (stageGoal != null && stageGoal.activeInHierarchy && Mathf.Abs(stageGoal.transform.position.x - currentPos.x) <= 25.0f)
+                return stageGoal.transform.position;
+        }
 
         var legacy = GameObject.Find("Plat_5_Goal");
-        if (legacy != null && Mathf.Abs(legacy.transform.position.x - currentPos.x) <= 25.0f)
+        if (legacy != null && legacy.activeInHierarchy && Mathf.Abs(legacy.transform.position.x - currentPos.x) <= 25.0f)
             return legacy.transform.position;
 
         return currentPos + Vector3.forward * 15f;
@@ -1904,6 +1929,11 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (pullMotion.sqrMagnitude > 0.0001f)
             {
                 player.ApplyExternalMotion(pullMotion);
+                if (Time.unscaledTime - _lastMagnetSoundTime >= FieldSoundCooldown)
+                {
+                    _lastMagnetSoundTime = Time.unscaledTime;
+                    HSoundMng.PlayEffect(SoundClipNames.MagnetPull);
+                }
             }
 
             // 흡착 중 발판 미세 진동 펄스 피드백
@@ -1947,6 +1977,11 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (inColumn && pPos.y >= bottomY && pPos.y <= apexY + 1.5f)
         {
+            if (Time.unscaledTime - _lastUpdraftSoundTime >= FieldSoundCooldown)
+            {
+                _lastUpdraftSoundTime = Time.unscaledTime;
+                HSoundMng.PlayEffect(SoundClipNames.UpdraftWind);
+            }
             float heightRatio = Mathf.Clamp01((pPos.y - b.max.y) / effectiveUpdraftHeight);
 
             if (heightRatio < 0.70f)
@@ -2717,6 +2752,7 @@ public class HSafetyNetBounce : MonoBehaviour
                 }
             }
 
+            HSoundMng.PlayEffect(SoundClipNames.SafetyNetBounce);
             if (pushToCenter.sqrMagnitude > 0.01f)
             {
                 player.LaunchInDirection(pushToCenter.normalized, pushToCenter.magnitude, bounceForce);
@@ -2818,7 +2854,7 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
     {
         // 착지 시 타격감 강화: 착지 먼지 이펙트 및 효과음 재생
         HVfxManager.SpawnParticleBurst(transform.position, new Color(0.85f, 0.78f, 0.55f), Color.white, count: 12, speedMin: 1.2f, speedMax: 3.2f, sizeMin: 0.18f, sizeMax: 0.35f, gravity: 0.4f, useStar: false);
-        HSoundMng.PlayButtonClick();
+        HSoundMng.PlayEffect(SoundClipNames.BridgeSlam);
 
         // 쿵! 묵직한 착지 스쿼시 연출
         float elapsed = 0f;

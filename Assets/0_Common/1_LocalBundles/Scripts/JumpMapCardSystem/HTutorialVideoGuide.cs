@@ -37,7 +37,13 @@ public class HTutorialVideoGuide : MonoBehaviour
     }
 
     /// <summary>현재 튜토리얼 비디오 가이드가 재생 중인지 여부 (타이머 및 조작 정지용)</summary>
-    public static bool IsTutorialActive { get; private set; } = false;
+    /// [리뉴얼] 리뉴얼 튜토리얼 창(HRenewTutorialGuide)이 열려 있어도 true를 돌려준다.
+    public static bool IsTutorialActive
+    {
+        get => _isLegacyTutorialActive || HRenewTutorialGuide.IsOpen;
+        private set => _isLegacyTutorialActive = value;
+    }
+    private static bool _isLegacyTutorialActive;
 
     [Header("[폰트]")]
     public TMP_FontAsset fontAsset;
@@ -98,21 +104,19 @@ public class HTutorialVideoGuide : MonoBehaviour
         {
             tabTitle = "1. 이동 조작",
             headerTitle = "CH.01 기본 이동 & 조작키 가이드",
-            subtitle = "PC에서는 <color=#FFE880><b>WASD / 방향키</b></color>, 모바일에서는 <color=#FFE880><b>좌측 가상 조이스틱</b></color>으로 절 자유롭게 이동시켜 주세요!\n원하는 방향으로 부드럽게 달리며 발판 사이를 뛰어넘을 준비를 할 수 있어요!"
+            subtitle = "PC <color=#FFE880><b>WASD / 방향키</b></color> 또는 모바일 <color=#FFE880><b>조이스틱</b></color>으로 이동하고, 점프 버튼으로 발판을 가볍게 뛰어넘을 수 있습니다."
         },
         new ChapterInfo
         {
             tabTitle = "2. 벽 오르기",
             headerTitle = "CH.02 벽 모서리 잡고 오르기 (파쿠르)",
-            subtitle = "일반 점프로 닿지 않는 높은 벽도 포기하지 마세요! 발판 모서리에 닿았을 때 <color=#FFB35C><b>[JUMP / 스페이스바]</b></color>를 한 번 더 누르면, " +
-                       "벽을 두 손으로 잡고 <color=#FFE880><b>[오르기]</b></color>로 가볍게 기어올라갈 수 있어요!"
+            subtitle = "발판 모서리에 닿았을 때 <color=#FFB35C><b>[JUMP / 스페이스바]</b></color>를 한 번 더 누르면, 벽을 짚고 올라설 수 있습니다."
         },
         new ChapterInfo
         {
             tabTitle = "3. 카드 설치 & 도약",
             headerTitle = "CH.03 특성 카드 설치 & 슈퍼 도약 상호작용",
-            subtitle = "화면 아래의 <color=#4ADE80><b>[특성 카드]</b></color>를 손가락/마우스로 원하는 발판 위로 끌어다 놓으세요!\n" +
-                       "마법진이 깃든 발판을 밟으면 <color=#FFE880><b>초고공 슈퍼 점프</b></color>나 감속 등 강력한 퍼즐 상호작용이 발동해 험난한 협곡을 돌파합니다!"
+            subtitle = "아래의 <color=#4ADE80><b>[특성 카드]</b></color>를 발판에 놓아주시면, 마법의 힘으로 높은 곳까지 단번에 도약할 수 있습니다."
         }
     };
 
@@ -567,8 +571,13 @@ public class HTutorialVideoGuide : MonoBehaviour
 
     private void BuildRealisticCardFanOverlay(Transform parent)
     {
-        Sprite frameSprite = Resources.Load<Sprite>("UI/frame_dungeon_card");
-        Sprite glowSprite = Resources.Load<Sprite>("UI/card_selected_glow");
+        var renewTheme = HRenewUIThemeAssets.Load();
+        Sprite frameSprite = renewTheme != null && renewTheme.panelBase != null
+            ? renewTheme.panelBase
+            : Resources.Load<Sprite>("UI/frame_dungeon_card");
+        Sprite glowSprite = renewTheme != null && renewTheme.cardHoverGlow != null
+            ? renewTheme.cardHoverGlow
+            : Resources.Load<Sprite>("UI/card_selected_glow");
         Sprite artJump = Resources.Load<Sprite>("UI/Cards/card_art_jump");
         Sprite artConv = Resources.Load<Sprite>("UI/Cards/card_art_conveyor");
         Sprite artSuper = Resources.Load<Sprite>("UI/Cards/card_art_superbounce");
@@ -661,6 +670,8 @@ public class HTutorialVideoGuide : MonoBehaviour
         canvasGroup = cardObj.GetComponent<CanvasGroup>();
         canvasGroup.blocksRaycasts = false;
 
+        var renewTheme = HRenewUIThemeAssets.Load();
+
         // 1. 선택 발광 테두리 (SelectionGlow)
         glowImg = null;
         if (glowSprite != null)
@@ -670,35 +681,15 @@ public class HTutorialVideoGuide : MonoBehaviour
             var gRect = glowObj.GetComponent<RectTransform>();
             gRect.anchorMin = Vector2.zero;
             gRect.anchorMax = Vector2.one;
-            gRect.offsetMin = new Vector2(-10f, -10f);
-            gRect.offsetMax = new Vector2(10f, 10f);
+            gRect.offsetMin = new Vector2(-12f, -12f);
+            gRect.offsetMax = new Vector2(12f, 12f);
             glowImg = glowObj.GetComponent<Image>();
             glowImg.sprite = glowSprite;
             glowImg.color = new Color(1f, 0.88f, 0.35f, 0.85f);
             glowImg.raycastTarget = false;
         }
 
-        // 2. 카드 일러스트 영역 (CardArt)
-        var artObj = new GameObject("CardArt", typeof(RectTransform), typeof(Image));
-        artObj.transform.SetParent(cardObj.transform, false);
-        var aRect = artObj.GetComponent<RectTransform>();
-        aRect.anchorMin = new Vector2(0.5f, 0.5f);
-        aRect.anchorMax = new Vector2(0.5f, 0.5f);
-        aRect.anchoredPosition = new Vector2(0f, 19f);
-        aRect.sizeDelta = new Vector2(76f, 64f);
-        var aImg = artObj.GetComponent<Image>();
-        if (artSprite != null)
-        {
-            aImg.sprite = artSprite;
-            aImg.color = Color.white;
-        }
-        else
-        {
-            aImg.color = new Color(0.25f, 0.85f, 0.45f, 1f);
-        }
-        aImg.raycastTarget = false;
-
-        // 3. 던전 카드 프레임 (CardFrame: UI/frame_dungeon_card)
+        // 2. 카드 프레임 (5_Renew UIPanelBase 통일)
         var frameObj = new GameObject("CardFrame", typeof(RectTransform), typeof(Image));
         frameObj.transform.SetParent(cardObj.transform, false);
         var fRect = frameObj.GetComponent<RectTransform>();
@@ -710,59 +701,140 @@ public class HTutorialVideoGuide : MonoBehaviour
         if (frameSprite != null)
         {
             fImg.sprite = frameSprite;
+            fImg.type = Image.Type.Sliced;
             fImg.color = Color.white;
         }
         else
         {
-            fImg.color = new Color(0.22f, 0.18f, 0.14f, 0.96f);
+            fImg.color = new Color(0.18f, 0.09f, 0.12f, 0.96f);
         }
         fImg.raycastTarget = false;
 
-        // 4. 카드 이름 (TitleText)
+        // 2.5. 원형 메달리온 (R_Medallion)
+        if (renewTheme != null && renewTheme.cardMedallion != null)
+        {
+            var medObj = new GameObject("R_Medallion", typeof(RectTransform), typeof(Image));
+            medObj.transform.SetParent(cardObj.transform, false);
+            var mRect = medObj.GetComponent<RectTransform>();
+            mRect.anchorMin = new Vector2(0.5f, 0.72f);
+            mRect.anchorMax = new Vector2(0.5f, 0.72f);
+            mRect.sizeDelta = new Vector2(66f, 66f);
+            var mImg = medObj.GetComponent<Image>();
+            mImg.sprite = renewTheme.cardMedallion;
+            mImg.preserveAspect = true;
+            mImg.raycastTarget = false;
+        }
+
+        // 3. 카드 일러스트 영역 (CardArt)
+        var artObj = new GameObject("CardArt", typeof(RectTransform), typeof(Image));
+        artObj.transform.SetParent(cardObj.transform, false);
+        var aRect = artObj.GetComponent<RectTransform>();
+        aRect.anchorMin = new Vector2(0.5f, 0.72f);
+        aRect.anchorMax = new Vector2(0.5f, 0.72f);
+        aRect.anchoredPosition = Vector2.zero;
+        aRect.sizeDelta = new Vector2(52f, 52f);
+        var aImg = artObj.GetComponent<Image>();
+        if (artSprite != null)
+        {
+            aImg.sprite = artSprite;
+            aImg.color = Color.white;
+            aImg.preserveAspect = true;
+        }
+        else
+        {
+            aImg.color = new Color(0.25f, 0.85f, 0.45f, 1f);
+        }
+        aImg.raycastTarget = false;
+
+        // 4. 이름 리본 & 카드 이름 (R_NameRibbon + TitleText)
+        if (renewTheme != null && renewTheme.questRibbon != null)
+        {
+            var ribObj = new GameObject("R_NameRibbon", typeof(RectTransform), typeof(Image));
+            ribObj.transform.SetParent(cardObj.transform, false);
+            var rbRect = ribObj.GetComponent<RectTransform>();
+            rbRect.anchorMin = new Vector2(0.5f, 0.43f);
+            rbRect.anchorMax = new Vector2(0.5f, 0.43f);
+            rbRect.sizeDelta = new Vector2(106f, 22f);
+            var rbImg = ribObj.GetComponent<Image>();
+            rbImg.sprite = renewTheme.questRibbon;
+            rbImg.type = Image.Type.Sliced;
+            rbImg.raycastTarget = false;
+        }
+
         var titleObj = new GameObject("TitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
         titleObj.transform.SetParent(cardObj.transform, false);
         var tRect = titleObj.GetComponent<RectTransform>();
-        tRect.anchorMin = new Vector2(0.08f, 0.78f);
-        tRect.anchorMax = new Vector2(0.92f, 0.93f);
-        tRect.offsetMin = Vector2.zero;
-        tRect.offsetMax = Vector2.zero;
+        tRect.anchorMin = new Vector2(0.5f, 0.43f);
+        tRect.anchorMax = new Vector2(0.5f, 0.43f);
+        tRect.sizeDelta = new Vector2(88f, 19f);
+        tRect.anchoredPosition = Vector2.zero;
         var tTmp = titleObj.GetComponent<TextMeshProUGUI>();
         tTmp.text = $"<b>{title}</b>";
-        tTmp.fontSize = 11.5f;
+        tTmp.fontSize = 10f;
         tTmp.alignment = TextAlignmentOptions.Center;
-        tTmp.color = new Color(1f, 0.95f, 0.82f, 1f);
+        tTmp.color = new Color(1f, 0.965f, 0.863f, 1f);
         tTmp.raycastTarget = false;
         if (fontAsset != null) tTmp.font = fontAsset;
 
-        // 5. 카드 효과 설명 (DescText)
+        // 5. 설명 명판 & 효과 설명 (R_DescPlate + DescText)
+        if (renewTheme != null && renewTheme.questRowBar != null)
+        {
+            var dpObj = new GameObject("R_DescPlate", typeof(RectTransform), typeof(Image));
+            dpObj.transform.SetParent(cardObj.transform, false);
+            var dpRect = dpObj.GetComponent<RectTransform>();
+            dpRect.anchorMin = new Vector2(0.5f, 0.23f);
+            dpRect.anchorMax = new Vector2(0.5f, 0.23f);
+            dpRect.sizeDelta = new Vector2(96f, 34f);
+            var dpImg = dpObj.GetComponent<Image>();
+            dpImg.sprite = renewTheme.questRowBar;
+            dpImg.type = Image.Type.Sliced;
+            dpImg.raycastTarget = false;
+        }
+
         var descObj = new GameObject("DescText", typeof(RectTransform), typeof(TextMeshProUGUI));
         descObj.transform.SetParent(cardObj.transform, false);
         var dRect = descObj.GetComponent<RectTransform>();
-        dRect.anchorMin = new Vector2(0.10f, 0.20f);
-        dRect.anchorMax = new Vector2(0.90f, 0.36f);
-        dRect.offsetMin = Vector2.zero;
-        dRect.offsetMax = Vector2.zero;
+        dRect.anchorMin = new Vector2(0.5f, 0.23f);
+        dRect.anchorMax = new Vector2(0.5f, 0.23f);
+        dRect.sizeDelta = new Vector2(86f, 30f);
+        dRect.anchoredPosition = Vector2.zero;
         var dTmp = descObj.GetComponent<TextMeshProUGUI>();
         dTmp.text = desc;
-        dTmp.fontSize = 9.5f;
+        dTmp.fontSize = 8f;
         dTmp.alignment = TextAlignmentOptions.Center;
-        dTmp.color = new Color(0.90f, 0.88f, 0.82f, 1f);
+        dTmp.color = new Color(0.941f, 0.894f, 0.804f, 1f);
         dTmp.raycastTarget = false;
         if (fontAsset != null) dTmp.font = fontAsset;
 
-        // 6. 남은 횟수 (UsesText)
+        // 6. 횟수 알약 & 남은 횟수 (R_UsesPill + UsesText)
+        if (renewTheme != null && renewTheme.usesPill != null)
+        {
+            var upObj = new GameObject("R_UsesPill", typeof(RectTransform), typeof(Image));
+            upObj.transform.SetParent(cardObj.transform, false);
+            var upRect = upObj.GetComponent<RectTransform>();
+            upRect.anchorMin = new Vector2(0.5f, 0.08f);
+            upRect.anchorMax = new Vector2(0.5f, 0.08f);
+            upRect.sizeDelta = new Vector2(44f, 14f);
+            var upImg = upObj.GetComponent<Image>();
+            upImg.sprite = renewTheme.usesPill;
+            upImg.type = Image.Type.Sliced;
+            upImg.raycastTarget = false;
+        }
+
         var usesObj = new GameObject("UsesText", typeof(RectTransform), typeof(TextMeshProUGUI));
         usesObj.transform.SetParent(cardObj.transform, false);
         var uRect = usesObj.GetComponent<RectTransform>();
-        uRect.anchorMin = new Vector2(0.12f, 0.06f);
-        uRect.anchorMax = new Vector2(0.88f, 0.18f);
-        uRect.offsetMin = Vector2.zero;
-        uRect.offsetMax = Vector2.zero;
+        uRect.anchorMin = new Vector2(0.5f, 0.08f);
+        uRect.anchorMax = new Vector2(0.5f, 0.08f);
+        uRect.sizeDelta = new Vector2(40f, 13f);
+        uRect.anchoredPosition = Vector2.zero;
         usesTmp = usesObj.GetComponent<TextMeshProUGUI>();
         usesTmp.text = uses;
-        usesTmp.fontSize = 10f;
+        usesTmp.fontSize = 8.5f;
         usesTmp.alignment = TextAlignmentOptions.Center;
-        usesTmp.color = new Color(1f, 0.85f, 0.3f, 1f);
+        usesTmp.color = renewTheme != null && renewTheme.usesPill != null
+            ? new Color(0.235f, 0.086f, 0.118f, 1f)
+            : new Color(1f, 0.85f, 0.3f, 1f);
         usesTmp.raycastTarget = false;
         if (fontAsset != null) usesTmp.font = fontAsset;
 
@@ -937,6 +1009,9 @@ public class HTutorialVideoGuide : MonoBehaviour
 
     public static void ShowTutorial(Action onComplete = null)
     {
+        // [리뉴얼] 씬에 리뉴얼 튜토리얼 창(PF_R_TutorialGuide)이 있으면 그걸 연다. 없으면(로비·4_GameScene 등) 기존 창
+        if (HRenewTutorialGuide.Open(onComplete)) return;
+
         Instance.Open(onComplete);
     }
 
@@ -1023,6 +1098,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         if (_inputOverlayChapter2 != null) _inputOverlayChapter2.SetActive(_currentChapter == 1 || _currentChapter == 2);
         if (_inputOverlayChapter3 != null) _inputOverlayChapter3.SetActive(_currentChapter == 3);
 
+        HSoundMng.PlayVoice($"Vo_Tut_Ch{_currentChapter}");
         _windowRect.DOPunchScale(Vector3.one * 0.02f, 0.15f, 1, 0.5f).SetUpdate(true);
     }
 
@@ -1182,6 +1258,7 @@ public class HTutorialVideoGuide : MonoBehaviour
 
     private void CompleteAndClose()
     {
+        HSoundMng.StopVoice();
         // 튜토리얼 완료 플래그 저장
         PlayerPrefs.SetInt("TutorialCompleted", 1);
         PlayerPrefs.Save();
@@ -1214,9 +1291,9 @@ public class HTutorialVideoGuide : MonoBehaviour
 
             // 인게임 하단 토마스 응원 대화창 출력
             string nick = HClearRecordBoard.NickName;
-            HDungeonGuideDialogue.ShowInGameDialogue(
-                $"{nick} 님! 훈련 완료입니다! 이제 저를 골 지점까지 멋지게 이끌어주세요! 출발~!",
-                3.8f, false, "수습 기사 토마스");
+            HRenewGuideDialogue.Show(
+                $"{nick} 님, 기초 훈련을 모두 마쳤습니다. 이제 본격적으로 던전에 올라가 보겠습니다.",
+                3.2f, false, "수습 기사 토마스", "Vo_Guide_TutFinish");
         });
     }
 }

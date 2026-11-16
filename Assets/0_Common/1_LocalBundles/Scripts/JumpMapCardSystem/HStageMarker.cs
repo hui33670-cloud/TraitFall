@@ -162,7 +162,7 @@ public class HStageMarker : MonoBehaviour
 
         ApplyColors();
 
-        HSoundMng.PlayButtonClick();
+        HSoundMng.PlayEffect(SoundClipNames.CheckpointActivate);
         if (HQuarterViewCamera.I != null)
         {
             HQuarterViewCamera.I.TriggerFovPunch(4.0f);

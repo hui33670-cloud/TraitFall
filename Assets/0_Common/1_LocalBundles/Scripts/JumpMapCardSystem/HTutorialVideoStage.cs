@@ -202,7 +202,8 @@ public class HTutorialVideoStage : MonoBehaviour
         var realDungeon = GameObject.Find("[Stage_1_DungeonMap]");
         if (realDungeon != null)
         {
-            var outerWalls = realDungeon.transform.Find("OuterCastleWalls");
+            // 리뉴얼 던전(통짜 모델 프리팹)이 켜져 있으면 그것을 우선 복제하고, 없으면 기존 OuterCastleWalls를 사용
+            var outerWalls = FindActiveRenewDungeon(realDungeon.transform) ?? realDungeon.transform.Find("OuterCastleWalls");
             if (outerWalls != null)
             {
                 var wallsClone = Instantiate(outerWalls.gameObject, backdropRoot.transform);
@@ -275,6 +276,17 @@ public class HTutorialVideoStage : MonoBehaviour
                 }
             }
         }
+    }
+
+    /// <summary>던전 맵 루트 아래에서 켜져 있는 리뉴얼 던전 모델(이름에 "DungeonRenew" 포함)을 찾습니다. 없으면 null.</summary>
+    private static Transform FindActiveRenewDungeon(Transform dungeonRoot)
+    {
+        foreach (Transform child in dungeonRoot)
+        {
+            if (child.gameObject.activeSelf && child.name.Contains("DungeonRenew"))
+                return child;
+        }
+        return null;
     }
 
     private void StripPhysicsAndHazards(GameObject root)
@@ -372,19 +384,53 @@ public class HTutorialVideoStage : MonoBehaviour
         labelObj.SetActive(false);
     }
 
+    /// <summary>
+    /// [빌드 수정] 시연 화면용 렌더 텍스처를 만듭니다.
+    /// 예전에는 MSAA 2배(antiAliasing = 2) 텍스처를 확인 없이 만들었는데, 안드로이드(Vulkan) 일부 기기에서
+    /// 생성이 실패하거나 UI에 비어 보여 빌드에서 시연 화면이 나오지 않았습니다.
+    /// MSAA 없이, 기기가 지원하는 형식과 깊이로 만들고, 실패하면 낮은 사양으로 다시 시도합니다.
+    /// </summary>
+    private static RenderTexture CreateDemoRenderTexture()
+    {
+        RenderTextureFormat colorFormat = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32)
+            ? RenderTextureFormat.ARGB32
+            : RenderTextureFormat.Default;
+        int[] depthCandidates = { 24, 16 };
+
+        foreach (int depth in depthCandidates)
+        {
+            var texture = new RenderTexture(1024, 576, depth, colorFormat)
+            {
+                name = "TutorialDemoRenderTexture",
+                antiAliasing = 1,
+                useMipMap = false,
+                autoGenerateMips = false,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            if (texture.Create()) return texture;
+
+            Debug.LogWarning($"[HTutorialVideoStage] 렌더 텍스처 생성 실패 (format={colorFormat}, depth={depth}). 낮은 사양으로 다시 시도합니다.");
+            texture.Release();
+            Destroy(texture);
+        }
+
+        Debug.LogError("[HTutorialVideoStage] 시연 화면 렌더 텍스처를 만들 수 없습니다.");
+        var fallback = new RenderTexture(512, 288, 16) { name = "TutorialDemoRenderTexture_Fallback" };
+        fallback.Create();
+        return fallback;
+    }
+
     private void CreateCameraAndRenderTexture()
     {
-        renderTexture = new RenderTexture(1024, 576, 24, RenderTextureFormat.ARGB32)
-        {
-            name = "TutorialDemoRenderTexture",
-            antiAliasing = 2,
-            filterMode = FilterMode.Bilinear
-        };
-        renderTexture.Create();
+        renderTexture = CreateDemoRenderTexture();
 
         var camObj = new GameObject("DemoDungeonCamera", typeof(Camera));
         camObj.transform.SetParent(transform, false);
         demoCamera = camObj.GetComponent<Camera>();
+        // [빌드 수정] 일부 안드로이드(Vulkan) 기기는 MSAA 렌더 텍스처를 UI에 그리면 비어 보이므로 MSAA/HDR을 끈다
+        demoCamera.allowMSAA = false;
+        demoCamera.allowHDR = false;
         demoCamera.targetTexture = renderTexture;
         demoCamera.aspect = 16f / 9f;
         demoCamera.fieldOfView = 40f;

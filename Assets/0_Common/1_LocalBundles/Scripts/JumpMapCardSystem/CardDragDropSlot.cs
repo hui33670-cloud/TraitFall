@@ -90,6 +90,7 @@ public class CardDragDropSlot : MonoBehaviour,
         if (!_hasDragged && Vector2.Distance(_pointerDownPos, currentPos) > 2.0f)
         {
             _hasDragged = true;
+            HSoundMng.PlayEffectIfExists(SoundClipNames.CardPick);
             hud?.OnBeginDragCard(slotIndex, currentPos);
         }
 
@@ -190,7 +191,7 @@ public class CardDragDropSlot : MonoBehaviour,
                     {
                         hud.ConsumeCardUse(slotIndex);
                         success = true;
-                        HSoundMng.PlayButtonClick();
+                        HSoundMng.PlayEffect(SoundClipNames.CardPlace);
                         OnCardApplied?.Invoke(card, finalTarget);
                     }
                     else if (isMoving)
@@ -209,7 +210,14 @@ public class CardDragDropSlot : MonoBehaviour,
 
             if (!success)
             {
-                // 어색한 먹는 소리(EatBullet) 배제
+                if (finalTarget != null)
+                {
+                    HSoundMng.PlayEffect(SoundClipNames.CardDeny);
+                }
+                else
+                {
+                    HSoundMng.PlayEffectIfExists(SoundClipNames.CardRecall);
+                }
             }
             // 카드의 반투명 고스트 해제 및 손패 복귀/슬롯 갱신
             if (hud != null)
@@ -279,6 +287,9 @@ public class CardDragDropSlot : MonoBehaviour,
         var pObj = col.GetComponent<PuzzleInteractableObject>();
         if (pObj == null) pObj = col.GetComponentInParent<PuzzleInteractableObject>();
         if (pObj != null) return pObj;
+
+        var saw = col.GetComponent<HDungeonSawbladeTrap>() ?? col.GetComponentInParent<HDungeonSawbladeTrap>();
+        if (saw != null && saw.RidePlatform != null) return saw.RidePlatform;
 
         var pillar = col.GetComponent<HPillar>();
         return pillar != null ? pillar.AbilityPad : null;

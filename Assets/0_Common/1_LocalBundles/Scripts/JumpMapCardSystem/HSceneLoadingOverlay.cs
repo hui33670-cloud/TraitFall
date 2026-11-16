@@ -44,6 +44,9 @@ public class HSceneLoadingOverlay : MonoBehaviour
     private TextMeshProUGUI _tipText;
     private RectTransform _leftCharRect;
     private RectTransform _rightCharRect;
+    private RectTransform _runnerRect;
+    private Image _runnerImage;
+    private Sprite[] _runnerFrames;
     private bool _isLoading;
 
     private static readonly string[] DungeonTips = new string[]
@@ -52,7 +55,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
         "빙판길에서는 브레이크가 안 듣습니다. 미끄러지기 전에 타이밍을 맞춰 점프하세요.",
         "점프 카드를 바닥에 쓰면 높이 솟구칩니다. 천장에 부딪히지 않게 조심하세요.",
         "움직이는 블록에는 '감속' 특성을 부여해 천천히 다가오게 만들 수 있습니다.",
-        "포기하거나 길을 잘못 들었을 땐 우측 상단 [다시도전(↺)] 버튼이나 R키로 즉시 재도전하세요.",
+        "배치한 카드는 해당 발판을 다시 터치하면 언제든 손패로 회수해 다른 곳에 쓸 수 있습니다.",
         "특성 카드는 터치 드래그로 원하는 발판 위에 올려놓아야 효과가 발동합니다. (설치된 발판 터치 시 카드 회수)",
         "사다리에 가까이 접근하면 자동으로 붙잡고 오르내릴 수 있습니다.",
         "낙하 시 가장 최근에 안전하게 통과한 체크포인트에서 부활합니다.",
@@ -89,6 +92,33 @@ public class HSceneLoadingOverlay : MonoBehaviour
         if (_rightCharRect != null)
         {
             _rightCharRect.localScale = new Vector3(pulse, pulse, 1f);
+        }
+
+        if (_runnerImage != null && _runnerFrames != null && _runnerFrames.Length > 0)
+        {
+            int frameIndex = Mathf.FloorToInt(t * 10f) % _runnerFrames.Length;
+            if (_runnerFrames[frameIndex] != null)
+            {
+                _runnerImage.sprite = _runnerFrames[frameIndex];
+            }
+            if (_runnerRect != null)
+            {
+                _runnerRect.anchoredPosition = new Vector2(0f, -2f + Mathf.Abs(Mathf.Sin(t * 20f)) * 2f);
+            }
+        }
+    }
+
+    private void EnsureRunnerFrames()
+    {
+        if (_runnerFrames != null && _runnerFrames.Length == 4 && _runnerFrames[0] != null)
+        {
+            return;
+        }
+
+        _runnerFrames = new Sprite[4];
+        for (int i = 0; i < 4; i++)
+        {
+            _runnerFrames[i] = Resources.Load<Sprite>($"UI/LoadingRunner/Loading_Runner_{i}");
         }
     }
 
@@ -157,7 +187,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
         _canvasGroup.blocksRaycasts = false;
         _canvas.enabled = false;
 
-        // 2. 심연의 다크 던전 배경 (#05070B)
+        // 2. 심연의 순수 블랙 배경 (#000000)
         GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image));
         bgObj.transform.SetParent(transform, false);
         var bgRect = bgObj.GetComponent<RectTransform>();
@@ -167,7 +197,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
         bgRect.offsetMax = Vector2.zero;
 
         var bgImg = bgObj.GetComponent<Image>();
-        bgImg.color = new Color(0.05f, 0.035f, 0.025f, 1f);
+        bgImg.color = Color.black;
         bgImg.raycastTarget = false;
 
         // 비네트 오버레이
@@ -184,7 +214,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
             var vImg = vigObj.GetComponent<Image>();
             vImg.sprite = vigSprite;
-            vImg.color = new Color(0f, 0f, 0f, 0.70f);
+            vImg.color = new Color(0f, 0f, 0f, 0.82f);
             vImg.raycastTarget = false;
         }
 
@@ -275,7 +305,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         var tText = titleObj.GetComponent<TextMeshProUGUI>();
         tText.raycastTarget = false;
-        tText.text = "<b><color=#FFF4D0>TRAIT FALL</color></b>";
+        tText.text = "<b><color=#F2F4F8>TRAIT FALL</color></b>";
         tText.fontSize = 28f;
         tText.characterSpacing = 10f;
         tText.alignment = TextAlignmentOptions.Center;
@@ -293,7 +323,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         var sText = subObj.GetComponent<TextMeshProUGUI>();
         sText.raycastTarget = false;
-        sText.text = "<color=#A8977E>THE RUNIC DUNGEON ABYSS</color>";
+        sText.text = "<color=#7E8594>THE RUNIC DUNGEON ABYSS</color>";
         sText.fontSize = 12f;
         sText.characterSpacing = 6f;
         sText.alignment = TextAlignmentOptions.Center;
@@ -309,9 +339,9 @@ public class HSceneLoadingOverlay : MonoBehaviour
         hRect.anchorMax = new Vector2(0.5f, 0f);
         hRect.pivot = new Vector2(0.5f, 0f);
         hRect.anchoredPosition = new Vector2(0f, 42f);
-        hRect.sizeDelta = new Vector2(720f, 105f);
+        hRect.sizeDelta = new Vector2(720f, 148f);
 
-        // 1. 던전 생존 팁 카드 (반투명 슬레이트 카드)
+        // 1. 던전 생존 팁 카드 (다크 옵시디언 카드)
         GameObject tipCardObj = new GameObject("TipCard", typeof(RectTransform), typeof(Image));
         tipCardObj.transform.SetParent(hudObj.transform, false);
         var tcRect = tipCardObj.GetComponent<RectTransform>();
@@ -322,8 +352,12 @@ public class HSceneLoadingOverlay : MonoBehaviour
         tcRect.sizeDelta = new Vector2(700f, 46f);
 
         var tcImg = tipCardObj.GetComponent<Image>();
-        HDungeonUITheme.StylePanel(tcImg, 3f);
+        tcImg.sprite = null;
+        tcImg.color = new Color(0.05f, 0.05f, 0.07f, 0.94f);
         tcImg.raycastTarget = false;
+        var tcOutline = tipCardObj.AddComponent<Outline>();
+        tcOutline.effectColor = new Color(0.20f, 0.22f, 0.27f, 0.80f);
+        tcOutline.effectDistance = new Vector2(1f, -1f);
 
         // 팁 텍스트
         GameObject tipTextObj = new GameObject("TipText", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -336,25 +370,28 @@ public class HSceneLoadingOverlay : MonoBehaviour
 
         _tipText = tipTextObj.GetComponent<TextMeshProUGUI>();
         _tipText.raycastTarget = false;
-        _tipText.text = "<b><color=#F59E0B>TIP</color></b>   <color=#EADBC0>불 발판은 매우 뜨겁습니다. 밟으면 즉사하니 피해 가세요!</color>";
+        _tipText.text = "<b><color=#94A3B8>TIP</color></b>   <color=#D8DEE9>불 발판은 매우 뜨겁습니다. 밟으면 즉사하니 피해 가세요!</color>";
         _tipText.fontSize = 14f;
         _tipText.characterSpacing = 0.5f;
         _tipText.alignment = TextAlignmentOptions.Center;
         if (fontAsset != null) _tipText.font = fontAsset;
 
-        // 2. 프로그레스 바 트랙 (슬림하고 정돈된 6px 라인)
+        // 2. 프로그레스 바 트랙 (다크 슬레이트 트랙 + 스틸 실버 필 + 달리는 픽셀 용사)
         GameObject trackObj = new GameObject("ProgressBarTrack", typeof(RectTransform), typeof(Image));
         trackObj.transform.SetParent(hudObj.transform, false);
         var trRect = trackObj.GetComponent<RectTransform>();
         trRect.anchorMin = new Vector2(0.5f, 0f);
         trRect.anchorMax = new Vector2(0.5f, 0f);
         trRect.pivot = new Vector2(0.5f, 0f);
-        trRect.anchoredPosition = new Vector2(0f, 26f);
-        trRect.sizeDelta = new Vector2(700f, 6f);
+        trRect.anchoredPosition = new Vector2(0f, 28f);
+        trRect.sizeDelta = new Vector2(700f, 8f);
 
         var trImg = trackObj.GetComponent<Image>();
-        trImg.color = HDungeonUITheme.Track;
+        trImg.color = new Color(0.09f, 0.09f, 0.12f, 1f);
         trImg.raycastTarget = false;
+        var trOutline = trackObj.AddComponent<Outline>();
+        trOutline.effectColor = new Color(0.22f, 0.24f, 0.30f, 0.85f);
+        trOutline.effectDistance = new Vector2(1f, -1f);
 
         // 프로그레스 바 필 (anchorMax.x 비례 채우기 방식으로 스프라이트 없이 100% 안정적 동작)
         GameObject fillObj = new GameObject("ProgressBarFill", typeof(RectTransform), typeof(Image));
@@ -366,8 +403,28 @@ public class HSceneLoadingOverlay : MonoBehaviour
         _progressBarFillRect.offsetMax = Vector2.zero;
 
         var fillImg = fillObj.GetComponent<Image>();
-        fillImg.color = HDungeonUITheme.Ember;
+        fillImg.color = new Color(0.76f, 0.82f, 0.92f, 1f);
         fillImg.raycastTarget = false;
+
+        // 프로그레스 바 위에서 달리는 픽셀 용사
+        EnsureRunnerFrames();
+        GameObject runnerObj = new GameObject("ProgressBarRunner", typeof(RectTransform), typeof(Image));
+        runnerObj.transform.SetParent(trackObj.transform, false);
+        _runnerRect = runnerObj.GetComponent<RectTransform>();
+        _runnerRect.anchorMin = new Vector2(0f, 1f);
+        _runnerRect.anchorMax = new Vector2(0f, 1f);
+        _runnerRect.pivot = new Vector2(0.5f, 0f);
+        _runnerRect.anchoredPosition = new Vector2(0f, -2f);
+        _runnerRect.sizeDelta = new Vector2(56f, 56f);
+
+        _runnerImage = runnerObj.GetComponent<Image>();
+        _runnerImage.raycastTarget = false;
+        _runnerImage.preserveAspect = true;
+        if (_runnerFrames != null && _runnerFrames.Length > 0 && _runnerFrames[0] != null)
+        {
+            _runnerImage.sprite = _runnerFrames[0];
+        }
+        _runnerImage.enabled = _runnerImage.sprite != null;
 
         // 3. 로딩 상태 및 퍼센트 텍스트
         GameObject loadTextObj = new GameObject("LoadingStatusText", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -385,20 +442,27 @@ public class HSceneLoadingOverlay : MonoBehaviour
         _loadingText.fontSize = 13f;
         _loadingText.characterSpacing = 1f;
         _loadingText.alignment = TextAlignmentOptions.Center;
-        _loadingText.color = HDungeonUITheme.Muted;
+        _loadingText.color = new Color(0.62f, 0.65f, 0.72f, 1f);
         if (fontAsset != null) _loadingText.font = fontAsset;
     }
 
     public void UpdateProgress(float visualProgress)
     {
+        float clamped = Mathf.Clamp01(visualProgress);
         if (_progressBarFillRect != null)
         {
-            _progressBarFillRect.anchorMax = new Vector2(Mathf.Clamp01(visualProgress), 1f);
+            _progressBarFillRect.anchorMax = new Vector2(clamped, 1f);
+        }
+
+        if (_runnerRect != null)
+        {
+            _runnerRect.anchorMin = new Vector2(clamped, 1f);
+            _runnerRect.anchorMax = new Vector2(clamped, 1f);
         }
 
         if (_loadingText != null)
         {
-            int pct = Mathf.RoundToInt(visualProgress * 100f);
+            int pct = Mathf.RoundToInt(clamped * 100f);
             _loadingText.text = $"던전으로 진입하는 중... {pct}%";
         }
     }
@@ -413,12 +477,12 @@ public class HSceneLoadingOverlay : MonoBehaviour
         {
             if (!string.IsNullOrEmpty(customTip))
             {
-                _tipText.text = $"<b><color=#F59E0B>TIP</color></b>   <color=#EADBC0>{customTip}</color>";
+                _tipText.text = $"<b><color=#94A3B8>TIP</color></b>   <color=#D8DEE9>{customTip}</color>";
             }
             else
             {
                 int tipIndex = Random.Range(0, DungeonTips.Length);
-                _tipText.text = $"<b><color=#F59E0B>TIP</color></b>   <color=#EADBC0>{DungeonTips[tipIndex]}</color>";
+                _tipText.text = $"<b><color=#94A3B8>TIP</color></b>   <color=#D8DEE9>{DungeonTips[tipIndex]}</color>";
             }
         }
 

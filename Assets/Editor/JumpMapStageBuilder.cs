@@ -21,6 +21,9 @@ public static class JumpMapStageBuilder
     private const string LayoutPath = "Assets/Editor/JumpMapStageLayouts.json";
     private const string PlatformPrefabDir = "Assets/0_Common/1_LocalBundles/Prefabs/PuzzlePlatforms/";
     private const string HazardPrefabDir = "Assets/0_Common/1_LocalBundles/Prefabs/Hazards/";
+    private const string SawbladePrefabPath = "Assets/Gridness Studios/Elementary Dungeon Pack Lite/Prefabs/Sawblade.prefab";
+    private const string BrickPlatformMaterialPath = "Assets/Resources/Materials/M_DungeonBrickPlatform.mat";
+    private const string FireAdditiveMaterialPath = "Assets/Resources/Materials/M_TrapFireAdditive.mat";
     private const float MobScale = 1.0f;
 
 #pragma warning disable 0649 // JsonUtility 가 채우는 데이터 필드
@@ -41,6 +44,9 @@ public static class JumpMapStageBuilder
         public float height;
         public float width;
         public string dir;
+        public float[] patrolAxis;
+        public float patrolDistance;
+        public float spinSpeed;
     }
 
     [System.Serializable]
@@ -211,6 +217,50 @@ public static class JumpMapStageBuilder
                 }
                 afterGoal.Add(spike.transform);
             }
+            else if (extra.kind == "sawblade")
+            {
+                var saw = Instantiate(scene, root, SawbladePrefabPath);
+                if (saw != null)
+                {
+                    saw.name = extra.name;
+                    Vector3 axis = (extra.patrolAxis != null && extra.patrolAxis.Length == 3)
+                        ? ToVector(extra.patrolAxis)
+                        : Vector3.right;
+                    axis.y = 0f;
+                    if (axis.sqrMagnitude < 0.0001f) axis = Vector3.right;
+                    axis.Normalize();
+                    float yawDeg = Mathf.Atan2(-axis.z, axis.x) * Mathf.Rad2Deg;
+                    saw.transform.SetPositionAndRotation(ToVector(extra.center), Quaternion.Euler(0f, yawDeg, 0f));
+                    if (extra.size != null && extra.size.Length == 3)
+                    {
+                        saw.transform.localScale = ToVector(extra.size);
+                    }
+
+                    foreach (var mc in saw.GetComponentsInChildren<MeshCollider>(true))
+                    {
+                        Object.DestroyImmediate(mc);
+                    }
+
+                    var triggerCol = saw.GetComponent<SphereCollider>();
+                    if (triggerCol == null) triggerCol = saw.AddComponent<SphereCollider>();
+                    triggerCol.isTrigger = true;
+                    triggerCol.radius = 0.48f;
+
+                    var trap = saw.GetComponent<HDungeonSawbladeTrap>();
+                    if (trap == null) trap = saw.AddComponent<HDungeonSawbladeTrap>();
+                    trap.spinSpeed = extra.spinSpeed > 0f ? extra.spinSpeed : 480f;
+                    trap.spinAxis = new Vector3(0f, 0f, 1f);
+                    trap.patrolAxis = axis;
+                    trap.patrolDistance = extra.patrolDistance;
+                    trap.enablePatrol = extra.patrolDistance > 0.05f;
+                    trap.patrolSpeed = extra.speed > 0f ? extra.speed : 2.0f;
+                    trap.solidMaterial = AssetDatabase.LoadAssetAtPath<Material>(BrickPlatformMaterialPath);
+                    trap.beamMaterial = AssetDatabase.LoadAssetAtPath<Material>(FireAdditiveMaterialPath);
+                    EditorUtility.SetDirty(trap);
+
+                    afterGoal.Add(saw.transform);
+                }
+            }
         }
         foreach (var t in afterGoal) t.SetSiblingIndex(order++);
 
@@ -259,6 +309,17 @@ public static class JumpMapStageBuilder
         // 불/빙판 발판은 프리팹 기본 크기(4 x 0.8 x 2.8)를 그대로 사용
         if (item.kind != "fire" && item.kind != "ice" && item.size != null && item.size.Length == 3)
             go.transform.localScale = ToVector(item.size);
+
+        if (item.kind != "fire" && item.kind != "ice")
+        {
+            var brickMat = AssetDatabase.LoadAssetAtPath<Material>(BrickPlatformMaterialPath);
+            var mr = go.GetComponent<MeshRenderer>();
+            if (brickMat != null && mr != null)
+            {
+                mr.sharedMaterial = brickMat;
+                EditorUtility.SetDirty(mr);
+            }
+        }
 
         if (item.kind == "moving")
         {

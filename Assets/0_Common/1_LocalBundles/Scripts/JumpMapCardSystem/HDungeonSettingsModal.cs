@@ -37,8 +37,8 @@ public class HDungeonSettingsModal : MonoBehaviour
 
     private float _lastSfxTestTime = 0f;
 
-    // 로비는 오프닝 스토리/게임 다시 시작 2개 버튼 구성 (X 버튼으로 닫기 가능, 랭킹은 타이틀에서 확인 가능)
-    private const float LobbyWindowHeight = 620f;
+    // 타이틀과 인게임 설정창 크기를 더 큰 쪽(780x660)으로 통일
+    private const float LobbyWindowHeight = 660f;
 
     private static readonly Color MutedTint = new Color(1f, 0.55f, 0.48f, 1f);
 
@@ -59,15 +59,13 @@ public class HDungeonSettingsModal : MonoBehaviour
         inst._onOpenTutorial = onOpenTutorial;
 
         inst.EnsureUIBuilt();
-        inst.SyncValuesFromSoundManager();
 
         if (inst._gameActionsContainer != null)
             inst._gameActionsContainer.SetActive(isGameScene);
         if (inst._lobbyActionsContainer != null)
             inst._lobbyActionsContainer.SetActive(!isGameScene);
 
-        if (inst._modalRoot.transform.Find("Window") is RectTransform winRect)
-winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
+        // 타이틀/인게임 설정창 크기는 생성 시 지정된 780x660 그대로 유지 (런타임 리사이즈 안 함)
 
         // 타이틀 화면 위에 설정 창이 열릴 때 뒤쪽 메뉴 버튼(게임 종료 등)이 창 하단 테두리와 겹쳐 보이지 않도록 잠시 숨김
         if (!isGameScene && HDungeonStageSelectHUD.Instance != null && HDungeonStageSelectHUD.Instance.titlePanel != null)
@@ -78,6 +76,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
 
         inst._modalRoot.SetActive(true);
         inst._modalRoot.transform.SetAsLastSibling();
+        inst.SyncValuesFromSoundManager();
 
         if (HSoundMng.I != null)
             HSoundMng.PlayEffect(SoundClipNames.Open);
@@ -165,6 +164,14 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
             var existing = GameObject.Find("SettingsModalRoot");
             if (existing != null)
             {
+                if (_bgmSlider == null || _sfxSlider == null)
+                {
+                    existing.name = "SettingsModalRoot_Stale";
+                    existing.SetActive(false);
+                    if (Application.isPlaying) Destroy(existing);
+                    else DestroyImmediate(existing);
+                    return;
+                }
                 _modalRoot = existing;
                 _modalRoot.hideFlags = HideFlags.DontSave;
                 var btn = _modalRoot.GetComponent<Button>();
@@ -216,7 +223,15 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
     {
         EnsureKoreanFont();
 
-        if (_modalRoot != null) return;
+        if (_modalRoot != null)
+        {
+            if (_bgmSlider != null && _sfxSlider != null) return;
+            _modalRoot.name = "SettingsModalRoot_Stale";
+            _modalRoot.SetActive(false);
+            if (Application.isPlaying) Destroy(_modalRoot);
+            else DestroyImmediate(_modalRoot);
+            _modalRoot = null;
+        }
 
         // 최상위 캔버스 탐색 또는 동적 생성
         Canvas targetCanvas = null;
@@ -248,16 +263,24 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         var existingModal = GameObject.Find("SettingsModalRoot");
         if (existingModal != null)
         {
-            _modalRoot = existingModal;
-            _modalRoot.hideFlags = HideFlags.DontSave;
-            var oldBtn = _modalRoot.GetComponent<Button>();
-            if (oldBtn != null)
+            if (_bgmSlider != null && _sfxSlider != null)
             {
-                if (Application.isPlaying) Destroy(oldBtn);
-                else DestroyImmediate(oldBtn);
+                _modalRoot = existingModal;
+                _modalRoot.hideFlags = HideFlags.DontSave;
+                var oldBtn = _modalRoot.GetComponent<Button>();
+                if (oldBtn != null)
+                {
+                    if (Application.isPlaying) Destroy(oldBtn);
+                    else DestroyImmediate(oldBtn);
+                }
+                _modalRoot.SetActive(false);
+                return;
             }
-            _modalRoot.SetActive(false);
-            return;
+
+            existingModal.name = "SettingsModalRoot_Stale";
+            existingModal.SetActive(false);
+            if (Application.isPlaying) Destroy(existingModal);
+            else DestroyImmediate(existingModal);
         }
 
         // 1. 전체 화면 Dim 배경
@@ -303,23 +326,23 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         wRect.sizeDelta = new Vector2(780f, 660f);
 
         var wImg = winObj.GetComponent<Image>();
-        HDungeonUITheme.StylePanel(wImg, 1.2f);
+        HDungeonUITheme.StylePanel(wImg, 1f);
         wImg.raycastTarget = true;
 
-        // 상단 청동 헤더 띠 (우측 닫기 X 버튼과 겹치지 않도록 우측 여백 분리)
-        GameObject headerBand = new GameObject("HeaderBand", typeof(RectTransform), typeof(Image));
+        // 상단 리뉴얼 골드 리본 타이틀 (인게임 PF_R_SettingsModal과 동일 규격)
+        GameObject headerBand = new GameObject("TitleRibbon", typeof(RectTransform), typeof(Image));
         headerBand.transform.SetParent(winObj.transform, false);
         var hbRect = headerBand.GetComponent<RectTransform>();
-        hbRect.anchorMin = new Vector2(0f, 1f);
-        hbRect.anchorMax = new Vector2(1f, 1f);
-        hbRect.pivot = new Vector2(0.5f, 1f);
-        hbRect.offsetMin = new Vector2(28f, -76f);
-        hbRect.offsetMax = new Vector2(-96f, -24f);
+        hbRect.anchorMin = new Vector2(0.5f, 1f);
+        hbRect.anchorMax = new Vector2(0.5f, 1f);
+        hbRect.pivot = new Vector2(0.5f, 0.5f);
+        hbRect.anchoredPosition = new Vector2(0f, -6f);
+        hbRect.sizeDelta = new Vector2(320f, 56f);
         var hbImg = headerBand.GetComponent<Image>();
-        HDungeonUITheme.StyleHeader(hbImg);
+        HDungeonUITheme.StyleHeader(hbImg, 1f);
         hbImg.raycastTarget = false;
 
-        // 3. 타이틀 헤더 (HeaderBand 중앙 정렬)
+        // 3. 타이틀 헤더 (TitleRibbon 중앙 정렬)
         GameObject titleObj = new GameObject("HeaderTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
         titleObj.transform.SetParent(headerBand.transform, false);
         var tRect = titleObj.GetComponent<RectTransform>();
@@ -329,28 +352,29 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         tRect.offsetMax = new Vector2(-28f, 0f);
 
         var tTmp = titleObj.GetComponent<TextMeshProUGUI>();
-        tTmp.text = $"<b><color={HDungeonUITheme.GoldHex}>환경 설정</color></b>";
+        tTmp.text = "<b>환경 설정</b>";
         tTmp.fontSize = 28f;
-        tTmp.characterSpacing = 4f;
+        tTmp.characterSpacing = 3f;
         tTmp.alignment = TextAlignmentOptions.Center;
+        tTmp.color = new Color(1f, 0.961f, 0.839f, 1f);
         tTmp.raycastTarget = false;
         if (fontAsset != null) tTmp.font = fontAsset;
 
-        // 닫기 X 버튼 (HeaderBand 우측에 독립 배치하여 테두리/장식 겹침 방지)
+        // 닫기 X 버튼 (인게임 PF_R_SettingsModal과 동일 규격: 우측 상단 62x60)
         GameObject closeBtnObj = new GameObject("Btn_Close", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         closeBtnObj.transform.SetParent(winObj.transform, false);
         var cRect = closeBtnObj.GetComponent<RectTransform>();
         cRect.anchorMin = new Vector2(1f, 1f);
         cRect.anchorMax = new Vector2(1f, 1f);
         cRect.pivot = new Vector2(1f, 1f);
-        cRect.anchoredPosition = new Vector2(-26f, -22f);
-        cRect.sizeDelta = new Vector2(64f, 64f);
+        cRect.anchoredPosition = new Vector2(-14f, -14f);
+        cRect.sizeDelta = new Vector2(62f, 60f);
 
         var cImg = closeBtnObj.GetComponent<Image>();
         cImg.raycastTarget = true;
 
         var cBtn = closeBtnObj.GetComponent<Button>();
-        HDungeonUITheme.StyleButton(cImg, HDungeonUITheme.ButtonStyle.Icon, 1.8f);
+        HDungeonUITheme.StyleButton(cImg, HDungeonUITheme.ButtonStyle.Icon, 1f);
 
         var dCloseBtn = closeBtnObj.GetComponent<HDungeonUIButton>();
         cBtn.onClick.AddListener(() =>
@@ -380,9 +404,9 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         xRect.offsetMax = Vector2.zero;
         var xTmp = xText.GetComponent<TextMeshProUGUI>();
         xTmp.text = "<b>X</b>";
-        xTmp.fontSize = 28f;
+        xTmp.fontSize = 26f;
         xTmp.alignment = TextAlignmentOptions.Center;
-        xTmp.color = HDungeonUITheme.Gold;
+        xTmp.color = new Color(1f, 0.906f, 0.702f, 1f);
         xTmp.raycastTarget = false;
         if (fontAsset != null) xTmp.font = fontAsset;
 
@@ -393,8 +417,8 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         sRect.anchorMin = new Vector2(0.5f, 1f);
         sRect.anchorMax = new Vector2(0.5f, 1f);
         sRect.pivot = new Vector2(0.5f, 1f);
-        sRect.anchoredPosition = new Vector2(0f, -88f);
-        sRect.sizeDelta = new Vector2(700f, 260f);
+        sRect.anchoredPosition = new Vector2(0f, -64f);
+        sRect.sizeDelta = new Vector2(692f, 290f);
 
         // 섹션 서브타이틀
         GameObject sTitle = new GameObject("SectionTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -403,19 +427,19 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         stRect.anchorMin = new Vector2(0f, 1f);
         stRect.anchorMax = new Vector2(0f, 1f);
         stRect.pivot = new Vector2(0f, 1f);
-        stRect.anchoredPosition = new Vector2(10f, 0f);
+        stRect.anchoredPosition = new Vector2(4f, 0f);
         stRect.sizeDelta = new Vector2(500f, 26f);
 
         var stTmp = sTitle.GetComponent<TextMeshProUGUI>();
-        stTmp.text = "<b><color=#FFB35C>사운드 설정 (AUDIO)</color></b>";
-        stTmp.fontSize = 17f;
+        stTmp.text = "<b><color=#FDE68A>사운드 설정</color></b>";
+        stTmp.fontSize = 18f;
         stTmp.alignment = TextAlignmentOptions.Left;
         stTmp.raycastTarget = false;
         if (fontAsset != null) stTmp.font = fontAsset;
 
-        // BGM 슬라이더 행 (-32f)
-        CreateAudioRow(soundSection.transform, "BGM", "배경음악 (BGM)", -34f,
-            HDungeonUITheme.EmberLight,
+        // BGM 슬라이더 행
+        CreateAudioRow(soundSection.transform, "BGM", "배경음악 (BGM)", -30f,
+            HDungeonUITheme.Gold,
             out _bgmSlider, out _bgmValText, out _bgmMuteBtnText, out _bgmMuteBtnBg,
             onSliderChanged: val =>
             {
@@ -424,13 +448,13 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
             },
             onMuteToggled: () =>
             {
-                bool current = HSoundMng.IsBgmMuted();
-                HSoundMng.SetMute(HSoundMng.IsSfxMuted(), !current);
+                HSoundMng.SetBgmMute(!HSoundMng.IsBgmMuted());
+                HSoundMng.PlayButtonClick();
                 UpdateAudioRowLabels();
             });
 
-        // SFX 슬라이더 행 (-114f)
-        CreateAudioRow(soundSection.transform, "SFX", "효과음 (SFX)", -138f,
+        // SFX 슬라이더 행
+        CreateAudioRow(soundSection.transform, "SFX", "효과음 (SFX)", -134f,
             HDungeonUITheme.Gold,
             out _sfxSlider, out _sfxValText, out _sfxMuteBtnText, out _sfxMuteBtnBg,
             onSliderChanged: val =>
@@ -447,8 +471,8 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
             },
             onMuteToggled: () =>
             {
-                bool current = HSoundMng.IsSfxMuted();
-                HSoundMng.SetMute(!current, HSoundMng.IsBgmMuted());
+                HSoundMng.SetSfxMute(!HSoundMng.IsSfxMuted());
+                HSoundMng.PlayButtonClick();
                 UpdateAudioRowLabels();
             });
 
@@ -460,7 +484,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         gaRect.anchorMax = new Vector2(0.5f, 0f);
         gaRect.pivot = new Vector2(0.5f, 0f);
         gaRect.anchoredPosition = new Vector2(0f, 32f);
-        gaRect.sizeDelta = new Vector2(700f, 210f);
+        gaRect.sizeDelta = new Vector2(700f, 150f);
 
         var vLayout = _gameActionsContainer.AddComponent<VerticalLayoutGroup>();
         vLayout.spacing = 12f;
@@ -477,13 +501,6 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
                 _onResume?.Invoke();
             });
 
-        CreateActionButton(_gameActionsContainer.transform, "Btn_Restart", "<b><color=#FBBF24>다시 도전</color></b>",
-            HDungeonUITheme.ButtonStyle.Secondary, () =>
-            {
-                Close();
-                _onRestart?.Invoke();
-            });
-
         CreateActionButton(_gameActionsContainer.transform, "Btn_ToTitle", "<b><color=#E8705A>타이틀로</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
@@ -493,7 +510,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
                     Close();
                     _onExitToTitle?.Invoke();
                 };
-                if (!UIMng.ShowConfirm("<b>타이틀로 나갈까요?</b>\n\n<size=80%>이번 도전의 시간과 추락 기록은 저장되지 않습니다.</size>", exit, confirmLabel: "나가기"))
+                if (!UIMng.ShowConfirm("타이틀로 나갈까요?\n\n이번 도전의 시간과 추락 기록은 저장되지 않습니다.", exit, confirmLabel: "나가기"))
                     exit();
             });
 
@@ -526,7 +543,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
             HDungeonUITheme.ButtonStyle.Danger, () =>
             {
                 // 되돌릴 수 없는 초기화 → 메시지 박스로 확인
-                if (UIMng.ShowConfirm("<b>정말 처음부터 다시 시작할까요?</b>\n\n<size=80%>진행도, 별, 클리어 기록, 닉네임이 모두 초기화되며 되돌릴 수 없습니다.</size>",
+                if (UIMng.ShowConfirm("정말 처음부터 다시 시작할까요?\n\n진행도, 별, 클리어 기록, 닉네임이 모두 초기화되며 되돌릴 수 없습니다.",
                         ResetAllProgress, confirmLabel: "초기화"))
                     return;
                 ResetAllProgress();
@@ -572,14 +589,18 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         UnityAction<float> onSliderChanged,
         UnityAction onMuteToggled)
     {
-        GameObject rowObj = new GameObject("Row_" + rowId, typeof(RectTransform));
+        GameObject rowObj = new GameObject("Row_" + rowId, typeof(RectTransform), typeof(Image));
         rowObj.transform.SetParent(parent, false);
         var rRect = rowObj.GetComponent<RectTransform>();
         rRect.anchorMin = new Vector2(0.5f, 1f);
         rRect.anchorMax = new Vector2(0.5f, 1f);
         rRect.pivot = new Vector2(0.5f, 1f);
         rRect.anchoredPosition = new Vector2(0f, posY);
-        rRect.sizeDelta = new Vector2(700f, 94f);
+        rRect.sizeDelta = new Vector2(692f, 92f);
+
+        var rowImg = rowObj.GetComponent<Image>();
+        HDungeonUITheme.StyleInset(rowImg, 1f);
+        rowImg.raycastTarget = false;
 
         // 1. 라벨 및 퍼센트 텍스트
         GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -588,11 +609,11 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         lRect.anchorMin = new Vector2(0f, 1f);
         lRect.anchorMax = new Vector2(0f, 1f);
         lRect.pivot = new Vector2(0f, 1f);
-        lRect.anchoredPosition = new Vector2(4f, 0f);
+        lRect.anchoredPosition = new Vector2(18f, -10f);
         lRect.sizeDelta = new Vector2(280f, 32f);
 
         var lTmp = lblObj.GetComponent<TextMeshProUGUI>();
-        lTmp.text = $"<b><color=#EADBC0>{rowTitle}</color></b>";
+        lTmp.text = $"<b><color=#FFF5D6>{rowTitle}</color></b>";
         lTmp.fontSize = 22f;
         lTmp.alignment = TextAlignmentOptions.Left;
         lTmp.raycastTarget = false;
@@ -604,7 +625,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         vRect.anchorMin = new Vector2(1f, 1f);
         vRect.anchorMax = new Vector2(1f, 1f);
         vRect.pivot = new Vector2(1f, 1f);
-        vRect.anchoredPosition = new Vector2(-140f, 0f);
+        vRect.anchoredPosition = new Vector2(-124f, -10f);
         vRect.sizeDelta = new Vector2(100f, 32f);
 
         valText = valObj.GetComponent<TextMeshProUGUI>();
@@ -615,21 +636,33 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         valText.raycastTarget = false;
         if (fontAsset != null) valText.font = fontAsset;
 
-        // 2. 음소거 토글 버튼 (우측 상단 88x32)
-        GameObject muteBtnObj = new GameObject("Btn_Mute", typeof(RectTransform), typeof(Image), typeof(Button));
+        // 2. 음소거 토글 알약 버튼 (인게임 PF_R_SettingsModal과 동일 규격 96x42)
+        GameObject muteBtnObj = new GameObject("Btn_Mute", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
         muteBtnObj.transform.SetParent(rowObj.transform, false);
         var mbRect = muteBtnObj.GetComponent<RectTransform>();
         mbRect.anchorMin = new Vector2(1f, 1f);
         mbRect.anchorMax = new Vector2(1f, 1f);
         mbRect.pivot = new Vector2(1f, 1f);
-        mbRect.anchoredPosition = new Vector2(-4f, 2f);
-        mbRect.sizeDelta = new Vector2(124f, 44f);
+        mbRect.anchoredPosition = new Vector2(-14f, -6f);
+        mbRect.sizeDelta = new Vector2(96f, 40f);
 
         muteBtnBg = muteBtnObj.GetComponent<Image>();
-        HDungeonUITheme.StyleButton(muteBtnBg, HDungeonUITheme.ButtonStyle.Icon, 2.2f);
+        var pillSprite = HDungeonUITheme.PillSprite;
+        if (pillSprite != null)
+        {
+            muteBtnBg.sprite = pillSprite;
+            muteBtnBg.type = Image.Type.Sliced;
+            muteBtnBg.pixelsPerUnitMultiplier = 1f;
+            muteBtnBg.color = Color.white;
+        }
+        else
+        {
+            HDungeonUITheme.StyleButton(muteBtnBg, HDungeonUITheme.ButtonStyle.Icon, 1f);
+        }
         muteBtnBg.raycastTarget = true;
 
         var mbBtn = muteBtnObj.GetComponent<Button>();
+        mbBtn.transition = Selectable.Transition.None;
         mbBtn.onClick.AddListener(onMuteToggled);
 
         GameObject mbTxtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -641,22 +674,22 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         mbtRect.offsetMax = Vector2.zero;
 
         muteBtnText = mbTxtObj.GetComponent<TextMeshProUGUI>();
-        muteBtnText.text = "<b>ON</b>";
+        muteBtnText.text = "<b>켜짐</b>";
         muteBtnText.fontSize = 18f;
         muteBtnText.alignment = TextAlignmentOptions.Center;
-        muteBtnText.color = Color.white;
+        muteBtnText.color = new Color(0.235f, 0.086f, 0.118f, 1f);
         muteBtnText.raycastTarget = false;
         if (fontAsset != null) muteBtnText.font = fontAsset;
 
-        // 3. 슬라이더 생성 (가로 510 x 높이 28)
+        // 3. 슬라이더 생성
         GameObject sliderObj = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
         sliderObj.transform.SetParent(rowObj.transform, false);
         var slRect = sliderObj.GetComponent<RectTransform>();
         slRect.anchorMin = new Vector2(0.5f, 0f);
         slRect.anchorMax = new Vector2(0.5f, 0f);
         slRect.pivot = new Vector2(0.5f, 0f);
-        slRect.anchoredPosition = new Vector2(0f, 4f);
-        slRect.sizeDelta = new Vector2(700f, 44f);
+        slRect.anchoredPosition = new Vector2(0f, 8f);
+        slRect.sizeDelta = new Vector2(656f, 28f);
 
         slider = sliderObj.GetComponent<Slider>();
         slider.minValue = 0f;
@@ -706,7 +739,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         GameObject handleObj = new GameObject("Handle", typeof(RectTransform), typeof(Image));
         handleObj.transform.SetParent(handleArea.transform, false);
         var hRect = handleObj.GetComponent<RectTransform>();
-        hRect.sizeDelta = new Vector2(56f, 56f);
+        hRect.sizeDelta = new Vector2(36f, 8f);
         var hImg = handleObj.GetComponent<Image>();
         hImg.color = Color.white;
         hImg.raycastTarget = true;
@@ -717,7 +750,6 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         slider.direction = Slider.Direction.LeftToRight;
 
         HDungeonUITheme.StyleSlider(slider);
-        fImg.color = Color.Lerp(themeColor, Color.white, 0.25f);
 
         slider.onValueChanged.AddListener(onSliderChanged);
     }
@@ -732,7 +764,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         le.flexibleWidth = 1f;
 
         var img = btnObj.GetComponent<Image>();
-        HDungeonUITheme.StyleButton(img, style, 1.3f);
+        HDungeonUITheme.StyleButton(img, style, 1f);
         img.raycastTarget = true;
 
         var dBtn = btnObj.AddComponent<HDungeonUIButton>();
@@ -754,7 +786,7 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
 
         var tmp = tObj.GetComponent<TextMeshProUGUI>();
         tmp.text = richText;
-        tmp.fontSize = 22f;
+        tmp.fontSize = 24f;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.raycastTarget = false;
         if (fontAsset != null) tmp.font = fontAsset;
@@ -762,12 +794,6 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
 
     private void SyncValuesFromSoundManager()
     {
-        float bgm = HSoundMng.GetBgmVolume();
-        float sfx = HSoundMng.GetSfxVolume();
-
-        if (_bgmSlider != null) _bgmSlider.SetValueWithoutNotify(bgm);
-        if (_sfxSlider != null) _sfxSlider.SetValueWithoutNotify(sfx);
-
         UpdateAudioRowLabels();
     }
 
@@ -778,22 +804,36 @@ winRect.sizeDelta = new Vector2(780f, isGameScene ? 660f : LobbyWindowHeight);
         bool bgmMuted = HSoundMng.IsBgmMuted();
         bool sfxMuted = HSoundMng.IsSfxMuted();
 
+        if (_bgmSlider != null)
+            _bgmSlider.SetValueWithoutNotify(bgmMuted ? 0f : bgm);
+
+        if (_sfxSlider != null)
+            _sfxSlider.SetValueWithoutNotify(sfxMuted ? 0f : sfx);
+
         if (_bgmValText != null)
             _bgmValText.text = bgmMuted ? "<color=#A8977E>음소거</color>" : $"{Mathf.RoundToInt(bgm * 100f)}%";
 
         if (_sfxValText != null)
             _sfxValText.text = sfxMuted ? "<color=#A8977E>음소거</color>" : $"{Mathf.RoundToInt(sfx * 100f)}%";
 
-        if (_bgmMuteBtnText != null)
-            _bgmMuteBtnText.text = bgmMuted ? "<b><color=#E8705A>MUTE</color></b>" : "<b><color=#FFB35C>ON</color></b>";
+        ApplyMuteButtonVisual(_bgmMuteBtnText, _bgmMuteBtnBg, bgmMuted);
+        ApplyMuteButtonVisual(_sfxMuteBtnText, _sfxMuteBtnBg, sfxMuted);
+    }
 
-        if (_bgmMuteBtnBg != null)
-            _bgmMuteBtnBg.color = bgmMuted ? MutedTint : Color.white;
+    private void ApplyMuteButtonVisual(TextMeshProUGUI btnText, Image btnBg, bool isMuted)
+    {
+        if (btnText != null)
+        {
+            btnText.text = isMuted ? "<b>음소거</b>" : "<b>켜짐</b>";
+            btnText.color = isMuted ? new Color(0.353f, 0.078f, 0.078f, 1f) : new Color(0.235f, 0.086f, 0.118f, 1f);
+        }
 
-        if (_sfxMuteBtnText != null)
-            _sfxMuteBtnText.text = sfxMuted ? "<b><color=#E8705A>MUTE</color></b>" : "<b><color=#FFB35C>ON</color></b>";
-
-        if (_sfxMuteBtnBg != null)
-            _sfxMuteBtnBg.color = sfxMuted ? MutedTint : Color.white;
+        if (btnBg != null)
+        {
+            Color targetColor = isMuted ? MutedTint : Color.white;
+            btnBg.color = targetColor;
+            var uiBtn = btnBg.GetComponent<HDungeonUIButton>();
+            if (uiBtn != null) uiBtn.SetNormalColor(targetColor);
+        }
     }
 }

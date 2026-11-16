@@ -25,6 +25,29 @@ public static class SoundClipNames
     public const string PlayerJump = "Player_Jump";
     public const string PlayerDoubleJump = "Player_DoubleJump";
     public const string PlayerLand = "Player_Land";
+    public const string PlayerClimb = "Player_Climb";
+    public const string CardPick = "Card_Pick";
+    public const string CardPlace = "Card_Place";
+    public const string CardRecall = "Card_Recall";
+    public const string CardDeny = "Card_Deny";
+    public const string PlatformStep = "Platform_Step";
+    public const string PlatformBounce = "Platform_Bounce";
+    public const string PlatformSuperBounce = "Platform_SuperBounce";
+    public const string BoosterLaunch = "Booster_Launch";
+    public const string PlatformTeleport = "Platform_Teleport";
+    public const string CatapultLaunch = "Catapult_Launch";
+    public const string MonsterStomp = "Monster_Stomp";
+    public const string CheckpointActivate = "Checkpoint_Activate";
+    public const string BridgeSlam = "Bridge_Slam";
+    public const string SafetyNetBounce = "SafetyNet_Bounce";
+    public const string UpdraftWind = "Updraft_Wind";
+    public const string MagnetPull = "Magnet_Pull";
+    public const string PlatformSink = "Platform_Sink";
+    public const string PlayerHitSpike = "Player_HitSpike";
+    public const string PlayerHitMonster = "Player_HitMonster";
+    public const string PlayerRespawn = "Player_Respawn";
+    public const string LavaSplash = "Lava_Splash";
+    public const string StageClear = "StageClear";
 
     // =========================================================================
     // 스킬 / 이펙트 사운드
@@ -81,6 +104,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     // --- 볼륨·음소거 내부 상태 ---
     float _bgmVolumeSetting = 0.75f;
     float _sfxVolumeSetting = 0.85f;
+    float _lastBgmVolume = 0.75f;
+    float _lastSfxVolume = 0.85f;
     bool _muteBgm;
     bool _muteSfx;
 
@@ -95,7 +120,18 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     // --- SFX 폴백 풀 (2D 스테레오 다중 재생) ---
     private List<AudioSource> _fallbackSfxSources = new List<AudioSource>();
     private int _fallbackSfxIndex = 0;
+    private AudioSource _voiceSource;
+    private AudioSource _voiceFadeOutSource;
+    private Coroutine _voiceFadeCoroutine;
+    private Coroutine _bgmDuckCoroutine;
+    private float _currentBgmDuckFactor = 1f;
     private static readonly Dictionary<string, AudioClip> _clipCache = new Dictionary<string, AudioClip>();
+    private static readonly Dictionary<string, float> _lastSfxPlayTime = new Dictionary<string, float>();
+
+    private const float VoiceCrossfadeOutDuration = 0.10f;
+    private const float VoiceFadeInDuration = 0.02f;
+    private const float VoiceBgmDuckFactor = 0.68f;
+    private const float VoiceBgmDuckSpeed = 2.6f;
 
     /// <summary>
     /// 어느 씬에서든 HSoundMng 싱글톤이 없으면 안전하게 생성 및 초기화합니다.
@@ -206,7 +242,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     /// </summary>
     void ApplyBgmPolicy(string sceneName)
     {
-        if (sceneName == GameSceneName) return;
+        // [리뉴얼] 5_RenewGameScene도 게임 씬으로 취급 (타이틀 BGM으로 되돌리지 않음)
+        if (sceneName == GameSceneName || HRenewSceneNames.IsGameScene(sceneName)) return;
         PlayBgmInternal(SoundClipNames.Bgm, 1.0f);
     }
 
@@ -215,13 +252,16 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     // =========================================================================
 
     /// <summary>효과음 단발 재생 (인스턴스가 없으면 자동 생성 후 안전 재생)</summary>
-    public static void PlayEffect(string clipName)
+    public static void PlayEffect(string clipName) => PlayEffect(clipName, 1f);
+
+    /// <summary>볼륨 배율을 지정해 효과음을 단발 재생합니다.</summary>
+    public static void PlayEffect(string clipName, float volumeScale)
     {
         if (string.IsNullOrEmpty(clipName)) return;
         var inst = EnsureInstance();
         if (inst != null)
         {
-            inst.PlayClipSafe(clipName, false, false);
+            inst.PlayClipSafe(clipName, false, false, volumeScale);
         }
     }
 
@@ -240,27 +280,93 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     }
 
     /// <summary>클립이 존재할 때만 안전하게 재생 (없으면 무음)</summary>
-    public static void PlayEffectIfExists(string clipName)
+    public static void PlayEffectIfExists(string clipName) => PlayEffectIfExists(clipName, 1f);
+
+    /// <summary>클립이 존재할 때만 지정한 볼륨 배율로 안전하게 재생 (없으면 무음)</summary>
+    public static void PlayEffectIfExists(string clipName, float volumeScale)
     {
         if (string.IsNullOrEmpty(clipName)) return;
         var inst = EnsureInstance();
         if (inst != null && inst.FindClip(clipName) != null)
         {
-            inst.PlayClipSafe(clipName, false, false);
+            inst.PlayClipSafe(clipName, false, false, volumeScale);
         }
     }
+
+    /// <summary>현재 캐릭터/내레이션 음성이 재생 중인지 반환합니다.</summary>
+    public static bool IsVoicePlaying() => I != null && I._voiceSource != null && I._voiceSource.isPlaying;
 
     /// <summary>AudioClip 객체 직접 안전 재생</summary>
     public void PlayClipSafe(AudioClip clip)
     {
         if (clip == null) return;
-        EnsureFallbackSources();
-        if (_fallbackSfxSources != null && _fallbackSfxSources.Count > 0)
+        if (!TryAcquireSfxSlot(clip.name)) return;
+        var src = AcquireSfxSource();
+        if (src != null)
         {
-            var src = _fallbackSfxSources[_fallbackSfxIndex];
-            _fallbackSfxIndex = (_fallbackSfxIndex + 1) % _fallbackSfxSources.Count;
+            src.pitch = 1f;
+            src.mute = _muteSfx;
             src.volume = _muteSfx ? 0f : _sfxVolumeSetting;
             src.PlayOneShot(clip);
+        }
+    }
+
+    /// <summary>캐릭터/튜토리얼/인트로 음성 재생 (이전 음성을 부드럽게 페이드아웃하며 크로스페이드)</summary>
+    public static void PlayVoice(string clipName, float volumeScale = 1f)
+    {
+        if (string.IsNullOrEmpty(clipName)) return;
+        HSoundMng inst = EnsureInstance();
+        if (inst == null || inst._muteSfx) return;
+
+        AudioClip clip = inst.FindClip(clipName);
+        if (clip == null) return;
+
+        inst.EnsureFallbackSources();
+        if (inst._voiceSource == null) return;
+
+        if (inst._voiceFadeCoroutine != null)
+        {
+            inst.StopCoroutine(inst._voiceFadeCoroutine);
+            inst._voiceFadeCoroutine = null;
+        }
+
+        // 이전 음성이 재생 중이면 페이드아웃 전용 소스로 넘겨 클릭음 없이 0.10초간 감쇠
+        if (inst._voiceSource.isPlaying && inst._voiceFadeOutSource != null)
+        {
+            var prev = inst._voiceSource;
+            inst._voiceSource = inst._voiceFadeOutSource;
+            inst._voiceFadeOutSource = prev;
+        }
+        else if (inst._voiceFadeOutSource != null && inst._voiceFadeOutSource.isPlaying)
+        {
+            inst._voiceFadeOutSource.Stop();
+        }
+
+        float targetVol = Mathf.Clamp01(inst._sfxVolumeSetting * volumeScale);
+        inst._voiceSource.Stop();
+        inst._voiceSource.clip = clip;
+        inst._voiceSource.volume = 0f;
+        inst._voiceSource.mute = inst._muteSfx;
+        inst._voiceSource.Play();
+
+        inst._voiceFadeCoroutine = inst.StartCoroutine(inst.CrossfadeVoiceCoroutine(targetVol));
+        inst.EnsureBgmDuckingRunning();
+    }
+
+    /// <summary>현재 재생 중인 음성을 부드럽게 페이드아웃하며 정지</summary>
+    public static void StopVoice()
+    {
+        if (I == null) return;
+        if (I._voiceFadeCoroutine != null)
+        {
+            I.StopCoroutine(I._voiceFadeCoroutine);
+            I._voiceFadeCoroutine = null;
+        }
+        bool anyPlaying = (I._voiceSource != null && I._voiceSource.isPlaying) ||
+                          (I._voiceFadeOutSource != null && I._voiceFadeOutSource.isPlaying);
+        if (anyPlaying)
+        {
+            I._voiceFadeCoroutine = I.StartCoroutine(I.FadeOutAllVoicesCoroutine());
         }
     }
 
@@ -320,6 +426,11 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     {
         if (I != null)
         {
+            if (I._voiceFadeCoroutine != null)
+            {
+                I.StopCoroutine(I._voiceFadeCoroutine);
+                I._voiceFadeCoroutine = null;
+            }
             try { I.Stop(false); } catch { }
             if (I._fallbackSfxSources != null)
             {
@@ -327,6 +438,14 @@ public class HSoundMng : GameSoundMng<HSoundMng>
                 {
                     if (s != null) s.Stop();
                 }
+            }
+            if (I._voiceSource != null)
+            {
+                I._voiceSource.Stop();
+            }
+            if (I._voiceFadeOutSource != null)
+            {
+                I._voiceFadeOutSource.Stop();
             }
         }
     }
@@ -397,6 +516,36 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         {
             inst._muteSfx = muteSfx;
             inst._muteBgm = muteBgm;
+            if (!muteSfx && inst._sfxVolumeSetting <= 0.001f)
+                inst._sfxVolumeSetting = inst._lastSfxVolume > 0.001f ? inst._lastSfxVolume : 0.85f;
+            if (!muteBgm && inst._bgmVolumeSetting <= 0.001f)
+                inst._bgmVolumeSetting = inst._lastBgmVolume > 0.001f ? inst._lastBgmVolume : 0.75f;
+            inst.ApplyVolumes();
+            inst.SaveSettingsInternal();
+        }
+    }
+
+    public static void SetBgmMute(bool mute)
+    {
+        var inst = EnsureInstance();
+        if (inst != null)
+        {
+            inst._muteBgm = mute;
+            if (!mute && inst._bgmVolumeSetting <= 0.001f)
+                inst._bgmVolumeSetting = inst._lastBgmVolume > 0.001f ? inst._lastBgmVolume : 0.75f;
+            inst.ApplyVolumes();
+            inst.SaveSettingsInternal();
+        }
+    }
+
+    public static void SetSfxMute(bool mute)
+    {
+        var inst = EnsureInstance();
+        if (inst != null)
+        {
+            inst._muteSfx = mute;
+            if (!mute && inst._sfxVolumeSetting <= 0.001f)
+                inst._sfxVolumeSetting = inst._lastSfxVolume > 0.001f ? inst._lastSfxVolume : 0.85f;
             inst.ApplyVolumes();
             inst.SaveSettingsInternal();
         }
@@ -407,10 +556,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         var inst = EnsureInstance();
         if (inst != null)
         {
-            inst._muteSfx = !inst._muteSfx;
-            inst._muteBgm = !inst._muteBgm;
-            inst.ApplyVolumes();
-            inst.SaveSettingsInternal();
+            SetMute(!inst._muteSfx, !inst._muteBgm);
         }
     }
 
@@ -419,7 +565,18 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         var inst = EnsureInstance();
         if (inst != null)
         {
-            inst._bgmVolumeSetting = Mathf.Clamp01(volume);
+            float clamped = Mathf.Clamp01(volume);
+            if (clamped > 0.001f)
+            {
+                inst._bgmVolumeSetting = clamped;
+                inst._lastBgmVolume = clamped;
+                inst._muteBgm = false;
+            }
+            else
+            {
+                inst._bgmVolumeSetting = 0f;
+                inst._muteBgm = true;
+            }
             inst.ApplyVolumes();
             inst.SaveSettingsInternal();
         }
@@ -430,16 +587,46 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         var inst = EnsureInstance();
         if (inst != null)
         {
-            inst._sfxVolumeSetting = Mathf.Clamp01(volume);
+            float clamped = Mathf.Clamp01(volume);
+            if (clamped > 0.001f)
+            {
+                inst._sfxVolumeSetting = clamped;
+                inst._lastSfxVolume = clamped;
+                inst._muteSfx = false;
+            }
+            else
+            {
+                inst._sfxVolumeSetting = 0f;
+                inst._muteSfx = true;
+            }
             inst.ApplyVolumes();
             inst.SaveSettingsInternal();
         }
     }
 
-    public static float GetBgmVolume() => I != null ? I._bgmVolumeSetting : 0.75f;
-    public static float GetSfxVolume() => I != null ? I._sfxVolumeSetting : 0.85f;
-    public static bool IsBgmMuted() => I != null ? I._muteBgm : false;
-    public static bool IsSfxMuted() => I != null ? I._muteSfx : false;
+    public static float GetBgmVolume()
+    {
+        var inst = I != null ? I : EnsureInstance();
+        return inst != null ? inst._bgmVolumeSetting : 0.75f;
+    }
+
+    public static float GetSfxVolume()
+    {
+        var inst = I != null ? I : EnsureInstance();
+        return inst != null ? inst._sfxVolumeSetting : 0.85f;
+    }
+
+    public static bool IsBgmMuted()
+    {
+        var inst = I != null ? I : EnsureInstance();
+        return inst != null && inst._muteBgm;
+    }
+
+    public static bool IsSfxMuted()
+    {
+        var inst = I != null ? I : EnsureInstance();
+        return inst != null && inst._muteSfx;
+    }
 
     // =========================================================================
     // 설정 저장 / 로드 (info.db → Settings / audio 및 PlayerPrefs)
@@ -470,6 +657,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
                 {
                     _bgmVolumeSetting = Mathf.Clamp01(saved.bgmVolume);
                     _sfxVolumeSetting = Mathf.Clamp01(saved.sfxVolume);
+                    if (_bgmVolumeSetting > 0.001f) _lastBgmVolume = _bgmVolumeSetting;
+                    if (_sfxVolumeSetting > 0.001f) _lastSfxVolume = _sfxVolumeSetting;
                     _muteBgm = saved.muteBgm;
                     _muteSfx = saved.muteSfx;
                     ApplyVolumes();
@@ -480,8 +669,10 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         catch { }
 
         // PlayerPrefs 폴백
-        _bgmVolumeSetting = PlayerPrefs.GetFloat("Settings_BgmVolume", 0.75f);
-        _sfxVolumeSetting = PlayerPrefs.GetFloat("Settings_SfxVolume", 0.85f);
+        _bgmVolumeSetting = Mathf.Clamp01(PlayerPrefs.GetFloat("Settings_BgmVolume", 0.75f));
+        _sfxVolumeSetting = Mathf.Clamp01(PlayerPrefs.GetFloat("Settings_SfxVolume", 0.85f));
+        if (_bgmVolumeSetting > 0.001f) _lastBgmVolume = _bgmVolumeSetting;
+        if (_sfxVolumeSetting > 0.001f) _lastSfxVolume = _sfxVolumeSetting;
         _muteBgm = PlayerPrefs.GetInt("Settings_MuteBgm", 0) == 1;
         _muteSfx = PlayerPrefs.GetInt("Settings_MuteSfx", 0) == 1;
         ApplyVolumes();
@@ -513,23 +704,47 @@ public class HSoundMng : GameSoundMng<HSoundMng>
 
     void ApplyVolumes()
     {
-        float effBgm = _muteBgm ? 0f : _bgmVolumeSetting;
+        float effBgm = GetEffectiveBgmVolume();
         float effSfx = _muteSfx ? 0f : _sfxVolumeSetting;
 
         try { SetVolume(effBgm, true); } catch { }
         try { SetVolume(effSfx, false); } catch { }
 
-        var bgm = GetBgmSource();
-        if (bgm != null) bgm.volume = effBgm;
+        if (_bgmFadeCoroutine != null)
+            StopFadeCoroutine();
 
-        if (_crossfadeBgmSource != null) _crossfadeBgmSource.volume = effBgm;
+        var bgm = GetBgmSource();
+        if (bgm != null)
+        {
+            bgm.mute = _muteBgm;
+            bgm.volume = effBgm;
+        }
+        if (_crossfadeBgmSource != null)
+        {
+            _crossfadeBgmSource.mute = _muteBgm;
+            _crossfadeBgmSource.volume = effBgm;
+        }
 
         if (_fallbackSfxSources != null)
         {
             foreach (var s in _fallbackSfxSources)
             {
-                if (s != null) s.volume = effSfx;
+                if (s != null)
+                {
+                    s.mute = _muteSfx;
+                    s.volume = effSfx;
+                }
             }
+        }
+        if (_voiceSource != null)
+        {
+            _voiceSource.mute = _muteSfx;
+            if (_voiceFadeCoroutine == null) _voiceSource.volume = effSfx;
+        }
+        if (_voiceFadeOutSource != null)
+        {
+            _voiceFadeOutSource.mute = _muteSfx;
+            if (_muteSfx) _voiceFadeOutSource.volume = 0f;
         }
     }
 
@@ -547,10 +762,29 @@ public class HSoundMng : GameSoundMng<HSoundMng>
                 _fallbackSfxSources.Add(s);
             }
         }
+        if (_voiceSource == null)
+        {
+            _voiceSource = gameObject.AddComponent<AudioSource>();
+            _voiceSource.playOnAwake = false;
+            _voiceSource.loop = false;
+            _voiceSource.spatialBlend = 0f;
+            _voiceSource.volume = _sfxVolumeSetting;
+            _voiceSource.mute = _muteSfx;
+        }
+        if (_voiceFadeOutSource == null)
+        {
+            _voiceFadeOutSource = gameObject.AddComponent<AudioSource>();
+            _voiceFadeOutSource.playOnAwake = false;
+            _voiceFadeOutSource.loop = false;
+            _voiceFadeOutSource.spatialBlend = 0f;
+            _voiceFadeOutSource.volume = 0f;
+            _voiceFadeOutSource.mute = _muteSfx;
+        }
     }
 
-    public void PlaySafe(string clipName, bool isLoop = false, bool isBgm = false) => PlayClipSafe(clipName, isLoop, isBgm);
-    public void PlayClipSafe(string clipName, bool isLoop = false, bool isBgm = false)
+    public void PlaySafe(string clipName, bool isLoop = false, bool isBgm = false) => PlayClipSafe(clipName, isLoop, isBgm, 1f);
+    public void PlayClipSafe(string clipName, bool isLoop = false, bool isBgm = false) => PlayClipSafe(clipName, isLoop, isBgm, 1f);
+    public void PlayClipSafe(string clipName, bool isLoop, bool isBgm, float volumeScale)
     {
         if (string.IsNullOrEmpty(clipName)) return;
 
@@ -560,14 +794,20 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             return;
         }
 
+        if (!TryAcquireSfxSlot(clipName)) return;
+
         var clip = FindClip(clipName);
         if (clip != null)
         {
-            EnsureFallbackSources();
-            var src = _fallbackSfxSources[_fallbackSfxIndex];
-            _fallbackSfxIndex = (_fallbackSfxIndex + 1) % _fallbackSfxSources.Count;
-            src.volume = _muteSfx ? 0f : _sfxVolumeSetting;
-            src.PlayOneShot(clip);
+            var src = AcquireSfxSource();
+            if (src != null)
+            {
+                float scale = Mathf.Clamp01(volumeScale * GetNaturalSfxScale(clipName));
+                src.pitch = GetNaturalSfxPitch(clipName);
+                src.mute = _muteSfx;
+                src.volume = _muteSfx ? 0f : Mathf.Clamp01(_sfxVolumeSetting * scale);
+                src.PlayOneShot(clip);
+            }
             return;
         }
 
@@ -576,6 +816,254 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             Play(clipName, isLoop, isBgm);
         }
         catch { }
+    }
+
+    AudioSource AcquireSfxSource()
+    {
+        EnsureFallbackSources();
+        if (_fallbackSfxSources == null || _fallbackSfxSources.Count == 0) return null;
+
+        for (int i = 0; i < _fallbackSfxSources.Count; i++)
+        {
+            int idx = (_fallbackSfxIndex + i) % _fallbackSfxSources.Count;
+            var candidate = _fallbackSfxSources[idx];
+            if (candidate != null && !candidate.isPlaying)
+            {
+                _fallbackSfxIndex = (idx + 1) % _fallbackSfxSources.Count;
+                return candidate;
+            }
+        }
+
+        var fallback = _fallbackSfxSources[_fallbackSfxIndex];
+        _fallbackSfxIndex = (_fallbackSfxIndex + 1) % _fallbackSfxSources.Count;
+        return fallback;
+    }
+
+    static bool TryAcquireSfxSlot(string clipName)
+    {
+        float now = Time.unscaledTime;
+        float minInterval = GetSfxCooldown(clipName);
+        if (_lastSfxPlayTime.TryGetValue(clipName, out float lastTime) && now - lastTime < minInterval)
+        {
+            return false;
+        }
+        _lastSfxPlayTime[clipName] = now;
+        return true;
+    }
+
+    static float GetSfxCooldown(string clipName)
+    {
+        switch (clipName)
+        {
+            case SoundClipNames.PlayerLand:
+            case SoundClipNames.PlatformStep:
+            case SoundClipNames.PlatformBounce:
+            case "Platform_Trampoline":
+            case SoundClipNames.CardPick:
+            case SoundClipNames.CardPlace:
+                return 0.15f;
+            case SoundClipNames.BridgeSlam:
+                return 0.08f;
+            case SoundClipNames.CardDeny:
+                return 0.18f;
+            case SoundClipNames.PlatformSink:
+                return 0.35f;
+            case SoundClipNames.UpdraftWind:
+            case SoundClipNames.MagnetPull:
+                return 0.45f;
+            default:
+                return 0.06f;
+        }
+    }
+
+    static float GetNaturalSfxScale(string clipName)
+    {
+        switch (clipName)
+        {
+            case SoundClipNames.PlatformStep: return 0.42f;
+            case SoundClipNames.PlayerLand: return 0.58f;
+            case SoundClipNames.PlayerClimb: return 0.50f;
+            case SoundClipNames.CardPick: return 0.48f;
+            case SoundClipNames.CardRecall: return 0.45f;
+            case SoundClipNames.ButtonClick: return 0.34f;
+            case SoundClipNames.Open: return 0.38f;
+            case SoundClipNames.ScrollSound: return 0.36f;
+            case SoundClipNames.CardDeny: return 0.36f;
+            case SoundClipNames.StartButton: return 0.46f;
+            case SoundClipNames.PlayerJump: return 0.40f;
+            case SoundClipNames.PlayerDoubleJump: return 0.36f;
+            case SoundClipNames.PlatformBounce: return 0.50f;
+            case "Platform_Trampoline": return 0.55f;
+            case SoundClipNames.CardPlace:
+            case SoundClipNames.BridgeSlam: return 0.50f;
+            case SoundClipNames.PlatformSink: return 0.62f;
+            case SoundClipNames.UpdraftWind: return 0.42f;
+            case SoundClipNames.MagnetPull: return 0.36f;
+            case SoundClipNames.PlatformSuperBounce: return 0.58f;
+            case SoundClipNames.SafetyNetBounce: return 0.48f;
+            case SoundClipNames.MonsterStomp:
+            case SoundClipNames.CheckpointActivate: return 0.55f;
+            case SoundClipNames.PlayerRespawn: return 0.48f;
+            case SoundClipNames.PlayerHitSpike: return 0.58f;
+            case SoundClipNames.PlayerHitMonster: return 0.54f;
+            case SoundClipNames.LavaSplash: return 0.58f;
+            case "Intro_BookOpen":
+            case "Intro_AbyssFall":
+            case "Intro_CrashLand":
+            case "Intro_CardAwaken": return 0.58f;
+            default: return 1.0f;
+        }
+    }
+
+    static float GetNaturalSfxPitch(string clipName)
+    {
+        switch (clipName)
+        {
+            case SoundClipNames.ButtonClick:
+                return UnityEngine.Random.Range(0.92f, 0.98f);
+            case SoundClipNames.Open:
+                return 0.92f;
+            case SoundClipNames.ScrollSound:
+                return UnityEngine.Random.Range(0.88f, 0.94f);
+            case SoundClipNames.StartButton:
+                return 0.94f;
+            case SoundClipNames.PlayerJump:
+                return UnityEngine.Random.Range(1.08f, 1.15f);
+            case SoundClipNames.PlayerDoubleJump:
+                return 1.14f;
+            case SoundClipNames.CardPick:
+                return 1.18f;
+            case SoundClipNames.CardRecall:
+                return 0.92f;
+            case SoundClipNames.CardDeny:
+                return 0.78f;
+            case SoundClipNames.PlayerLand:
+            case SoundClipNames.PlatformStep:
+            case SoundClipNames.PlayerClimb:
+            case SoundClipNames.BridgeSlam:
+            case SoundClipNames.MonsterStomp:
+                return UnityEngine.Random.Range(0.96f, 1.04f);
+            default:
+                return 1.0f;
+        }
+    }
+
+    /// <summary>런타임 효과음 키를 실제 검증된 기존 음원(StarterAssets / etfx / 원본 UI)으로 매핑합니다.</summary>
+    static string ResolveAliasClipName(string clipName)
+    {
+        switch (clipName)
+        {
+            case SoundClipNames.StartButton: return "Intro_BookOpen";
+            case SoundClipNames.PlayerJump: return "etfx_shoot_mystic";
+            case SoundClipNames.PlayerDoubleJump: return "etfx_explosion_sparkle2";
+            case SoundClipNames.CardPick: return SoundClipNames.ScrollSound;
+            case SoundClipNames.CardPlace: return "etfx_explosion_magic";
+            case SoundClipNames.CardRecall: return SoundClipNames.ScrollSound;
+            case SoundClipNames.CardDeny: return "etfx_target_hit";
+            case SoundClipNames.PlatformBounce: return "etfx_explosion_slime";
+            case SoundClipNames.PlatformSuperBounce:
+            case "Platform_Trampoline": return "etfx_explosion_slime2";
+            case SoundClipNames.BoosterLaunch: return "etfx_shoot_energy01";
+            case SoundClipNames.PlatformTeleport: return "etfx_explosion_mystic";
+            case SoundClipNames.CatapultLaunch: return "etfx_shoot_grenade";
+            case SoundClipNames.MonsterStomp: return "etfx_explosion_poof";
+            case SoundClipNames.CheckpointActivate: return "etfx_explosion_sparkle3";
+            case SoundClipNames.BridgeSlam: return "etfx_explosion_dark01";
+            case SoundClipNames.SafetyNetBounce: return "etfx_explosion_liquid";
+            case SoundClipNames.UpdraftWind: return "etfx_shoot_magic";
+            case SoundClipNames.MagnetPull: return "etfx_shoot_energybig";
+            case SoundClipNames.PlatformSink: return "etfx_explosion_lava";
+            case SoundClipNames.PlayerHitSpike: return "etfx_target_hit";
+            case SoundClipNames.PlayerHitMonster: return "etfx_explosion_dark02";
+            case SoundClipNames.PlayerRespawn: return "etfx_explosion_mystic02";
+            case SoundClipNames.LavaSplash: return "etfx_explosion_fireball";
+            default: return clipName;
+        }
+    }
+
+    IEnumerator CrossfadeVoiceCoroutine(float targetVolume)
+    {
+        float outStart = _voiceFadeOutSource != null ? _voiceFadeOutSource.volume : 0f;
+        bool hasFadeOut = _voiceFadeOutSource != null && _voiceFadeOutSource.isPlaying && outStart > 0.001f;
+        float total = Mathf.Max(VoiceFadeInDuration, hasFadeOut ? VoiceCrossfadeOutDuration : VoiceFadeInDuration);
+        float elapsed = 0f;
+
+        while (elapsed < total)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            if (_voiceSource != null)
+            {
+                float inT = Mathf.Clamp01(elapsed / VoiceFadeInDuration);
+                _voiceSource.volume = Mathf.Lerp(0f, _muteSfx ? 0f : targetVolume, inT);
+            }
+            if (hasFadeOut && _voiceFadeOutSource != null)
+            {
+                float outT = Mathf.Clamp01(elapsed / VoiceCrossfadeOutDuration);
+                _voiceFadeOutSource.volume = Mathf.Lerp(outStart, 0f, outT);
+            }
+            yield return null;
+        }
+
+        if (_voiceSource != null) _voiceSource.volume = _muteSfx ? 0f : targetVolume;
+        if (_voiceFadeOutSource != null)
+        {
+            _voiceFadeOutSource.Stop();
+            _voiceFadeOutSource.volume = 0f;
+        }
+        _voiceFadeCoroutine = null;
+    }
+
+    IEnumerator FadeOutAllVoicesCoroutine()
+    {
+        float startA = _voiceSource != null && _voiceSource.isPlaying ? _voiceSource.volume : 0f;
+        float startB = _voiceFadeOutSource != null && _voiceFadeOutSource.isPlaying ? _voiceFadeOutSource.volume : 0f;
+        float elapsed = 0f;
+
+        while (elapsed < VoiceCrossfadeOutDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / VoiceCrossfadeOutDuration);
+            if (_voiceSource != null && startA > 0f) _voiceSource.volume = Mathf.Lerp(startA, 0f, t);
+            if (_voiceFadeOutSource != null && startB > 0f) _voiceFadeOutSource.volume = Mathf.Lerp(startB, 0f, t);
+            yield return null;
+        }
+
+        if (_voiceSource != null) { _voiceSource.Stop(); _voiceSource.volume = 0f; }
+        if (_voiceFadeOutSource != null) { _voiceFadeOutSource.Stop(); _voiceFadeOutSource.volume = 0f; }
+        _voiceFadeCoroutine = null;
+    }
+
+    void EnsureBgmDuckingRunning()
+    {
+        if (_bgmDuckCoroutine == null)
+        {
+            _bgmDuckCoroutine = StartCoroutine(BgmDuckCoroutine());
+        }
+    }
+
+    IEnumerator BgmDuckCoroutine()
+    {
+        while (true)
+        {
+            bool speaking = (_voiceSource != null && _voiceSource.isPlaying) ||
+                            (_voiceFadeOutSource != null && _voiceFadeOutSource.isPlaying);
+            float targetDuck = speaking ? VoiceBgmDuckFactor : 1f;
+            _currentBgmDuckFactor = Mathf.MoveTowards(_currentBgmDuckFactor, targetDuck, Time.unscaledDeltaTime * VoiceBgmDuckSpeed);
+
+            if (_bgmFadeCoroutine == null)
+            {
+                var bgm = GetBgmSource();
+                if (bgm != null) bgm.volume = GetEffectiveBgmVolume();
+            }
+
+            if (!speaking && Mathf.Approximately(_currentBgmDuckFactor, 1f))
+            {
+                _currentBgmDuckFactor = 1f;
+                break;
+            }
+            yield return null;
+        }
+        _bgmDuckCoroutine = null;
     }
 
     void HandleAppPauseState(bool shouldPause)
@@ -662,6 +1150,8 @@ public class HSoundMng : GameSoundMng<HSoundMng>
                 if (s != null) yield return s;
             }
         }
+        if (_voiceSource != null) yield return _voiceSource;
+        if (_voiceFadeOutSource != null) yield return _voiceFadeOutSource;
     }
 
     void EnsureCrossfadeSource()
@@ -680,11 +1170,13 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         if (_clipCache.TryGetValue(clipName, out var cached) && cached != null)
             return cached;
 
+        string resolvedName = ResolveAliasClipName(clipName);
+
         if (GameSoundList != null)
         {
             foreach (var clip in GameSoundList)
             {
-                if (clip != null && clip.name == clipName)
+                if (clip != null && clip.name == resolvedName)
                 {
                     _clipCache[clipName] = clip;
                     return clip;
@@ -692,7 +1184,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             }
         }
 
-        var resClip = Resources.Load<AudioClip>("Sounds/" + clipName);
+        var resClip = Resources.Load<AudioClip>("Sounds/" + resolvedName);
         if (resClip != null)
         {
             RegisterClipInternal(resClip);
@@ -704,7 +1196,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         string[] exts = new string[] { ".ogg", ".mp3", ".wav" };
         foreach (var ext in exts)
         {
-            var p = "Assets/0_Common/1_LocalBundles/Sounds/" + clipName + ext;
+            var p = "Assets/0_Common/1_LocalBundles/Sounds/" + resolvedName + ext;
             var edClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(p);
             if (edClip != null)
             {
@@ -742,7 +1234,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         catch { }
     }
 
-    float GetEffectiveBgmVolume() => _muteBgm ? 0f : _bgmVolumeSetting;
+    float GetEffectiveBgmVolume() => _muteBgm ? 0f : _bgmVolumeSetting * _currentBgmDuckFactor;
 
     void PlayBgmInternal(string clipName, float fadeIn)
     {
@@ -765,6 +1257,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         var bgm = GetBgmSource();
         if (bgm != null)
         {
+            bgm.mute = _muteBgm;
             if (bgm.clip == clip && bgm.isPlaying)
             {
                 ApplyBgmSourceVolume(bgm, GetEffectiveBgmVolume());

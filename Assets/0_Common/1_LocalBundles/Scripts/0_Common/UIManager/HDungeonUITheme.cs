@@ -30,7 +30,7 @@ public static class HDungeonUITheme
     public const string BloodHex = "#E8705A";
 
     // ── 스프라이트 ─────────────────────────────────────────
-    private static Sprite _panel, _header, _primary, _secondary, _danger, _icon, _track, _fill, _handle;
+    private static Sprite _panel, _header, _primary, _secondary, _danger, _icon, _divider, _track, _fill, _handle;
 
     private static Sprite Load(ref Sprite cache, string name)
     {
@@ -38,11 +38,23 @@ public static class HDungeonUITheme
         return cache;
     }
 
-    public static Sprite PanelSprite => Load(ref _panel, "panel_dungeon_stone");
-    public static Sprite HeaderSprite => Load(ref _header, "panel_dungeon_header");
+    public static Sprite PanelSprite => HRenewUIThemeAssets.Load()?.panelBase ?? Load(ref _panel, "panel_dungeon_stone");
+    public static Sprite HeaderSprite => HRenewUIThemeAssets.Load()?.questRibbon ?? Load(ref _header, "panel_dungeon_header");
+    public static Sprite RowBarSprite => HRenewUIThemeAssets.Load()?.questRowBar ?? Load(ref _secondary, "btn_back");
+    public static Sprite RoundBtnSprite => HRenewUIThemeAssets.Load()?.btnRoundBlank ?? Load(ref _icon, "btn_dungeon_icon");
+    public static Sprite PillSprite => HRenewUIThemeAssets.Load()?.usesPill;
+    public static Sprite MedallionSprite => HRenewUIThemeAssets.Load()?.cardMedallion;
+    public static Sprite DividerSprite => HRenewUIThemeAssets.Load()?.divider ?? Load(ref _divider, "banner_dungeon_header");
+    public static Sprite TrackSprite => HRenewUIThemeAssets.Load()?.barTrack ?? Load(ref _track, "slider_dungeon_track");
+    public static Sprite FillSprite => HRenewUIThemeAssets.Load()?.barFill ?? Load(ref _fill, "slider_dungeon_fill");
+    public static Sprite HandleSprite => HRenewUIThemeAssets.Load()?.joystickKnob ?? Load(ref _handle, "slider_dungeon_handle");
 
     public static Sprite ButtonSprite(ButtonStyle style)
     {
+        var renew = HRenewUIThemeAssets.Load();
+        if (renew != null && renew.btnRoundBlank != null)
+            return renew.btnRoundBlank;
+
         switch (style)
         {
             case ButtonStyle.Primary: return Load(ref _primary, "btn_dungeon_primary");
@@ -65,11 +77,10 @@ public static class HDungeonUITheme
         ApplySliced(img, HeaderSprite, borderScale, new Color(0.30f, 0.21f, 0.11f, 1f));
     }
 
-    public static void StyleInset(Image img)
+    public static void StyleInset(Image img, float borderScale = 1f)
     {
         if (img == null) return;
-        img.sprite = null;
-        img.color = Inset;
+        ApplySliced(img, RowBarSprite, borderScale, Inset);
     }
 
     public static void StyleDim(Image img)
@@ -82,7 +93,17 @@ public static class HDungeonUITheme
     public static void StyleButton(Image img, ButtonStyle style, float borderScale = 1f)
     {
         if (img == null) return;
-        ApplySliced(img, ButtonSprite(style), borderScale, new Color(0.16f, 0.12f, 0.09f, 1f));
+        var sprite = ButtonSprite(style);
+        ApplySliced(img, sprite, borderScale, new Color(0.16f, 0.12f, 0.09f, 1f));
+        if (sprite != null)
+        {
+            if (style == ButtonStyle.Secondary)
+                img.color = new Color(0.92f, 0.90f, 0.96f, 1f);
+            else if (style == ButtonStyle.Danger)
+                img.color = new Color(1.0f, 0.78f, 0.76f, 1f);
+            else
+                img.color = Color.white;
+        }
 
         var btn = img.GetComponent<Button>();
         if (btn != null && btn.transition == Selectable.Transition.ColorTint)
@@ -102,15 +123,15 @@ public static class HDungeonUITheme
     {
         if (slider == null) return;
         var bg = slider.transform.Find("Background");
-        if (bg != null) ApplySliced(bg.GetComponent<Image>(), Load(ref _track, "slider_dungeon_track"), 1.4f, Track);
+        if (bg != null) ApplySliced(bg.GetComponent<Image>(), TrackSprite, 1f, Track);
 
         if (slider.fillRect != null)
-            ApplySliced(slider.fillRect.GetComponent<Image>(), Load(ref _fill, "slider_dungeon_fill"), 1.4f, Ember);
+            ApplySliced(slider.fillRect.GetComponent<Image>(), FillSprite, 1f, Ember);
 
         if (slider.handleRect != null)
         {
             var h = slider.handleRect.GetComponent<Image>();
-            var hs = Load(ref _handle, "slider_dungeon_handle");
+            var hs = HandleSprite;
             if (h != null && hs != null)
             {
                 h.sprite = hs;
@@ -122,34 +143,29 @@ public static class HDungeonUITheme
     }
 
     /// <summary>프리팹 기반 팝업(UIPopupBase 계열)을 런타임에 던전 테마로 통일한다.</summary>
+    /// <summary>팝업은 UIRoot 하위라 뒤에 생성된 카드 핸드 등에 가려지므로 정렬을 분리한다.</summary>
+    public static void EnsurePopupSorting(Transform root)
+    {
+        if (root == null || root.GetComponent<Canvas>() != null) return;
+
+        var popupCanvas = root.gameObject.AddComponent<Canvas>();
+        popupCanvas.overrideSorting = true;
+        popupCanvas.sortingOrder = 800;
+        root.gameObject.AddComponent<GraphicRaycaster>();
+    }
+
     public static void ApplyToPopup(Transform root)
     {
         if (root == null) return;
 
-        // 팝업은 UIRoot 하위라 뒤에 생성된 카드 핸드 등에 가려지므로 정렬을 분리한다
-        if (root.GetComponent<Canvas>() == null)
-        {
-            var popupCanvas = root.gameObject.AddComponent<Canvas>();
-            popupCanvas.overrideSorting = true;
-            popupCanvas.sortingOrder = 800;
-            root.gameObject.AddComponent<GraphicRaycaster>();
-        }
+        EnsurePopupSorting(root);
 
         var dim = root.Find("Dim");
         if (dim != null) StyleDim(dim.GetComponent<Image>());
 
         var panel = root.Find("Panel");
         var panelImg = panel != null ? panel.GetComponent<Image>() : root.GetComponent<Image>();
-        StylePanel(panelImg, 1.2f);
-
-        // 모바일 화면 터치 및 가독성에 맞게 팝업 패널 크기 보정 (최소 600 x 440)
-        if (panel is RectTransform panelRect)
-        {
-            if (panelRect.sizeDelta.x < 600f || panelRect.sizeDelta.y < 440f)
-            {
-                panelRect.sizeDelta = new Vector2(Mathf.Max(panelRect.sizeDelta.x, 600f), Mathf.Max(panelRect.sizeDelta.y, 440f));
-            }
-        }
+        StylePanel(panelImg, 1f);
 
         foreach (var tmp in root.GetComponentsInChildren<TextMeshProUGUI>(true))
         {
@@ -164,15 +180,10 @@ public static class HDungeonUITheme
         bool primaryAssigned = false;
         foreach (var btn in root.GetComponentsInChildren<Button>(true))
         {
-            if (btn.transform is RectTransform bRect && bRect.sizeDelta.y < 54f)
-            {
-                bRect.sizeDelta = new Vector2(bRect.sizeDelta.x, 56f);
-            }
-
             var img = btn.targetGraphic as Image ?? btn.GetComponent<Image>();
             if (img == null || !IsUnstyled(img.sprite)) continue;
 
-            StyleButton(img, primaryAssigned ? ButtonStyle.Secondary : ButtonStyle.Primary, 1.3f);
+            StyleButton(img, primaryAssigned ? ButtonStyle.Secondary : ButtonStyle.Primary, 1f);
             primaryAssigned = true;
 
             foreach (var label in btn.GetComponentsInChildren<TextMeshProUGUI>(true))

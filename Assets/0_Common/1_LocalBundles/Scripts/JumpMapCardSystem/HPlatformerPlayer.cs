@@ -163,6 +163,8 @@ public class HPlatformerPlayer : HRoot
     private float _moveDustTimer = 0f;
 
     private float _airborneTimer = 0f;
+    private float _lastLandSoundTime = -999f;
+    private float _lastPlatformStepSoundTime = -999f;
 
     private int _lastStepSign = 0;
 
@@ -229,6 +231,9 @@ public class HPlatformerPlayer : HRoot
     private float _ladderClimbPhase = 0f;
 
     private float _ladderMoveBlend = 0f;
+
+    private float _lastLadderSoundTime = -999f;
+    private const float LadderStepSoundInterval = 0.32f;
 
     public bool IsLadderClimbing => _activeLadder != null;
 
@@ -2672,6 +2677,9 @@ public class HPlatformerPlayer : HRoot
 
         if (_characterController != null) _characterController.enabled = false;
 
+        _lastLadderSoundTime = Time.unscaledTime;
+        HSoundMng.PlayEffectIfExists(SoundClipNames.PlayerClimb);
+
         PlaceOnLadder();
 
         return true;
@@ -2756,6 +2764,16 @@ public class HPlatformerPlayer : HRoot
 
         }
 
+        if (_activeLadder != null)
+        {
+            Vector3 camForward = HQuarterViewCamera.I != null ? HQuarterViewCamera.I.FlatForward : Vector3.forward;
+            // 사다리의 등반 방향(-Normal)이 카메라 전방과 반대쪽을 향하는 경우(예: 뒤쪽을 바라보는 사다리) 아래 입력으로 오르고 위 입력으로 내려가도록 반전
+            if (Vector3.Dot(-_activeLadder.Normal, camForward) < 0f)
+            {
+                v = -v;
+            }
+        }
+
         return Mathf.Clamp(v, -1f, 1f);
 
     }
@@ -2811,6 +2829,12 @@ public class HPlatformerPlayer : HRoot
         }
 
         _ladderFootY += v * ladder.climbSpeed * Time.deltaTime;
+
+        if (Mathf.Abs(v) > 0.1f && Time.unscaledTime - _lastLadderSoundTime >= LadderStepSoundInterval)
+        {
+            _lastLadderSoundTime = Time.unscaledTime;
+            HSoundMng.PlayEffectIfExists(SoundClipNames.PlatformStep);
+        }
 
 
 
@@ -3497,11 +3521,16 @@ public class HPlatformerPlayer : HRoot
                 // 착지 사운드: 유저 클립 또는 Resources/Sounds/Player_Land 등록 시에만 재생 (어색한 먹는 소리 배제)
                 if (landAudioClip != null)
                 {
-                    if (HSoundMng.I != null) HSoundMng.I.PlayClipSafe(landAudioClip);
+                    if (HSoundMng.I != null)
+                    {
+                        HSoundMng.I.PlayClipSafe(landAudioClip);
+                        _lastLandSoundTime = Time.unscaledTime;
+                    }
                 }
                 else if (HSoundMng.HasClip(SoundClipNames.PlayerLand))
                 {
                     HSoundMng.PlayEffect(SoundClipNames.PlayerLand);
+                    _lastLandSoundTime = Time.unscaledTime;
                 }
 
 
@@ -3617,6 +3646,22 @@ public class HPlatformerPlayer : HRoot
         }
 
 
+
+        if (platform != _lastStandingPlatform && _respawnImmunityTimer <= 0f && !_isDying && Time.timeSinceLevelLoad > 0.3f)
+        {
+            bool hasImmediateLaunchTrait = platform.HasTrait &&
+                (platform.CurrentTrait == E_CardEffect.Jump ||
+                 platform.CurrentTrait == E_CardEffect.SuperBounce ||
+                 platform.CurrentTrait == E_CardEffect.Teleport ||
+                 platform.CurrentTrait == E_CardEffect.Catapult);
+            if (!hasImmediateLaunchTrait
+                && Time.unscaledTime - _lastLandSoundTime > 0.25f
+                && Time.unscaledTime - _lastPlatformStepSoundTime > 0.25f)
+            {
+                HSoundMng.PlayEffectIfExists(SoundClipNames.PlatformStep);
+                _lastPlatformStepSoundTime = Time.unscaledTime;
+            }
+        }
 
         _lastStandingPlatform = platform;
 
@@ -4237,6 +4282,8 @@ public class HPlatformerPlayer : HRoot
         }
 
         _jumpBufferTimer = 0f;
+
+        HSoundMng.PlayEffectIfExists(SoundClipNames.PlayerClimb);
 
         _ledgeClimbCoroutine = StartCoroutine(LedgeClimbRoutine(targetPos, ledgeEdge, wallNormal));
 
@@ -5365,6 +5412,7 @@ public class HPlatformerPlayer : HRoot
         float duration = 0.85f;
         float elapsed = 0f;
 
+        HSoundMng.PlayEffectIfExists(SoundClipNames.LavaSplash);
         HVfxManager.SpawnParticleBurst(transform.position, new Color(1f, 0.45f, 0.05f), new Color(1f, 0.12f, 0.02f), 28, 1.5f, 4.0f, 0.15f, 0.35f, 0.8f, false);
         HVfxManager.SpawnParticleBurst(transform.position + Vector3.up * 0.3f, new Color(0.25f, 0.2f, 0.2f, 0.7f), new Color(0.08f, 0.08f, 0.08f, 0f), 14, 0.4f, 1.2f, 0.2f, 0.45f, -0.2f, false);
         if (HQuarterViewCamera.I != null) HQuarterViewCamera.I.TriggerShake(0.35f, 0.4f);
@@ -5397,6 +5445,8 @@ public class HPlatformerPlayer : HRoot
     {
         float duration = 1.0f;
         float elapsed = 0f;
+
+        HSoundMng.PlayEffect(SoundClipNames.PlayerHitMonster);
 
         Vector3 knockDir = (transform.position - hitSource);
         knockDir.y = 0f;
@@ -5446,6 +5496,8 @@ public class HPlatformerPlayer : HRoot
     {
         float duration = 0.85f;
         float elapsed = 0f;
+
+        HSoundMng.PlayEffect(SoundClipNames.PlayerHitSpike);
 
         HVfxManager.SpawnParticleBurst(transform.position + Vector3.up * 0.6f, new Color(0.9f, 0.05f, 0.05f), new Color(0.45f, 0.02f, 0.02f), 26, 1.8f, 4.2f, 0.14f, 0.35f, 1.4f, false);
         if (HQuarterViewCamera.I != null) HQuarterViewCamera.I.TriggerShake(0.32f, 0.4f);
@@ -5576,7 +5628,13 @@ public class HPlatformerPlayer : HRoot
             HQuarterViewCamera.I.SnapToTarget();
         }
 
+        bool wasDying = _isDying;
         _isDying = false;
+
+        if (Application.isPlaying && wasDying)
+        {
+            HSoundMng.PlayEffect(SoundClipNames.PlayerRespawn);
+        }
 
         OnRespawned?.Invoke();
         Debug.Log($"<color=cyan>[스테이지 리스폰]</color> 플레이어가 {(_hasStageCheckpoint ? "체크포인트" : "시작 지점")}({respawnOrigin})으로 복귀했습니다.");
@@ -6054,11 +6112,6 @@ public class HPlatformerPlayer : HRoot
             {
                 HQuarterViewCamera.I.TriggerFovPunch(5.5f);
                 HQuarterViewCamera.I.TriggerShake(0.16f, 0.20f);
-            }
-
-            if (HSoundMng.HasClip("Platform_Trampoline"))
-            {
-                HSoundMng.PlayEffect("Platform_Trampoline");
             }
         }
 

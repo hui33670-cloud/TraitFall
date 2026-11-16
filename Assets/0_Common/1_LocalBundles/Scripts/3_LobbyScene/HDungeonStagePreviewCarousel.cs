@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 /// <summary>
 /// 스테이지 선택 화면에서 각 스테이지의 콘셉트를 압축한 고품질 3D 미니어처 부유 섬(Diorama)을 렌더링하고
@@ -33,6 +36,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 
     private readonly List<StageDioramaSlot> _slots = new List<StageDioramaSlot>();
     private readonly List<Transform> _spinningObjects = new List<Transform>();
+    private readonly List<Light> _disabledExternalLights = new List<Light>();
 
     private int _currentIndex = 1;
     public int CurrentIndex => _currentIndex;
@@ -70,6 +74,11 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     private Material _matSapphireCrystal;
     private Material _matAbyssPillar;
     private Material _matSeafoamTrim;
+    private Material _matTorchFlame;
+    private Material _matTorchFlameCore;
+    private Material _matLockedGrayBase;
+    private Material _matLockedGrayDark;
+    private Material _matLockedGrayLight;
     private Shader _litShader;
 
     private class StageDioramaSlot
@@ -110,43 +119,105 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     {
         OnStageChanged = null;
         CreateMaterials();
-        SetupWorldRootAndCamera();
-        BuildStageDioramas();
+        if (!TryBindExistingWorld())
+        {
+            SetupWorldRootAndCamera();
+            BuildStageDioramas();
+        }
 
         int selectedTheme = Mathf.Clamp(PlayerPrefs.GetInt("SelectedTheme", 1), 1, TotalCarouselSlots);
         SetIndexImmediate(selectedTheme);
     }
 
+    /// <summary>에디터에서 캐러셀 3D 미니어처·머티리얼·RenderTexture 에셋을 강제로 다시 생성해 베이크합니다.</summary>
+    public void RebuildAndBake()
+    {
+        _instance = this;
+        OnStageChanged = null;
+        CreateMaterials();
+        SetupWorldRootAndCamera();
+        BuildStageDioramas();
+        if (_worldRoot != null) _worldRoot.SetActive(true);
+        if (_previewCamera != null) _previewCamera.enabled = true;
+        SetIndexImmediate(1);
+    }
+
+    private bool TryBindExistingWorld()
+    {
+        var rootTr = transform.Find("CarouselWorldRoot");
+        if (rootTr == null) return false;
+        _worldRoot = rootTr.gameObject;
+
+        var camTr = rootTr.Find("CarouselPreviewCamera");
+        if (camTr == null) return false;
+        _previewCamera = camTr.GetComponent<Camera>();
+        if (_previewCamera == null) return false;
+
+        _keyLight = rootTr.Find("KeyLight")?.GetComponent<Light>();
+        _fillLight = rootTr.Find("FillLight")?.GetComponent<Light>();
+        _rimLight = rootTr.Find("RimLight")?.GetComponent<Light>();
+        _torchLightL = rootTr.Find("TorchPointLight_L")?.GetComponent<Light>();
+        _torchLightR = rootTr.Find("TorchPointLight_R")?.GetComponent<Light>();
+
+        _slots.Clear();
+        _spinningObjects.Clear();
+        for (int i = 1; i <= TotalCarouselSlots; i++)
+        {
+            var slotTr = rootTr.Find($"WorldDioramaSlot_{i}");
+            if (slotTr == null) return false;
+
+            _slots.Add(new StageDioramaSlot
+            {
+                index = i,
+                rootObj = slotTr.gameObject,
+                baseLocalPos = Vector3.zero,
+                baseLocalRot = Quaternion.identity,
+                idleFloatPhase = i * 1.15f
+            });
+
+            foreach (var t in slotTr.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Sawblade" || t.name == "PF_Env_Crystal")
+                {
+                    _spinningObjects.Add(t);
+                }
+            }
+        }
+
+        _previewCamera.targetTexture = GetRenderTexture();
+        return true;
+    }
+
     private void CreateMaterials()
     {
-        var litShader = Shader.Find("Universal Render Pipeline/Lit")
+        var litShader = Shader.Find("TraitFall/ToonTextured")
+                        ?? Shader.Find("TraitFall/ToonVertexColor")
+                        ?? Shader.Find("Universal Render Pipeline/Lit")
                         ?? Shader.Find("Standard")
                         ?? Shader.Find("Mobile/Diffuse")
                         ?? Shader.Find("Unlit/Color");
         _litShader = litShader;
 
-        // 1. 실제 인게임 던전 벽돌 머티리얼 로드
+        // 1. 실제 인게임 던전 벽돌 머티리얼 로드/캐시
         Material brickSrc = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
 #if UNITY_EDITOR
         if (brickSrc == null)
         {
-            brickSrc = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
+            brickSrc = AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
         }
 #endif
-        if (brickSrc != null)
-        {
-            _matBrickBase = CreateTiledBrick(brickSrc, new Color(0.76f, 0.72f, 0.68f), 1.6f, 1.6f);
-            _matBrickDark = CreateTiledBrick(brickSrc, new Color(0.38f, 0.35f, 0.34f), 2.0f, 1.2f);
-            _matBrickLight = CreateTiledBrick(brickSrc, new Color(0.88f, 0.84f, 0.78f), 1.4f, 1.4f);
-            _matObsidian = CreateTiledBrick(brickSrc, new Color(0.22f, 0.20f, 0.25f), 2.2f, 1.5f);
-        }
-        else
-        {
-            _matBrickBase = CreateColorMat(litShader, new Color(0.42f, 0.40f, 0.38f));
-            _matBrickDark = CreateColorMat(litShader, new Color(0.24f, 0.22f, 0.22f));
-            _matBrickLight = CreateColorMat(litShader, new Color(0.56f, 0.54f, 0.50f));
-            _matObsidian = CreateColorMat(litShader, new Color(0.14f, 0.13f, 0.17f));
-        }
+        _matBrickBase = LoadOrCreateCarouselMaterial("M_Carousel_BrickBase", () => brickSrc != null
+            ? CreateTiledBrick(brickSrc, new Color(0.78f, 0.76f, 0.88f), 0.65f, 0.65f)
+            : CreateColorMat(litShader, new Color(0.42f, 0.40f, 0.38f)));
+        _matBrickDark = LoadOrCreateCarouselMaterial("M_Carousel_BrickDark", () => brickSrc != null
+            ? CreateTiledBrick(brickSrc, new Color(0.42f, 0.39f, 0.54f), 0.65f, 0.65f)
+            : CreateColorMat(litShader, new Color(0.24f, 0.22f, 0.22f)));
+        _matBrickLight = LoadOrCreateCarouselMaterial("M_Carousel_BrickLight", () => brickSrc != null
+            ? CreateTiledBrick(brickSrc, new Color(0.88f, 0.86f, 0.96f), 0.65f, 0.65f)
+            : CreateColorMat(litShader, new Color(0.56f, 0.54f, 0.50f)));
+        _matObsidian = LoadOrCreateCarouselMaterial("M_Carousel_Obsidian", () => brickSrc != null
+            ? CreateTiledBrick(brickSrc, new Color(0.24f, 0.21f, 0.32f), 0.65f, 0.65f)
+            : CreateColorMat(litShader, new Color(0.14f, 0.13f, 0.17f)));
 
         // 2. 실제 특성 발판 머티리얼 로드 (스테이지별 제공 카드와 100% 매칭)
         _matSlimePad = LoadPassiveMaterial("M_Passive_Slime", new Color(0.25f, 0.90f, 0.45f), new Color(0.10f, 0.45f, 0.20f));
@@ -160,27 +231,105 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         _matCatapultPad = LoadPassiveMaterial("M_Passive_Ogre", new Color(0.85f, 0.45f, 0.20f), new Color(0.35f, 0.15f, 0.05f));
         _matUpdraftPad = LoadPassiveMaterial("M_Passive_Harpy", new Color(0.35f, 0.88f, 0.85f), new Color(0.12f, 0.42f, 0.40f));
 
-        // 3. 금속 / 보석 / 포탈 / 용암 머티리얼 (과도한 네온 번짐 없이 고급스러운 질감 유지)
-        _matLava = CreateColorMat(litShader, new Color(1.0f, 0.36f, 0.06f), emission: new Color(0.95f, 0.35f, 0.06f) * 1.3f);
-        _matGold = CreateColorMat(litShader, new Color(0.92f, 0.74f, 0.28f), emission: new Color(0.24f, 0.17f, 0.04f));
-        _matBronze = CreateColorMat(litShader, new Color(0.56f, 0.40f, 0.22f), emission: new Color(0.10f, 0.06f, 0.02f));
-        _matCyanPortal = CreateColorMat(litShader, new Color(0.22f, 0.82f, 0.98f), emission: new Color(0.16f, 0.58f, 0.85f) * 1.2f);
-        _matPurpleRoyal = CreateColorMat(litShader, new Color(0.50f, 0.16f, 0.65f), emission: new Color(0.20f, 0.06f, 0.32f));
-        _matWood = Resources.Load<Material>("Materials/Mat_Mini6_WoodSign") ?? CreateColorMat(litShader, new Color(0.52f, 0.35f, 0.20f));
-        _matYellowCrane = Resources.Load<Material>("Materials/Mat_Mini6_YellowCrane") ?? CreateColorMat(litShader, new Color(0.92f, 0.72f, 0.15f));
-        _matDarkMetal = Resources.Load<Material>("Materials/Mat_Mini6_DarkMetal") ?? CreateColorMat(litShader, new Color(0.20f, 0.21f, 0.25f));
+        // 3. 금속 / 보석 / 포탈 / 용암 머티리얼 (영구 에셋 로드/저장)
+        _matLava = LoadOrCreateCarouselMaterial("M_Carousel_Lava", () =>
+        {
+            var lavaRes = Resources.Load<Material>("Materials/Lava");
+            Material m;
+            if (lavaRes != null) m = new Material(lavaRes);
+            else
+            {
+                var lavaShader = Shader.Find("TraitFall/ToonLava");
+                m = lavaShader != null
+                    ? new Material(lavaShader)
+                    : CreateColorMat(litShader, new Color(1.0f, 0.36f, 0.06f), emission: new Color(0.95f, 0.35f, 0.06f) * 1.3f);
+            }
+            if (m.HasProperty("_Scale")) m.SetFloat("_Scale", 1.65f);
+            if (m.HasProperty("_CrustScale")) m.SetFloat("_CrustScale", 1.15f);
+            if (m.HasProperty("_BubbleScale")) m.SetFloat("_BubbleScale", 4.2f);
+            if (m.HasProperty("_DeepColor")) m.SetColor("_DeepColor", new Color(0.28f, 0.05f, 0.06f, 1f));
+            if (m.HasProperty("_MidColor")) m.SetColor("_MidColor", new Color(0.92f, 0.28f, 0.05f, 1f));
+            if (m.HasProperty("_HotColor")) m.SetColor("_HotColor", new Color(1.35f, 0.76f, 0.20f, 1f));
+            if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", new Color(1.45f, 0.72f, 0.22f, 1f));
+            return m;
+        });
+        _matGold = LoadOrCreateCarouselMaterial("M_Carousel_Gold", () => CreateColorMat(litShader, new Color(0.92f, 0.74f, 0.28f), emission: new Color(0.24f, 0.17f, 0.04f)));
+        _matBronze = LoadOrCreateCarouselMaterial("M_Carousel_Bronze", () => CreateColorMat(litShader, new Color(0.56f, 0.40f, 0.22f), emission: new Color(0.10f, 0.06f, 0.02f)));
+        _matCyanPortal = LoadOrCreateCarouselMaterial("M_Carousel_CyanPortal", () => CreateColorMat(litShader, new Color(0.22f, 0.82f, 0.98f), emission: new Color(0.16f, 0.58f, 0.85f) * 1.2f));
+        _matPurpleRoyal = LoadOrCreateCarouselMaterial("M_Carousel_PurpleRoyal", () => CreateColorMat(litShader, new Color(0.50f, 0.16f, 0.65f), emission: new Color(0.20f, 0.06f, 0.32f)));
+        _matWood = Resources.Load<Material>("Materials/Mat_Mini6_WoodSign") ?? LoadOrCreateCarouselMaterial("M_Carousel_Wood", () => CreateColorMat(litShader, new Color(0.52f, 0.35f, 0.20f)));
+        _matYellowCrane = Resources.Load<Material>("Materials/Mat_Mini6_YellowCrane") ?? LoadOrCreateCarouselMaterial("M_Carousel_YellowCrane", () => CreateColorMat(litShader, new Color(0.92f, 0.72f, 0.15f)));
+        _matDarkMetal = Resources.Load<Material>("Materials/Mat_Mini6_DarkMetal") ?? LoadOrCreateCarouselMaterial("M_Carousel_DarkMetal", () => CreateColorMat(litShader, new Color(0.20f, 0.21f, 0.25f)));
 
         // 4. 자연(숲) 및 바다(심연) 테마 머티리얼
-        _matGrassDeck = CreateColorMat(litShader, new Color(0.20f, 0.65f, 0.28f));
-        _matWoodBark = CreateColorMat(litShader, new Color(0.38f, 0.25f, 0.14f));
-        _matFoliageCanopy = CreateColorMat(litShader, new Color(0.25f, 0.78f, 0.32f));
-        _matEmeraldCrystal = CreateColorMat(litShader, new Color(0.20f, 0.95f, 0.55f), emission: new Color(0.15f, 0.85f, 0.45f) * 1.5f);
-        _matAncientMossStone = CreateColorMat(litShader, new Color(0.35f, 0.45f, 0.32f));
-        _matOceanWater = CreateColorMat(litShader, new Color(0.12f, 0.48f, 0.82f), emission: new Color(0.06f, 0.28f, 0.55f) * 1.3f);
-        _matSapphireCrystal = CreateColorMat(litShader, new Color(0.22f, 0.78f, 1.0f), emission: new Color(0.15f, 0.65f, 0.98f) * 1.8f);
-        _matAbyssPillar = CreateColorMat(litShader, new Color(0.24f, 0.38f, 0.48f));
-        _matSeafoamTrim = CreateColorMat(litShader, new Color(0.55f, 0.88f, 0.92f));
+        _matGrassDeck = LoadOrCreateCarouselMaterial("M_Carousel_GrassDeck", () => CreateColorMat(litShader, new Color(0.20f, 0.65f, 0.28f)));
+        _matWoodBark = LoadOrCreateCarouselMaterial("M_Carousel_WoodBark", () => CreateColorMat(litShader, new Color(0.38f, 0.25f, 0.14f)));
+        _matFoliageCanopy = LoadOrCreateCarouselMaterial("M_Carousel_FoliageCanopy", () => CreateColorMat(litShader, new Color(0.25f, 0.78f, 0.32f)));
+        _matEmeraldCrystal = LoadOrCreateCarouselMaterial("M_Carousel_EmeraldCrystal", () => CreateColorMat(litShader, new Color(0.20f, 0.95f, 0.55f), emission: new Color(0.15f, 0.85f, 0.45f) * 1.5f));
+        _matAncientMossStone = LoadOrCreateCarouselMaterial("M_Carousel_AncientMossStone", () => CreateColorMat(litShader, new Color(0.35f, 0.45f, 0.32f)));
+        _matOceanWater = LoadOrCreateCarouselMaterial("M_Carousel_OceanWater", () => CreateColorMat(litShader, new Color(0.12f, 0.48f, 0.82f), emission: new Color(0.06f, 0.28f, 0.55f) * 1.3f));
+        _matSapphireCrystal = LoadOrCreateCarouselMaterial("M_Carousel_SapphireCrystal", () => CreateColorMat(litShader, new Color(0.22f, 0.78f, 1.0f), emission: new Color(0.15f, 0.65f, 0.98f) * 1.8f));
+        _matAbyssPillar = LoadOrCreateCarouselMaterial("M_Carousel_AbyssPillar", () => CreateColorMat(litShader, new Color(0.24f, 0.38f, 0.48f)));
+        _matSeafoamTrim = LoadOrCreateCarouselMaterial("M_Carousel_SeafoamTrim", () => CreateColorMat(litShader, new Color(0.55f, 0.88f, 0.92f)));
+
+        Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? litShader;
+        _matTorchFlame = LoadOrCreateCarouselMaterial("M_Carousel_TorchFlame", () => CreateColorMat(unlitShader, new Color(1.0f, 0.68f, 0.16f, 1f), new Color(1.55f, 0.65f, 0.12f, 1f)));
+        _matTorchFlameCore = LoadOrCreateCarouselMaterial("M_Carousel_TorchFlameCore", () => CreateColorMat(unlitShader, new Color(1.0f, 0.94f, 0.55f, 1f), new Color(1.9f, 1.35f, 0.45f, 1f)));
+
+        // 5. 잠금(개발중) 월드 전용 회색 석재 머티리얼 3종 (명도 대비만 유지한 무채색 실루엣)
+        _matLockedGrayBase = LoadOrCreateCarouselMaterial("M_Carousel_LockedGrayBase", () => CreateLockedGrayMat(litShader, new Color(0.46f, 0.47f, 0.50f), new Color(0.25f, 0.26f, 0.29f)));
+        _matLockedGrayDark = LoadOrCreateCarouselMaterial("M_Carousel_LockedGrayDark", () => CreateLockedGrayMat(litShader, new Color(0.30f, 0.31f, 0.34f), new Color(0.16f, 0.17f, 0.20f)));
+        _matLockedGrayLight = LoadOrCreateCarouselMaterial("M_Carousel_LockedGrayLight", () => CreateLockedGrayMat(litShader, new Color(0.62f, 0.63f, 0.67f), new Color(0.34f, 0.35f, 0.39f)));
     }
+
+    private static Material CreateLockedGrayMat(Shader s, Color baseColor, Color shadowColor)
+    {
+        var m = new Material(s);
+        m.color = baseColor;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseColor);
+        if (m.HasProperty("_ShadowColor")) m.SetColor("_ShadowColor", shadowColor);
+        if (m.HasProperty("_UseVertexColor")) m.SetFloat("_UseVertexColor", 0f);
+        m.DisableKeyword("_EMISSION");
+        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
+        if (m.HasProperty("_EmissionStrength")) m.SetFloat("_EmissionStrength", 0f);
+        return m;
+    }
+
+    private const string CarouselResourceDir = "Materials/Lobby3D/";
+
+    private static Material LoadOrCreateCarouselMaterial(string assetName, Func<Material> factory)
+    {
+        var loaded = Resources.Load<Material>(CarouselResourceDir + assetName);
+        if (loaded != null) return loaded;
+
+        var mat = factory();
+        if (mat == null) return null;
+        mat.name = assetName;
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            EnsureLobbyAssetFolder();
+            string path = "Assets/Resources/" + CarouselResourceDir + assetName + ".mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+            AssetDatabase.CreateAsset(mat, path);
+            return AssetDatabase.LoadAssetAtPath<Material>(path) ?? mat;
+        }
+#endif
+        return mat;
+    }
+
+#if UNITY_EDITOR
+    private static void EnsureLobbyAssetFolder()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            AssetDatabase.CreateFolder("Assets", "Resources");
+        if (!AssetDatabase.IsValidFolder("Assets/Resources/Materials"))
+            AssetDatabase.CreateFolder("Assets/Resources", "Materials");
+        if (!AssetDatabase.IsValidFolder("Assets/Resources/Materials/Lobby3D"))
+            AssetDatabase.CreateFolder("Assets/Resources/Materials", "Lobby3D");
+    }
+#endif
 
     private Material LoadPassiveMaterial(string matName, Color fallbackColor, Color fallbackEmission = default)
     {
@@ -188,16 +337,16 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
 #if UNITY_EDITOR
         if (src == null)
         {
-            src = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Materials/PassivePlatforms/{matName}.mat");
+            src = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Materials/PassivePlatforms/{matName}.mat");
         }
         if (src == null)
         {
-            src = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/0_Common/1_LocalBundles/Materials/PassivePlatforms/{matName}.mat");
+            src = AssetDatabase.LoadAssetAtPath<Material>($"Assets/0_Common/1_LocalBundles/Materials/PassivePlatforms/{matName}.mat");
         }
 #endif
         if (src != null)
         {
-            return new Material(src);
+            return src;
         }
         return CreateColorMat(_litShader, fallbackColor, fallbackEmission);
     }
@@ -207,10 +356,10 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         var m = new Material(src);
         m.color = tint;
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
-        Vector2 scale = new Vector2(tileX, tileY);
-        m.mainTextureScale = scale;
-        if (m.HasProperty("_BaseMap")) m.SetTextureScale("_BaseMap", scale);
-        if (m.HasProperty("_BumpMap")) m.SetTextureScale("_BumpMap", scale);
+        if (m.HasProperty("_Tint")) m.SetColor("_Tint", tint);
+        if (m.HasProperty("_ShadowColor")) m.SetColor("_ShadowColor", new Color(0.38f, 0.32f, 0.56f, 1f));
+        if (m.HasProperty("_TopTile")) m.SetFloat("_TopTile", Mathf.Max(0.25f, tileX));
+        if (m.HasProperty("_SideTile")) m.SetFloat("_SideTile", Mathf.Max(0.25f, tileY));
         return m;
     }
 
@@ -219,10 +368,13 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         var m = new Material(s);
         m.color = color;
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+        if (m.HasProperty("_ShadowColor")) m.SetColor("_ShadowColor", new Color(0.38f, 0.32f, 0.56f, 1f));
+        if (m.HasProperty("_UseVertexColor")) m.SetFloat("_UseVertexColor", 0f);
         if (emission.HasValue)
         {
             m.EnableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", emission.Value);
+            if (m.HasProperty("_EmissionStrength")) m.SetFloat("_EmissionStrength", 1f);
         }
         return m;
     }
@@ -259,6 +411,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         for (int i = _worldRoot.transform.childCount - 1; i >= 0; i--)
         {
             var child = _worldRoot.transform.GetChild(i).gameObject;
+            child.SetActive(false);
             if (Application.isPlaying) Destroy(child);
             else DestroyImmediate(child);
         }
@@ -276,85 +429,98 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         _previewCamera.clearFlags = CameraClearFlags.SolidColor;
         _previewCamera.backgroundColor = new Color(0f, 0f, 0f, 0f);
 
-        if (_previewRT == null || !_previewRT.IsCreated())
-        {
-            _previewRT = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32)
-            {
-                antiAliasing = 2
-            };
-            _previewRT.Create();
-
-            var prevActive = RenderTexture.active;
-            RenderTexture.active = _previewRT;
-            GL.Clear(true, true, Color.clear);
-            RenderTexture.active = prevActive;
-        }
-        _previewCamera.targetTexture = _previewRT;
+        _previewCamera.targetTexture = GetRenderTexture();
         _previewCamera.Render();
 
-        // 2. 조명 시스템: 그림자 아틀라스 부하 방지를 위해 모든 보조 조명은 LightShadows.None 사용
+        // 2. 조명 시스템: Title3D 배경과 Directional Light 간섭을 물리적으로 차단하기 위해 유한 범위 Point Light 사용
         var keyObj = new GameObject("KeyLight", typeof(Light));
         keyObj.transform.SetParent(_worldRoot.transform, false);
-        keyObj.transform.localPosition = new Vector3(2.8f, 5.5f, -3.2f);
-        keyObj.transform.localRotation = Quaternion.Euler(40f, -32f, 0f);
+        keyObj.transform.localPosition = new Vector3(2.2f, 3.6f, -2.8f);
         _keyLight = keyObj.GetComponent<Light>();
-        _keyLight.type = LightType.Directional;
-        _keyLight.color = new Color(1.0f, 0.94f, 0.84f);
-        _keyLight.intensity = 1.25f;
+        _keyLight.type = LightType.Point;
+        _keyLight.range = 12f;
+        _keyLight.color = new Color(0.76f, 0.80f, 0.98f);
+        _keyLight.intensity = 1.15f;
         _keyLight.shadows = LightShadows.None;
 
         var fillObj = new GameObject("FillLight", typeof(Light));
         fillObj.transform.SetParent(_worldRoot.transform, false);
-        fillObj.transform.localPosition = new Vector3(-3.5f, 3.5f, -2.0f);
-        fillObj.transform.localRotation = Quaternion.Euler(28f, 42f, 0f);
+        fillObj.transform.localPosition = new Vector3(-2.6f, 2.4f, -2.0f);
         _fillLight = fillObj.GetComponent<Light>();
-        _fillLight.type = LightType.Directional;
-        _fillLight.color = new Color(0.52f, 0.60f, 0.80f);
+        _fillLight.type = LightType.Point;
+        _fillLight.range = 10f;
+        _fillLight.color = new Color(0.48f, 0.42f, 0.76f);
         _fillLight.intensity = 0.65f;
         _fillLight.shadows = LightShadows.None;
 
         var rimObj = new GameObject("RimLight", typeof(Light));
         rimObj.transform.SetParent(_worldRoot.transform, false);
-        rimObj.transform.localPosition = new Vector3(0f, 3.2f, 3.8f);
-        rimObj.transform.localRotation = Quaternion.Euler(-22f, 180f, 0f);
+        rimObj.transform.localPosition = new Vector3(0f, 2.8f, 2.6f);
         _rimLight = rimObj.GetComponent<Light>();
-        _rimLight.type = LightType.Directional;
-        _rimLight.color = new Color(0.70f, 0.86f, 1.0f);
-        _rimLight.intensity = 0.95f;
+        _rimLight.type = LightType.Point;
+        _rimLight.range = 10f;
+        _rimLight.color = new Color(0.62f, 0.74f, 1.0f);
+        _rimLight.intensity = 0.55f;
         _rimLight.shadows = LightShadows.None;
 
         var torchLObj = new GameObject("TorchPointLight_L", typeof(Light));
         torchLObj.transform.SetParent(_worldRoot.transform, false);
-        torchLObj.transform.localPosition = new Vector3(-2.2f, 1.6f, -0.6f);
+        torchLObj.transform.localPosition = new Vector3(-0.52f, 0.62f, 0.16f);
         _torchLightL = torchLObj.GetComponent<Light>();
         _torchLightL.type = LightType.Point;
-        _torchLightL.color = new Color(1.0f, 0.58f, 0.18f);
-        _torchLightL.range = 6.5f;
-        _torchLightL.intensity = 1.8f;
+        _torchLightL.color = new Color(1.0f, 0.56f, 0.18f);
+        _torchLightL.range = 1.4f;
+        _torchLightL.intensity = 0.75f;
         _torchLightL.shadows = LightShadows.None;
 
         var torchRObj = new GameObject("TorchPointLight_R", typeof(Light));
         torchRObj.transform.SetParent(_worldRoot.transform, false);
-        torchRObj.transform.localPosition = new Vector3(2.2f, 1.6f, -0.6f);
+        torchRObj.transform.localPosition = new Vector3(0.52f, 0.62f, 0.16f);
         _torchLightR = torchRObj.GetComponent<Light>();
         _torchLightR.type = LightType.Point;
-        _torchLightR.color = new Color(1.0f, 0.58f, 0.18f);
-        _torchLightR.range = 6.5f;
-        _torchLightR.intensity = 1.8f;
+        _torchLightR.color = new Color(1.0f, 0.56f, 0.18f);
+        _torchLightR.range = 1.4f;
+        _torchLightR.intensity = 0.75f;
         _torchLightR.shadows = LightShadows.None;
     }
 
     public RenderTexture GetRenderTexture()
     {
-        if (_previewRT == null || !_previewRT.IsCreated())
+        if (_previewRT == null)
+        {
+            _previewRT = Resources.Load<RenderTexture>(CarouselResourceDir + "RT_StageCarouselPreview");
+        }
+        if (_previewRT == null)
         {
             _previewRT = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32)
             {
+                name = "RT_StageCarouselPreview",
                 antiAliasing = 2
             };
-            _previewRT.Create();
-            if (_previewCamera != null) _previewCamera.targetTexture = _previewRT;
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                EnsureLobbyAssetFolder();
+                string rtPath = "Assets/Resources/" + CarouselResourceDir + "RT_StageCarouselPreview.renderTexture";
+                var existingRt = AssetDatabase.LoadAssetAtPath<RenderTexture>(rtPath);
+                if (existingRt == null)
+                {
+                    _previewRT.Create();
+                    AssetDatabase.CreateAsset(_previewRT, rtPath);
+                }
+                _previewRT = AssetDatabase.LoadAssetAtPath<RenderTexture>(rtPath) ?? _previewRT;
+            }
+#endif
         }
+        if (_previewRT != null && !_previewRT.IsCreated())
+        {
+            _previewRT.Create();
+            var prevActive = RenderTexture.active;
+            RenderTexture.active = _previewRT;
+            GL.Clear(true, true, Color.clear);
+            RenderTexture.active = prevActive;
+        }
+        if (_previewCamera != null) _previewCamera.targetTexture = _previewRT;
         return _previewRT;
     }
 
@@ -371,8 +537,14 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
             switch (i)
             {
                 case 1: BuildDungeonWorldDiorama(slotRoot.transform); break;
-                case 2: BuildNatureWorldDiorama(slotRoot.transform); break;
-                case 3: BuildOceanWorldDiorama(slotRoot.transform); break;
+                case 2:
+                    BuildNatureWorldDiorama(slotRoot.transform);
+                    ApplyLockedGrayMaterials(slotRoot.transform);
+                    break;
+                case 3:
+                    BuildOceanWorldDiorama(slotRoot.transform);
+                    ApplyLockedGrayMaterials(slotRoot.transform);
+                    break;
             }
 
             var slot = new StageDioramaSlot
@@ -428,12 +600,8 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         var baseRoot = new GameObject("IslandBase");
         baseRoot.transform.SetParent(parent, false);
 
-        // 1) 상단 던전 석조 타일 덱
-        var floor = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Floor_Flat", baseRoot.transform, Vector3.zero, new Vector3(0.38f, 0.38f, 0.38f));
-        if (floor == null)
-        {
-            CreateBox("Deck", baseRoot.transform, Vector3.zero, new Vector3(1.82f, 0.14f, 1.82f), _matBrickBase);
-        }
+        // 1) 상단 인게임 벽돌 질감(M_DungeonBrickPlatform) 데크
+        CreateBox("Deck", baseRoot.transform, new Vector3(0f, 0f, 0f), new Vector3(1.82f, 0.14f, 1.82f), _matBrickBase);
 
         // 2) 외곽 석조 성벽 몰딩 & 골드/브론즈 트림
         if (trimMat == null) trimMat = _matBronze;
@@ -484,103 +652,176 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     {
         CreateFloatingIslandBase(parent, _matObsidian, _matBrickDark);
 
-        // 1. 후방 중앙 고대 석조 아치 관문
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Wall_DoorStand", parent, new Vector3(0f, 0.04f, 0.44f), new Vector3(0.22f, 0.22f, 0.22f));
+        // 1. 전방~중반 타오르는 용암 해자 (후방 제단 및 외곽 모서리 기둥과 바운딩 박스 분리)
+        CreateBox("LavaMoatRim", parent, new Vector3(0f, 0.075f, -0.18f), new Vector3(1.52f, 0.024f, 0.84f), _matObsidian);
+        CreateBox("LavaMoat", parent, new Vector3(0f, 0.088f, -0.18f), new Vector3(1.42f, 0.024f, 0.74f), _matLava);
 
-        // 2. 좌/우 고딕 석조 기둥 (Column_Half)
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.52f, 0.04f, 0.40f), new Vector3(0.20f, 0.26f, 0.20f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.52f, 0.04f, 0.40f), new Vector3(0.20f, 0.26f, 0.20f));
+        // 2. 용암 위 3단 징검다리 코스 (상호 0.08m 이상 간격 유지)
+        CreateBox("Step1_Base", parent, new Vector3(-0.48f, 0.14f, -0.32f), new Vector3(0.38f, 0.14f, 0.34f), _matBrickLight);
+        CreateBox("Step1_SlimePad", parent, new Vector3(-0.48f, 0.22f, -0.32f), new Vector3(0.32f, 0.03f, 0.28f), _matSlimePad);
 
-        // 3. 기둥 부착 횃불 (Torch.001 - Y=180도 회전하여 화로가 정면을 향함)
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(-0.52f, 0.34f, 0.32f), new Vector3(0.25f, 0.25f, 0.25f), Quaternion.Euler(6f, 180f, 0f));
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", parent, new Vector3(0.52f, 0.34f, 0.32f), new Vector3(0.25f, 0.25f, 0.25f), Quaternion.Euler(6f, 180f, 0f));
+        CreateBox("Step2_Base", parent, new Vector3(0f, 0.18f, -0.12f), new Vector3(0.42f, 0.18f, 0.34f), _matBrickBase);
+        var saw = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Sawblade", parent, new Vector3(0f, 0.29f, -0.12f), new Vector3(0.20f, 0.20f, 0.20f), Quaternion.identity);
+        if (saw != null) _spinningObjects.Add(saw.transform);
 
-        // 4. 중앙 던전 보물 상자 (상단/하단 일체형 밀폐 조립 - 중앙 뚫림 완벽 해결)
-        InstantiateDungeonChest(parent, new Vector3(0f, 0.04f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f));
+        CreateBox("Step3_Base", parent, new Vector3(0.48f, 0.22f, 0.06f), new Vector3(0.38f, 0.20f, 0.34f), _matBrickBase);
+        CreateBox("Step3_BridgePad", parent, new Vector3(0.48f, 0.33f, 0.06f), new Vector3(0.32f, 0.03f, 0.28f), _matBridgePad);
 
-        // 5. 우측 연금술 솥단지 장식 (바닥 위에 자연스럽게 안착)
-        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Cauldron", parent, new Vector3(0.50f, 0.04f, -0.15f), new Vector3(0.22f, 0.22f, 0.22f));
+        // 3. 후방 성탑 제단 (용암 해자 Z <= +0.24 와 완전히 분리된 Z = 0.32 .. 0.78 구간)
+        CreateBox("RearSanctuaryDeck", parent, new Vector3(0f, 0.15f, 0.55f), new Vector3(1.56f, 0.16f, 0.46f), _matBrickBase);
+        CreateBox("SanctuaryCenterStep", parent, new Vector3(0f, 0.26f, 0.56f), new Vector3(0.68f, 0.06f, 0.34f), _matBrickDark);
+
+        // 4. 좌·우 고딕 기둥 + 전면 횃불 (제단 중앙 단차와 X 간격 확보)
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(-0.56f, 0.23f, 0.56f), new Vector3(0.15f, 0.18f, 0.15f));
+        InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Column_Half", parent, new Vector3(0.56f, 0.23f, 0.56f), new Vector3(0.15f, 0.18f, 0.15f));
+
+        BuildMiniTorch(parent, new Vector3(-0.56f, 0.56f, 0.42f));
+        BuildMiniTorch(parent, new Vector3(0.56f, 0.56f, 0.42f));
+
+        // 5. 제단 중앙 보물 상자 & 상단 부유 크리스탈
+        InstantiateDungeonChest(parent, new Vector3(0f, 0.29f, 0.56f), new Vector3(0.20f, 0.20f, 0.20f));
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.72f, 0.56f), new Vector3(0.14f, 0.22f, 0.14f), Quaternion.identity);
+        if (crystal != null)
+        {
+            var r = crystal.GetComponentInChildren<Renderer>();
+            if (r != null) r.sharedMaterial = _matGold;
+            _spinningObjects.Add(crystal.transform);
+        }
+    }
+
+    private void ApplyLockedGrayMaterials(Transform slotRoot)
+    {
+        if (slotRoot == null) return;
+        foreach (var renderer in slotRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer == null) continue;
+            string n = renderer.gameObject.name;
+            Material[] current = renderer.sharedMaterials;
+            if (current == null || current.Length == 0) continue;
+
+            Material chosen = SelectLockedGrayMaterial(n, current[0] != null ? current[0].name : string.Empty);
+            Material[] replaced = new Material[current.Length];
+            for (int i = 0; i < replaced.Length; i++)
+            {
+                replaced[i] = chosen;
+            }
+            renderer.sharedMaterials = replaced;
+        }
+    }
+
+    private Material SelectLockedGrayMaterial(string objName, string srcMatName)
+    {
+        string lowerObj = (objName ?? string.Empty).ToLowerInvariant();
+        string key = lowerObj + " " + (srcMatName ?? string.Empty).ToLowerInvariant();
+
+        if (key.Contains("crystal") || key.Contains("light") || key.Contains("trim") ||
+            key.Contains("crest") || key.Contains("cap") || key.Contains("seafoam") ||
+            key.Contains("canopy") || key.Contains("pad") || key.Contains("flame") ||
+            key.Contains("lintel") || key.Contains("bush"))
+        {
+            return _matLockedGrayLight;
+        }
+        if (key.Contains("dark") || key.Contains("obsidian") ||
+            lowerObj.Contains("rim_") || lowerObj.EndsWith("rim") ||
+            key.Contains("bark") || key.Contains("under") || key.Contains("trunk") || key.Contains("pillar"))
+        {
+            return _matLockedGrayDark;
+        }
+        return _matLockedGrayBase;
+    }
+
+    private void BuildMiniTorch(Transform parent, Vector3 localPos)
+    {
+        var anchor = new GameObject("MiniTorch");
+        anchor.transform.SetParent(parent, false);
+        anchor.transform.localPosition = localPos;
+        anchor.transform.localRotation = Quaternion.Euler(6f, 180f, 0f);
+
+        var torch = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/Torch.001", anchor.transform, Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f));
+        Transform fireRoot = (torch != null ? torch.transform.Find("Fire_Effect") : null) ?? anchor.transform;
+
+        CreateSphere("EmberCoal_Core", fireRoot, new Vector3(0f, 0.02f, 0f), new Vector3(0.22f, 0.16f, 0.22f), _matTorchFlame);
+        CreateSphere("EmberFlame_Tip", fireRoot, new Vector3(0f, 0.16f, 0f), new Vector3(0.16f, 0.30f, 0.16f), _matTorchFlame);
+        CreateSphere("EmberFlame_Inner", fireRoot, new Vector3(0f, 0.12f, -0.02f), new Vector3(0.10f, 0.20f, 0.10f), _matTorchFlameCore);
     }
 
 
     // =========================================================================
-    // 제 2 세계: 신비의 고대숲 (자연 숲 테마 - 거목, 에메랄드 이끼, 자연 크리스탈)
+    // 제 2 세계: 신비의 고대숲 (잠금 월드 — 회색 석재 머티리얼 적용 & 비겹침 배치)
     // =========================================================================
     private void BuildNatureWorldDiorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matAncientMossStone, _matWoodBark);
 
-        // 녹색 잔디/이끼 덱
-        CreateBox("NatureGrassDeck", parent, new Vector3(0f, 0.08f, 0f), new Vector3(1.76f, 0.14f, 1.76f), _matGrassDeck);
+        // 잔디/이끼 덱 (모서리 기둥 X/Z ±0.83 안쪽인 ±0.82로 배치)
+        CreateBox("NatureGrassDeck", parent, new Vector3(0f, 0.09f, 0f), new Vector3(1.64f, 0.10f, 1.64f), _matGrassDeck);
 
-        // 좌측 고대 거목
-        CreateBox("TreeTrunkL", parent, new Vector3(-0.52f, 0.38f, 0.22f), new Vector3(0.20f, 0.68f, 0.20f), _matWoodBark);
-        CreateBox("CanopyL1", parent, new Vector3(-0.52f, 0.75f, 0.22f), new Vector3(0.68f, 0.30f, 0.68f), _matFoliageCanopy);
-        CreateBox("CanopyL2", parent, new Vector3(-0.52f, 0.98f, 0.22f), new Vector3(0.44f, 0.22f, 0.44f), _matGrassDeck);
+        // 후방 고대 드루이드 유적 문 (중앙 제단 Z=0.00과 완전히 분리된 Z=0.48)
+        CreateBox("MonolithL", parent, new Vector3(-0.28f, 0.36f, 0.48f), new Vector3(0.14f, 0.44f, 0.14f), _matAncientMossStone);
+        CreateBox("MonolithR", parent, new Vector3(0.28f, 0.36f, 0.48f), new Vector3(0.14f, 0.44f, 0.14f), _matAncientMossStone);
+        CreateBox("Lintel", parent, new Vector3(0f, 0.62f, 0.48f), new Vector3(0.68f, 0.09f, 0.18f), _matAncientMossStone);
+
+        // 좌측 고대 거목 (유적 문 및 모서리와 간격 확보)
+        CreateBox("TreeTrunkL", parent, new Vector3(-0.60f, 0.38f, 0.22f), new Vector3(0.16f, 0.50f, 0.16f), _matWoodBark);
+        CreateBox("CanopyL1", parent, new Vector3(-0.60f, 0.68f, 0.22f), new Vector3(0.42f, 0.22f, 0.42f), _matFoliageCanopy);
+        CreateBox("CanopyL2", parent, new Vector3(-0.60f, 0.85f, 0.22f), new Vector3(0.28f, 0.14f, 0.28f), _matGrassDeck);
 
         // 우측 고대 거목
-        CreateBox("TreeTrunkR", parent, new Vector3(0.52f, 0.32f, 0.25f), new Vector3(0.18f, 0.58f, 0.18f), _matWoodBark);
-        CreateBox("CanopyR1", parent, new Vector3(0.52f, 0.64f, 0.25f), new Vector3(0.60f, 0.26f, 0.60f), _matFoliageCanopy);
-        CreateBox("CanopyR2", parent, new Vector3(0.52f, 0.84f, 0.25f), new Vector3(0.38f, 0.20f, 0.38f), _matGrassDeck);
+        CreateBox("TreeTrunkR", parent, new Vector3(0.60f, 0.34f, 0.22f), new Vector3(0.15f, 0.42f, 0.15f), _matWoodBark);
+        CreateBox("CanopyR1", parent, new Vector3(0.60f, 0.59f, 0.22f), new Vector3(0.40f, 0.20f, 0.40f), _matFoliageCanopy);
+        CreateBox("CanopyR2", parent, new Vector3(0.60f, 0.74f, 0.22f), new Vector3(0.26f, 0.14f, 0.26f), _matGrassDeck);
 
-        // 중앙 고대 드루이드 유적 문 (모놀리스)
-        CreateBox("MonolithL", parent, new Vector3(-0.25f, 0.30f, 0.05f), new Vector3(0.15f, 0.54f, 0.15f), _matAncientMossStone);
-        CreateBox("MonolithR", parent, new Vector3(0.25f, 0.30f, 0.05f), new Vector3(0.15f, 0.54f, 0.15f), _matAncientMossStone);
-        CreateBox("Lintel", parent, new Vector3(0f, 0.58f, 0.05f), new Vector3(0.68f, 0.10f, 0.18f), _matAncientMossStone);
+        // 중앙 에메랄드 제단 & 부유 크리스탈 (Z = 0.00)
+        CreateBox("NatureAltar", parent, new Vector3(0f, 0.19f, 0f), new Vector3(0.46f, 0.10f, 0.46f), _matAncientMossStone);
+        CreateBox("NatureAltarTrim", parent, new Vector3(0f, 0.25f, 0f), new Vector3(0.38f, 0.03f, 0.38f), _matFoliageCanopy);
 
-        // 중앙 에메랄드 제단
-        CreateBox("NatureAltar", parent, new Vector3(0f, 0.17f, 0.05f), new Vector3(0.50f, 0.14f, 0.50f), _matAncientMossStone);
-        CreateBox("NatureAltarTrim", parent, new Vector3(0f, 0.24f, 0.05f), new Vector3(0.44f, 0.04f, 0.44f), _matFoliageCanopy);
-
-        // 중앙 회전하는 에메랄드 자연 크리스탈
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.52f, 0.05f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(15f, 45f, 15f));
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.52f, 0f), new Vector3(0.15f, 0.22f, 0.15f), Quaternion.identity);
         if (crystal != null)
         {
             var r = crystal.GetComponentInChildren<Renderer>();
-            if (r != null) r.material = _matEmeraldCrystal;
+            if (r != null) r.sharedMaterial = _matEmeraldCrystal;
             _spinningObjects.Add(crystal.transform);
         }
 
-        // 전방 자연 바위 & 풀숲 디테일
-        CreateBox("RockDetail1", parent, new Vector3(-0.48f, 0.15f, -0.38f), new Vector3(0.28f, 0.18f, 0.28f), _matAncientMossStone);
-        CreateBox("RockDetail2", parent, new Vector3(0.48f, 0.14f, -0.36f), new Vector3(0.26f, 0.16f, 0.26f), _matAncientMossStone);
-        CreateBox("FoliageBush1", parent, new Vector3(-0.32f, 0.18f, -0.42f), new Vector3(0.18f, 0.18f, 0.18f), _matFoliageCanopy);
-        CreateBox("FoliageBush2", parent, new Vector3(0.32f, 0.18f, -0.40f), new Vector3(0.18f, 0.18f, 0.18f), _matFoliageCanopy);
+        // 전방 자연 바위 & 풀숲 디테일 (Z = -0.40)
+        CreateBox("RockDetail1", parent, new Vector3(-0.44f, 0.19f, -0.40f), new Vector3(0.24f, 0.12f, 0.24f), _matAncientMossStone);
+        CreateBox("RockDetail2", parent, new Vector3(0.44f, 0.18f, -0.38f), new Vector3(0.22f, 0.10f, 0.22f), _matAncientMossStone);
+        CreateBox("FoliageBush1", parent, new Vector3(-0.18f, 0.18f, -0.42f), new Vector3(0.16f, 0.10f, 0.16f), _matFoliageCanopy);
+        CreateBox("FoliageBush2", parent, new Vector3(0.18f, 0.18f, -0.42f), new Vector3(0.16f, 0.10f, 0.16f), _matFoliageCanopy);
     }
 
     // =========================================================================
-    // 제 3 세계: 심연의 침묵해 (바다 테마 - 심연 해저 신전, 수면, 사파이어 크리스탈)
+    // 제 3 세계: 심연의 침묵해 (잠금 월드 — 회색 석재 머티리얼 적용 & 비겹침 배치)
     // =========================================================================
     private void BuildOceanWorldDiorama(Transform parent)
     {
         CreateFloatingIslandBase(parent, _matAbyssPillar, _matSeafoamTrim);
 
-        // 해저 수면 덱 & 수영장 외곽
-        CreateBox("OceanPoolRim", parent, new Vector3(0f, 0.08f, 0f), new Vector3(1.78f, 0.14f, 1.78f), _matAbyssPillar);
-        CreateBox("OceanWaterSurface", parent, new Vector3(0f, 0.14f, 0f), new Vector3(1.56f, 0.06f, 1.56f), _matOceanWater);
+        // 해저 수면 덱 & 외곽
+        CreateBox("OceanPoolRim", parent, new Vector3(0f, 0.09f, 0f), new Vector3(1.64f, 0.09f, 1.64f), _matAbyssPillar);
+        CreateBox("OceanWaterSurface", parent, new Vector3(0f, 0.125f, 0f), new Vector3(1.44f, 0.04f, 1.44f), _matOceanWater);
 
-        // 후방 심연의 침식 기둥들
-        CreateBox("OceanPillar1", parent, new Vector3(-0.50f, 0.36f, 0.36f), new Vector3(0.22f, 0.66f, 0.22f), _matAbyssPillar);
-        CreateBox("OceanPillar2", parent, new Vector3(0.50f, 0.30f, 0.36f), new Vector3(0.22f, 0.56f, 0.22f), _matAbyssPillar);
-        CreateBox("OceanPillarBroken", parent, new Vector3(-0.52f, 0.20f, -0.22f), new Vector3(0.18f, 0.34f, 0.18f), _matAbyssPillar);
+        // 후방 심연의 침식 기둥들 (Z = 0.46)
+        CreateBox("OceanPillar1", parent, new Vector3(-0.52f, 0.38f, 0.46f), new Vector3(0.20f, 0.52f, 0.20f), _matAbyssPillar);
+        CreateBox("OceanPillar2", parent, new Vector3(0.52f, 0.34f, 0.46f), new Vector3(0.20f, 0.44f, 0.20f), _matAbyssPillar);
+        CreateBox("OceanPillarBroken", parent, new Vector3(-0.54f, 0.21f, -0.06f), new Vector3(0.16f, 0.22f, 0.16f), _matAbyssPillar);
 
-        // 중앙 심연의 해저 제단
-        CreateBox("SeaAltar", parent, new Vector3(0f, 0.22f, 0.04f), new Vector3(0.54f, 0.16f, 0.54f), _matAbyssPillar);
-        CreateBox("SeafoamCrest", parent, new Vector3(0f, 0.31f, 0.04f), new Vector3(0.46f, 0.04f, 0.46f), _matSeafoamTrim);
+        // 중앙 심연의 해저 제단 & 부유 크리스탈 (Z = 0.06)
+        CreateBox("SeaAltar", parent, new Vector3(0f, 0.20f, 0.06f), new Vector3(0.50f, 0.12f, 0.50f), _matAbyssPillar);
+        CreateBox("SeafoamCrest", parent, new Vector3(0f, 0.275f, 0.06f), new Vector3(0.40f, 0.03f, 0.40f), _matSeafoamTrim);
 
-        // 중앙 회전하는 사파이어 심연 크리스탈
-        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.62f, 0.04f), new Vector3(0.24f, 0.24f, 0.24f), Quaternion.Euler(15f, 35f, 15f));
+        var crystal = InstantiateDungeonPrefab("Prefabs/DungeonDiorama/PF_Env_Crystal", parent, new Vector3(0f, 0.54f, 0.06f), new Vector3(0.15f, 0.22f, 0.15f), Quaternion.identity);
         if (crystal != null)
         {
             var r = crystal.GetComponentInChildren<Renderer>();
-            if (r != null) r.material = _matSapphireCrystal;
+            if (r != null) r.sharedMaterial = _matSapphireCrystal;
             _spinningObjects.Add(crystal.transform);
         }
 
-        // 전방 아쿠아 도약 디딤돌
-        CreateBox("AquaPad1", parent, new Vector3(0.38f, 0.20f, -0.16f), new Vector3(0.34f, 0.08f, 0.34f), _matOceanWater);
-        CreateBox("AquaPad2", parent, new Vector3(-0.25f, 0.18f, -0.32f), new Vector3(0.30f, 0.08f, 0.30f), _matSeafoamTrim);
-        CreateBox("AquaPad3", parent, new Vector3(0.48f, 0.18f, -0.38f), new Vector3(0.26f, 0.08f, 0.26f), _matAbyssPillar);
+        // 전방 아쿠아 도약 디딤돌 3개 (Z = -0.36)
+        CreateBox("AquaPad1", parent, new Vector3(-0.44f, 0.17f, -0.34f), new Vector3(0.28f, 0.07f, 0.28f), _matOceanWater);
+        CreateBox("AquaPad2", parent, new Vector3(0f, 0.19f, -0.36f), new Vector3(0.28f, 0.09f, 0.28f), _matSeafoamTrim);
+        CreateBox("AquaPad3", parent, new Vector3(0.44f, 0.17f, -0.34f), new Vector3(0.28f, 0.07f, 0.28f), _matAbyssPillar);
     }
 
     // =========================================================================
@@ -937,7 +1178,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         _currentIndex = targetIndex;
         AnimateSlotsToPositions();
 
-        HSoundMng.PlayButtonClick();
+        HSoundMng.PlayEffect(SoundClipNames.ScrollSound);
         OnStageChanged?.Invoke(_currentIndex);
     }
 
@@ -964,7 +1205,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                 }
             }
         }
-        if (_previewCamera != null)
+        if (_previewCamera != null && _previewCamera.gameObject.activeInHierarchy)
         {
             _previewCamera.Render();
         }
@@ -973,7 +1214,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
     private void AnimateSlotsToPositions()
     {
         float spacing = 14.0f;
-        float centerYOffset = 0.28f;
+        float centerYOffset = 0.08f;
 
         for (int i = 0; i < _slots.Count; i++)
         {
@@ -1003,12 +1244,13 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                 slot.baseLocalRot = targetRot;
             }
         }
+        SyncLightsForCurrentWorld();
     }
 
     private void UpdateSlotTransformsImmediate()
     {
         float spacing = 14.0f;
-        float centerYOffset = 0.28f;
+        float centerYOffset = 0.08f;
 
         for (int i = 0; i < _slots.Count; i++)
         {
@@ -1036,6 +1278,29 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
                 slot.baseLocalPos = targetPos;
                 slot.baseLocalRot = targetRot;
             }
+        }
+        SyncLightsForCurrentWorld();
+    }
+
+    private void SyncLightsForCurrentWorld()
+    {
+        bool isPlayableWorld = (_currentIndex == 1);
+        if (_torchLightL != null) _torchLightL.enabled = isPlayableWorld;
+        if (_torchLightR != null) _torchLightR.enabled = isPlayableWorld;
+
+        if (_keyLight != null)
+        {
+            _keyLight.color = isPlayableWorld ? new Color(0.76f, 0.80f, 0.98f) : new Color(0.86f, 0.88f, 0.92f);
+            _keyLight.intensity = isPlayableWorld ? 1.15f : 1.05f;
+        }
+        if (_fillLight != null)
+        {
+            _fillLight.color = isPlayableWorld ? new Color(0.48f, 0.42f, 0.76f) : new Color(0.58f, 0.60f, 0.65f);
+            _fillLight.intensity = isPlayableWorld ? 0.65f : 0.72f;
+        }
+        if (_rimLight != null)
+        {
+            _rimLight.color = isPlayableWorld ? new Color(0.62f, 0.74f, 1.0f) : new Color(0.74f, 0.76f, 0.80f);
         }
     }
 
@@ -1082,7 +1347,14 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
             var tr = _spinningObjects[i];
             if (tr != null && tr.gameObject.activeInHierarchy)
             {
-                tr.Rotate(0f, 48f * dt, 0f, Space.World);
+                if (tr.name == "Sawblade")
+                {
+                    tr.Rotate(0f, 0f, -140f * dt, Space.Self);
+                }
+                else
+                {
+                    tr.Rotate(0f, 48f * dt, 0f, Space.World);
+                }
             }
         }
     }
@@ -1093,6 +1365,7 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         {
             _worldRoot.SetActive(visible);
         }
+        SuppressExternalDirectionalLights(visible);
         if (_previewCamera != null)
         {
             _previewCamera.enabled = visible;
@@ -1103,26 +1376,68 @@ public class HDungeonStagePreviewCarousel : MonoBehaviour
         }
     }
 
+    private void SuppressExternalDirectionalLights(bool suppress)
+    {
+        if (suppress)
+        {
+            var allLights = FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            var titleRenderer = HDungeonTitle3DTorchRenderer.Instance;
+            foreach (var l in allLights)
+            {
+                if (l == null || l.type != LightType.Directional || !l.enabled) continue;
+                bool isOwnLight = (_worldRoot != null && l.transform.IsChildOf(_worldRoot.transform)) ||
+                                  l.transform.IsChildOf(transform);
+                bool isTitleLight = l.name == "TitleKeyDirectionalLight" ||
+                                    (titleRenderer != null &&
+                                     ((titleRenderer.WorldRoot != null && l.transform.IsChildOf(titleRenderer.WorldRoot.transform)) ||
+                                      l.transform.IsChildOf(titleRenderer.transform)));
+                bool isStormLight = l.name == "LightningFlashLight" ||
+                                    l.transform.root.name.Contains("StormAbyss");
+                if (!isOwnLight && !isTitleLight && !isStormLight)
+                {
+                    l.enabled = false;
+                    if (!_disabledExternalLights.Contains(l)) _disabledExternalLights.Add(l);
+                }
+            }
+        }
+        else
+        {
+            var titleRenderer = HDungeonTitle3DTorchRenderer.Instance;
+            bool isTitleActive = titleRenderer != null && titleRenderer.WorldRoot != null && titleRenderer.WorldRoot.activeInHierarchy;
+            if (!isTitleActive)
+            {
+                for (int i = 0; i < _disabledExternalLights.Count; i++)
+                {
+                    if (_disabledExternalLights[i] != null) _disabledExternalLights[i].enabled = true;
+                }
+            }
+            _disabledExternalLights.Clear();
+        }
+    }
+
     private void OnDestroy()
     {
+        SuppressExternalDirectionalLights(false);
         if (_previewCamera != null)
         {
             _previewCamera.targetTexture = null;
         }
         if (_previewRT != null)
         {
-            if (RenderTexture.active == _previewRT)
+#if UNITY_EDITOR
+            bool isAsset = AssetDatabase.Contains(_previewRT);
+            if (!isAsset)
             {
-                RenderTexture.active = null;
+                if (RenderTexture.active == _previewRT) RenderTexture.active = null;
+                _previewRT.Release();
+                DestroyImmediate(_previewRT);
             }
-            _previewRT.Release();
-            DestroyImmediate(_previewRT);
+#endif
             _previewRT = null;
         }
-        if (_worldRoot != null)
+        if (_worldRoot != null && Application.isPlaying)
         {
-            if (Application.isPlaying) Destroy(_worldRoot);
-            else DestroyImmediate(_worldRoot);
+            Destroy(_worldRoot);
         }
     }
 }

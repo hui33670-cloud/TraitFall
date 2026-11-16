@@ -17,13 +17,18 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     private Vector3 _originalScale = Vector3.one;
     private Color _normalColor = Color.white;
     private bool _isPressed = false;
+    private bool _hasCustomNormalColor = false;
 
     private void Awake()
     {
         _rect = GetComponent<RectTransform>();
         _image = GetComponent<Image>();
         _originalScale = Vector3.one;
-        if (_image != null) _normalColor = _image.color;
+        if (_image != null)
+        {
+            if (_hasCustomNormalColor) _image.color = _normalColor;
+            else _normalColor = _image.color;
+        }
 
         DisableButtonTransitions();
     }
@@ -45,7 +50,9 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     /// </summary>
     public void SetNormalColor(Color color)
     {
+        _hasCustomNormalColor = true;
         _normalColor = color;
+        if (_image == null) _image = GetComponent<Image>();
         if (_image != null)
         {
             _image.DOKill();

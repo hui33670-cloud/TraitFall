@@ -20,7 +20,7 @@
             "stageName": "2층: 룬의 디딤돌",
             "stageSubtitle": "도미노 브릿지·바위 거대화·공중 부유 카드로 넓은 틈과 절벽을 건너세요! 불 발판과 가시, 순찰 몬스터를 조심하세요.",
             "spawnPosition": {
-                "x": 70.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -35,7 +35,7 @@
             "stageName": "3층: 중력의 균열",
             "stageSubtitle": "공중 부유·도미노 브릿지·슈퍼 바운스로 심연의 균열을 넘으세요! 높은 절벽에 쓸 카드를 아껴두는 것이 관건입니다.",
             "spawnPosition": {
-                "x": 140.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -50,7 +50,7 @@
             "stageName": "4층: 마왕의 결투장",
             "stageSubtitle": "먼 협곡엔 공간 도약이나 투석기, 높은 벽엔 상승 기류! 결투장의 수호자 무리와 화염·가시 함정을 뚫고 나아가세요.",
             "spawnPosition": {
-                "x": 210.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -65,7 +65,7 @@
             "stageName": "5층: 마왕의 옥좌 - 탈출구",
             "stageSubtitle": "두 개의 거대한 절벽과 마지막 대도약! 부유·상승 기류·투석기를 알맞게 배분해 옥좌의 탈출구에 도달하세요.",
             "spawnPosition": {
-                "x": 280.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -80,7 +80,7 @@
             "stageName": "6층: 회전하는 칼날로",
             "stageSubtitle": "Rotate, Conveyor, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 350.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -110,7 +110,7 @@
             "stageName": "8층: 고블린 보루",
             "stageSubtitle": "Scale, Magnet, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 70.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -125,7 +125,7 @@
             "stageName": "9층: 암흑 대성당",
             "stageSubtitle": "Teleport, Updraft, SuperBounce 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 140.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -140,7 +140,7 @@
             "stageName": "10층: 심연의 교차로",
             "stageSubtitle": "Jump, Conveyor, SafetyNet 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 210.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -155,7 +155,7 @@
             "stageName": "11층: 폭풍의 활강로",
             "stageSubtitle": "Updraft, Catapult, Float 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 280.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -170,7 +170,7 @@
             "stageName": "12층: 마력의 분수",
             "stageSubtitle": "Bridge, Teleport, Magnet 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 350.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -200,7 +200,7 @@
             "stageName": "14층: 용암 제단",
             "stageSubtitle": "SafetyNet, Scale, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 70.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -215,7 +215,7 @@
             "stageName": "15층: 거인의 묘지",
             "stageSubtitle": "Catapult, Updraft, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 140.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -230,7 +230,7 @@
             "stageName": "16층: 공중 미궁",
             "stageSubtitle": "Float, Bridge, Conveyor 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 210.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -245,7 +245,7 @@
             "stageName": "17층: 영혼의 닻",
             "stageSubtitle": "Jump, Conveyor, SuperBounce 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 280.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -260,7 +260,7 @@
             "stageName": "18층: 환영의 회랑",
             "stageSubtitle": "Teleport, Bridge, Scale 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 350.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -290,7 +290,7 @@
             "stageName": "20층: 지옥불 회랑",
             "stageSubtitle": "Magnet, Checkpoint, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 70.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -305,7 +305,7 @@
             "stageName": "21층: 침묵의 나락",
             "stageSubtitle": "SafetyNet, SuperBounce, Updraft 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 140.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -320,7 +320,7 @@
             "stageName": "22층: 룬 사원의 꼭대기",
             "stageSubtitle": "Rotate, Conveyor, Teleport 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 210.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -335,7 +335,7 @@
             "stageName": "23층: 허공의 사다리",
             "stageSubtitle": "Catapult, Float, Bridge 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 280.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -350,7 +350,7 @@
             "stageName": "24층: 흑마법사의 서재",
             "stageSubtitle": "Scale, Magnet, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 350.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -380,7 +380,7 @@
             "stageName": "26층: 황혼의 계곡",
             "stageSubtitle": "Jump, Conveyor, SafetyNet 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 70.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -395,7 +395,7 @@
             "stageName": "27층: 시간의 틈새",
             "stageSubtitle": "Updraft, Catapult, Float 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 140.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -410,7 +410,7 @@
             "stageName": "28층: 붉은 수정동굴",
             "stageSubtitle": "Bridge, Teleport, Magnet 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 210.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -425,7 +425,7 @@
             "stageName": "29층: 그림자 성채",
             "stageSubtitle": "SuperBounce, Rotate, Checkpoint 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 280.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -440,7 +440,7 @@
             "stageName": "30층: 용의 안식처",
             "stageSubtitle": "SafetyNet, Scale, Jump 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 350.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },
@@ -470,7 +470,7 @@
             "stageName": "32층: 심연의 옥좌",
             "stageSubtitle": "Float, Bridge, Conveyor 패시브 카드를 활용해 골 지점에 도달하세요!",
             "spawnPosition": {
-                "x": 70.0,
+                "x": 0.0,
                 "y": 1.0,
                 "z": 0.0
             },

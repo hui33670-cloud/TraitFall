@@ -1,0 +1,18 @@
+{
+  "description": "chibi dark fantasy knight hero wearing dark iron helmet without horns, navy blue hooded cloak, olive green tunic, dark blue trousers, brown leather boots, holding steel sword and wooden shield, clean side view running cycle",
+  "negative_description": "horns, bare legs, shorts, skirt, blurry, motion blur, slash effect, swoosh, trail, glow under feet, shadow under feet, extra sword, double weapon, text, watermark, cropped, extra limbs, detached pixels",
+  "action": "run",
+  "image_size": {
+    "width": 64,
+    "height": 64
+  },
+  "view": "side",
+  "direction": "east",
+  "outline": "single color black outline",
+  "shading": "detailed shading",
+  "detail": "medium detail",
+  "text_guidance_scale": 8.0,
+  "image_guidance_scale": 3.8,
+  "n_frames": 4,
+  "candidate_seeds": [101, 202, 303]
+}

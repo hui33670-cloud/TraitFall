@@ -68,23 +68,28 @@ public class HStageStatusHUD : MonoBehaviour
     {
         EnsureKoreanFont();
 
-        var canvas = GetComponentInParent<Canvas>();
-        if (canvas != null)
+        if (FindFirstObjectByType<HRenewStageHUD>() != null)
         {
-            var oldStatus = canvas.transform.Find("StageStatusBar");
-            if (oldStatus != null) Destroy(oldStatus.gameObject);
-            var oldBadge = canvas.transform.Find("UIRoot/SafeAreaPanel/StageTitleBadge") ?? canvas.transform.Find("StageTitleBadge");
-            if (oldBadge != null) Destroy(oldBadge.gameObject);
-            var oldStats = canvas.transform.Find("UIRoot/SafeAreaPanel/StageStatsPanel") ?? canvas.transform.Find("StageStatsPanel");
-            if (oldStats != null) Destroy(oldStats.gameObject);
-            var oldToast = canvas.transform.Find("UIRoot/SafeAreaPanel/FeedbackToastBanner") ?? canvas.transform.Find("FeedbackToastBanner");
-            if (oldToast != null) Destroy(oldToast.gameObject);
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                var oldStatus = canvas.transform.Find("StageStatusBar");
+                if (oldStatus != null) Destroy(oldStatus.gameObject);
+                var oldBadge = canvas.transform.Find("UIRoot/SafeAreaPanel/StageTitleBadge") ?? canvas.transform.Find("StageTitleBadge");
+                if (oldBadge != null) Destroy(oldBadge.gameObject);
+                var oldStats = canvas.transform.Find("UIRoot/SafeAreaPanel/StageStatsPanel") ?? canvas.transform.Find("StageStatsPanel");
+                if (oldStats != null) Destroy(oldStats.gameObject);
+                var oldToast = canvas.transform.Find("UIRoot/SafeAreaPanel/FeedbackToastBanner") ?? canvas.transform.Find("FeedbackToastBanner");
+                if (oldToast != null) Destroy(oldToast.gameObject);
+            }
         }
-
-        CreateStageBadge();
-        CreateStatsPanel();
-        CreateQuestPanel();
-        CreateCenterBannerUI();
+        else
+        {
+            CreateStageBadge();
+            CreateStatsPanel();
+            CreateQuestPanel();
+            CreateCenterBannerUI();
+        }
 
         HPlatformerPlayer.OnRespawned -= HandlePlayerRespawn;
         HPlatformerPlayer.OnRespawned += HandlePlayerRespawn;
@@ -369,15 +374,17 @@ public class HStageStatusHUD : MonoBehaviour
         _currentStageSubtitle = subtitle;
         RefreshCourseBounds();
 
-        if (stageTitleText == null)
-            CreateStageBadge();
+        // [리뉴얼 HUD] 배지는 PF_R_StageHUD가 표시
+        // if (stageTitleText == null)
+        //     CreateStageBadge();
 
         RefreshBadgeTitleText();
 
-        if (showBanner)
-        {
-            ShowStageIntroBanner(stageName, subtitle);
-        }
+        // [리뉴얼 HUD] 스테이지 시작 배너는 PF_R_StageBanner(HRenewStageBanner)가 표시
+        // if (showBanner)
+        // {
+        //     ShowStageIntroBanner(stageName, subtitle);
+        // }
     }
 
     private void RefreshBadgeTitleText()
@@ -397,19 +404,55 @@ public class HStageStatusHUD : MonoBehaviour
         _stageStartZ = player.spawnPosition.z;
         float bestGoalZ = _stageStartZ + 48f;
         float bestDx = float.MaxValue;
+        float bestSqrDist = float.MaxValue;
+
+        int preferredCourseNumber = GameScene.I != null
+            ? ((Mathf.Max(1, GameScene.I.currentStageNumber) - 1) % 6) + 1
+            : -1;
+        bool matchedCourseHierarchy = false;
 
         var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         for (int i = 0; i < goals.Length; i++)
         {
             if (goals[i] == null) continue;
+            bool inPreferredCourse = IsGoalInCourse(goals[i].transform, preferredCourseNumber);
+            if (matchedCourseHierarchy && !inPreferredCourse) continue;
+
             float dx = Mathf.Abs(goals[i].transform.position.x - player.spawnPosition.x);
-            if (dx < bestDx)
+            float sqrDist = (goals[i].transform.position - player.spawnPosition).sqrMagnitude;
+            if ((inPreferredCourse && !matchedCourseHierarchy) ||
+                dx < bestDx - 0.5f ||
+                (Mathf.Abs(dx - bestDx) <= 0.5f && sqrDist < bestSqrDist))
             {
+                if (inPreferredCourse) matchedCourseHierarchy = true;
                 bestDx = dx;
+                bestSqrDist = sqrDist;
                 bestGoalZ = goals[i].transform.position.z;
             }
         }
         _stageGoalZ = Mathf.Max(_stageStartZ + 15f, bestGoalZ);
+    }
+
+    private static bool IsGoalInCourse(Transform target, int courseNumber)
+    {
+        if (target == null || courseNumber < 1) return false;
+        string expectedStageGroup = $"[Stage_{courseNumber}_Platforms]";
+        Transform current = target;
+        while (current != null)
+        {
+            if (string.Equals(current.name, expectedStageGroup, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (courseNumber == 1 &&
+                (string.Equals(current.name, "Environment", System.StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(current.name, "[CustomPuzzlePlatforms]", System.StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+            current = current.parent;
+        }
+        return false;
     }
 
     private void UpdateProgressDisplay()
@@ -551,7 +594,8 @@ public class HStageStatusHUD : MonoBehaviour
         _questMaxDeaths = Mathf.Max(0, maxDeaths);
         _questActive = true;
 
-        if (_questPanel == null) CreateQuestPanel();
+        if (FindFirstObjectByType<HRenewStageHUD>() == null && _questPanel == null)
+            CreateQuestPanel();
         if (_questPanel != null) _questPanel.SetActive(true);
         RefreshQuestRecordLine();
         UpdateQuestTracker();

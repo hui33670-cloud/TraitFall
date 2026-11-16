@@ -150,7 +150,7 @@ public class HJoyStick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
     private void EnsureDungeonJoystickStyle()
     {
         var baseImg = GetComponent<UnityEngine.UI.Image>();
-        if (baseImg != null)
+        if (baseImg != null && baseImg.sprite == null)
         {
             var baseSpr = Resources.Load<Sprite>("UI/btn_control_base");
             if (baseSpr != null) baseImg.sprite = baseSpr;
@@ -160,13 +160,13 @@ public class HJoyStick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
         if (stickRect != null)
         {
             var knobImg = stickRect.GetComponent<UnityEngine.UI.Image>();
-            if (knobImg != null)
+            if (knobImg != null && knobImg.sprite == null)
             {
                 var knobSpr = Resources.Load<Sprite>("UI/btn_control_knob");
                 if (knobSpr != null) knobImg.sprite = knobSpr;
                 knobImg.color = Color.white;
             }
-            stickRect.sizeDelta = new Vector2(110f, 110f);
+            // 인스펙터의 조이스틱 노브 크기 유지
         }
     }
 

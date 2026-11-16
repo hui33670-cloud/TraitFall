@@ -258,31 +258,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
 
-        // 모바일 터치 및 가독성에 최적화된 카드 크기 보정 (기존 195x260 -> 225x300 확대)
-
-        if (cardSize.x < 210f || cardSize.y < 280f || cardSize.x > 280f || cardSize.y > 380f || fanOverlapX < 160f)
-
-        {
-
-            cardSize = new Vector2(225f, 300f);
-
-            cardBorderThickness = 6f;
-
-            fanOverlapX = 172f;
-
-            fanArcDropY = 26f;
-
-            centerCardExtraDropY = 12f;
-
-            cardHandBottomMargin = 22f;
-
-            hoverLiftY = 36f;
-
-            hoverScale = 1.15f;
-
-            dragScale = 0.95f;
-
-        }
+        // 인스펙터에 설정된 카드 크기/간격 값을 런타임에 덮어쓰지 않고 그대로 유지합니다.
 
     }
 
@@ -308,7 +284,8 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
 
-        CreateSettingsGearButton();
+        if (FindFirstObjectByType<HRenewStageHUD>() == null)
+            CreateSettingsGearButton();
 
     }
 
@@ -388,7 +365,7 @@ public class UICardInventoryHUD : MonoBehaviour
     private void HandleCardRecallInput()
     {
         if (_draggingSlotIndex >= 0) return;
-        if (HDungeonSettingsModal.IsOpen) return;
+        if (HDungeonSettingsModal.IsOpen || HRenewSettingsModal.IsOpen) return;
         if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf) return;
 
         bool recallTriggered = false;
@@ -478,7 +455,7 @@ public class UICardInventoryHUD : MonoBehaviour
             }
         }
 
-        HSoundMng.PlayButtonClick();
+        HSoundMng.PlayEffectIfExists(SoundClipNames.CardRecall);
         Vector3 platTop = platform.transform.position + Vector3.up * 0.5f;
         Color vfxCol = HVfxManager.GetTraitVfxColor(removedCard.effectType);
         HVfxManager.SpawnParticleBurst(platTop, vfxCol, Color.white, 24, 2.0f, 5.5f, 0.20f, 0.40f, 0.1f, true);
@@ -493,20 +470,12 @@ public class UICardInventoryHUD : MonoBehaviour
 
     private void HandleKeyboardInputs()
     {
+        // [리뉴얼 튜토리얼] 튜토리얼 창이 R(다시 보기)/ESC(건너뛰기)를 쓰므로 그동안 재시작·설정 단축키를 막는다
+        if (HTutorialVideoGuide.IsTutorialActive) return;
+
         var kb = Keyboard.current;
         if (kb != null)
         {
-            if (kb.rKey.wasPressedThisFrame)
-            {
-                if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf)
-                {
-                    CloseSettingsMenu();
-                }
-                if (GameScene.I != null)
-                {
-                    GameScene.I.RestartStage(keepCards: true);
-                }
-            }
             if (kb.escapeKey.wasPressedThisFrame && !UIMng.IsMsgBoxOpen)
             {
                 ToggleSettingsMenu();
@@ -775,6 +744,40 @@ public class UICardInventoryHUD : MonoBehaviour
     {
 
         if (slot.rootObject == null) return;
+
+
+
+        if (slot.frameImage != null && slot.nameText != null && slot.usesText != null)
+        {
+            if (slot.iconImage == null)
+                slot.iconImage = slot.rootObject.transform.Find("Icon")?.GetComponent<Image>();
+            if (slot.descText == null)
+                slot.descText = slot.rootObject.transform.Find("Desc_TMP")?.GetComponent<TextMeshProUGUI>();
+            if (slot.forbiddenIcon == null)
+                slot.forbiddenIcon = slot.rootObject.transform.Find("ForbiddenIcon")?.gameObject;
+            // 5_Renew 슬롯 구조(R_Medallion)가 있으면 구버전 돌카드/글로우/키 텍스트가 위를 덮지 않도록 비활성화 보장
+            if (slot.rootObject.transform.Find("R_Medallion") != null)
+            {
+                var renewTheme = HRenewUIThemeAssets.Load();
+                if (cardTemplateSprite == null && renewTheme != null && renewTheme.panelBase != null)
+                {
+                    cardTemplateSprite = renewTheme.panelBase;
+                }
+                if (renewTheme != null && renewTheme.panelBase != null && slot.frameImage.sprite != renewTheme.panelBase)
+                {
+                    slot.frameImage.sprite = renewTheme.panelBase;
+                    slot.frameImage.type = Image.Type.Sliced;
+                    slot.frameImage.color = Color.white;
+                }
+                var legacyFace = slot.rootObject.transform.Find("CardFaceBG");
+                if (legacyFace != null) legacyFace.gameObject.SetActive(false);
+                var legacyGlow = slot.rootObject.transform.Find("TorchGlow");
+                if (legacyGlow != null) legacyGlow.gameObject.SetActive(false);
+                var legacyKey = slot.rootObject.transform.Find("Key_TMP");
+                if (legacyKey != null) legacyKey.gameObject.SetActive(false);
+            }
+            return;
+        }
 
 
 
@@ -1447,6 +1450,31 @@ public class UICardInventoryHUD : MonoBehaviour
         var firstRoot = _slots[0].rootObject;
 
         if (firstRoot == null) return;
+
+
+
+        if (firstRoot.transform.parent != null && firstRoot.transform.parent.name == "CardHandContainer")
+        {
+            if (!_fanLayoutApplied)
+            {
+                _cardHandContainer = firstRoot.transform.parent as RectTransform;
+                int count = _slots.Length;
+                _slotHomeAnchoredPos = new Vector2[count];
+                _slotHomeRotationZ = new float[count];
+                for (int i = 0; i < count; i++)
+                {
+                    var rootObj = _slots[i].rootObject;
+                    if (rootObj == null) continue;
+                    var rect = rootObj.GetComponent<RectTransform>();
+                    if (rect == null) continue;
+                    _slotHomeAnchoredPos[i] = rect.anchoredPosition;
+                    float z = rect.localEulerAngles.z;
+                    _slotHomeRotationZ[i] = z > 180f ? z - 360f : z;
+                }
+                _fanLayoutApplied = true;
+            }
+            return;
+        }
 
 
 
@@ -2376,7 +2404,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
         {
 
-            guideText.text = "<color=#A0AEC0>모든 카드 능력을 사용했습니다. (재도전: R)</color>";
+            guideText.text = "<color=#A0AEC0>모든 카드 능력을 사용했습니다.</color>";
 
         }
 
@@ -2551,9 +2579,10 @@ private void OnDestroy()
         var existingBtn = canvasTrans.Find("Btn_SettingsGear");
         if (existingBtn != null)
         {
-            // FixedField에 배치된 프리팹(HUD_SettingsGear/HUD_RetryStage)이면 클릭 이벤트만 연결
+            // FixedField에 배치된 프리팹(HUD_SettingsGear)이면 클릭 이벤트만 연결하고 재도전 버튼은 숨김
             WireSettingsGearButton(existingBtn.GetComponent<Button>());
-            WireRetryStageButton(canvasTrans.Find("Btn_RetryStage"));
+            var oldRetryBtn = canvasTrans.Find("Btn_RetryStage");
+            if (oldRetryBtn != null) oldRetryBtn.gameObject.SetActive(false);
             EnsureSettingsMenuModal();
             return;
         }
@@ -2573,7 +2602,10 @@ private void OnDestroy()
         HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Icon, 1.4f);
         btn.onClick.AddListener(() =>
         {
-            HSoundMng.PlayButtonClick();
+            if (HDungeonSettingsModal.IsOpen || HRenewSettingsModal.IsOpen)
+            {
+                HSoundMng.PlayButtonClick();
+            }
             ToggleSettingsMenu();
         });
 
@@ -2615,61 +2647,10 @@ private void OnDestroy()
             if (fontAsset != null) tmp.font = fontAsset;
         }
 
-        // 모바일/PC 즉시 재도전(↺) 버튼 생성
         var existingRetryBtn = canvasTrans.Find("Btn_RetryStage");
         if (existingRetryBtn != null)
         {
-            WireRetryStageButton(existingRetryBtn);
-        }
-        else
-        {
-            GameObject retryObj = new GameObject("Btn_RetryStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
-            retryObj.transform.SetParent(canvasTrans, false);
-
-            var rRect = retryObj.GetComponent<RectTransform>();
-            rRect.anchorMin = new Vector2(1f, 1f);
-            rRect.anchorMax = new Vector2(1f, 1f);
-            rRect.pivot = new Vector2(1f, 1f);
-            rRect.anchoredPosition = new Vector2(-110f, -20f);
-            rRect.sizeDelta = new Vector2(96f, 76f);
-
-            var rImg = retryObj.GetComponent<Image>();
-            var rBtn = retryObj.GetComponent<Button>();
-            HDungeonUITheme.StyleButton(rImg, HDungeonUITheme.ButtonStyle.Icon, 1.4f);
-
-            var dRetryBtn = retryObj.GetComponent<HDungeonUIButton>();
-            rBtn.onClick.AddListener(() =>
-            {
-                HSoundMng.PlayButtonClick();
-                if (dRetryBtn != null)
-                {
-                    dRetryBtn.AnimateClick(() =>
-                    {
-                        if (GameScene.I != null)
-                            GameScene.I.RestartStage(keepCards: true);
-                    });
-                }
-                else
-                {
-                    if (GameScene.I != null)
-                        GameScene.I.RestartStage(keepCards: true);
-                }
-            });
-
-            GameObject rTextObj = new GameObject("IconText", typeof(RectTransform));
-            rTextObj.transform.SetParent(retryObj.transform, false);
-            var rtRect = rTextObj.GetComponent<RectTransform>();
-            rtRect.anchorMin = Vector2.zero;
-            rtRect.anchorMax = Vector2.one;
-            rtRect.offsetMin = Vector2.zero;
-            rtRect.offsetMax = Vector2.zero;
-
-            var rTmp = rTextObj.AddComponent<TextMeshProUGUI>();
-            rTmp.alignment = TextAlignmentOptions.Center;
-            rTmp.text = "<b><color=#FBBF24>재도전</color></b>";
-            rTmp.fontSize = 19f;
-            rTmp.raycastTarget = false;
-            if (fontAsset != null) rTmp.font = fontAsset;
+            existingRetryBtn.gameObject.SetActive(false);
         }
 
         // 인게임 메뉴 모달 선행 준비
@@ -2682,7 +2663,10 @@ private void OnDestroy()
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(() =>
         {
-            HSoundMng.PlayButtonClick();
+            if (HDungeonSettingsModal.IsOpen || HRenewSettingsModal.IsOpen)
+            {
+                HSoundMng.PlayButtonClick();
+            }
             ToggleSettingsMenu();
         });
     }
@@ -2823,7 +2807,7 @@ private void OnDestroy()
         btnGroupRect.anchorMax = new Vector2(0.5f, 0.5f);
         btnGroupRect.pivot = new Vector2(0.5f, 0.5f);
         btnGroupRect.anchoredPosition = new Vector2(0f, -34f);
-        btnGroupRect.sizeDelta = new Vector2(360f, 220f);
+        btnGroupRect.sizeDelta = new Vector2(360f, 140f);
 
         var vLayout = btnGroupObj.AddComponent<VerticalLayoutGroup>();
         vLayout.spacing = 12f;
@@ -2840,17 +2824,6 @@ private void OnDestroy()
                 CloseSettingsMenu();
             });
 
-        // 2. 다시 도전 (R)
-        CreateMenuActionButton(btnGroupObj.transform, "Btn_Restart", "<b><color=#FBBF24>다시 도전</color> <color=#A8977E>(R)</color></b>",
-            HDungeonUITheme.ButtonStyle.Secondary, () =>
-            {
-                CloseSettingsMenu();
-                if (GameScene.I != null)
-                {
-                    GameScene.I.RestartStage(keepCards: true);
-                }
-            });
-
         // 3. 타이틀로 (ESC)
         CreateMenuActionButton(btnGroupObj.transform, "Btn_ToTitle", "<b><color=#E8705A>타이틀로</color> <color=#A8977E>(ESC)</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
@@ -2861,7 +2834,7 @@ private void OnDestroy()
                     CloseSettingsMenu();
                     ExitToTitle();
                 };
-                if (!UIMng.ShowConfirm("<b>타이틀로 나갈까요?</b>\n\n<size=80%>이번 도전의 시간과 추락 기록은 저장되지 않습니다.</size>", exit, confirmLabel: "나가기"))
+                if (!UIMng.ShowConfirm("타이틀로 나갈까요?\n\n이번 도전의 시간과 추락 기록은 저장되지 않습니다.", exit, confirmLabel: "나가기"))
                     exit();
             });
 
@@ -2907,7 +2880,7 @@ private void OnDestroy()
         if (Time.frameCount == _lastMenuToggleFrame) return;
         _lastMenuToggleFrame = Time.frameCount;
 
-        if (HDungeonSettingsModal.IsOpen)
+        if (HDungeonSettingsModal.IsOpen || HRenewSettingsModal.IsOpen)
         {
             CloseSettingsMenu();
         }
@@ -2919,17 +2892,21 @@ private void OnDestroy()
 
     public void OpenSettingsMenu()
     {
+        // [리뉴얼 UI] 씬에 PF_R_SettingsModal(HRenewSettingsModal)이 있으면 그 창을 열고, 없으면 기존 창을 엽니다
+        bool isRenewOpened = HRenewSettingsModal.Open(
+            onResume: () => CloseSettingsMenu(),
+            onRestart: null,
+            onExitToTitle: () =>
+            {
+                CloseSettingsMenu();
+                ExitToTitle();
+            });
+        if (isRenewOpened) return;
+
         HDungeonSettingsModal.Open(
             isGameScene: true,
             onResume: () => CloseSettingsMenu(),
-            onRestart: () =>
-            {
-                CloseSettingsMenu();
-                if (GameScene.I != null)
-                {
-                    GameScene.I.RestartStage(keepCards: true);
-                }
-            },
+            onRestart: null,
             onExitToTitle: () =>
             {
                 CloseSettingsMenu();
@@ -2940,6 +2917,12 @@ private void OnDestroy()
 
     public void CloseSettingsMenu()
     {
+        // [리뉴얼 UI] 리뉴얼 창이 열려 있으면 그 창을, 아니면 기존 창을 닫습니다
+        if (HRenewSettingsModal.IsOpen)
+        {
+            HRenewSettingsModal.Close();
+            return;
+        }
         HDungeonSettingsModal.Close();
     }
 

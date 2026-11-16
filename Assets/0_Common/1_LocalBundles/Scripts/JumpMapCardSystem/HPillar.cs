@@ -126,7 +126,7 @@ public class HPillar : HStageObject
     {
         HPillar best = null;
         float bestDist = maxHorizontalDistance;
-        foreach (var pillar in FindObjectsByType<HPillar>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var pillar in FindObjectsByType<HPillar>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
             Vector3 d = pillar.transform.position - position;
             d.y = 0f;

@@ -457,7 +457,7 @@ public class GameScene : Singleton<GameScene>
         else
         {
             string startNick = HClearRecordBoard.NickName;
-            HDungeonGuideDialogue.ShowInGameDialogue($"{startNick} 님! 이번 스테이지도 저를 멋지게 조종해주세요! 출발합니다!", 3.2f, false, "수습 기사 토마스");
+            HRenewGuideDialogue.Show($"준비를 마쳤습니다, {startNick} 님. 저 꼭대기를 향해 함께 나아가시죠.", 3.0f, false, "수습 기사 토마스", "Vo_Guide_StageStart");
         }
 
 
@@ -1285,78 +1285,40 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        // 스테이지별 던전 성벽 외벽 그룹([Stage_1_DungeonMap] 등)도 현재 코스에 맞춰 활성화
-
-
-
+        // 단일 던전 맵([Stage_1_DungeonMap])은 항상 활성화하고, 각 코스의 발판 그룹만 현재 코스에 맞춰 토글
         int baseCourseIndex = activeStageIndex % CourseCount;
+        var rootObjects = SceneManager.GetActiveScene().GetRootGameObjects();
 
-
-
-        for (int i = 0; i < CourseCount; i++)
-
-
-
+        foreach (var root in rootObjects)
         {
-
-
-
-            string dungeonRootName = $"[Stage_{i + 1}_DungeonMap]";
-
-
-
-            foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
-
-
-
+            if (root == null) continue;
+            if (root.name == "[Stage_1_DungeonMap]")
             {
-
-
-
-                if (root.name == dungeonRootName || root.name == $"[Stage_{i + 1}_Platforms]")
-
-
-
-                {
-
-
-
-                    root.SetActive(i == baseCourseIndex);
-
-
-
-                }
-
-
-
+                root.SetActive(true);
+                continue;
             }
-
-
-
+            if (root.name.EndsWith("_DungeonMap]"))
+            {
+                root.SetActive(false);
+                continue;
+            }
+            if (root.name == "[CustomPuzzlePlatforms]" || root.name == "[Stage_1_Platforms]")
+            {
+                root.SetActive(baseCourseIndex == 0);
+                continue;
+            }
+            if (TryParseStagePlatformsCourseIndex(root.name, out int platformCourseIndex))
+            {
+                root.SetActive(platformCourseIndex == baseCourseIndex);
+            }
         }
 
-
-
-
-
-
-
         foreach (var obj in stageObjects)
-
-
-
         {
-
-
-
             if (obj == null) continue;
-
-
-
-            obj.SetActive(GetStageIndexAt(obj.transform.position.x) == baseCourseIndex);
-
-
-
+            int courseIdx = GetCourseIndexFromHierarchy(obj.transform);
+            if (courseIdx < 0) continue; // [Stage_1_DungeonMap] 내 공용 용암/외벽 등은 끄지 않음
+            obj.SetActive(courseIdx == baseCourseIndex);
         }
 
 
@@ -1385,12 +1347,20 @@ public class GameScene : Singleton<GameScene>
     {
         HasMapBounds = false;
         int course = activeStageIndex % CourseCount;
-        string rootName = $"[Stage_{course + 1}_DungeonMap]";
 
         GameObject root = null;
-        foreach (var r in SceneManager.GetActiveScene().GetRootGameObjects())
+        var rootObjects = SceneManager.GetActiveScene().GetRootGameObjects();
+        string preferredName = $"[Stage_{course + 1}_DungeonMap]";
+        foreach (var r in rootObjects)
         {
-            if (r.name == rootName) { root = r; break; }
+            if (r != null && r.name == preferredName && r.activeInHierarchy) { root = r; break; }
+        }
+        if (root == null)
+        {
+            foreach (var r in rootObjects)
+            {
+                if (r != null && r.name == "[Stage_1_DungeonMap]" && r.activeInHierarchy) { root = r; break; }
+            }
         }
         if (root == null || !root.activeInHierarchy) return;
 
@@ -1422,6 +1392,63 @@ public class GameScene : Singleton<GameScene>
     /// 층(스테이지) 데이터가 순환하며 쓰는 맵(코스) 개수 — 스폰 위치가 서로 다른 층의 수.
     /// 층 i는 (i % CourseCount)번째 맵을 사용합니다.
     /// </summary>
+    private static bool TryParseStagePlatformsCourseIndex(string rootName, out int courseIndex)
+    {
+        courseIndex = -1;
+        if (string.IsNullOrEmpty(rootName)) return false;
+
+        const string prefix = "[Stage_";
+        const string suffix = "_Platforms]";
+        if (!rootName.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase) ||
+            !rootName.EndsWith(suffix, System.StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        int numStart = prefix.Length;
+        int numLen = rootName.Length - prefix.Length - suffix.Length;
+        if (numLen <= 0) return false;
+
+        if (!int.TryParse(rootName.Substring(numStart, numLen), out int stageNum) || stageNum < 1)
+        {
+            return false;
+        }
+
+        courseIndex = stageNum - 1;
+        return true;
+    }
+
+    private int GetCourseIndexFromHierarchy(Transform targetTransform)
+    {
+        Transform current = targetTransform;
+        while (current != null)
+        {
+            string nodeName = current.name;
+            if (nodeName.StartsWith("[Stage_", System.StringComparison.OrdinalIgnoreCase) &&
+                nodeName.EndsWith("_DungeonMap]", System.StringComparison.OrdinalIgnoreCase))
+            {
+                // Shared dungeon enclosure (walls/torches/lava) must never be disabled during stage switches.
+                return -1;
+            }
+
+            if (string.Equals(nodeName, "[CustomPuzzlePlatforms]", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(nodeName, "[Stage_1_Platforms]", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(nodeName, "Environment", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            if (TryParseStagePlatformsCourseIndex(nodeName, out int parsedCourse))
+            {
+                return parsedCourse;
+            }
+
+            current = current.parent;
+        }
+
+        return GetStageIndexAt(targetTransform != null ? targetTransform.position.x : 0f);
+    }
+
     private int CourseCount
     {
         get
@@ -1430,10 +1457,25 @@ public class GameScene : Singleton<GameScene>
             int count = 0;
             for (int i = 0; i < stageDatabase.stages.Count; i++)
             {
+                string groupA = stageDatabase.stages[i].stageGroupName;
+                bool hasGroupA = !string.IsNullOrEmpty(groupA);
                 bool seen = false;
                 for (int j = 0; j < i; j++)
                 {
-                    if (Mathf.Approximately(stageDatabase.stages[j].spawnPosition.x, stageDatabase.stages[i].spawnPosition.x)) { seen = true; break; }
+                    if (hasGroupA)
+                    {
+                        if (string.Equals(stageDatabase.stages[j].stageGroupName, groupA, System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            seen = true;
+                            break;
+                        }
+                    }
+                    else if (string.IsNullOrEmpty(stageDatabase.stages[j].stageGroupName) &&
+                             Mathf.Approximately(stageDatabase.stages[j].spawnPosition.x, stageDatabase.stages[i].spawnPosition.x))
+                    {
+                        seen = true;
+                        break;
+                    }
                 }
                 if (!seen) count++;
             }
@@ -1531,7 +1573,7 @@ public class GameScene : Singleton<GameScene>
 
         _isStageCleared = true;
         string clearNick = HClearRecordBoard.NickName;
-        HDungeonGuideDialogue.ShowInGameDialogue($"와아아! 골 지점 돌파 성공! {clearNick} 님, 정말 최고의 지휘였어요!", 3.5f, false, "수습 기사 토마스");
+        HRenewGuideDialogue.Show($"무사히 골 지점에 도착했습니다. 이끌어주신 덕분입니다, {clearNick} 님!", 3.2f, false, "수습 기사 토마스", "Vo_Guide_StageClear");
 
 
 
@@ -1617,13 +1659,14 @@ public class GameScene : Singleton<GameScene>
 
         var result = new PopupResultRequest
         {
-            title = "<b>[ 던전 클리어 ]</b>",
-            summary = BuildClearSummary(clearResult, rankResult),
+            title = "던전 클리어",
             cancelable = false,
             showStarsAnimation = true,
-            starMask = clearResult.totalMask,
+            // [리뉴얼 결과창] 큰 별은 이번 판에 딴 별만 표시 (예전에 딴 별 포함하지 않음)
+            starMask = clearResult.runMask,
             newStarMask = clearResult.newMask
         };
+        FillClearDetails(result, clearResult, rankResult);
 
         // 다음 스테이지가 존재하면 [다음 스테이지] 버튼 추가
 
@@ -1724,24 +1767,47 @@ public class GameScene : Singleton<GameScene>
         return $"{Mathf.FloorToInt(seconds / 60):00}:{seconds % 60:00.0}";
     }
 
-    private static string BuildGoalLine(string label, int bit, HStageClearResult clearResult)
+    /// <summary>[리뉴얼 결과창] 클리어 기록·목표·순위를 칸별 데이터로 채웁니다 (리치텍스트 없음).</summary>
+    private static void FillClearDetails(PopupResultRequest request, HStageClearResult clearResult, HClearRankResult rankResult)
     {
-        bool isAchieved = (clearResult.runMask & bit) != 0;
-        bool isNew = (clearResult.newMask & bit) != 0;
-        bool isOwned = (clearResult.totalMask & bit) != 0;
-        string state = isAchieved ? "<color=#FBBF24>달성</color>" : (isOwned ? "<color=#A8977E>기존 달성</color>" : "<color=#E8705A>미달성</color>");
-        string newTag = isNew ? "  <color=#7DE0A0><b>NEW!</b></color>" : string.Empty;
-        return $"{(isOwned ? "<color=#FBBF24>★</color>" : "<color=#6B6256>☆</color>")} {label}  {state}{newTag}";
+        request.stats.Add(new PopupResultStat { label = "클리어 타임", value = FormatClearTime(clearResult.clearTime) });
+        request.stats.Add(new PopupResultStat { label = "낙하", value = clearResult.deaths + "회" });
+        if (clearResult.bestTime > 0f)
+        {
+            bool isNewBest = clearResult.isNewBestTime && clearResult.previousBestTime > 0f;
+            request.stats.Add(new PopupResultStat
+            {
+                label = "최고 기록",
+                value = FormatClearTime(clearResult.bestTime),
+                badge = isNewBest ? "NEW BEST" : null
+            });
+        }
+
+        request.goals.Add(BuildGoal("던전 돌파", HStageRecordStore.StarClear, clearResult));
+        request.goals.Add(BuildGoal($"낙하 {HStageRecordStore.MaxDeathsForStar}회 이하", HStageRecordStore.StarDeaths, clearResult));
+        if (clearResult.parTime > 0f)
+            request.goals.Add(BuildGoal($"기준 시간 {FormatClearTime(clearResult.parTime)} 이내", HStageRecordStore.StarTime, clearResult));
+
+        request.ranking = BuildRanking(rankResult);
     }
 
-    private static void AppendRankingSection(System.Text.StringBuilder builder, HClearRankResult rankResult)
+    private static PopupResultGoal BuildGoal(string label, int bit, HStageClearResult clearResult)
     {
-        if (rankResult.rank <= 0 || rankResult.top == null || rankResult.top.Count == 0) return;
+        // 이번 판 기준으로만 달성/실패 표시 (예전에 딴 별이어도 이번에 못 했으면 실패)
+        bool isAchieved = (clearResult.runMask & bit) != 0;
+        return new PopupResultGoal
+        {
+            label = label,
+            state = isAchieved ? PopupResultGoalState.Achieved : PopupResultGoalState.NotAchieved,
+            isNew = (clearResult.newMask & bit) != 0
+        };
+    }
 
-        builder.Append($"\n<b>순위:</b> <color=#FFF4D0>{rankResult.rank}위</color>");
-        if (rankResult.isNewPersonalRecord) builder.Append("  <color=#7DE0A0><b>기록 갱신!</b></color>");
-        builder.Append('\n');
+    private static PopupResultRanking BuildRanking(HClearRankResult rankResult)
+    {
+        if (rankResult.rank <= 0 || rankResult.top == null || rankResult.top.Count == 0) return null;
 
+        var ranking = new PopupResultRanking { rank = rankResult.rank, isNewRecord = rankResult.isNewPersonalRecord };
         bool isMineShown = false;
         int displayRank = 0;
         for (int i = 0; i < rankResult.top.Count; i++)
@@ -1751,42 +1817,21 @@ public class GameScene : Singleton<GameScene>
             if (i == 0 || record.clearTime > rankResult.top[i - 1].clearTime) displayRank = i + 1;
             bool isMine = record.nickName == rankResult.nickName;
             isMineShown |= isMine;
-            builder.Append(BuildRankLine(displayRank, record, isMine)).Append('\n');
+            ranking.lines.Add(BuildRankLine(displayRank, record, isMine));
         }
 
-        // 내 기록이 상위 목록 밖이면 마지막에 따로 붙임
+        // 내 기록이 상위 목록 밖이면 구분 줄 뒤에 따로 붙임
         if (!isMineShown && rankResult.myRecord != null)
         {
-            builder.Append("<color=#6B6256>···</color>\n");
-            builder.Append(BuildRankLine(rankResult.rank, rankResult.myRecord, true)).Append('\n');
+            ranking.lines.Add(new PopupResultRankLine { isGap = true });
+            ranking.lines.Add(BuildRankLine(rankResult.rank, rankResult.myRecord, true));
         }
+        return ranking;
     }
 
-    private static string BuildRankLine(int rank, HClearRecord record, bool isMine)
+    private static PopupResultRankLine BuildRankLine(int rank, HClearRecord record, bool isMine)
     {
-        string color = isMine ? "#FBBF24" : "#D8CBB0";
-        string marker = isMine ? " ◀" : string.Empty;
-        return $"<color={color}>{rank}. {record.nickName}   {FormatClearTime(record.clearTime)}{marker}</color>";
-    }
-
-    private static string BuildClearSummary(HStageClearResult clearResult, HClearRankResult rankResult)
-    {
-        var builder = new System.Text.StringBuilder();
-        builder.Append($"<b>클리어 타임:</b> <color=#FFF4D0>{FormatClearTime(clearResult.clearTime)}</color>  |  <b>낙하:</b> <color=#E8705A>{clearResult.deaths}회</color>");
-        if (clearResult.bestTime > 0f)
-        {
-            builder.Append($"  |  <b>최고:</b> <color=#FFF4D0>{FormatClearTime(clearResult.bestTime)}</color>");
-            if (clearResult.isNewBestTime && clearResult.previousBestTime > 0f)
-                builder.Append(" <color=#7DE0A0><b>NEW BEST!</b></color>");
-        }
-        builder.Append("\n\n");
-        builder.Append(BuildGoalLine("던전 돌파", HStageRecordStore.StarClear, clearResult)).Append('\n');
-        builder.Append(BuildGoalLine($"낙하 {HStageRecordStore.MaxDeathsForStar}회 이하", HStageRecordStore.StarDeaths, clearResult)).Append('\n');
-        if (clearResult.parTime > 0f)
-            builder.Append(BuildGoalLine($"기준 시간 {FormatClearTime(clearResult.parTime)} 이내", HStageRecordStore.StarTime, clearResult)).Append('\n');
-
-        AppendRankingSection(builder, rankResult);
-        return builder.ToString();
+        return new PopupResultRankLine { rank = rank, name = record.nickName, time = FormatClearTime(record.clearTime), isMine = isMine };
     }
 
 

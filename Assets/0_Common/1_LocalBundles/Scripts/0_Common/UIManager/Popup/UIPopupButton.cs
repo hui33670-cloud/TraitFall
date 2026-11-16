@@ -19,7 +19,8 @@ public class UIPopupButton : MonoBehaviour
         }
         else if (_labelText != null)
         {
-            _labelText.text = data.label ?? string.Empty;
+            string label = data.label ?? string.Empty;
+            _labelText.text = _labelText.richText ? label : UIMsgBox.StripRichTextTags(label);
         }
 
         _button.onClick.RemoveAllListeners();

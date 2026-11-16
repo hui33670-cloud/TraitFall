@@ -29,6 +29,10 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
 
     public void EnsureJumpIcon()
     {
+        // 인스펙터에서 이미 아이콘과 배경이 세팅된 경우 크기·라벨·레이어를 건드리지 않고 유지
+        if (iconImage != null && backgroundImage != null)
+            return;
+
         // 1. 텍스트 완전 비활성화 (글씨 제거)
         if (labelText != null)
         {
@@ -121,11 +125,7 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
         if (!force && isLedgeMode == _wasLedgeMode) return;
         _wasLedgeMode = isLedgeMode;
 
-        // 글씨는 항상 숨김
-        if (labelText != null && labelText.gameObject.activeSelf)
-        {
-            labelText.gameObject.SetActive(false);
-        }
+        // 인스펙터의 labelText 표시 상태를 그대로 유지합니다.
 
         if (iconImage != null)
         {

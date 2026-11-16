@@ -88,7 +88,8 @@ public class LobbyScene : Singleton<LobbyScene>
     {
         HSoundMng.PlayButtonClick();
         
-        HSceneLoadingOverlay.LoadScene("4_GameScene");
+        // [리뉴얼] 게임 씬을 5_RenewGameScene으로 (이름은 HRenewSceneNames에서 관리)
+        HSceneLoadingOverlay.LoadScene(HRenewSceneNames.GameScene);
     }
 
     public void ExitBtn()

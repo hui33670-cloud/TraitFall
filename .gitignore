@@ -125,3 +125,13 @@ BasicSampleUnity.slnx
 .cursor-tmp/
 [Pp]roject[Aa]rtifacts/
 
+# Environment variables & MCP secrets
+.env
+.env.*
+!.env.example
+.agents/mcp_config.json
+
+# Python cache
+__pycache__/
+*.py[cod]
+

@@ -1,18 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-2734817629890176662
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  version: 10
 --- !u!21 &2100000
 Material:
   serializedVersion: 8
@@ -21,81 +8,58 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Lava
-  m_Shader: {fileID: -6465566751694194690, guid: 04e5f833877e093489922b3f6797372e, type: 3}
+  m_Shader: {fileID: 4800000, guid: ea2df8f50ac68ff4298839314ff2ce57, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords:
-  - _EMISSION
-  m_LightmapFlags: 2
+  m_ValidKeywords:
+  - _LAVA_BUBBLES
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: 2000
+  m_CustomRenderQueue: -1
   stringTagMap: {}
-  disabledShaderPasses:
-  - MOTIONVECTORS
+  disabledShaderPasses: []
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _LavaNormal:
-        m_Texture: {fileID: 2800000, guid: 81198413f27ead04baca09440f2cf9cd, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _LavaTex:
+    - _MainTex:
         m_Texture: {fileID: 2800000, guid: 186e6d5562fd04445a606881f675ae77, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _NormalFromTexture_baab837276c243419950343fa3f5c5bc_Texture_0:
-        m_Texture: {fileID: 2800000, guid: f020ae19e1c3863459b24c9010bdb6d8, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SmokeTex:
-        m_Texture: {fileID: 2800000, guid: c9cddf36de4a01542866d59e7b126154, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BackGround_Strenght: 0
-    - _BottomPower: 0
-    - _Frenselpower: 0.6
-    - _LavaNormalSpeed: 0.05
-    - _Metallic: 0
-    - _NoiseAmount: 0
-    - _NoiseScale: 8
-    - _Normal_Strength: 0.15
-    - _Power: 1
-    - _QueueControl: 0
-    - _QueueOffset: 0
-    - _Smoke_Int: 1
-    - _Smoothness: 0.15
-    - _VoronoiAO: 0.7
-    - _VoronoiAmount: -0.05
-    - _VoronoiScale: 5
-    - _XRMotionVectorsPass: 1
+    - _Brightness: 0.8
+    - _BubbleCell: 3.5
+    - _BubbleChance: 0.5
+    - _BubbleInterval: 6
+    - _BubbleIntervalJitter: 0.5
+    - _BubbleLife: 2
+    - _BubbleLifeMax: 2.4
+    - _BubbleLifeMin: 0.9
+    - _BubbleOutlineWidth: 0.028
+    - _BubbleSize: 0.22
+    - _BubbleSizeMax: 0.22
+    - _BubbleSizeMin: 0.1
+    - _Bubbles: 1
+    - _GlowSoftness: 0.15
+    - _GlowStrength: 0.3
+    - _GlowThreshold: 0.55
+    - _PulseSpeed: 1
+    - _Saturation: 0.9
+    - _TileSize: 16
+    - _WobbleScale: 3
+    - _WobbleSpeed: 0.6
+    - _WobbleStrength: 0.012
     m_Colors:
-    - _BottomRemap: {r: 0.5, g: 1, b: 0, a: 0}
-    - _FresnelColor: {r: 0, g: 0, b: 0, a: 1}
-    - _LavaBackground: {r: 7.958114, g: 7.958114, b: 7.958114, a: 0}
-    - _LavaColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
-    - _LavaNormalSpeed: {r: 0.004, g: 0.002, b: 0, a: 0}
-    - _LavaScale: {r: 3, g: 6, b: 0, a: 0}
-    - _LavaScaleNormal: {r: 3, g: 6, b: 0, a: 0}
-    - _LavaSpeed: {r: 0.005, g: 0.002, b: 0, a: 0}
-    - _Lavaremap: {r: 0, g: 1.5, b: 0, a: 0}
-    - _NoiseSpeed: {r: 0, g: 0, b: 0, a: 0}
-    - _VoronoiSpeed: {r: 0.002, g: 0.003, b: 0, a: 0}
+    - _BubbleColor: {r: 1, g: 0.55, b: 0.12, a: 1}
+    - _BubbleHighlight: {r: 1, g: 0.92, b: 0.6, a: 1}
+    - _BubbleLife: {r: 0.6701151, g: 1.422, b: 0, a: 0}
+    - _BubbleOutline: {r: 0.3, g: 0.04, b: 0.03, a: 1}
+    - _BubbleSize: {r: 0.067, g: 0.254, b: 0, a: 0}
+    - _FlowSpeed: {r: 0.02, g: 0.01, b: 0, a: 0}
+    - _GlowColor: {r: 1.2, g: 0.55, b: 0.12, a: 1}
+    - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -98,6 +98,55 @@ public class PopupResultRequest : UIPopupRequest
     public bool showStarsAnimation;
     public int starMask;
     public int newStarMask;
+
+    // [리뉴얼 결과창] 아래 값이 있으면 요약 문장 대신 기록 칸·목표 줄·순위표로 나눠 보여준다 (리치텍스트 없이)
+    public List<PopupResultStat> stats = new List<PopupResultStat>();
+    public List<PopupResultGoal> goals = new List<PopupResultGoal>();
+    public PopupResultRanking ranking;
+
+    public bool HasDetails => stats.Count > 0 || goals.Count > 0 || ranking != null;
+}
+
+/// <summary>결과창 기록 칸 하나 (클리어 타임/낙하/최고 기록 등). 아이콘은 프리팹 칸 순서로 정해진다.</summary>
+public class PopupResultStat
+{
+    public string label;
+    public string value;
+    /// <summary>비어 있지 않으면 칸 옆에 강조 배지로 표시 (예: 최고 기록 갱신).</summary>
+    public string badge;
+}
+
+public enum PopupResultGoalState
+{
+    Achieved,
+    PreviouslyAchieved,
+    NotAchieved,
+}
+
+/// <summary>결과창 목표(별) 줄 하나.</summary>
+public class PopupResultGoal
+{
+    public string label;
+    public PopupResultGoalState state;
+    public bool isNew;
+}
+
+/// <summary>결과창 순위표.</summary>
+public class PopupResultRanking
+{
+    public int rank;
+    public bool isNewRecord;
+    public List<PopupResultRankLine> lines = new List<PopupResultRankLine>();
+}
+
+/// <summary>순위표 한 줄. isGap이면 "···" 구분 줄.</summary>
+public class PopupResultRankLine
+{
+    public int rank;
+    public string name;
+    public string time;
+    public bool isMine;
+    public bool isGap;
 }
 
 /// <summary>결과창 + 보상 아이템 목록.</summary>

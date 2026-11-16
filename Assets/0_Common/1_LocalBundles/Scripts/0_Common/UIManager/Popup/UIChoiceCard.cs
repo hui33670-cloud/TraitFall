@@ -59,18 +59,7 @@ public class UIChoiceCard : MonoBehaviour
         }
 
         int idx = Mathf.Clamp((int)option.rarity, 0, 3);
-        if (_frameImage != null)
-        {
-            if (_rarityFrames != null && _rarityFrames.Length > idx && _rarityFrames[idx] != null)
-            {
-                _frameImage.sprite = _rarityFrames[idx];
-                _frameImage.color = Color.white;
-            }
-            else if (_rarityColors != null && _rarityColors.Length > idx)
-            {
-                _frameImage.color = _rarityColors[idx];
-            }
-        }
+        ApplyRenewVisuals(idx);
 
         if (_iconImage != null)
         {
@@ -87,9 +76,126 @@ public class UIChoiceCard : MonoBehaviour
         _button.onClick.AddListener(() => onClicked?.Invoke(this));
     }
 
+    private void ApplyRenewVisuals(int idx)
+    {
+        var theme = HRenewUIThemeAssets.Load();
+        Color rarityCol = _rarityColors != null && _rarityColors.Length > idx ? _rarityColors[idx] : Color.white;
+
+        if (_frameImage != null)
+        {
+            if (theme != null && theme.panelBase != null)
+            {
+                _frameImage.sprite = theme.panelBase;
+                _frameImage.type = Image.Type.Sliced;
+                _frameImage.color = Color.Lerp(Color.white, rarityCol, 0.18f);
+            }
+            else if (_rarityFrames != null && _rarityFrames.Length > idx && _rarityFrames[idx] != null)
+            {
+                _frameImage.sprite = _rarityFrames[idx];
+                _frameImage.color = Color.white;
+            }
+            else
+            {
+                _frameImage.color = rarityCol;
+            }
+        }
+
+        if (theme == null) return;
+
+        Transform container = _iconImage != null && _iconImage.transform.parent != null
+            ? _iconImage.transform.parent
+            : transform;
+
+        if (_iconImage != null && theme.cardMedallion != null)
+        {
+            var medImg = EnsureDecorImage(container, "R_Medallion", theme.cardMedallion, Image.Type.Simple, _iconImage.transform.GetSiblingIndex());
+            var mRect = medImg.rectTransform;
+            mRect.anchorMin = new Vector2(0.5f, 0.71f);
+            mRect.anchorMax = new Vector2(0.5f, 0.71f);
+            mRect.sizeDelta = new Vector2(124f, 124f);
+            mRect.anchoredPosition = Vector2.zero;
+            medImg.preserveAspect = true;
+            medImg.color = Color.Lerp(Color.white, rarityCol, 0.25f);
+
+            var iRect = _iconImage.rectTransform;
+            iRect.anchorMin = new Vector2(0.5f, 0.71f);
+            iRect.anchorMax = new Vector2(0.5f, 0.71f);
+            iRect.sizeDelta = new Vector2(96f, 96f);
+            iRect.anchoredPosition = Vector2.zero;
+            _iconImage.preserveAspect = true;
+        }
+
+        if (_titleText != null && theme.questRibbon != null)
+        {
+            var ribImg = EnsureDecorImage(container, "R_NameRibbon", theme.questRibbon, Image.Type.Sliced, _titleText.transform.GetSiblingIndex());
+            var rRect = ribImg.rectTransform;
+            rRect.anchorMin = new Vector2(0.5f, 0.43f);
+            rRect.anchorMax = new Vector2(0.5f, 0.43f);
+            rRect.sizeDelta = new Vector2(198f, 40f);
+            rRect.anchoredPosition = Vector2.zero;
+
+            var tRect = _titleText.rectTransform;
+            tRect.anchorMin = new Vector2(0.5f, 0.43f);
+            tRect.anchorMax = new Vector2(0.5f, 0.43f);
+            tRect.sizeDelta = new Vector2(162f, 32f);
+            tRect.anchoredPosition = Vector2.zero;
+            _titleText.alignment = TextAlignmentOptions.Center;
+            _titleText.color = new Color(1f, 0.965f, 0.863f, 1f);
+            _titleText.fontSize = 17f;
+        }
+
+        if (_descText != null && theme.questRowBar != null)
+        {
+            var plateImg = EnsureDecorImage(container, "R_DescPlate", theme.questRowBar, Image.Type.Sliced, _descText.transform.GetSiblingIndex());
+            var pRect = plateImg.rectTransform;
+            pRect.anchorMin = new Vector2(0.5f, 0.20f);
+            pRect.anchorMax = new Vector2(0.5f, 0.20f);
+            pRect.sizeDelta = new Vector2(178f, 76f);
+            pRect.anchoredPosition = Vector2.zero;
+
+            var dRect = _descText.rectTransform;
+            dRect.anchorMin = new Vector2(0.5f, 0.20f);
+            dRect.anchorMax = new Vector2(0.5f, 0.20f);
+            dRect.sizeDelta = new Vector2(158f, 66f);
+            dRect.anchoredPosition = Vector2.zero;
+            _descText.alignment = TextAlignmentOptions.Center;
+            _descText.color = new Color(0.941f, 0.894f, 0.804f, 1f);
+            _descText.fontSize = 13f;
+        }
+
+        if (_selectedHighlight != null && theme.cardHoverGlow != null)
+        {
+            var hImg = _selectedHighlight.GetComponent<Image>();
+            if (hImg != null)
+            {
+                hImg.sprite = theme.cardHoverGlow;
+                hImg.color = new Color(rarityCol.r, rarityCol.g, rarityCol.b, 0.9f);
+                var hRect = hImg.rectTransform;
+                hRect.anchorMin = Vector2.zero;
+                hRect.anchorMax = Vector2.one;
+                hRect.offsetMin = new Vector2(-22f, -22f);
+                hRect.offsetMax = new Vector2(22f, 22f);
+            }
+        }
+    }
+
+    private static Image EnsureDecorImage(Transform parent, string objName, Sprite sprite, Image.Type imgType, int targetSibling)
+    {
+        var existing = parent.Find(objName);
+        GameObject go = existing != null ? existing.gameObject : new GameObject(objName, typeof(RectTransform), typeof(Image));
+        if (existing == null) go.transform.SetParent(parent, false);
+        go.transform.SetSiblingIndex(Mathf.Clamp(targetSibling, 0, Mathf.Max(0, parent.childCount - 1)));
+        var img = go.GetComponent<Image>();
+        img.sprite = sprite;
+        img.type = imgType;
+        img.raycastTarget = false;
+        return img;
+    }
+
     private void EnsureCardAssets()
     {
-        if (_rarityFrames == null || _rarityFrames.Length == 0)
+        var renewTheme = HRenewUIThemeAssets.Load();
+        if (renewTheme == null && (_rarityFrames == null || _rarityFrames.Length == 0))
         {
             var f0 = Resources.Load<Sprite>("UI/card_frame_common");
             var f1 = Resources.Load<Sprite>("UI/card_frame_rare");
@@ -106,7 +212,9 @@ public class UIChoiceCard : MonoBehaviour
             var hImg = _selectedHighlight.GetComponent<Image>();
             if (hImg != null && hImg.sprite == null)
             {
-                var glow = Resources.Load<Sprite>("UI/card_selected_glow");
+                var glow = renewTheme != null && renewTheme.cardHoverGlow != null
+                    ? renewTheme.cardHoverGlow
+                    : Resources.Load<Sprite>("UI/card_selected_glow");
                 if (glow != null)
                 {
                     hImg.sprite = glow;

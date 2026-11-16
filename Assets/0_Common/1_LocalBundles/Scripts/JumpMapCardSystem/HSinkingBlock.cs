@@ -16,6 +16,7 @@ public class HSinkingBlock : PuzzleInteractableObject
     private Vector3 _topPosition;
     private float _currentSinkOffset = 0f;
     private float _dustTimer = 0f;
+    private bool _wasWeighted = false;
 
     public override bool IsMovingPlatform => true;
     public override bool CanAcceptCard(CardData card) => false;
@@ -30,6 +31,11 @@ public class HSinkingBlock : PuzzleInteractableObject
     {
         var ridingPlayer = GetRidingPlayer();
         bool isWeighted = ridingPlayer != null;
+        if (isWeighted && !_wasWeighted)
+        {
+            HSoundMng.PlayEffect(SoundClipNames.PlatformSink);
+        }
+        _wasWeighted = isWeighted;
 
         float targetOffset = isWeighted ? sinkDepth : 0f;
         float speed = isWeighted ? sinkSpeed : riseSpeed;

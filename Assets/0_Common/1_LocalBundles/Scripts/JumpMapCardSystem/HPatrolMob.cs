@@ -321,7 +321,7 @@ public class HPatrolMob : HStageObject
         _isDefeated = true;
         if (_contact != null) _contact.enabled = false;
 
-        HSoundMng.PlayButtonClick();
+        HSoundMng.PlayEffect(SoundClipNames.MonsterStomp);
         if (HQuarterViewCamera.I != null)
         {
             HQuarterViewCamera.I.TriggerFovPunch(4.2f);
