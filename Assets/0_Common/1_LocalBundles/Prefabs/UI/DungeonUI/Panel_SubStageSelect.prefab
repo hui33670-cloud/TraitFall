@@ -4741,7 +4741,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -60, y: 0}
+  m_SizeDelta: {x: -208, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &7352851717936950710
 MonoBehaviour:
@@ -4806,6 +4806,7 @@ GameObject:
   - component: {fileID: 8205736638443192188}
   - component: {fileID: 4977285317233611124}
   - component: {fileID: 8890569921787268530}
+  - component: {fileID: 2339212723457553783}
   m_Layer: 0
   m_Name: BgOverlay
   m_TagString: Untagged
@@ -4870,6 +4871,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2339212723457553783
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5009644956076895491}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6d60749cbb0e294a9ebd557b23d6e52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HRenewFullScreenRect
 --- !u!1 &5072260766632660252
 GameObject:
   m_ObjectHideFlags: 0
@@ -7272,7 +7285,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "<b><color=#FFF4D0>< \uD14C\uB9C8 \uC120\uD0DD</color></b>"
+  m_text: "<b><color=#FFF4D0>< \uCC55\uD130 \uC120\uD0DD</color></b>"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}
   m_sharedMaterial: {fileID: 5733243195091904634, guid: 2c378e4a68213814aa392364fa9af45b, type: 2}

@@ -110,6 +110,16 @@ public class HStormAbyssAtmosphere : MonoBehaviour
     private AudioSource _audioSource;
     private Coroutine _soundFadeRoutine;
 
+    private Mesh _cloudQuadMesh;
+    private bool _ownsCloudMaterial;
+    private bool _ownsLightningMaterial;
+    private readonly List<Vector3> _boltPointsBuffer = new List<Vector3>(20);
+    private readonly List<Vector3> _branchPointsBuffer = new List<Vector3>(12);
+    private readonly WaitForSeconds _waitPreFlash = new WaitForSeconds(0.04f);
+    private readonly WaitForSeconds _waitDarkGap = new WaitForSeconds(0.025f);
+    private readonly WaitForSeconds _waitMainFlash = new WaitForSeconds(0.11f);
+    private readonly WaitForSeconds _waitAfterPulse = new WaitForSeconds(0.05f);
+
 
 
     private float _nextStrikeTime;
@@ -135,6 +145,8 @@ public class HStormAbyssAtmosphere : MonoBehaviour
     public static HStormAbyssAtmosphere EnsureAtmosphere()
 
     {
+
+        if (HChapterContext.IsForestScene()) return null;
 
         if (_instance != null) return _instance;
 
@@ -225,6 +237,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
                 {
 
                     cloudMaterial = new Material(s);
+                    _ownsCloudMaterial = true;
 
                     cloudMaterial.SetFloat("_Surface", 1);
 
@@ -277,6 +290,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
                 {
 
                     lightningMaterial = new Material(s);
+                    _ownsLightningMaterial = true;
 
                     lightningMaterial.SetFloat("_Surface", 1);
 
@@ -387,7 +401,8 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
         // 3. 구름 레이어 생성
 
-        Mesh quadMesh = CreateQuadMesh();
+        _cloudQuadMesh = CreateQuadMesh();
+        Mesh quadMesh = _cloudQuadMesh;
 
 
 
@@ -621,7 +636,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
     {
 
-        lr.material = lightningMaterial;
+        lr.sharedMaterial = lightningMaterial;
 
         lr.startWidth = startWidth;
 
@@ -753,9 +768,17 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
     {
 
-        if (_mainCam == null) _mainCam = Camera.main;
+        if (_mainCam == null || !_mainCam.isActiveAndEnabled) _mainCam = Camera.main;
 
         Transform camTrans = _mainCam != null ? _mainCam.transform : null;
+
+        if (camTrans != null && (camTrans.position - transform.position).sqrMagnitude > 400f * 400f)
+
+        {
+
+            return;
+
+        }
 
         float dt = Time.deltaTime;
 
@@ -845,7 +868,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
 
 
-        if (_mainCam == null) _mainCam = Camera.main;
+        if (_mainCam == null || !_mainCam.isActiveAndEnabled) _mainCam = Camera.main;
 
 
 
@@ -867,21 +890,18 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
 
 
-        // 2. 지그재그 낙뢰 경로 생성
+        // 2. 지그재그 낙뢰 경로 생성 (재사용 버퍼로 GC 할당 차단)
 
-        List<Vector3> mainPoints = GenerateJaggedBoltPoints(startPt, endPt, 16, 2.2f);
+        GenerateJaggedBoltPoints(_boltPointsBuffer, startPt, endPt, 16, 2.2f);
+        bool hasBranch = false;
 
-        List<Vector3> branchPoints = null;
-
-
-
-        if (mainPoints.Count > 10)
+        if (_boltPointsBuffer.Count > 10)
 
         {
 
             int branchIdx = Random.Range(6, 11);
 
-            Vector3 branchStart = mainPoints[branchIdx];
+            Vector3 branchStart = _boltPointsBuffer[branchIdx];
 
             Vector3 branchDir = (endPt - startPt).normalized;
 
@@ -889,7 +909,8 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
             Vector3 branchEnd = branchStart + branchSide * Random.Range(10f, 18f) + Vector3.down * Random.Range(5f, 10f);
 
-            branchPoints = GenerateJaggedBoltPoints(branchStart, branchEnd, 8, 1.4f);
+            GenerateJaggedBoltPoints(_branchPointsBuffer, branchStart, branchEnd, 8, 1.4f);
+            hasBranch = _branchPointsBuffer.Count > 0;
 
         }
 
@@ -901,19 +922,21 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
         {
 
-            _mainBoltLine.positionCount = mainPoints.Count;
+            _mainBoltLine.positionCount = _boltPointsBuffer.Count;
 
-            _mainBoltLine.SetPositions(mainPoints.ToArray());
+            for (int i = 0; i < _boltPointsBuffer.Count; i++)
+                _mainBoltLine.SetPosition(i, _boltPointsBuffer[i]);
 
         }
 
-        if (_branchBoltLine != null && branchPoints != null)
+        if (_branchBoltLine != null && hasBranch)
 
         {
 
-            _branchBoltLine.positionCount = branchPoints.Count;
+            _branchBoltLine.positionCount = _branchPointsBuffer.Count;
 
-            _branchBoltLine.SetPositions(branchPoints.ToArray());
+            for (int i = 0; i < _branchPointsBuffer.Count; i++)
+                _branchBoltLine.SetPosition(i, _branchPointsBuffer[i]);
 
         }
 
@@ -947,7 +970,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
         SetAtmosphereLight(0.55f, 1.2f, 0.4f);
 
-        yield return new WaitForSeconds(0.04f);
+        yield return _waitPreFlash;
 
 
 
@@ -955,7 +978,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
         SetAtmosphereLight(0.28f, 0f, 0f);
 
-        yield return new WaitForSeconds(0.025f);
+        yield return _waitDarkGap;
 
 
 
@@ -963,7 +986,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
         if (_mainBoltLine != null) _mainBoltLine.enabled = true;
 
-        if (_branchBoltLine != null && branchPoints != null) _branchBoltLine.enabled = true;
+        if (_branchBoltLine != null && hasBranch) _branchBoltLine.enabled = true;
 
 
 
@@ -983,7 +1006,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
 
 
-        yield return new WaitForSeconds(0.11f);
+        yield return _waitMainFlash;
 
 
 
@@ -991,7 +1014,7 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
         SetAtmosphereLight(0.62f, 1.5f, 0.5f);
 
-        yield return new WaitForSeconds(0.05f);
+        yield return _waitAfterPulse;
 
 
 
@@ -1037,11 +1060,12 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
 
 
-    private List<Vector3> GenerateJaggedBoltPoints(Vector3 start, Vector3 end, int segments, float maxJitter)
+    private static void GenerateJaggedBoltPoints(List<Vector3> points, Vector3 start, Vector3 end, int segments, float maxJitter)
 
     {
 
-        var points = new List<Vector3>(segments + 1) { start };
+        points.Clear();
+        points.Add(start);
 
         Vector3 totalDiff = end - start;
 
@@ -1086,8 +1110,6 @@ public class HStormAbyssAtmosphere : MonoBehaviour
 
 
         points.Add(end);
-
-        return points;
 
     }
 
@@ -1200,6 +1222,24 @@ public class HStormAbyssAtmosphere : MonoBehaviour
     private void OnDestroy()
 
     {
+
+        StopAllCoroutines();
+
+        if (_cloudQuadMesh != null)
+        {
+            Destroy(_cloudQuadMesh);
+            _cloudQuadMesh = null;
+        }
+        if (_ownsCloudMaterial && cloudMaterial != null)
+        {
+            Destroy(cloudMaterial);
+            cloudMaterial = null;
+        }
+        if (_ownsLightningMaterial && lightningMaterial != null)
+        {
+            Destroy(lightningMaterial);
+            lightningMaterial = null;
+        }
 
         if (_instance == this)
 

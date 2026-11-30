@@ -64,14 +64,17 @@ public class HGameInstance : Singleton<HGameInstance>
     /// </summary>
     public HPlayerInfo playerInfo;
 
+    private const float NetworkCheckInterval = 3.0f;
+    private float _nextNetworkCheckTime;
+
     protected HGameInstance() { }
 
 
     private void Awake()
     {
-        QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = fixedFrame;
-        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        ApplyRuntimePerformanceDefaults();
+        if (fixedFrame > 0)
+            Application.targetFrameRate = fixedFrame;
 
         if (m_Instance == null)
             m_Instance = this;
@@ -105,7 +108,11 @@ public class HGameInstance : Singleton<HGameInstance>
 
     private void Update()
     {
-        NetworkStateCheck();
+        if (Time.unscaledTime >= _nextNetworkCheckTime)
+        {
+            _nextNetworkCheckTime = Time.unscaledTime + NetworkCheckInterval;
+            NetworkStateCheck();
+        }
         CheckGlobalCheatKeys();
     }
 
@@ -181,7 +188,7 @@ public class HGameInstance : Singleton<HGameInstance>
             if (networkType != E_NETWORK.NO_NETWORK)
             {
                 networkType = E_NETWORK.NO_NETWORK;
-                OnNetEvent("NO_NETWORK");
+                OnNetEvent?.Invoke("NO_NETWORK");
             }
         }
 
@@ -202,6 +209,122 @@ public class HGameInstance : Singleton<HGameInstance>
     //====================================================================================
     //====================================================================================
     //====================================================================================
+    /// <summary>
+    /// 모바일 빌드 런타임에서 에디터/PC와 동일한 밝기·툰·아웃라인·메인 그림자 화질은 유지하되
+    /// 과도한 4096 그림자 아틀라스와 장거리 그림자 연산만 완화해 프레임을 안정화합니다.
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void ApplyRuntimePerformanceDefaults()
+    {
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 60;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        ApplyMobileRenderOptimizations();
+#if !UNITY_EDITOR
+        if (!Debug.isDebugBuild)
+        {
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
+            Debug.unityLogger.filterLogType = LogType.Error;
+        }
+#endif
+    }
+
+#if !UNITY_EDITOR
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void RegisterReleaseSceneHooks()
+    {
+        if (Debug.isDebugBuild) return;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedRelease;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedRelease;
+        StripReleaseDebugConsole();
+    }
+
+    private static void OnSceneLoadedRelease(
+        UnityEngine.SceneManagement.Scene scene,
+        UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        StripReleaseDebugConsole();
+    }
+
+    private static void StripReleaseDebugConsole()
+    {
+        if (Debug.isDebugBuild) return;
+        var managers = UnityEngine.Object.FindObjectsByType<IngameDebugConsole.DebugLogManager>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < managers.Length; i++)
+        {
+            if (managers[i] != null)
+                UnityEngine.Object.Destroy(managers[i].gameObject);
+        }
+    }
+#endif
+
+    private static void ApplyMobileRenderOptimizations()
+    {
+#if !UNITY_EDITOR && (UNITY_ANDROID || UNITY_IOS)
+        EnsureMobileSupportedQualityLevel();
+        var urp = (QualitySettings.renderPipeline ?? UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline)
+            as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+        if (urp != null)
+        {
+            if (urp.mainLightShadowmapResolution > 2048)
+                urp.mainLightShadowmapResolution = 2048;
+            if (urp.additionalLightsShadowmapResolution > 1024)
+                urp.additionalLightsShadowmapResolution = 1024;
+            if (urp.shadowDistance > 60f)
+                urp.shadowDistance = 60f;
+            if (urp.msaaSampleCount > 2)
+                urp.msaaSampleCount = 2;
+            urp.supportsCameraDepthTexture = false;
+            urp.supportsCameraOpaqueTexture = false;
+        }
+#endif
+    }
+
+#if !UNITY_EDITOR && (UNITY_ANDROID || UNITY_IOS)
+    /// <summary>
+    /// 플랫폼 기본 품질이 누락되어 MainLight=Disabled/Additional=PerVertex(Very Low/Low)로 떨어져
+    /// 툰 셰이더 전체가 검게 렌더링되는 것을 막기 위해 메인·포인트 픽셀 조명이 켜진 High 이상 품질을 보장합니다.
+    /// </summary>
+    private static void EnsureMobileSupportedQualityLevel()
+    {
+        var currentUrp = (QualitySettings.renderPipeline ?? UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline)
+            as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+        if (IsMobileSupportedLitPipeline(currentUrp))
+            return;
+
+        string[] qualityNames = QualitySettings.names;
+        int targetIndex = -1;
+        for (int i = 0; i < qualityNames.Length; i++)
+        {
+            var candidate = QualitySettings.GetRenderPipelineAssetAt(i)
+                as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if (!IsMobileSupportedLitPipeline(candidate))
+                continue;
+
+            if (string.Equals(qualityNames[i], "High", StringComparison.OrdinalIgnoreCase))
+            {
+                targetIndex = i;
+                break;
+            }
+
+            if (targetIndex < 0)
+                targetIndex = i;
+        }
+
+        if (targetIndex >= 0 && targetIndex != QualitySettings.GetQualityLevel())
+            QualitySettings.SetQualityLevel(targetIndex, true);
+    }
+
+    private static bool IsMobileSupportedLitPipeline(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp)
+    {
+        return urp != null
+            && urp.mainLightRenderingMode != UnityEngine.Rendering.Universal.LightRenderingMode.Disabled
+            && urp.additionalLightsRenderingMode == UnityEngine.Rendering.Universal.LightRenderingMode.PerPixel;
+    }
+#endif
+
     /// <summary>
     /// 네트워크 비활성화 이벤트
     /// </summary>

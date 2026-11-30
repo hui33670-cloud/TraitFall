@@ -300,6 +300,9 @@ public static class UIMng
     /// <summary>메시지 박스가 떠 있는지. 떠 있는 동안 다른 UI의 ESC/뒤로가기 처리는 무시해야 한다.</summary>
     public static bool IsMsgBoxOpen => _activeMsgBox != null;
 
+    /// <summary>공용 팝업이 떠 있는지.</summary>
+    public static bool IsPopupOpen => _activePopup != null;
+
     /// <summary>MsgBox를 띄울 수 있는 상태인지(UIRoot 바인딩 + MsgBox 프리팹 연결).</summary>
     public static bool CanShowMsgBox => _msgBoxPool != null;
 

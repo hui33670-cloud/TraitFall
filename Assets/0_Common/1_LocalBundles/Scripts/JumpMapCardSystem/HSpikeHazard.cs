@@ -6,7 +6,7 @@ using UnityEngine;
 /// - 스테이지 바닥(SpikeFloor): 용암 아래 보이지 않는 즉사 트리거만 유지
 /// - 발판 상단 가시 구간: 단조 흑철 트랩 베이스 프레임 + 8각 피스톤 소켓 링 + 8면체 연마 강철 칼날 + 핏빛 예리한 창끝으로 구성
 /// </summary>
-public class HSpikeHazard : HStageObject
+public class HSpikeHazard : HStageObject, IForestPurifiable
 {
     [Header("[가시 설정]")]
     [Tooltip("가시가 깔리는 영역 (X: 가로, Y: 세로(Z축 깊이))")]
@@ -27,6 +27,59 @@ public class HSpikeHazard : HStageObject
     private static Material _ironBaseMaterial;
     private static Material _steelBladeMaterial;
     private static Material _crimsonTipMaterial;
+
+    private const float BindRetryInterval = 0.2f;
+    private PuzzleInteractableObject _ridePlatform;
+    private Collider _rideCollider;
+    private Vector3 _startPos;
+    private Quaternion _startRot;
+    private bool _hasStartPose;
+    private bool _hasRidePlatform;
+    private float _bindSearchTimer;
+    private float _nextBindRetryTime;
+    private bool _hasLastPlatPose;
+    private Vector3 _lastPlatPos;
+    private Quaternion _lastPlatRot;
+    private Vector3 _lastPlatScale;
+    private Vector3 _initialPlatformScale = Vector3.one;
+    private Quaternion _initialPlatformRot = Quaternion.identity;
+    private Quaternion _initialRelRot = Quaternion.identity;
+    private Vector3 _localOffsetFromPlatform;
+    private float _surfaceTopOffset;
+    private bool _isPurified;
+
+    /// <summary>이 가시 함정이 위에 놓여 연동되는 하단 발판 (SpikeFloor는 null).</summary>
+    public PuzzleInteractableObject RidePlatform => _ridePlatform;
+    public bool IsPurified => _isPurified;
+
+    public bool TryPurify(Vector3 sourcePos)
+    {
+        if (IsFloorKillZone() || _isPurified) return false;
+        _isPurified = true;
+        ApplyPurifiedVisualState();
+        return true;
+    }
+
+    public void RestoreFromPurify()
+    {
+        if (!_isPurified) return;
+        _isPurified = false;
+        ApplyPurifiedVisualState();
+    }
+
+    private void ApplyPurifiedVisualState()
+    {
+        var box = GetComponent<BoxCollider>();
+        if (box != null && !IsFloorKillZone())
+            box.enabled = !_isPurified;
+
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var ch = transform.GetChild(i);
+            if (ch != null)
+                ch.gameObject.SetActive(!_isPurified);
+        }
+    }
 
     protected override void EnsureBaseMaterials()
     {
@@ -68,6 +121,10 @@ public class HSpikeHazard : HStageObject
         solidMaterial = _steelBladeMaterial;
     }
 
+    private Mesh _runtimeBaseMesh;
+    private Mesh _runtimeBladeMesh;
+    private Mesh _runtimeTipMesh;
+
     private void Awake()
     {
         BuildSpikes();
@@ -78,6 +135,198 @@ public class HSpikeHazard : HStageObject
         float triggerHeight = spikeHeight * 0.9f;
         trigger.size = new Vector3(size.x, triggerHeight, size.y);
         trigger.center = new Vector3(0f, triggerHeight * 0.5f + 0.05f, 0f);
+    }
+
+    private void OnEnable()
+    {
+        EnsureStartPose();
+        _nextBindRetryTime = 0f;
+        _hasLastPlatPose = false;
+        if (!_hasRidePlatform)
+            _bindSearchTimer = 0f;
+    }
+
+    private void Start()
+    {
+        EnsureStartPose();
+        TryBindRidePlatform();
+    }
+
+    private void LateUpdate()
+    {
+        if (IsFloorKillZone()) return;
+
+        EnsureStartPose();
+        if (!_hasRidePlatform && _bindSearchTimer < 2f)
+        {
+            _bindSearchTimer += Time.deltaTime;
+            if (_bindSearchTimer >= _nextBindRetryTime)
+            {
+                _nextBindRetryTime = _bindSearchTimer + BindRetryInterval;
+                TryBindRidePlatform();
+            }
+        }
+
+        UpdateSpikeTransform();
+    }
+
+    public override void ResetObject()
+    {
+        base.ResetObject();
+        if (IsFloorKillZone()) return;
+
+        _isPurified = false;
+        ApplyPurifiedVisualState();
+        EnsureStartPose();
+        _nextBindRetryTime = 0f;
+        _hasLastPlatPose = false;
+        transform.SetPositionAndRotation(_startPos, _startRot);
+        if (!_hasRidePlatform)
+            TryBindRidePlatform();
+        UpdateSpikeTransform();
+    }
+
+    private bool IsFloorKillZone()
+    {
+        return hasBaseSlab || gameObject.name.Contains("SpikeFloor");
+    }
+
+    private void EnsureStartPose()
+    {
+        if (_hasStartPose) return;
+        _startPos = transform.position;
+        _startRot = transform.rotation;
+        _hasStartPose = true;
+    }
+
+    private void OnDestroy()
+    {
+        DestroyRuntimeMeshes();
+    }
+
+    private void DestroyRuntimeMeshes()
+    {
+        DestroyRuntimeMesh(ref _runtimeBaseMesh);
+        DestroyRuntimeMesh(ref _runtimeBladeMesh);
+        DestroyRuntimeMesh(ref _runtimeTipMesh);
+    }
+
+    private static void DestroyRuntimeMesh(ref Mesh mesh)
+    {
+        if (mesh == null) return;
+        if (Application.isPlaying) Destroy(mesh);
+        else DestroyImmediate(mesh);
+        mesh = null;
+    }
+
+    private void TryBindRidePlatform()
+    {
+        if (_hasRidePlatform || IsFloorKillZone()) return;
+
+        EnsureStartPose();
+        PuzzleInteractableObject foundPlat = null;
+        Collider foundCol = null;
+
+        if (Physics.Raycast(_startPos + Vector3.up * 0.4f, Vector3.down, out RaycastHit hit, 1.8f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        {
+            var p = hit.collider.GetComponent<PuzzleInteractableObject>() ?? hit.collider.GetComponentInParent<PuzzleInteractableObject>();
+            if (p != null)
+            {
+                foundPlat = p;
+                foundCol = p.GetComponent<Collider>() ?? hit.collider;
+            }
+        }
+
+        if (foundPlat == null)
+        {
+            float bestDist = float.MaxValue;
+            foreach (var plat in PuzzleInteractableObject.AllPlatforms)
+            {
+                if (plat == null || !plat.gameObject.activeInHierarchy) continue;
+                var col = plat.GetComponent<Collider>();
+                if (col == null) continue;
+                Bounds b = col.bounds;
+                if (_startPos.x < b.min.x - 0.25f || _startPos.x > b.max.x + 0.25f ||
+                    _startPos.z < b.min.z - 0.25f || _startPos.z > b.max.z + 0.25f)
+                    continue;
+                float gapY = Mathf.Abs(_startPos.y - b.max.y);
+                if (gapY > 0.8f) continue;
+
+                float dist = Vector2.Distance(new Vector2(_startPos.x, _startPos.z), new Vector2(b.center.x, b.center.z)) + gapY;
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    foundPlat = plat;
+                    foundCol = col;
+                }
+            }
+        }
+
+        if (foundPlat == null) return;
+
+        _ridePlatform = foundPlat;
+        _rideCollider = foundCol ?? foundPlat.GetComponent<Collider>();
+
+        Transform platTr = _ridePlatform.transform;
+        _initialPlatformRot = platTr.rotation;
+        _initialPlatformScale = platTr.localScale;
+        _initialRelRot = Quaternion.Inverse(_initialPlatformRot) * _startRot;
+
+        Vector3 horizDiff = _startPos - platTr.position;
+        horizDiff.y = 0f;
+        _localOffsetFromPlatform = Quaternion.Inverse(_initialPlatformRot) * horizDiff;
+
+        float topY = GetPlatformTopY(platTr, _rideCollider);
+        _surfaceTopOffset = _startPos.y - topY;
+        _hasLastPlatPose = false;
+        _hasRidePlatform = true;
+    }
+
+    private void UpdateSpikeTransform()
+    {
+        if (!_hasRidePlatform || _ridePlatform == null) return;
+
+        Transform platTr = _ridePlatform.transform;
+        Vector3 curPos = platTr.position;
+        Quaternion platRot = platTr.rotation;
+        Vector3 curScale = platTr.localScale;
+
+        if (_hasLastPlatPose &&
+            (curPos - _lastPlatPos).sqrMagnitude <= 1e-8f &&
+            (curScale - _lastPlatScale).sqrMagnitude <= 1e-8f &&
+            Quaternion.Angle(platRot, _lastPlatRot) <= 0.001f)
+        {
+            return;
+        }
+
+        Vector3 scaleRatio = new Vector3(
+            Mathf.Abs(_initialPlatformScale.x) > 0.0001f ? curScale.x / _initialPlatformScale.x : 1f,
+            1f,
+            Mathf.Abs(_initialPlatformScale.z) > 0.0001f ? curScale.z / _initialPlatformScale.z : 1f);
+
+        Vector3 scaledLocal = Vector3.Scale(_localOffsetFromPlatform, scaleRatio);
+        Vector3 anchor = curPos + platRot * scaledLocal;
+        anchor.y = GetPlatformTopY(platTr, _rideCollider) + _surfaceTopOffset;
+
+        transform.SetPositionAndRotation(anchor, platRot * _initialRelRot);
+        _lastPlatPos = curPos;
+        _lastPlatRot = platRot;
+        _lastPlatScale = curScale;
+        _hasLastPlatPose = true;
+    }
+
+    private static float GetPlatformTopY(Transform platTr, Collider col)
+    {
+        if (col is BoxCollider bc)
+        {
+            return platTr.TransformPoint(bc.center).y + bc.size.y * 0.5f * Mathf.Abs(platTr.lossyScale.y);
+        }
+        if (col != null)
+        {
+            Physics.SyncTransforms();
+            return col.bounds.max.y;
+        }
+        return platTr.position.y + Mathf.Abs(platTr.lossyScale.y) * 0.5f;
     }
 
     private void OnTriggerEnter(Collider other)
@@ -92,6 +341,7 @@ public class HSpikeHazard : HStageObject
 
     private void TryKill(Collider other)
     {
+        if (_isPurified && !IsFloorKillZone()) return;
         if (TryGetPlayer(other, out var player))
         {
             bool isLavaFloor = hasBaseSlab || gameObject.name.Contains("SpikeFloor") || gameObject.name.IndexOf("Lava", System.StringComparison.OrdinalIgnoreCase) >= 0;
@@ -104,6 +354,7 @@ public class HSpikeHazard : HStageObject
     public void BuildSpikes()
     {
         EnsureBaseMaterials();
+        DestroyRuntimeMeshes();
         // 기존 자식 메쉬 정리 (중복 생성 방지)
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
@@ -119,6 +370,9 @@ public class HSpikeHazard : HStageObject
         }
 
         BuildHighDetailSpikeTrap(out Mesh ironBaseMesh, out Mesh steelBladeMesh, out Mesh crimsonTipMesh);
+        _runtimeBaseMesh = ironBaseMesh;
+        _runtimeBladeMesh = steelBladeMesh;
+        _runtimeTipMesh = crimsonTipMesh;
 
         // 1. 단조 흑철 트랩 베이스 프레임 & 8각 소켓 링
         var baseObj = new GameObject("TrapIronBase", typeof(MeshFilter), typeof(MeshRenderer));

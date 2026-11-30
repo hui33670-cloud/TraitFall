@@ -15,6 +15,7 @@ using UnityEngine;
 public static class JumpMapStageValidator
 {
     private const string ScenePath = "Assets/Scenes/4_GameScene.unity";
+    private const string ForestScenePath = "Assets/Scenes/4_ForestGameScene.unity";
     private const int PassiveCount = 3;
     private const int MinCardEdges = 3;
 
@@ -60,6 +61,103 @@ public static class JumpMapStageValidator
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         bool isOk = Run();
         EditorApplication.Exit(isOk ? 0 : 1);
+    }
+
+    [MenuItem("Tools/TraitFall/Validate Forest Stages")]
+    public static void RunForestFromMenu()
+    {
+        var active = EditorSceneManager.GetActiveScene();
+        if (active.path != ForestScenePath)
+        {
+            EditorUtility.DisplayDialog("숲 챕터 스테이지 검증", "4_ForestGameScene을 연 상태에서 실행해주세요.", "확인");
+            return;
+        }
+        bool isOk = RunForest();
+        EditorUtility.DisplayDialog("숲 챕터 스테이지 검증", isOk ? "숲 5개 스테이지 모두 통과 (Console 확인)" : "실패 항목이 있습니다 (Console 확인)", "확인");
+    }
+
+    public static void RunForestBatch()
+    {
+        EditorSceneManager.OpenScene(ForestScenePath, OpenSceneMode.Single);
+        bool isOk = RunForest();
+        EditorApplication.Exit(isOk ? 0 : 1);
+    }
+
+    public static bool RunForest()
+    {
+        var report = new StringBuilder();
+        bool isOk = true;
+        Physics.SyncTransforms();
+
+        var player = Object.FindFirstObjectByType<HPlatformerPlayer>();
+        float jumpHeight = player != null ? player.jumpHeight : 2.4f;
+        float gravity = player != null ? Mathf.Abs(player.gravity) : 22f;
+        float moveSpeed = player != null ? player.moveSpeed : 8.5f;
+        report.AppendLine($"[숲 챕터 검증] 점프높이 {jumpHeight:F2}m / 중력 {gravity:F1} / 이속 {moveSpeed:F1}");
+
+        var db = AssetDatabase.LoadAssetAtPath<JumpMapStageDatabase>(JumpMapStageDatabase.ASSET_PATH);
+        if (db != null) db.LoadFromJson();
+        if (db == null || db.stages == null)
+        {
+            Debug.LogError("[숲 검증 실패] JumpMapStageDatabase를 읽을 수 없습니다.");
+            return false;
+        }
+
+        var rootObjects = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+        var originalActive = new Dictionary<GameObject, bool>();
+        foreach (var r in rootObjects)
+        {
+            if (r != null && IsCoursePlatformRoot(r.name)) originalActive[r] = r.activeSelf;
+        }
+
+        try
+        {
+            for (int i = 0; i < db.stages.Count; i++)
+            {
+                var stage = db.stages[i];
+                if (HChapterContext.GetChapterFromStorageStage(stage.stageNumber) != 2) continue;
+
+                int localStage = HChapterContext.ToLocalStageNumber(stage.stageNumber);
+                ActivateCourseRootsOnly(rootObjects, localStage);
+                PuzzleInteractableObject.InvalidateStageCaches();
+                Physics.SyncTransforms();
+
+                var stageGoals = Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var stageMarkers = Object.FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var stageHazards = Object.FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var stageLadders = Object.FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var stagePlatforms = CollectPlatforms(stageGoals);
+
+                report.AppendLine($"=== 숲 {stage.stageNumber} ({stage.stageName}, {stage.stageGroupName}) ===");
+                if (stageGoals.Length != 1) { report.AppendLine("  [실패] 골 개수 != 1"); isOk = false; continue; }
+
+                var startPlat = FindBelow(stagePlatforms, stage.spawnPosition);
+                var goalPlat = FindBelow(stagePlatforms, stageGoals[0].transform.position);
+                if (startPlat == null || goalPlat == null) { report.AppendLine("  [실패] 시작/골 발판 누락"); isOk = false; continue; }
+
+                var ladderPairs = new List<KeyValuePair<PlatformInfo, PlatformInfo>>();
+                isOk &= CollectLadderPairs(report, stagePlatforms, stageLadders, ladderPairs);
+                isOk &= CheckRoute(report, stagePlatforms, startPlat, goalPlat, jumpHeight, gravity, moveSpeed, ladderPairs);
+                isOk &= CheckMarkers(report, stageMarkers, stage.spawnPosition, stageGoals[0].transform.position);
+                isOk &= CheckCardRestriction(report, stagePlatforms, startPlat, goalPlat, stageMarkers, stageHazards);
+                isOk &= CheckInsideWalls(report, localStage, stagePlatforms, stageGoals);
+                isOk &= CheckCheckpointMobClearance(report, stageMarkers, stageHazards);
+                isOk &= CheckCourseTargetsAndOverlaps(report, stagePlatforms, goalPlat);
+            }
+        }
+        finally
+        {
+            foreach (var kv in originalActive)
+            {
+                if (kv.Key != null) kv.Key.SetActive(kv.Value);
+            }
+            PuzzleInteractableObject.InvalidateStageCaches();
+            Physics.SyncTransforms();
+        }
+
+        report.Insert(0, isOk ? "<color=green>[숲 챕터 스테이지 검증 통과]</color>\n" : "<color=red>[숲 챕터 스테이지 검증 실패]</color>\n");
+        Debug.Log(report.ToString());
+        return isOk;
     }
 
     private static bool Run()
@@ -112,6 +210,7 @@ public static class JumpMapStageValidator
             for (int stageIdx = 0; stageIdx < db.stages.Count; stageIdx++)
             {
                 var stage = db.stages[stageIdx];
+                if (HChapterContext.GetChapterFromStorageStage(stage.stageNumber) != 1) continue;
                 string groupKey = !string.IsNullOrEmpty(stage.stageGroupName)
                     ? stage.stageGroupName.Trim()
                     : $"X:{stage.spawnPosition.x:F2},Z:{stage.spawnPosition.z:F2}";
@@ -123,6 +222,7 @@ public static class JumpMapStageValidator
                 {
                     setup.SetupExcitingJumpMapCourse();
                 }
+                PuzzleInteractableObject.InvalidateStageCaches();
                 Physics.SyncTransforms();
 
                 var stageGoals = FilterNotInDungeonMap(Object.FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
@@ -153,6 +253,7 @@ public static class JumpMapStageValidator
                 isOk &= CheckHazards(report, stageHazards);
                 isOk &= CheckInsideWalls(report, courseNumber, stagePlatforms, stageGoals);
                 isOk &= CheckCheckpointMobClearance(report, stageMarkers, stageHazards);
+                isOk &= CheckCourseTargetsAndOverlaps(report, stagePlatforms, goalPlat);
             }
         }
         finally
@@ -554,15 +655,18 @@ public static class JumpMapStageValidator
             }
         }
 
-        // 체크포인트 발판 / 가시·불·빙판이 놓인 발판에도 카드 적용 불가
+        // 체크포인트 발판 / 움직이는·가라앉는 블록은 일반 카드 적용 불가, 화염·빙판·가시 함정 발판은 적용 가능
         int restrictedExtra = 0;
+        int trapAllowedCount = 0;
         foreach (var p in stagePlatforms)
         {
             if (p.puzzle == null) continue;
+            bool hasCheckpoint = false;
             foreach (var m in stageMarkers)
             {
                 if (m.markerType != E_StageMarkerType.Checkpoint) continue;
                 if (!IsOnPlatformTop(m.transform.position, p.bounds, 0.5f)) continue;
+                hasCheckpoint = true;
                 restrictedExtra++;
                 if (p.puzzle.CanAcceptCard(card))
                 {
@@ -570,20 +674,35 @@ public static class JumpMapStageValidator
                     isOk = false;
                 }
             }
-            foreach (var h in stageHazards)
+
+            if (p.puzzle is HMovingBlock || p.puzzle is HSinkingBlock)
             {
-                bool isTrap = (h is HSpikeHazard sp && !(sp.hasBaseSlab && sp.size.x >= 30f)) || h is HFirePlatform || h is HIcePlatform;
-                if (!isTrap || h.gameObject == p.puzzle.gameObject) continue;
-                if (!IsOnPlatformTop(h.transform.position, p.bounds, 1.0f)) continue;
                 restrictedExtra++;
                 if (p.puzzle.CanAcceptCard(card))
                 {
-                    report.AppendLine($"  [실패] 함정('{h.name}')이 놓인 발판 '{p.name}'에 카드를 적용할 수 있습니다.");
+                    report.AppendLine($"  [실패] 움직이는/가라앉는 블록 '{p.name}'에 일반 카드를 적용할 수 있습니다.");
+                    isOk = false;
+                }
+                continue;
+            }
+
+            if (hasCheckpoint || p == start || p == goal) continue;
+
+            foreach (var h in stageHazards)
+            {
+                bool isTrap = (h is HSpikeHazard sp && !(sp.hasBaseSlab && sp.size.x >= 30f)) || h is HFirePlatform || h is HIcePlatform;
+                if (!isTrap) continue;
+                bool isSameOrOnTop = h.gameObject == p.puzzle.gameObject || IsOnPlatformTop(h.transform.position, p.bounds, 1.0f);
+                if (!isSameOrOnTop) continue;
+                trapAllowedCount++;
+                if (!p.puzzle.CanAcceptCard(card) && !p.puzzle.IsAbilityRestricted)
+                {
+                    report.AppendLine($"  [실패] 함정('{h.name}') 발판 '{p.name}'에 카드를 적용할 수 없습니다.");
                     isOk = false;
                 }
             }
         }
-        report.AppendLine($"  [정보] 체크포인트/함정 발판 제한 확인 {restrictedExtra}건");
+        report.AppendLine($"  [정보] 체크포인트/무빙 제한 확인 {restrictedExtra}건, 함정 발판 허용 확인 {trapAllowedCount}건");
 
         PlatformInfo normal = stagePlatforms.Find(p => p != start && p != goal && p.puzzle != null && p.puzzle.GetType() == typeof(PuzzleInteractableObject) && !p.puzzle.IsAbilityRestricted);
         if (normal == null || !normal.puzzle.CanAcceptCard(card))
@@ -599,8 +718,11 @@ public static class JumpMapStageValidator
     /// <summary>스테이지 발판과 골(문·기둥 포함)이 바깥 성벽 안쪽에 완전히 들어와 있는지 — 벽에 끼거나 맵 밖에 놓이는 것을 막습니다.</summary>
     private static bool CheckInsideWalls(StringBuilder report, int stageNumber, List<PlatformInfo> stagePlatforms, HJumpMapGoal[] stageGoals)
     {
-        var root = GameObject.Find($"[Stage_{stageNumber}_DungeonMap]") ?? GameObject.Find("[Stage_1_DungeonMap]");
-        if (root == null) { report.AppendLine("  [정보] 던전 성벽 루트를 찾지 못해 벽 안쪽 검사를 건너뜁니다."); return true; }
+        var root = GameObject.Find($"[Stage_{stageNumber}_DungeonMap]")
+            ?? GameObject.Find("[Stage_1_DungeonMap]")
+            ?? GameObject.Find($"[Stage_{stageNumber}_ForestMap]")
+            ?? GameObject.Find("[Forest_Environment]");
+        if (root == null) { report.AppendLine("  [정보] 던전/숲 경계 루트를 찾지 못해 벽 안쪽 검사를 건너뜁니다."); return true; }
 
         float north = float.MaxValue, south = float.MinValue, east = float.MaxValue, west = float.MinValue;
         foreach (var c in root.GetComponentsInChildren<Collider>(true))
@@ -649,7 +771,7 @@ public static class JumpMapStageValidator
     private static bool CheckHazards(StringBuilder report, HStageObject[] stageHazards)
     {
         bool isOk = true;
-        int spikeFloors = 0, ice = 0, fire = 0, mobs = 0, strips = 0, sawblades = 0;
+        int spikeFloors = 0, ice = 0, fire = 0, mobs = 0, strips = 0, sawblades = 0, spores = 0, snaps = 0, winds = 0;
 
         foreach (var h in stageHazards)
         {
@@ -678,6 +800,33 @@ public static class JumpMapStageValidator
                     isOk = false;
                 }
             }
+            else if (h is HForestSporeVent sv)
+            {
+                spores++;
+                if (sv.warningSeconds < 0.5f)
+                {
+                    report.AppendLine($"  [실패] 독포자 간헐천 '{h.name}'의 예고 시간이 너무 짧습니다({sv.warningSeconds:F2}s < 0.5s).");
+                    isOk = false;
+                }
+            }
+            else if (h is HForestSnapTrap st)
+            {
+                snaps++;
+                if (st.warningSeconds < 0.5f)
+                {
+                    report.AppendLine($"  [실패] 식충식물 덫 '{h.name}'의 예고 시간이 너무 짧습니다({st.warningSeconds:F2}s < 0.5s).");
+                    isOk = false;
+                }
+            }
+            else if (h is HForestWindGust wg)
+            {
+                winds++;
+                if (wg.warningSeconds < 0.5f)
+                {
+                    report.AppendLine($"  [실패] 돌풍 토템 '{h.name}'의 예고 시간이 너무 짧습니다({wg.warningSeconds:F2}s < 0.5s).");
+                    isOk = false;
+                }
+            }
             else if (h is HPatrolMob) mobs++;
         }
 
@@ -688,7 +837,7 @@ public static class JumpMapStageValidator
         }
         else
         {
-            report.AppendLine($"  [통과] 함정/몹 — 바닥 가시 1 / 가시 발판 {strips} / 빙판 {ice} / 불 발판 {fire} / 톱날 {sawblades} / 몹 {mobs}");
+            report.AppendLine($"  [통과] 함정/몹 — 바닥 가시 1 / 가시 발판 {strips} / 빙판 {ice} / 불 발판 {fire} / 톱날 {sawblades} / 독포자 {spores} / 식충식물 {snaps} / 돌풍 {winds} / 몹 {mobs}");
         }
         return isOk;
     }
@@ -744,6 +893,57 @@ public static class JumpMapStageValidator
         }
 
         if (isOk) report.AppendLine($"  [통과] 체크포인트-몹 간격 — 체크포인트 {checkedCount}개 모두 순찰 경로와 겹치지 않음");
+        return isOk;
+    }
+
+    /// <summary>발판 간 물리 겹침 여부와 각 발판의 다음 코스 타겟(ResolveNextCourseSteppingStone)이 유효한 발판/기둥/골인지 검사합니다.</summary>
+    private static bool CheckCourseTargetsAndOverlaps(StringBuilder report, List<PlatformInfo> stagePlatforms, PlatformInfo goalPlat)
+    {
+        bool isOk = true;
+
+        for (int a = 0; a < stagePlatforms.Count; a++)
+        {
+            PlatformInfo pa = stagePlatforms[a];
+            if (pa.pillar != null) continue;
+            Bounds ba = pa.bounds;
+            for (int b = a + 1; b < stagePlatforms.Count; b++)
+            {
+                PlatformInfo pb = stagePlatforms[b];
+                if (pb.pillar != null) continue;
+                Bounds bb = pb.bounds;
+                float ox = Mathf.Min(ba.max.x, bb.max.x) - Mathf.Max(ba.min.x, bb.min.x);
+                float oy = Mathf.Min(ba.max.y, bb.max.y) - Mathf.Max(ba.min.y, bb.min.y);
+                float oz = Mathf.Min(ba.max.z, bb.max.z) - Mathf.Max(ba.min.z, bb.min.z);
+                if (ox > 0.08f && oy > 0.08f && oz > 0.08f)
+                {
+                    report.AppendLine($"  [실패] 발판 '{pa.name}'과 '{pb.name}'이(가) 물리적으로 겹쳐 있습니다 ({ox:F2}x{oy:F2}x{oz:F2}m).");
+                    isOk = false;
+                }
+            }
+        }
+
+        foreach (var p in stagePlatforms)
+        {
+            if (p.puzzle == null || p == goalPlat) continue;
+            Transform nextTr = p.puzzle.ResolveNextCourseSteppingStone();
+            if (nextTr == null)
+            {
+                report.AppendLine($"  [실패] '{p.name}' 다음 코스 타겟(ResolveNextCourseSteppingStone)이 null입니다.");
+                isOk = false;
+                continue;
+            }
+            bool isPlatformTarget = nextTr.GetComponent<PuzzleInteractableObject>() != null
+                || nextTr.GetComponent<HPillar>() != null
+                || nextTr.GetComponent<HFirePlatform>() != null
+                || nextTr.GetComponent<HIcePlatform>() != null
+                || nextTr.GetComponentInChildren<HJumpMapGoal>() != null;
+            if (!isPlatformTarget && nextTr.GetComponent<HStageObject>() != null)
+            {
+                report.AppendLine($"  [실패] '{p.name}' 다음 타겟이 비발판 함정/오브젝트('{nextTr.name}')로 잘못 잡혔습니다.");
+                isOk = false;
+            }
+        }
+
         return isOk;
     }
 

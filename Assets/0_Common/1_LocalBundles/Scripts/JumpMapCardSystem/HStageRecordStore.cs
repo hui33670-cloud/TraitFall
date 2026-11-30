@@ -79,9 +79,18 @@ public static class HStageRecordStore
 
     public static int GetTotalStars()
     {
+        return GetTotalStars(HChapterContext.ChapterDungeon);
+    }
+
+    public static int GetTotalStars(int chapter)
+    {
         int total = 0;
         var records = Load().records;
-        for (int i = 0; i < records.Count; i++) total += CountStars(records[i].starMask);
+        for (int i = 0; i < records.Count; i++)
+        {
+            if (HChapterContext.GetChapterFromStorageStage(records[i].stageNumber) == chapter)
+                total += CountStars(records[i].starMask);
+        }
         return total;
     }
 

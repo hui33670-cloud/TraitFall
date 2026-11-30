@@ -21,6 +21,8 @@ public class HDungeonSawbladeTrap : HStageObject
     [Header("[발판 연동]")]
     [Tooltip("하단 발판 상단 표면(bounds.max.y) 기준 톱날 중심 높이 오프셋")]
     public float surfaceEmbedOffset = 0.10f;
+    [Tooltip("제2챕터 고대숲 전용 가시덩굴·나무바퀴 외형 적용 여부")]
+    public bool useForestThornVisual = false;
 
     private Vector3 _startPos;
     private Transform _bladeVisual;
@@ -34,8 +36,18 @@ public class HDungeonSawbladeTrap : HStageObject
     private Vector3 _initialPlatformScale;
     private Vector3 _localHorizOffset;
     private Vector3 _localPatrolAxis = Vector3.right;
+    private const float BindRetryInterval = 0.2f;
+    private static readonly System.Collections.Generic.List<PuzzleInteractableObject> SharedCandidateBuffer = new System.Collections.Generic.List<PuzzleInteractableObject>();
     private bool _hasRidePlatform;
     private float _bindSearchTimer;
+    private float _nextBindRetryTime;
+    private bool _hasCachedNonBoxBounds;
+    private Vector3 _lastNonBoxPos;
+    private Quaternion _lastNonBoxRot;
+    private Vector3 _lastNonBoxScale;
+    private float _cachedHalfX;
+    private float _cachedHalfZ;
+    private float _cachedTopY;
 
     /// <summary>이 톱니바퀴가 현재 올라타 연동 중인 하단 발판.</summary>
     public PuzzleInteractableObject RidePlatform => _ridePlatform;
@@ -44,12 +56,44 @@ public class HDungeonSawbladeTrap : HStageObject
     {
         EnsureStartPos();
         _bladeVisual = transform.Find("BladeVisual") ?? transform;
+        if (useForestThornVisual) ApplyForestThornLook();
         TryBindRidePlatform();
+    }
+
+    private void ApplyForestThornLook()
+    {
+        if (_bladeVisual == null) return;
+        Material barkMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_WoodDark") ?? solidMaterial;
+        Material thornMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_FoliageDeep") ?? barkMat;
+
+        foreach (var r in _bladeVisual.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r != null && barkMat != null) r.sharedMaterial = barkMat;
+        }
+
+        if (_bladeVisual.Find("ForestLogHub") == null)
+        {
+            var hub = CreatePart(PrimitiveType.Cylinder, "ForestLogHub", _bladeVisual, Vector3.zero, new Vector3(0.46f, 0.16f, 0.46f), false);
+            hub.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            if (barkMat != null) hub.sharedMaterial = barkMat;
+
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * 60f * Mathf.Deg2Rad;
+                var spike = CreatePart(PrimitiveType.Cylinder, $"ThornSpike_{i}", _bladeVisual,
+                    new Vector3(Mathf.Cos(ang) * 0.56f, Mathf.Sin(ang) * 0.56f, 0f),
+                    new Vector3(0.08f, 0.22f, 0.08f), false);
+                spike.transform.localRotation = Quaternion.Euler(0f, 0f, i * 60f - 90f);
+                if (thornMat != null) spike.sharedMaterial = thornMat;
+            }
+        }
     }
 
     private void OnEnable()
     {
         EnsureStartPos();
+        _nextBindRetryTime = 0f;
+        _hasCachedNonBoxBounds = false;
         if (!_hasRidePlatform)
         {
             _bindSearchTimer = 0f;
@@ -89,7 +133,9 @@ public class HDungeonSawbladeTrap : HStageObject
         if (foundPlat == null)
         {
             float bestScore = float.MaxValue;
-            var candidates = new System.Collections.Generic.List<PuzzleInteractableObject>(PuzzleInteractableObject.AllPlatforms);
+            var candidates = SharedCandidateBuffer;
+            candidates.Clear();
+            candidates.AddRange(PuzzleInteractableObject.AllPlatforms);
             if (transform.parent != null)
             {
                 for (int i = 0; i < transform.parent.childCount; i++)
@@ -137,6 +183,7 @@ public class HDungeonSawbladeTrap : HStageObject
                     foundCol = plat.GetComponent<Collider>();
                 }
             }
+            candidates.Clear();
         }
 
         if (foundPlat == null) return;
@@ -159,6 +206,7 @@ public class HDungeonSawbladeTrap : HStageObject
         _localPatrolAxis = (Quaternion.Inverse(_initialPlatformRot) * flatAxis).normalized;
         if (_localPatrolAxis.sqrMagnitude < 0.0001f) _localPatrolAxis = Vector3.right;
 
+        _hasCachedNonBoxBounds = false;
         _hasRidePlatform = true;
     }
 
@@ -170,7 +218,11 @@ public class HDungeonSawbladeTrap : HStageObject
         if (!_hasRidePlatform && _bindSearchTimer < 2f)
         {
             _bindSearchTimer += Time.deltaTime;
-            TryBindRidePlatform();
+            if (_bindSearchTimer >= _nextBindRetryTime)
+            {
+                _nextBindRetryTime = _bindSearchTimer + BindRetryInterval;
+                TryBindRidePlatform();
+            }
         }
 
         _spinAngle = (_spinAngle + spinSpeed * Time.deltaTime) % 360f;
@@ -266,7 +318,7 @@ public class HDungeonSawbladeTrap : HStageObject
             Mathf.Abs(platTr.lossyScale.z) * 0.5f);
     }
 
-    private static void GetPlatformWorldExtentsAndTop(Transform platTr, Collider col, out float halfX, out float halfZ, out float topY)
+    private void GetPlatformWorldExtentsAndTop(Transform platTr, Collider col, out float halfX, out float halfZ, out float topY)
     {
         if (col is BoxCollider bc)
         {
@@ -282,11 +334,27 @@ public class HDungeonSawbladeTrap : HStageObject
 
         if (col != null)
         {
-            Physics.SyncTransforms();
-            Bounds b = col.bounds;
-            halfX = b.extents.x;
-            halfZ = b.extents.z;
-            topY = b.max.y;
+            Vector3 curPos = platTr.position;
+            Quaternion curRot = platTr.rotation;
+            Vector3 curScale = platTr.localScale;
+            if (!_hasCachedNonBoxBounds ||
+                (curPos - _lastNonBoxPos).sqrMagnitude > 1e-8f ||
+                (curScale - _lastNonBoxScale).sqrMagnitude > 1e-8f ||
+                Quaternion.Angle(curRot, _lastNonBoxRot) > 0.001f)
+            {
+                Physics.SyncTransforms();
+                Bounds b = col.bounds;
+                _cachedHalfX = b.extents.x;
+                _cachedHalfZ = b.extents.z;
+                _cachedTopY = b.max.y;
+                _lastNonBoxPos = curPos;
+                _lastNonBoxRot = curRot;
+                _lastNonBoxScale = curScale;
+                _hasCachedNonBoxBounds = true;
+            }
+            halfX = _cachedHalfX;
+            halfZ = _cachedHalfZ;
+            topY = _cachedTopY;
             return;
         }
 
@@ -321,6 +389,8 @@ public class HDungeonSawbladeTrap : HStageObject
         base.ResetObject();
         EnsureStartPos();
         _spinAngle = 0f;
+        _nextBindRetryTime = 0f;
+        _hasCachedNonBoxBounds = false;
         if (!_hasRidePlatform)
             TryBindRidePlatform();
         UpdateSawTransform(0f);

@@ -48,6 +48,8 @@ public class HSceneLoadingOverlay : MonoBehaviour
     private Image _runnerImage;
     private Sprite[] _runnerFrames;
     private bool _isLoading;
+    public bool IsLoading => _isLoading;
+    public static bool IsLoadingActive => _instance != null && _instance._isLoading;
 
     private static readonly string[] DungeonTips = new string[]
     {
@@ -55,8 +57,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
         "빙판길에서는 브레이크가 안 듣습니다. 미끄러지기 전에 타이밍을 맞춰 점프하세요.",
         "점프 카드를 바닥에 쓰면 높이 솟구칩니다. 천장에 부딪히지 않게 조심하세요.",
         "움직이는 블록에는 '감속' 특성을 부여해 천천히 다가오게 만들 수 있습니다.",
-        "배치한 카드는 해당 발판을 다시 터치하면 언제든 손패로 회수해 다른 곳에 쓸 수 있습니다.",
-        "특성 카드는 터치 드래그로 원하는 발판 위에 올려놓아야 효과가 발동합니다. (설치된 발판 터치 시 카드 회수)",
+        "특성 카드는 터치 드래그로 원하는 발판 위에 올려놓아야 효과가 발동합니다.",
         "사다리에 가까이 접근하면 자동으로 붙잡고 오르내릴 수 있습니다.",
         "낙하 시 가장 최근에 안전하게 통과한 체크포인트에서 부활합니다.",
         "던전의 목표 지점은 황금빛으로 빛나는 결계문입니다. 침착하게 경로를 찾아보세요."
@@ -127,10 +128,21 @@ public class HSceneLoadingOverlay : MonoBehaviour
         Instance.StartLoading(sceneName, customTip);
     }
 
+    public static void RunWithBriefLoading(System.Action onReload, string customTip = null, float holdDuration = 0.65f, string statusPrefix = "스테이지를 다시 준비하는 중...")
+    {
+        Instance.StartBriefLoading(onReload, customTip, holdDuration, statusPrefix);
+    }
+
     public void StartLoading(string sceneName, string customTip = null)
     {
         if (_isLoading) return;
         StartCoroutine(LoadSceneRoutine(sceneName, customTip));
+    }
+
+    public void StartBriefLoading(System.Action onReload, string customTip = null, float holdDuration = 0.65f, string statusPrefix = "스테이지를 다시 준비하는 중...")
+    {
+        if (_isLoading) return;
+        StartCoroutine(BriefLoadingRoutine(onReload, customTip, holdDuration, statusPrefix));
     }
 
     public void EnsureFonts()
@@ -446,7 +458,7 @@ public class HSceneLoadingOverlay : MonoBehaviour
         if (fontAsset != null) _loadingText.font = fontAsset;
     }
 
-    public void UpdateProgress(float visualProgress)
+    public void UpdateProgress(float visualProgress, string statusPrefix = "던전으로 진입하는 중...")
     {
         float clamped = Mathf.Clamp01(visualProgress);
         if (_progressBarFillRect != null)
@@ -463,16 +475,15 @@ public class HSceneLoadingOverlay : MonoBehaviour
         if (_loadingText != null)
         {
             int pct = Mathf.RoundToInt(clamped * 100f);
-            _loadingText.text = $"던전으로 진입하는 중... {pct}%";
+            _loadingText.text = $"{statusPrefix} {pct}%";
         }
     }
 
-    private IEnumerator LoadSceneRoutine(string sceneName, string customTip = null)
+    private void BeginOverlay(string customTip, string statusPrefix)
     {
         _isLoading = true;
         EnsureFonts();
 
-        // 팁 텍스트 갱신
         if (_tipText != null)
         {
             if (!string.IsNullOrEmpty(customTip))
@@ -493,32 +504,98 @@ public class HSceneLoadingOverlay : MonoBehaviour
             _canvasGroup.alpha = 0f;
         }
 
-        UpdateProgress(0f);
+        UpdateProgress(0f, statusPrefix);
+    }
 
-        // 1. 페이드 인 (0.25초)
+    private IEnumerator FadeCanvasAlpha(float from, float to, float duration)
+    {
+        if (duration <= 0f)
+        {
+            if (_canvasGroup != null) _canvasGroup.alpha = to;
+            yield break;
+        }
+
         float elapsed = 0f;
-        float inDuration = 0.25f;
-        while (elapsed < inDuration)
+        while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / inDuration);
-            if (_canvasGroup != null) _canvasGroup.alpha = Mathf.SmoothStep(0f, 1f, t);
+            float t = Mathf.Clamp01(elapsed / duration);
+            if (_canvasGroup != null) _canvasGroup.alpha = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t));
             yield return null;
         }
-        if (_canvasGroup != null) _canvasGroup.alpha = 1f;
+        if (_canvasGroup != null) _canvasGroup.alpha = to;
+    }
 
-        // [메모리 최적화]: 이전 씬 잔여 리소스 언로드
+    private void EndOverlay()
+    {
+        if (_canvasGroup != null)
+        {
+            _canvasGroup.alpha = 0f;
+            _canvasGroup.blocksRaycasts = false;
+        }
+
+        if (_canvas != null) _canvas.enabled = false;
+        _isLoading = false;
+    }
+
+    private IEnumerator BriefLoadingRoutine(System.Action onReload, string customTip, float holdDuration, string statusPrefix)
+    {
+        BeginOverlay(customTip, statusPrefix);
+
+        float prevTimeScale = Time.timeScale;
+        Time.timeScale = 0f;
+
+        try
+        {
+            yield return FadeCanvasAlpha(0f, 1f, 0.18f);
+
+            float waitTime = Mathf.Max(0.25f, holdDuration);
+            float elapsed = 0f;
+            while (elapsed < waitTime)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / waitTime);
+                UpdateProgress(t * 0.88f, statusPrefix);
+                yield return null;
+            }
+
+            Time.timeScale = 1f;
+            onReload?.Invoke();
+
+            UpdateProgress(1f, statusPrefix);
+            yield return null;
+            yield return null;
+
+            yield return FadeCanvasAlpha(1f, 0f, 0.22f);
+        }
+        finally
+        {
+            if (Time.timeScale == 0f)
+            {
+                Time.timeScale = prevTimeScale > 0f ? prevTimeScale : 1f;
+            }
+            EndOverlay();
+        }
+    }
+
+    private IEnumerator LoadSceneRoutine(string sceneName, string customTip = null)
+    {
+        BeginOverlay(customTip, "던전으로 진입하는 중...");
+
+        // 1. 페이드 인 (0.25초)
+        yield return FadeCanvasAlpha(0f, 1f, 0.25f);
+
+        // [메모리 최적화]: 이전 씬 잔여 캐시 정리
         CardData.ClearCache();
         PuzzleInteractableObject.ClearMaterialCache();
         PuzzleInteractableObject.AllPlatforms.RemoveAll(p => p == null);
-        yield return Resources.UnloadUnusedAssets();
-        System.GC.Collect();
 
         // 2. 비동기 씬 로드
         AsyncOperation async = SceneManager.LoadSceneAsync(sceneName);
         if (async == null)
         {
             Debug.LogError($"[HSceneLoadingOverlay] Failed to load scene '{sceneName}'");
+            EndOverlay();
             yield break;
         }
 
@@ -553,24 +630,12 @@ public class HSceneLoadingOverlay : MonoBehaviour
         yield return Resources.UnloadUnusedAssets();
         System.GC.Collect();
 
-        // 3. 페이드 아웃 (0.3초)
-        elapsed = 0f;
-        float outDuration = 0.30f;
-        while (elapsed < outDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / outDuration);
-            if (_canvasGroup != null) _canvasGroup.alpha = 1f - Mathf.SmoothStep(0f, 1f, t);
-            yield return null;
-        }
-
+        // 3. 페이드 아웃 (0.3초) — 화면이 열리기 시작하면 새 씬 UI 입력(모바일 점프 등)을 막지 않도록 즉시 통과시킵니다.
         if (_canvasGroup != null)
         {
-            _canvasGroup.alpha = 0f;
             _canvasGroup.blocksRaycasts = false;
         }
-
-        if (_canvas != null) _canvas.enabled = false;
-        _isLoading = false;
+        yield return FadeCanvasAlpha(1f, 0f, 0.30f);
+        EndOverlay();
     }
 }

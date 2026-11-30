@@ -61,10 +61,16 @@ public interface IClearRecordRepository
     HRankingSlice<HClearRecord> GetStageRanking(int stageNumber, string nickName, int topCount, int aroundRange);
     /// <summary>전체 층 합산 순위 한 화면분.</summary>
     HRankingSlice<HOverallRecord> GetOverallRanking(string nickName, int topCount, int aroundRange);
+    /// <summary>지정 스테이지 범위(챕터별 minStage~minStage+stageCount-1) 완주자 종합 순위.</summary>
+    HRankingSlice<HOverallRecord> GetOverallRankingForRange(string nickName, int topCount, int aroundRange, int minStage, int stageCount);
     /// <summary>oldNickName의 기록을 newNickName으로 옮깁니다. 둘 다 기록이 있으면 더 빠른 쪽을 남깁니다.</summary>
     void Rename(string oldNickName, string newNickName);
     /// <summary>해당 닉네임이 기존 기록(DB 또는 백업)에 이미 존재하는지 확인합니다. ignoreNickName은 검사에서 제외합니다.</summary>
     bool IsNickNameTaken(string nickName, string ignoreNickName = null);
+    /// <summary>1~requiredStages까지 모든 스테이지 클리어 기록이 있는지 확인합니다.</summary>
+    bool HasCompletedAllStages(string nickName, int requiredStages);
+    /// <summary>해당 닉네임의 모든 클리어 기록(DB 및 백업)을 삭제합니다.</summary>
+    void DeleteByNickName(string nickName);
     void DeleteAll();
 }
 
@@ -90,6 +96,20 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
     private const string BackupPrefsKey = "TraitFall_ClearRecordBackup_v1";
 
     private bool _isTableReady;
+    private bool _hasCleanedDummyRecords;
+    private List<HClearRecord> _cachedAllRecords;
+
+    /// <summary>런타임 기록 캐시를 비웁니다. 외부에서 테이블을 직접 수정한 뒤 갱신이 필요할 때 호출합니다.</summary>
+    public void InvalidateCache()
+    {
+        _cachedAllRecords = null;
+    }
+
+    /// <summary>스테이지 로드 시점에 테이블 준비·더미 정리·메모리 캐시 적재를 미리 완료해 클리어 프레임 지연을 없앱니다.</summary>
+    public void PrewarmCache()
+    {
+        QueryAllRecords();
+    }
 
     public bool SaveIfFaster(int stageNumber, string nickName, float clearTime)
     {
@@ -114,11 +134,27 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
         }
 
         bool savedInBackup = SaveToPrefsBackupIfFaster(stageNumber, nickName, clearTime, recordedAt);
-        return savedInDb || savedInBackup;
+        bool saved = savedInDb || savedInBackup;
+        if (saved && _cachedAllRecords != null)
+        {
+            UpsertCachedRecord(stageNumber, nickName, clearTime, recordedAt);
+        }
+        return saved;
     }
 
     public HClearRecord Get(int stageNumber, string nickName)
     {
+        if (_cachedAllRecords != null)
+        {
+            for (int i = 0; i < _cachedAllRecords.Count; i++)
+            {
+                var r = _cachedAllRecords[i];
+                if (r != null && r.stageNumber == stageNumber && r.nickName == nickName)
+                    return r;
+            }
+            return null;
+        }
+
         if (EnsureTable())
         {
             var rows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE stageNumber = ? AND nickName = ? LIMIT 1", stageNumber, nickName);
@@ -163,32 +199,56 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
 
     public HRankingSlice<HOverallRecord> GetOverallRanking(string nickName, int topCount, int aroundRange)
     {
+        return GetOverallRankingForRange(nickName, topCount, aroundRange, 1, HClearRecordBoard.TotalOverallStages);
+    }
+
+    public HRankingSlice<HOverallRecord> GetOverallRankingForRange(string nickName, int topCount, int aroundRange, int minStage, int stageCount)
+    {
+        int clampedCount = Mathf.Clamp(stageCount, 1, 30);
+        int fullClearMask = (1 << clampedCount) - 1;
+        int maxStage = minStage + clampedCount - 1;
+
         var allRecords = QueryAllRecords();
-        var map = new Dictionary<string, HOverallRecord>();
+        var map = new Dictionary<string, (int mask, HOverallRecord record)>();
         for (int i = 0; i < allRecords.Count; i++)
         {
             var rec = allRecords[i];
             if (string.IsNullOrEmpty(rec.nickName) || rec.clearTime <= 0f) continue;
-            if (!map.TryGetValue(rec.nickName, out var ov))
-            {
-                ov = new HOverallRecord { nickName = rec.nickName, clearedCount = 0, totalTime = 0f };
-                map[rec.nickName] = ov;
-            }
-            ov.clearedCount++;
-            ov.totalTime += rec.clearTime;
+            if (rec.stageNumber < minStage || rec.stageNumber > maxStage) continue;
+
+            if (!map.TryGetValue(rec.nickName, out var entry))
+                entry = (0, new HOverallRecord { nickName = rec.nickName, clearedCount = 0, totalTime = 0f });
+
+            int bit = 1 << (rec.stageNumber - minStage);
+            if ((entry.mask & bit) != 0) continue;
+
+            entry.mask |= bit;
+            entry.record.clearedCount++;
+            entry.record.totalTime += rec.clearTime;
+            map[rec.nickName] = entry;
         }
 
-        var rows = new List<HOverallRecord>(map.Values);
+        // 1~5스테이지까지 모두 클리어한 플레이어만 종합 순위에 포함
+        var rows = new List<HOverallRecord>();
+        foreach (var entry in map.Values)
+        {
+            if (entry.mask != fullClearMask) continue;
+            rows.Add(entry.record);
+        }
+
         rows.Sort((a, b) =>
         {
-            int c = b.clearedCount.CompareTo(a.clearedCount);
-            if (c != 0) return c;
-            c = a.totalTime.CompareTo(b.totalTime);
+            int c = a.totalTime.CompareTo(b.totalTime);
             if (c != 0) return c;
             return string.CompareOrdinal(a.nickName, b.nickName);
         });
 
-        return BuildSlice(rows, (a, b) => a.clearedCount == b.clearedCount && Mathf.Approximately(a.totalTime, b.totalTime), row => row.nickName == nickName, topCount, aroundRange);
+        return BuildSlice(
+            rows,
+            (a, b) => Mathf.Approximately(a.totalTime, b.totalTime),
+            row => row.nickName == nickName,
+            topCount,
+            aroundRange);
     }
 
     /// <summary>정렬된 목록에 순위(동점은 같은 순위)를 매기고 상위/내 주변을 잘라냅니다.</summary>
@@ -242,28 +302,69 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
         return false;
     }
 
-    public void Rename(string oldNickName, string newNickName)
+    public bool HasCompletedAllStages(string nickName, int requiredStages)
     {
-        if (string.IsNullOrEmpty(oldNickName) || string.IsNullOrEmpty(newNickName) || oldNickName == newNickName) return;
+        if (string.IsNullOrWhiteSpace(nickName) || requiredStages <= 0) return false;
+        string target = nickName.Trim();
+        var allRecords = QueryAllRecords();
+        return HasCompletedStageRange(allRecords, target, 1, requiredStages)
+            || HasCompletedStageRange(allRecords, target, HChapterContext.ForestStageOffset + 1, requiredStages);
+    }
 
-        // 1. SQLite DB 레코드 갱신
+    private static bool HasCompletedStageRange(List<HClearRecord> allRecords, string targetNick, int minStage, int stageCount)
+    {
+        int clamped = Mathf.Clamp(stageCount, 1, 30);
+        int fullMask = (1 << clamped) - 1;
+        int maxStage = minStage + clamped - 1;
+        int mask = 0;
+
+        for (int i = 0; i < allRecords.Count; i++)
+        {
+            var r = allRecords[i];
+            if (r == null || string.IsNullOrEmpty(r.nickName) || r.clearTime <= 0f) continue;
+            if (r.stageNumber < minStage || r.stageNumber > maxStage) continue;
+            if (!string.Equals(r.nickName.Trim(), targetNick, StringComparison.OrdinalIgnoreCase)) continue;
+
+            mask |= 1 << (r.stageNumber - minStage);
+            if (mask == fullMask) return true;
+        }
+        return false;
+    }
+
+    public void DeleteByNickName(string nickName)
+    {
+        if (string.IsNullOrWhiteSpace(nickName)) return;
+        string target = nickName.Trim();
+
+        // 대소문자/공백 변형까지 확실히 제거하기 위해 DB 원본 닉네임과 백업 목록을 모두 비교 삭제
         if (EnsureTable())
         {
-            var oldRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE nickName = ?", oldNickName);
-            foreach (var row in oldRows)
-                SaveIfFaster(row.stageNumber, newNickName, row.clearTime);
-            HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE nickName = ?", oldNickName);
+            var dbRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns);
+            var matchedNicks = new HashSet<string>();
+            for (int i = 0; i < dbRows.Count; i++)
+            {
+                var r = dbRows[i];
+                if (r != null && !string.IsNullOrEmpty(r.nickName)
+                    && string.Equals(r.nickName.Trim(), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedNicks.Add(r.nickName);
+                }
+            }
+            foreach (string rawNick in matchedNicks)
+            {
+                HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE nickName = ?", rawNick);
+            }
         }
 
-        // 2. PlayerPrefs 백업 레코드 동기화
         var backup = LoadPrefsBackup();
         bool backupChanged = false;
-        for (int i = 0; i < backup.records.Count; i++)
+        for (int i = backup.records.Count - 1; i >= 0; i--)
         {
             var r = backup.records[i];
-            if (r != null && r.nickName == oldNickName)
+            if (r == null || IsInvalidOrDummyNickName(r.nickName)
+                || (!string.IsNullOrEmpty(r.nickName) && string.Equals(r.nickName.Trim(), target, StringComparison.OrdinalIgnoreCase)))
             {
-                r.nickName = newNickName;
+                backup.records.RemoveAt(i);
                 backupChanged = true;
             }
         }
@@ -271,10 +372,90 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
         {
             SavePrefsBackup(backup);
         }
+
+        InvalidateCache();
+    }
+
+    public void Rename(string oldNickName, string newNickName)
+    {
+        if (string.IsNullOrEmpty(oldNickName) || string.IsNullOrEmpty(newNickName) || oldNickName == newNickName) return;
+
+        InvalidateCache();
+
+        // 1. PlayerPrefs 백업 레코드를 먼저 동기화 (SQLite 갱신 전에 이전 닉네임이 백업에서 부활하지 않도록 방지)
+        var backup = LoadPrefsBackup();
+        var merged = new Dictionary<(int stage, string nick), HClearRecord>();
+        bool backupChanged = false;
+        for (int i = 0; i < backup.records.Count; i++)
+        {
+            var r = backup.records[i];
+            if (r == null || IsInvalidOrDummyNickName(r.nickName) || r.clearTime <= 0f)
+            {
+                backupChanged = true;
+                continue;
+            }
+            if (string.Equals(r.nickName, oldNickName, StringComparison.OrdinalIgnoreCase))
+            {
+                r.nickName = newNickName;
+                backupChanged = true;
+            }
+            var key = (r.stageNumber, r.nickName);
+            if (!merged.TryGetValue(key, out var existing) || r.clearTime < existing.clearTime)
+            {
+                if (existing != null) backupChanged = true;
+                merged[key] = r;
+            }
+            else
+            {
+                backupChanged = true;
+            }
+        }
+        if (backupChanged)
+        {
+            backup.records = new List<HClearRecord>(merged.Values);
+            SavePrefsBackup(backup);
+        }
+
+        // 2. SQLite DB 레코드 직접 갱신 (SaveIfFaster->Get 호출로 백업이 재병합되거나 캐시가 오염되지 않도록 직접 머지)
+        if (EnsureTable())
+        {
+            var oldRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE LOWER(nickName) = LOWER(?)", oldNickName);
+            var targetRows = HLocalDBMng.I.Query<HClearRecord>(SelectColumns + " WHERE LOWER(nickName) = LOWER(?)", newNickName);
+            HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE LOWER(nickName) = LOWER(?)", oldNickName);
+            HLocalDBMng.I.Execute("DELETE FROM ClearRecord WHERE LOWER(nickName) = LOWER(?)", newNickName);
+
+            var fastestByStage = new Dictionary<int, HClearRecord>();
+            void Accumulate(List<HClearRecord> source)
+            {
+                if (source == null) return;
+                for (int i = 0; i < source.Count; i++)
+                {
+                    var row = source[i];
+                    if (row == null || row.clearTime <= 0f) continue;
+                    if (!fastestByStage.TryGetValue(row.stageNumber, out var prev) || row.clearTime < prev.clearTime)
+                        fastestByStage[row.stageNumber] = row;
+                }
+            }
+            Accumulate(oldRows);
+            Accumulate(targetRows);
+
+            string fallbackTime = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+            foreach (var kv in fastestByStage)
+            {
+                var row = kv.Value;
+                string recordedAt = string.IsNullOrEmpty(row.recordedAt) ? fallbackTime : row.recordedAt;
+                HLocalDBMng.I.Execute(
+                    "INSERT OR REPLACE INTO ClearRecord (stageNumber, nickName, clearTime, recordedAt) VALUES (?, ?, ?, ?)",
+                    row.stageNumber, newNickName, row.clearTime, recordedAt);
+            }
+        }
+
+        InvalidateCache();
     }
 
     public void DeleteAll()
     {
+        InvalidateCache();
         if (EnsureTable())
         {
             HLocalDBMng.I.Execute("DELETE FROM ClearRecord");
@@ -291,8 +472,36 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
             || string.Equals(trimmed, "Delete", StringComparison.OrdinalIgnoreCase);
     }
 
+    private void UpsertCachedRecord(int stageNumber, string nickName, float clearTime, string recordedAt)
+    {
+        if (_cachedAllRecords == null) return;
+        for (int i = 0; i < _cachedAllRecords.Count; i++)
+        {
+            var r = _cachedAllRecords[i];
+            if (r != null && r.stageNumber == stageNumber && r.nickName == nickName)
+            {
+                if (r.clearTime <= 0f || clearTime < r.clearTime)
+                {
+                    r.clearTime = clearTime;
+                    r.recordedAt = recordedAt;
+                }
+                return;
+            }
+        }
+        _cachedAllRecords.Add(new HClearRecord
+        {
+            stageNumber = stageNumber,
+            nickName = nickName,
+            clearTime = clearTime,
+            recordedAt = recordedAt
+        });
+    }
+
     private void CleanDeletedDummyRecords()
     {
+        if (_hasCleanedDummyRecords) return;
+        _hasCleanedDummyRecords = true;
+
         try
         {
             if (EnsureTable())
@@ -327,6 +536,9 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
 
     private List<HClearRecord> QueryAllRecords()
     {
+        if (_cachedAllRecords != null)
+            return _cachedAllRecords;
+
         CleanDeletedDummyRecords();
         var merged = new Dictionary<string, HClearRecord>();
 
@@ -378,7 +590,8 @@ public class HSQLiteClearRecordRepository : IClearRecordRepository
             SavePrefsBackup(backup);
         }
 
-        return new List<HClearRecord>(merged.Values);
+        _cachedAllRecords = new List<HClearRecord>(merged.Values);
+        return _cachedAllRecords;
     }
 
     private static HClearRecordBackupList LoadPrefsBackup()

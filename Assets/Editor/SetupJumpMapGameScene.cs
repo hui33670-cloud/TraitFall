@@ -345,13 +345,13 @@ public static class SetupJumpMapGameScene
                 platformerPlayer = playerObj.AddComponent<HPlatformerPlayer>();
 
             platformerPlayer.moveSpeed = 8.5f;
-            platformerPlayer.groundAcceleration = 32.0f;
-            platformerPlayer.groundDeceleration = 18.0f;
-            platformerPlayer.groundBrakeDeceleration = 46.0f;
-            platformerPlayer.airControl = 0.85f;
-            platformerPlayer.airAcceleration = 16.0f;
-            platformerPlayer.airDeceleration = 2.0f;
-            platformerPlayer.standingJumpBoost = 0.75f;
+            platformerPlayer.groundAcceleration = 40.0f;
+            platformerPlayer.groundDeceleration = 38.0f;
+            platformerPlayer.groundBrakeDeceleration = 60.0f;
+            platformerPlayer.airControl = 0.90f;
+            platformerPlayer.airAcceleration = 24.0f;
+            platformerPlayer.airDeceleration = 11.0f;
+            platformerPlayer.standingJumpBoost = 0.35f;
             platformerPlayer.jumpHeight = 2.4f;
             platformerPlayer.gravity = -22.0f;
             platformerPlayer.fallThresholdY = -12.0f;

@@ -19,6 +19,8 @@ public class HStageMarker : MonoBehaviour
 {
     [Header("[종류]")]
     public E_StageMarkerType markerType = E_StageMarkerType.Start;
+    [Tooltip("제2챕터 고대숲 전용 모닥불·이끼 나무 룬 외형 적용 여부")]
+    public bool useForestTheme = false;
 
     [Tooltip("표시 문구. 비워두면 종류별 기본 문구")]
     public string labelText = "";
@@ -50,16 +52,36 @@ public class HStageMarker : MonoBehaviour
     private readonly List<Renderer> _floorRuneRenderers = new List<Renderer>();
     private Renderer _flagClothRenderer;
     private Renderer _poleFinialRenderer;
-    private TextMeshPro _label;
+    private Renderer _campfireEmberRenderer;
+    private Transform _labelBillboardRoot;
+    private UnityEngine.UI.Image _labelBadgeBg;
+    private TMP_Text _label;
     private MaterialPropertyBlock _block;
     private bool _isActivated;
 
-    // 체크포인트 깃발 인터랙션 관련
-    private Transform _flagHoistRoot;
-    private Transform _flagClothTransform;
-    private float _flagCurrentY = 0.45f;
+    // 체크포인트 깃발 인터랙션 및 천 웨이브 관련
     private const float FlagDownY = 0.45f;
     private const float FlagUpY = 2.05f;
+    private const int FlagSegmentsX = 18;
+    private const int FlagSegmentsY = 6;
+    private const float FlagWidthTip = 1.15f;
+    private const float FlagWidthNotch = 0.85f;
+    private const float FlagHalfHeight = 0.42f;
+
+    private Transform _flagHoistRoot;
+    private Transform _flagClothTransform;
+    private Mesh _flagClothMesh;
+    private Vector3[] _flagRestVerts;
+    private Vector3[] _flagDeformedVerts;
+    private float[] _flagNormU;
+    private float[] _flagNormV;
+    private int _flagSideVertexCount;
+    private float _flagCurrentY = FlagDownY;
+    private float _flagWavePhase;
+    private float _flagWaveSpeed = 4.4f;
+    private float _flagWaveAmplitude = 0.115f;
+    private float _flagDroop = 0.03f;
+    private float _flagPhaseOffset;
 
     public bool IsActivated => _isActivated;
 
@@ -68,6 +90,8 @@ public class HStageMarker : MonoBehaviour
         _block = new MaterialPropertyBlock();
         _isActivated = false;
         _flagCurrentY = FlagDownY;
+        _flagPhaseOffset = Mathf.Abs(transform.position.x * 0.73f + transform.position.z * 0.41f);
+        _flagWavePhase = _flagPhaseOffset;
 
         BuildVisuals();
 
@@ -82,32 +106,39 @@ public class HStageMarker : MonoBehaviour
         ApplyColors();
     }
 
+    private Camera _cachedMainCam;
+    private float _mobileClothUploadAccum;
+
+    private void OnDestroy()
+    {
+        ClearFlagClothMesh();
+    }
+
     private void Update()
     {
         float time = Time.time;
 
-        // 1. 체크포인트 깃발 게양 (하단 -> 꼭대기 슬라이드 업) 애니메이션
+        // 1. 체크포인트 깃발 게양 (하단 -> 꼭대기 슬라이드 업) 및 실시간 천 웨이브 애니메이션
         if (markerType == E_StageMarkerType.Checkpoint)
         {
             float targetY = _isActivated ? FlagUpY : FlagDownY;
+            float hoistVel = 0f;
             if (Mathf.Abs(_flagCurrentY - targetY) > 0.001f)
             {
                 float speed = _isActivated ? 4.8f : 2.5f;
+                float prevY = _flagCurrentY;
                 _flagCurrentY = Mathf.MoveTowards(_flagCurrentY, targetY, Time.deltaTime * speed);
+                if (Time.deltaTime > 0.0001f)
+                {
+                    hoistVel = (_flagCurrentY - prevY) / Time.deltaTime;
+                }
                 if (_flagHoistRoot != null)
                 {
                     _flagHoistRoot.localPosition = new Vector3(0f, _flagCurrentY, 0f);
                 }
             }
 
-            // 깃발 천 바람에 펄럭이는 애니메이션
-            if (_flagClothTransform != null)
-            {
-                float flutterSpeed = _isActivated ? 8.5f : 3.0f;
-                float flutterAngle = _isActivated ? 16.0f : 4.5f;
-                float angle = Mathf.Sin(time * flutterSpeed) * flutterAngle;
-                _flagClothTransform.localRotation = Quaternion.Euler(0f, angle, 0f);
-            }
+            UpdateFlagClothWave(Time.deltaTime, time, hoistVel);
         }
 
         // 2. 시작 지점 바닥 룬 은은한 호흡 펄스
@@ -129,14 +160,17 @@ public class HStageMarker : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_label == null) return;
+        if (_labelBillboardRoot == null) return;
 
-        Camera cam = Camera.main;
-        if (cam == null && HQuarterViewCamera.I != null)
-            cam = HQuarterViewCamera.I.GetComponent<Camera>();
+        if (_cachedMainCam == null || !_cachedMainCam.isActiveAndEnabled)
+        {
+            _cachedMainCam = Camera.main;
+            if (_cachedMainCam == null && HQuarterViewCamera.I != null)
+                _cachedMainCam = HQuarterViewCamera.I.GetComponent<Camera>();
+        }
 
-        if (cam != null)
-            _label.transform.rotation = cam.transform.rotation;
+        if (_cachedMainCam != null)
+            _labelBillboardRoot.rotation = _cachedMainCam.transform.rotation;
     }
 
     private void OnTriggerEnter(Collider other)
@@ -192,16 +226,24 @@ public class HStageMarker : MonoBehaviour
 
     private void BuildVisuals()
     {
+        ClearFlagClothMesh();
+
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
-            Destroy(transform.GetChild(i).gameObject);
+            var child = transform.GetChild(i).gameObject;
+            // Destroy()는 프레임 끝까지 지연되므로 같은 프레임 스폰 레이캐스트에서 즉시 제외합니다.
+            child.SetActive(false);
+            Destroy(child);
         }
 
         _floorRuneRenderers.Clear();
         _flagClothRenderer = null;
         _poleFinialRenderer = null;
+        _campfireEmberRenderer = null;
         _flagHoistRoot = null;
         _flagClothTransform = null;
+        _labelBillboardRoot = null;
+        _labelBadgeBg = null;
         _label = null;
 
         EnsureBaseMaterials();
@@ -220,9 +262,49 @@ public class HStageMarker : MonoBehaviour
             return;
         }
 
-        // 체크포인트: 게양되는 인터랙티브 깃발 (특수문자 도형 제외, 단독 텍스트)
+        // 체크포인트: 게양되는 인터랙티브 깃발 (숲 테마 시 모닥불·나무 깃대 추가)
         BuildCheckpointFlag();
+        if (useForestTheme) BuildForestCampfireHearth();
         CreateLabel(2.85f, 2.8f, "CHECKPOINT");
+    }
+
+    private void BuildForestCampfireHearth()
+    {
+        Material stoneMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_StoneDark") ?? solidMaterial;
+        Material barkMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_BarkWarm") ?? solidMaterial;
+
+        var hearth = new GameObject("ForestCampfireHearth");
+        hearth.transform.SetParent(transform, false);
+        hearth.transform.localPosition = new Vector3(-0.78f, 0f, 0.48f);
+
+        for (int i = 0; i < 6; i++)
+        {
+            float ang = i * 60f * Mathf.Deg2Rad;
+            var stone = CreateFlatDisk($"HearthStone_{i}", Vector3.zero, new Vector3(0.24f, 0.14f, 0.24f), stoneMat);
+            stone.transform.SetParent(hearth.transform, false);
+            stone.transform.localPosition = new Vector3(Mathf.Cos(ang) * 0.36f, 0.07f, Mathf.Sin(ang) * 0.36f);
+        }
+
+        for (int i = 0; i < 2; i++)
+        {
+            var log = CreateFlatCube($"CampLog_{i}", Vector3.zero, new Vector3(0.58f, 0.11f, 0.12f), barkMat);
+            log.transform.SetParent(hearth.transform, false);
+            log.transform.localPosition = new Vector3(0f, 0.09f, 0f);
+            log.transform.localRotation = Quaternion.Euler(0f, i == 0 ? 32f : -36f, 8f);
+        }
+
+        var ember = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        ember.name = "CampfireEmber";
+        RemoveCollider(ember);
+        ember.transform.SetParent(hearth.transform, false);
+        ember.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+        ember.transform.localScale = new Vector3(0.24f, 0.20f, 0.24f);
+        _campfireEmberRenderer = ember.GetComponent<Renderer>();
+        if (_campfireEmberRenderer != null)
+        {
+            _campfireEmberRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (solidMaterial != null) _campfireEmberRenderer.sharedMaterial = solidMaterial;
+        }
     }
 
     /// <summary>
@@ -231,7 +313,9 @@ public class HStageMarker : MonoBehaviour
     /// </summary>
     private void BuildCleanStartPad()
     {
-        var stoneMat = Resources.Load<Material>("Materials/M_DungeonAltar") ?? solidMaterial;
+        var stoneMat = useForestTheme
+            ? (Resources.Load<Material>("Materials/Forest/Palette/M_Forest_StoneDark") ?? solidMaterial)
+            : (Resources.Load<Material>("Materials/M_DungeonAltar") ?? solidMaterial);
 
         // 1. 최하단 어두운 석재 베이스 원반 (지름 3.8m, 바닥 두께 0.02m)
         CreateFlatDisk("StartPad_Base", new Vector3(0f, 0.010f, 0f), new Vector3(3.8f, 0.020f, 3.8f), stoneMat);
@@ -273,7 +357,12 @@ public class HStageMarker : MonoBehaviour
     /// </summary>
     private void BuildCheckpointFlag()
     {
-        var stoneMat = Resources.Load<Material>("Materials/M_DungeonAltar") ?? solidMaterial;
+        var stoneMat = useForestTheme
+            ? (Resources.Load<Material>("Materials/Forest/Palette/M_Forest_StoneDark") ?? solidMaterial)
+            : (Resources.Load<Material>("Materials/M_DungeonAltar") ?? solidMaterial);
+        var poleMat = useForestTheme
+            ? (Resources.Load<Material>("Materials/Forest/Palette/M_Forest_BarkWarm") ?? solidMaterial)
+            : solidMaterial;
 
         // 1. 바닥 깔끔한 마운트 패드 (직경 1.2m, 두께 0.03m)
         CreateFlatDisk("Checkpoint_BaseMount", new Vector3(0f, 0.015f, 0f), new Vector3(1.2f, 0.030f, 1.2f), stoneMat);
@@ -298,8 +387,8 @@ public class HStageMarker : MonoBehaviour
         pole.transform.localScale = new Vector3(0.06f, 1.25f, 0.06f);
         var poleRend = pole.GetComponent<Renderer>();
         poleRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (solidMaterial != null) poleRend.sharedMaterial = solidMaterial;
-        Paint(poleRend, PoleColor, PoleColor * 0.2f);
+        if (poleMat != null) poleRend.sharedMaterial = poleMat;
+        Paint(poleRend, useForestTheme ? new Color(0.48f, 0.35f, 0.24f, 1f) : PoleColor, (useForestTheme ? new Color(0.24f, 0.16f, 0.10f) : PoleColor) * 0.2f);
 
         // 3. 깃대 맨 꼭대기 황금 보주 캡 (Finial)
         var finial = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -322,15 +411,16 @@ public class HStageMarker : MonoBehaviour
         CreateHoistRing(hoistObj.transform, 0.36f);
         CreateHoistRing(hoistObj.transform, -0.36f);
 
-        // 5. 깃발 천 (바람에 펄럭이는 회전 적용 트랜스폼)
+        // 5. 깃발 천 (바람에 펄럭이는 버텍스 웨이브 적용 세분화 메쉬)
         var clothObj = new GameObject("FlagCloth");
         clothObj.transform.SetParent(hoistObj.transform, false);
-        clothObj.transform.localPosition = new Vector3(0.04f, 0f, 0f); // 깃대 바로 오른쪽에서 펄럭임
+        clothObj.transform.localPosition = new Vector3(0.038f, 0f, 0f); // 깃대 외곽에 밀착된 고정축
         _flagClothTransform = clothObj.transform;
 
-        // 절차적 중세 제비꼬리 기사 배너(Swallowtail Banner) 메시 생성
         var meshFilter = clothObj.AddComponent<MeshFilter>();
-        meshFilter.sharedMesh = CreateSwallowtailFlagMesh();
+        _flagClothMesh = CreateSwallowtailFlagMesh();
+        meshFilter.sharedMesh = _flagClothMesh;
+        UpdateFlagClothWave(0f, _flagPhaseOffset, 0f);
 
         _flagClothRenderer = clothObj.AddComponent<MeshRenderer>();
         _flagClothRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -352,64 +442,208 @@ public class HStageMarker : MonoBehaviour
         Paint(r, PoleColor, PoleColor * 0.3f);
     }
 
+    private void ClearFlagClothMesh()
+    {
+        if (_flagClothMesh != null)
+        {
+            Destroy(_flagClothMesh);
+            _flagClothMesh = null;
+        }
+        _flagRestVerts = null;
+        _flagDeformedVerts = null;
+        _flagNormU = null;
+        _flagNormV = null;
+        _flagSideVertexCount = 0;
+    }
+
     /// <summary>
-    /// 세련된 중세 제비꼬리(Swallowtail) 양면 깃발 메시 생성
+    /// 가로·세로 분할된 양면 중세 제비꼬리(Swallowtail) 천 메시 생성.
+    /// 앞·뒷면 정점을 분리해 물결 변형 시 양면 음영과 법선이 자연스럽게 유지됩니다.
     /// </summary>
     private Mesh CreateSwallowtailFlagMesh()
     {
+        int cols = FlagSegmentsX + 1;
+        int rows = FlagSegmentsY + 1;
+        _flagSideVertexCount = cols * rows;
+        int totalVerts = _flagSideVertexCount * 2;
+
+        _flagRestVerts = new Vector3[_flagSideVertexCount];
+        _flagDeformedVerts = new Vector3[totalVerts];
+        _flagNormU = new float[_flagSideVertexCount];
+        _flagNormV = new float[_flagSideVertexCount];
+
+        Vector2[] uvs = new Vector2[totalVerts];
+
+        for (int iy = 0; iy < rows; iy++)
+        {
+            float vNorm = (float)iy / FlagSegmentsY;
+            float v = vNorm * 2f - 1f;
+            float rowLength = Mathf.Lerp(FlagWidthNotch, FlagWidthTip, Mathf.Abs(v));
+            float y = v * FlagHalfHeight;
+
+            for (int ix = 0; ix < cols; ix++)
+            {
+                float u = (float)ix / FlagSegmentsX;
+                int idx = iy * cols + ix;
+                Vector3 pos = new Vector3(u * rowLength, y, 0f);
+
+                _flagRestVerts[idx] = pos;
+                _flagDeformedVerts[idx] = pos;
+                _flagDeformedVerts[idx + _flagSideVertexCount] = pos;
+                _flagNormU[idx] = u;
+                _flagNormV[idx] = v;
+
+                Vector2 uv = new Vector2(u, vNorm);
+                uvs[idx] = uv;
+                uvs[idx + _flagSideVertexCount] = uv;
+            }
+        }
+
+        int quadCount = FlagSegmentsX * FlagSegmentsY;
+        int[] tris = new int[quadCount * 12];
+        int t = 0;
+
+        for (int iy = 0; iy < FlagSegmentsY; iy++)
+        {
+            for (int ix = 0; ix < FlagSegmentsX; ix++)
+            {
+                int a = iy * cols + ix;
+                int b = a + 1;
+                int c = a + cols;
+                int d = c + 1;
+
+                // 앞면 (-Z)
+                tris[t++] = a;
+                tris[t++] = c;
+                tris[t++] = d;
+                tris[t++] = a;
+                tris[t++] = d;
+                tris[t++] = b;
+
+                // 뒷면 (+Z)
+                int aBack = a + _flagSideVertexCount;
+                int bBack = b + _flagSideVertexCount;
+                int cBack = c + _flagSideVertexCount;
+                int dBack = d + _flagSideVertexCount;
+                tris[t++] = aBack;
+                tris[t++] = dBack;
+                tris[t++] = cBack;
+                tris[t++] = aBack;
+                tris[t++] = bBack;
+                tris[t++] = dBack;
+            }
+        }
+
         var mesh = new Mesh();
         mesh.name = "SwallowtailFlag";
-
-        // 폭 1.15m, 높이 0.84m의 양면 제비꼬리 배너
-        Vector3[] verts = new Vector3[]
-        {
-            // 앞면 정점
-            new Vector3(0f, 0.42f, 0f),       // 0: 좌상단
-            new Vector3(0f, -0.42f, 0f),      // 1: 좌하단
-            new Vector3(1.15f, 0.42f, 0f),    // 2: 우상단 꼬리
-            new Vector3(1.15f, -0.42f, 0f),   // 3: 우하단 꼬리
-            new Vector3(0.85f, 0.0f, 0f),     // 4: 안쪽으로 파인 꼬리 중앙
-            // 뒷면 정점
-            new Vector3(0f, 0.42f, 0f),       // 5
-            new Vector3(0f, -0.42f, 0f),      // 6
-            new Vector3(1.15f, 0.42f, 0f),    // 7
-            new Vector3(1.15f, -0.42f, 0f),   // 8
-            new Vector3(0.85f, 0.0f, 0f),     // 9
-        };
-
-        int[] tris = new int[]
-        {
-            // 앞면
-            0, 2, 4,
-            0, 4, 1,
-            1, 4, 3,
-            // 뒷면
-            5, 9, 7,
-            5, 6, 9,
-            6, 8, 9
-        };
-
-        Vector2[] uvs = new Vector2[]
-        {
-            new Vector2(0f, 1f),
-            new Vector2(0f, 0f),
-            new Vector2(1f, 1f),
-            new Vector2(1f, 0f),
-            new Vector2(0.74f, 0.5f),
-
-            new Vector2(0f, 1f),
-            new Vector2(0f, 0f),
-            new Vector2(1f, 1f),
-            new Vector2(1f, 0f),
-            new Vector2(0.74f, 0.5f),
-        };
-
-        mesh.vertices = verts;
-        mesh.triangles = tris;
+        mesh.MarkDynamic();
+        mesh.vertices = _flagDeformedVerts;
         mesh.uv = uvs;
+        mesh.triangles = tris;
         mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
+        mesh.bounds = new Bounds(new Vector3(0.6f, 0f, 0f), new Vector3(1.8f, 1.5f, 1.2f));
         return mesh;
+    }
+
+    private void UpdateFlagClothWave(float dt, float time, float hoistVel)
+    {
+        if (_flagClothMesh == null || _flagDeformedVerts == null || _flagSideVertexCount == 0) return;
+
+        bool isHoisting = hoistVel > 0.05f;
+        float targetSpeed = isHoisting ? 10.2f : (_isActivated ? 7.6f : 4.4f);
+        float targetAmp = _isActivated ? 0.185f : 0.115f;
+        float targetDroop = _isActivated ? 0.015f : 0.032f;
+
+        if (dt > 0f)
+        {
+            // 위상을 연속 적분해 상태 전환 시에도 각도/주름이 툭 끊기지 않도록 유지
+            _flagWaveSpeed = Mathf.MoveTowards(_flagWaveSpeed, targetSpeed, dt * 10f);
+            _flagWaveAmplitude = Mathf.MoveTowards(_flagWaveAmplitude, targetAmp, dt * 0.45f);
+            _flagDroop = Mathf.MoveTowards(_flagDroop, targetDroop, dt * 0.25f);
+            _flagWavePhase += dt * _flagWaveSpeed;
+        }
+
+        // 화면 밖(다른 스테이지 등)의 깃발은 위상만 유지하고 메쉬 재계산/업로드를 건너뜀
+        if (Mathf.Abs(hoistVel) <= 0.001f && _flagClothRenderer != null && !_flagClothRenderer.isVisible)
+        {
+            return;
+        }
+
+        if (dt > 0f && Application.isMobilePlatform && !isHoisting)
+        {
+            _mobileClothUploadAccum += dt;
+            if (_mobileClothUploadAccum < 1f / 30f) return;
+            _mobileClothUploadAccum = 0f;
+        }
+
+        float gust = 0.84f
+                   + 0.16f * Mathf.Sin(time * 1.18f + _flagPhaseOffset)
+                   + 0.09f * Mathf.Cos(time * 2.53f + _flagPhaseOffset * 0.7f);
+        float hoistDrag = -Mathf.Clamp01(hoistVel / 4.8f) * 0.12f;
+
+        int cols = FlagSegmentsX + 1;
+        int rows = FlagSegmentsY + 1;
+
+        for (int iy = 0; iy < rows; iy++)
+        {
+            int rowStart = iy * cols;
+            Vector3 rowRoot = _flagRestVerts[rowStart];
+            _flagDeformedVerts[rowStart] = rowRoot;
+            _flagDeformedVerts[rowStart + _flagSideVertexCount] = rowRoot;
+
+            for (int ix = 1; ix < cols; ix++)
+            {
+                int idx = rowStart + ix;
+                float u = _flagNormU[idx];
+                float v = _flagNormV[idx];
+                Vector3 rest = _flagRestVerts[idx];
+
+                // Unity Mathf.SmoothStep(a,b,t)는 값 보간이므로 t를 [0,1]로 정규화해 깃대 연결부만 0에서 매끄럽게 고정합니다.
+                float pin = Mathf.Pow(u, 1.25f) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.14f));
+
+                float wPrimary = Mathf.Sin(u * 6.0f - _flagWavePhase);
+                float wSecondary = Mathf.Sin(u * 10.2f - _flagWavePhase * 1.62f + v * 1.05f) * 0.30f;
+                float wTipWhip = Mathf.Sin(u * 13.5f - _flagWavePhase * 2.15f - v * 1.15f) * (0.09f * u);
+                float dz = pin * _flagWaveAmplitude * gust * (wPrimary + wSecondary + wTipWhip);
+
+                float verticalWave = Mathf.Sin(u * 5.0f - _flagWavePhase * 0.91f + v * 0.65f + 1.1f) * (_flagWaveAmplitude * 0.18f * gust);
+                float edgeFlutterY = Mathf.Cos(u * 9.5f - _flagWavePhase * 1.55f + v * 1.9f) * (_flagWaveAmplitude * 0.06f * u);
+                float dy = pin * (-_flagDroop + hoistDrag + verticalWave + edgeFlutterY);
+
+                float targetY = rest.y + dy;
+                // 하강 대기 상태에서 석재 마운트(반경 0.6m)를 뚫지 않도록 가장자리 부근만 완만하게 띄워 줍니다.
+                float mountFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((rest.x - 0.55f) / 0.30f));
+                float clearanceMinY = Mathf.Lerp(0.036f - _flagCurrentY, -10f, mountFade);
+                if (targetY < clearanceMinY)
+                {
+                    targetY = clearanceMinY;
+                }
+
+                // 가로 세그먼트 길이를 보존해 펄럭일 때 천이 고무줄처럼 늘어나지 않게 보정
+                Vector3 prevRest = _flagRestVerts[idx - 1];
+                Vector3 prevDef = _flagDeformedVerts[idx - 1];
+                float ds = rest.x - prevRest.x;
+                float ddy = targetY - prevDef.y;
+                float ddz = dz - prevDef.z;
+                float dxSq = ds * ds - ddy * ddy - ddz * ddz;
+                float dx = dxSq > 0.00001f ? Mathf.Sqrt(dxSq) : ds * 0.25f;
+
+                Vector3 deformed = new Vector3(prevDef.x + dx, targetY, dz);
+                _flagDeformedVerts[idx] = deformed;
+                _flagDeformedVerts[idx + _flagSideVertexCount] = deformed;
+            }
+        }
+
+        _flagClothMesh.vertices = _flagDeformedVerts;
+        _flagClothMesh.RecalculateNormals();
+
+        if (_flagClothTransform != null)
+        {
+            float veerScale = _isActivated ? 6.5f : 4.2f;
+            float veerAngle = Mathf.Sin(time * 0.82f + _flagPhaseOffset) * veerScale
+                            + Mathf.Cos(time * 1.41f + _flagPhaseOffset * 0.6f) * 2.2f;
+            _flagClothTransform.localRotation = Quaternion.Euler(0f, veerAngle, 0f);
+        }
     }
 
     private GameObject CreateFlatDisk(string diskName, Vector3 pos, Vector3 scale, Material mat)
@@ -444,40 +678,78 @@ public class HStageMarker : MonoBehaviour
 
     private void RemoveCollider(GameObject target)
     {
-        var col = target.GetComponent<Collider>();
-        if (col != null) Destroy(col);
+        var colliders = target.GetComponents<Collider>();
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            // Destroy()는 프레임 끝까지 지연되므로 같은 프레임 스폰/지면 레이캐스트에 걸리지 않게 즉시 끕니다.
+            colliders[i].enabled = false;
+            Destroy(colliders[i]);
+        }
     }
 
     private void CreateLabel(float height, float fontSize, string defaultText)
     {
-        var labelObj = new GameObject("Label");
+        var labelObj = new GameObject("Label", typeof(RectTransform), typeof(Canvas));
         labelObj.transform.SetParent(transform, false);
         labelObj.transform.localPosition = new Vector3(0f, height, 0f);
+        _labelBillboardRoot = labelObj.transform;
 
-        _label = labelObj.AddComponent<TextMeshPro>();
-        _label.alignment = TextAlignmentOptions.Center;
-        _label.fontSize = fontSize;
-        _label.fontStyle = FontStyles.Bold;
-        _label.text = string.IsNullOrEmpty(labelText) ? defaultText : labelText;
+        var canvas = labelObj.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.sortingOrder = 35;
 
-        // 게임 메인 표준 폰트 적용 (인스펙터 지정 > Malgun_Clean_SDF > Oswald_Bold_SDF > Maplestory Bold SDF)
+        bool isGoal = markerType == E_StageMarkerType.Goal;
+        var rootRect = labelObj.GetComponent<RectTransform>();
+        rootRect.sizeDelta = isGoal ? new Vector2(180f, 38f) : new Vector2(196f, 36f);
+        rootRect.localScale = Vector3.one * (isGoal ? 0.014f : 0.0115f);
+
+        var bgObj = new GameObject("BadgeBg", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        bgObj.transform.SetParent(labelObj.transform, false);
+        var bgRect = bgObj.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.offsetMin = Vector2.zero;
+        bgRect.offsetMax = Vector2.zero;
+
+        _labelBadgeBg = bgObj.GetComponent<UnityEngine.UI.Image>();
+        var markerSpr = Resources.Load<Sprite>("UI/Tutorial/Tut_WorldMarker_Badge") ?? Resources.Load<Sprite>("UI/Tutorial/Tut_TargetBadge_Bg");
+        if (markerSpr != null)
+        {
+            _labelBadgeBg.sprite = markerSpr;
+            _labelBadgeBg.type = UnityEngine.UI.Image.Type.Sliced;
+            _labelBadgeBg.color = Color.white;
+        }
+        else
+        {
+            _labelBadgeBg.color = new Color(0.07f, 0.05f, 0.11f, 0.94f);
+        }
+        _labelBadgeBg.raycastTarget = false;
+
+        var txtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        txtObj.transform.SetParent(bgObj.transform, false);
+        var tr = txtObj.GetComponent<RectTransform>();
+        tr.anchorMin = Vector2.zero;
+        tr.anchorMax = Vector2.one;
+        tr.offsetMin = new Vector2(14f, 4f);
+        tr.offsetMax = new Vector2(-14f, -4f);
+
+        var tmp = txtObj.GetComponent<TextMeshProUGUI>();
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.enableAutoSizing = true;
+        tmp.fontSizeMin = 12f;
+        tmp.fontSizeMax = isGoal ? 17.5f : 15f;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.characterSpacing = 3f;
+        tmp.text = string.IsNullOrEmpty(labelText) ? defaultText : labelText;
+        tmp.raycastTarget = false;
+
         TMP_FontAsset font = fontAsset;
         if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
         if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts/Oswald_Bold_SDF");
         if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+        if (font != null) tmp.font = font;
 
-        if (font != null)
-        {
-            _label.font = font;
-            if (font.material != null)
-            {
-                _label.fontSharedMaterial = font.material;
-            }
-        }
-
-        // 시인성을 위한 깔끔한 블랙 아웃라인
-        _label.outlineWidth = 0.22f;
-        _label.outlineColor = new Color32(0, 0, 0, 220);
+        _label = tmp;
     }
 
     private void ApplyColors()
@@ -499,6 +771,10 @@ public class HStageMarker : MonoBehaviour
                 _label.text = string.IsNullOrEmpty(labelText) ? "GOAL" : labelText;
                 _label.color = GoalColor;
             }
+            if (_labelBadgeBg != null)
+            {
+                _labelBadgeBg.color = Color.white;
+            }
             return;
         }
 
@@ -517,11 +793,21 @@ public class HStageMarker : MonoBehaviour
             Paint(_poleFinialRenderer, finialColor, finialColor * (_isActivated ? 1.8f : 0.4f));
         }
 
+        if (_campfireEmberRenderer != null)
+        {
+            Color emberCol = _isActivated ? new Color(0.95f, 0.62f, 0.26f, 1f) : new Color(0.32f, 0.24f, 0.22f, 1f);
+            Color emberEmit = _isActivated ? new Color(0.92f, 0.48f, 0.16f, 1f) * 1.35f : Color.black;
+            Paint(_campfireEmberRenderer, emberCol, emberEmit);
+        }
+
         if (_label != null)
         {
-            // 특수문자 도형을 완전히 제거하고 깔끔하게 텍스트만 표시
             _label.text = string.IsNullOrEmpty(labelText) ? "CHECKPOINT" : labelText;
-            _label.color = _isActivated ? FlagActiveClothColor : new Color(0.70f, 0.78f, 0.88f, 0.85f);
+            _label.color = _isActivated ? FlagActiveClothColor : new Color(0.86f, 0.80f, 0.68f, 0.92f);
+        }
+        if (_labelBadgeBg != null)
+        {
+            _labelBadgeBg.color = _isActivated ? new Color(0.75f, 1.0f, 0.92f, 1f) : Color.white;
         }
     }
 

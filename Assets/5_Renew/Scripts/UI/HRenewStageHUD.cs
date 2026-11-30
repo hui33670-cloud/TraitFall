@@ -47,16 +47,30 @@ public class HRenewStageHUD : MonoBehaviour
     private int _shownSeconds = -1;
     private int _shownDeaths = -1;
     private int _shownPercent = -1;
+    private float _shownFillWidth = -1f;
 
     private float _stageStartZ;
     private float _stageGoalZ = 1f;
     private Vector3 _cachedSpawnPosition = new Vector3(float.NaN, 0f, 0f);
     private HJumpMapGoal _cachedGoal;
+    private bool _isRetryPending;
 
     private void Awake()
     {
         if (_pauseButton != null) _pauseButton.onClick.AddListener(OnClickPause);
-        if (_retryButton != null) _retryButton.gameObject.SetActive(false);
+
+        if (_retryButton == null)
+        {
+            var retryTr = transform.Find("Btn_Retry");
+            if (retryTr != null) _retryButton = retryTr.GetComponent<Button>();
+        }
+        if (_retryButton != null)
+        {
+            if (_retryButtonEffect == null) _retryButtonEffect = _retryButton.GetComponent<HDungeonUIButton>();
+            _retryButton.gameObject.SetActive(true);
+            _retryButton.onClick.RemoveListener(OnClickRetry);
+            _retryButton.onClick.AddListener(OnClickRetry);
+        }
     }
 
     private void OnDestroy()
@@ -113,16 +127,16 @@ public class HRenewStageHUD : MonoBehaviour
         var player = HPlatformerPlayer.I;
         if (player == null) return;
 
-        var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        int goalIndex = FindNearestGoalIndex(goals, player.spawnPosition);
-        HJumpMapGoal activeGoal = goalIndex >= 0 ? goals[goalIndex] : null;
         if (player.spawnPosition == _cachedSpawnPosition &&
-            activeGoal != null &&
-            activeGoal == _cachedGoal &&
-            activeGoal.gameObject.activeInHierarchy)
+            _cachedGoal != null &&
+            _cachedGoal.gameObject.activeInHierarchy)
         {
             return;
         }
+
+        var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        int goalIndex = FindNearestGoalIndex(goals, player.spawnPosition);
+        HJumpMapGoal activeGoal = goalIndex >= 0 ? goals[goalIndex] : null;
 
         _cachedSpawnPosition = player.spawnPosition;
         _cachedGoal = activeGoal;
@@ -158,9 +172,14 @@ public class HRenewStageHUD : MonoBehaviour
 
         if (_progressFillRect != null && _progressAreaRect != null)
         {
-            var size = _progressFillRect.sizeDelta;
-            size.x = _progressAreaRect.rect.width * progress;
-            _progressFillRect.sizeDelta = size;
+            float targetWidth = _progressAreaRect.rect.width * progress;
+            if (!Mathf.Approximately(targetWidth, _shownFillWidth))
+            {
+                _shownFillWidth = targetWidth;
+                var size = _progressFillRect.sizeDelta;
+                size.x = targetWidth;
+                _progressFillRect.sizeDelta = size;
+            }
         }
 
         int percent = Mathf.RoundToInt(progress * MaxPercent);
@@ -199,13 +218,23 @@ public class HRenewStageHUD : MonoBehaviour
 
     private void OnClickRetry()
     {
+        if (_isRetryPending || HSceneLoadingOverlay.Instance.IsLoading) return;
+        _isRetryPending = true;
+
         HSoundMng.PlayButtonClick();
-        if (_retryButtonEffect != null) _retryButtonEffect.AnimateClick(RestartStage);
-        else RestartStage();
+        if (_retryButtonEffect != null) _retryButtonEffect.AnimateClick(StartBriefRetryLoading);
+        else StartBriefRetryLoading();
+    }
+
+    private void StartBriefRetryLoading()
+    {
+        _isRetryPending = false;
+        HSceneLoadingOverlay.RunWithBriefLoading(RestartStage);
     }
 
     private static void RestartStage()
     {
+        Time.timeScale = 1f;
         if (GameScene.I != null) GameScene.I.RestartStage(keepCards: true);
     }
 }

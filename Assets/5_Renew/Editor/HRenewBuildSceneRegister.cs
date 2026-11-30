@@ -8,6 +8,7 @@ using UnityEditor;
 public static class HRenewBuildSceneRegister
 {
     private const string GameScenePath = "Assets/Scenes/" + HRenewSceneNames.GameScene + ".unity";
+    private const string ForestGameScenePath = "Assets/Scenes/" + HRenewSceneNames.ForestGameScene + ".unity";
     private const string LegacyRenewScenePath = "Assets/Scenes/5_RenewGameScene.unity";
 
     static HRenewBuildSceneRegister()
@@ -33,26 +34,32 @@ public static class HRenewBuildSceneRegister
             }
         }
 
-        bool hasGameScene = false;
-        for (int i = 0; i < buildScenes.Count; i++)
-        {
-            if (buildScenes[i].path == GameScenePath)
-            {
-                hasGameScene = true;
-                break;
-            }
-        }
-
-        if (!hasGameScene)
-        {
-            buildScenes.Add(new EditorBuildSettingsScene(GameScenePath, true));
-            changed = true;
-        }
+        changed |= EnsureBuildScene(buildScenes, GameScenePath);
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ForestGameScenePath) != null)
+            changed |= EnsureBuildScene(buildScenes, ForestGameScenePath);
 
         if (changed)
         {
             EditorBuildSettings.scenes = buildScenes.ToArray();
-            UnityEngine.Debug.Log("[HRenewBuildSceneRegister] 빌드 목록 정리 완료: " + GameScenePath);
+            UnityEngine.Debug.Log("[HRenewBuildSceneRegister] 빌드 목록 정리 완료: " + GameScenePath + ", " + ForestGameScenePath);
         }
+    }
+
+    private static bool EnsureBuildScene(List<EditorBuildSettingsScene> buildScenes, string scenePath)
+    {
+        for (int i = 0; i < buildScenes.Count; i++)
+        {
+            if (buildScenes[i].path == scenePath)
+            {
+                if (!buildScenes[i].enabled)
+                {
+                    buildScenes[i].enabled = true;
+                    return true;
+                }
+                return false;
+            }
+        }
+        buildScenes.Add(new EditorBuildSettingsScene(scenePath, true));
+        return true;
     }
 }

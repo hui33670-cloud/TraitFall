@@ -36,7 +36,7 @@ namespace AirFishLab.ScrollingList
         public InputProcessor(RectTransform rectTransform, Camera canvasRefCamera)
         {
             _rectTransform = rectTransform;
-            _maxRectPos = _rectTransform.rect.max;
+            _maxRectPos = rectTransform != null ? rectTransform.rect.max : Vector2.one;
             _canvasRefCamera = canvasRefCamera;
         }
 
@@ -45,14 +45,21 @@ namespace AirFishLab.ScrollingList
         /// </summary>
         public InputInfo GetInputInfo(PointerEventData eventData, InputPhase phase)
         {
+            if (eventData == null || _rectTransform == null)
+            {
+                return new InputInfo { Phase = phase };
+            }
+
             var deltaPos =
                 phase == InputPhase.Scrolled
                     ? GetScrollDeltaPos(eventData.scrollDelta)
                     : GetDeltaPos(eventData.position, phase);
+            float safeMaxX = Mathf.Approximately(_maxRectPos.x, 0f) ? 1f : _maxRectPos.x;
+            float safeMaxY = Mathf.Approximately(_maxRectPos.y, 0f) ? 1f : _maxRectPos.y;
             var deltaPosNormalized =
                 new Vector2(
-                    deltaPos.x / _maxRectPos.x,
-                    deltaPos.y / _maxRectPos.y);
+                    deltaPos.x / safeMaxX,
+                    deltaPos.y / safeMaxY);
 
             var curTime = Time.realtimeSinceStartup;
             if (phase == InputPhase.Began || phase == InputPhase.Scrolled)

@@ -51,6 +51,16 @@ public class HRenewStageBanner : MonoBehaviour
         HRenewStageHUD.OnStageBegan -= HandleStageBegan;
     }
 
+    private void Update()
+    {
+        if (_showRoutine != null && _bannerRect != null && _bannerRect.gameObject.activeSelf && ShouldDeferBanner())
+        {
+            StopCoroutine(_showRoutine);
+            _showRoutine = null;
+            HideImmediately();
+        }
+    }
+
     private void OnDestroy()
     {
         if (_bannerRect != null) _bannerRect.DOKill();
@@ -59,6 +69,11 @@ public class HRenewStageBanner : MonoBehaviour
 
     private void HandleStageBegan(int stageNumber, JumpMapStageData stageData)
     {
+        if (stageNumber == 1)
+        {
+            HideImmediately();
+            return;
+        }
         string title = stageData != null ? stageData.stageName : StageLabelPrefix + stageNumber;
         string subtitle = stageData != null ? stageData.stageSubtitle : string.Empty;
         Show(stageNumber, title, subtitle);
@@ -79,8 +94,21 @@ public class HRenewStageBanner : MonoBehaviour
         _showRoutine = StartCoroutine(ShowRoutine());
     }
 
+    private static bool ShouldDeferBanner()
+    {
+        return HRenewSettingsModal.IsOpen
+            || HDungeonSettingsModal.IsOpen
+            || UIMng.IsMsgBoxOpen
+            || HSceneLoadingOverlay.IsLoadingActive;
+    }
+
     private IEnumerator ShowRoutine()
     {
+        while (ShouldDeferBanner())
+        {
+            yield return null;
+        }
+
         _bannerRect.gameObject.SetActive(true);
         _bannerRect.DOKill();
         _bannerCanvasGroup.DOKill();
@@ -100,8 +128,10 @@ public class HRenewStageBanner : MonoBehaviour
 
     private void HideImmediately()
     {
+        if (_bannerRect != null) _bannerRect.DOKill();
         if (_bannerCanvasGroup != null)
         {
+            _bannerCanvasGroup.DOKill();
             _bannerCanvasGroup.alpha = 0f;
             _bannerCanvasGroup.blocksRaycasts = false;
         }

@@ -17,6 +17,7 @@ public static class SoundClipNames
     public const string ButtonClick = "UI_Click";
     public const string Open = "Open";
     public const string ScrollSound = "ScrollSound";
+    public const string StageSwitch = "UI_FloorShift";
     public const string StartButton = "StartButton";
 
     // =========================================================================
@@ -47,6 +48,7 @@ public static class SoundClipNames
     public const string PlayerHitMonster = "Player_HitMonster";
     public const string PlayerRespawn = "Player_Respawn";
     public const string LavaSplash = "Lava_Splash";
+    public const string WaterSplash = "Water_Splash";
     public const string StageClear = "StageClear";
 
     // =========================================================================
@@ -114,6 +116,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
 
     // --- BGM 채널 캐시·크로스페이드용 ---
     AudioSource _cachedBgmSource;
+    AudioSource _fallbackBgmSource;
     AudioSource _crossfadeBgmSource;
     Coroutine _bgmFadeCoroutine;
 
@@ -208,6 +211,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     {
         // 물러난 복제본은 영구 매니저의 싱글톤 캐시를 비우지 않도록 base 정리를 건너뜁니다.
         if (_isDuplicate) return;
+        StopAllCoroutines();
         UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedApplyBgmPolicy;
         base.OnDestroy();
     }
@@ -351,6 +355,25 @@ public class HSoundMng : GameSoundMng<HSoundMng>
 
         inst._voiceFadeCoroutine = inst.StartCoroutine(inst.CrossfadeVoiceCoroutine(targetVol));
         inst.EnsureBgmDuckingRunning();
+    }
+
+    /// <summary>스테이지 클리어 등 중요한 순간의 동기 로드 지연을 막기 위해 오디오 클립을 미리 메모리에 적재합니다.</summary>
+    public static void PreloadClips(params string[] clipNames)
+    {
+        if (clipNames == null || clipNames.Length == 0) return;
+        HSoundMng inst = EnsureInstance();
+        if (inst == null) return;
+
+        for (int i = 0; i < clipNames.Length; i++)
+        {
+            string name = clipNames[i];
+            if (string.IsNullOrEmpty(name)) continue;
+            AudioClip clip = inst.FindClip(name);
+            if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+            {
+                clip.LoadAudioData();
+            }
+        }
     }
 
     /// <summary>현재 재생 중인 음성을 부드럽게 페이드아웃하며 정지</summary>
@@ -885,11 +908,12 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             case SoundClipNames.PlayerClimb: return 0.50f;
             case SoundClipNames.CardPick: return 0.48f;
             case SoundClipNames.CardRecall: return 0.45f;
-            case SoundClipNames.ButtonClick: return 0.34f;
-            case SoundClipNames.Open: return 0.38f;
-            case SoundClipNames.ScrollSound: return 0.36f;
-            case SoundClipNames.CardDeny: return 0.36f;
-            case SoundClipNames.StartButton: return 0.46f;
+            case SoundClipNames.ButtonClick: return 0.85f;
+            case SoundClipNames.Open: return 0.90f;
+            case SoundClipNames.ScrollSound: return 0.72f;
+            case SoundClipNames.StageSwitch: return 0.90f;
+            case SoundClipNames.CardDeny: return 0.45f;
+            case SoundClipNames.StartButton: return 0.95f;
             case SoundClipNames.PlayerJump: return 0.40f;
             case SoundClipNames.PlayerDoubleJump: return 0.36f;
             case SoundClipNames.PlatformBounce: return 0.50f;
@@ -907,10 +931,13 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             case SoundClipNames.PlayerHitSpike: return 0.58f;
             case SoundClipNames.PlayerHitMonster: return 0.54f;
             case SoundClipNames.LavaSplash: return 0.58f;
-            case "Intro_BookOpen":
+            case SoundClipNames.WaterSplash: return 0.50f;
+            case "Intro_BookOpen": return 0.85f;
             case "Intro_AbyssFall":
             case "Intro_CrashLand":
             case "Intro_CardAwaken": return 0.58f;
+            case "Ending_GateEscape": return 0.72f;
+            case "Ending_PeacefulBreeze": return 0.55f;
             default: return 1.0f;
         }
     }
@@ -920,13 +947,15 @@ public class HSoundMng : GameSoundMng<HSoundMng>
         switch (clipName)
         {
             case SoundClipNames.ButtonClick:
-                return UnityEngine.Random.Range(0.92f, 0.98f);
+                return UnityEngine.Random.Range(0.96f, 1.02f);
             case SoundClipNames.Open:
-                return 0.92f;
+                return 0.98f;
             case SoundClipNames.ScrollSound:
                 return UnityEngine.Random.Range(0.88f, 0.94f);
+            case SoundClipNames.StageSwitch:
+                return UnityEngine.Random.Range(0.95f, 1.03f);
             case SoundClipNames.StartButton:
-                return 0.94f;
+                return 0.98f;
             case SoundClipNames.PlayerJump:
                 return UnityEngine.Random.Range(1.08f, 1.15f);
             case SoundClipNames.PlayerDoubleJump:
@@ -953,7 +982,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
     {
         switch (clipName)
         {
-            case SoundClipNames.StartButton: return "Intro_BookOpen";
+            case SoundClipNames.StartButton: return "UI_DungeonStart";
             case SoundClipNames.PlayerJump: return "etfx_shoot_mystic";
             case SoundClipNames.PlayerDoubleJump: return "etfx_explosion_sparkle2";
             case SoundClipNames.CardPick: return SoundClipNames.ScrollSound;
@@ -977,6 +1006,7 @@ public class HSoundMng : GameSoundMng<HSoundMng>
             case SoundClipNames.PlayerHitMonster: return "etfx_explosion_dark02";
             case SoundClipNames.PlayerRespawn: return "etfx_explosion_mystic02";
             case SoundClipNames.LavaSplash: return "etfx_explosion_fireball";
+            case SoundClipNames.WaterSplash: return "etfx_explosion_liquid";
             default: return clipName;
         }
     }
@@ -1121,10 +1151,14 @@ public class HSoundMng : GameSoundMng<HSoundMng>
 
         if (_cachedBgmSource == null)
         {
-            _cachedBgmSource = gameObject.AddComponent<AudioSource>();
-            _cachedBgmSource.playOnAwake = false;
-            _cachedBgmSource.loop = true;
-            _cachedBgmSource.spatialBlend = 0f; // 2D Stereo
+            if (_fallbackBgmSource == null)
+            {
+                _fallbackBgmSource = gameObject.AddComponent<AudioSource>();
+                _fallbackBgmSource.playOnAwake = false;
+                _fallbackBgmSource.loop = true;
+                _fallbackBgmSource.spatialBlend = 0f; // 2D Stereo
+            }
+            _cachedBgmSource = _fallbackBgmSource;
         }
         return _cachedBgmSource;
     }

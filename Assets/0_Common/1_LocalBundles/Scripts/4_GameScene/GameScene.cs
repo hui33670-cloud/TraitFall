@@ -188,6 +188,12 @@ public class GameScene : Singleton<GameScene>
 
     public string clearLobbyLabel = "로비로 이동";
 
+    private Coroutine _stage5EndingDelayCoroutine;
+    private Coroutine _stage2SettingsGuideCoroutine;
+
+    public int CurrentChapter => HChapterContext.GetChapterFromStorageStage(currentStageNumber);
+    public int LocalStageNumber => HChapterContext.ToLocalStageNumber(currentStageNumber);
+
 
 
 
@@ -274,11 +280,12 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        // 최신 14종 퍼즐 특성 카드 풀로 초기화
+        // 최신 13종 퍼즐 특성 카드 풀로 초기화 (VineLadder 등 제거된 카드 잔존 시에도 재초기화)
 
 
 
-        if (cardPool == null || cardPool.Count < 14 || cardPool[0].cardId == "DoubleJump")
+        if (cardPool == null || cardPool.Count < 13 || cardPool[0].cardId == "DoubleJump"
+            || cardPool.Exists(c => c != null && c.effectType == E_CardEffect.VineLadder))
 
 
 
@@ -312,7 +319,7 @@ public class GameScene : Singleton<GameScene>
 
         AutoJoystickOnoff();
         HQuarterViewCamera.ApplyDarkAbyssBackground(Camera.main);
-        HStormAbyssAtmosphere.EnsureAtmosphere();
+        if (!HChapterContext.IsForestScene()) HStormAbyssAtmosphere.EnsureAtmosphere();
         HSoundMng.PlayBgmTrack(SoundClipNames.BgmGame, fadeIn: 0.8f);
 
 
@@ -417,48 +424,35 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        // 퍼즐 코스 관리자 자동 확인 및 추가
+        // 퍼즐 코스 관리자 자동 확인 및 추가 (1장 마왕의 성탑 전용)
+        int activeChapter = HChapterContext.GetActiveSceneChapter();
+        HChapterContext.SetSelectedChapter(activeChapter);
 
-
-
-        if (FindObjectOfType<PuzzleCourseSetup>() == null)
-
-
-
+        if (activeChapter == HChapterContext.ChapterDungeon && FindObjectOfType<PuzzleCourseSetup>() == null)
         {
-
-
-
             gameObject.AddComponent<PuzzleCourseSetup>();
-
-
-
         }
-
-
-
-
-
-
 
         // 스테이지 데이터베이스 기반으로 선택된 스테이지 로드 & 패시브 3종 자동 지급 & 화면 배너 알림 표시
-
-
-
-        currentStageNumber = PlayerPrefs.GetInt("SelectedStage", 1);
-
-
+        int selectedLocalStage = HChapterContext.GetSelectedLocalStage(activeChapter);
+        currentStageNumber = HChapterContext.ToStorageStageNumber(activeChapter, selectedLocalStage);
 
         LoadStage(currentStageNumber);
-        if (PlayerPrefs.GetInt("TutorialCompleted", 0) == 0 && currentStageNumber == 1)
+        if (activeChapter == HChapterContext.ChapterDungeon && LocalStageNumber == 1)
         {
-            HDungeonGuideDialogue.ShowTutorialPopup();
+            BeginStage1Flow(allowIntro: true);
         }
-        else
+        else if (activeChapter == HChapterContext.ChapterForest)
+        {
+            ShowForestStageGreeting(LocalStageNumber);
+        }
+        else if (LocalStageNumber != 2)
         {
             string startNick = HClearRecordBoard.NickName;
             HRenewGuideDialogue.Show($"준비를 마쳤습니다, {startNick} 님. 저 꼭대기를 향해 함께 나아가시죠.", 3.0f, false, "수습 기사 토마스", "Vo_Guide_StageStart");
         }
+
+        PuzzleInteractableObject.PrewarmCardAssets(Camera.main);
 
 
 
@@ -477,6 +471,7 @@ public class GameScene : Singleton<GameScene>
         if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
             escPressed = true;
 #endif
+#if ENABLE_LEGACY_INPUT_MANAGER
         if (!escPressed)
         {
             try
@@ -485,9 +480,13 @@ public class GameScene : Singleton<GameScene>
             }
             catch (System.InvalidOperationException) { }
         }
+#endif
 
         if (escPressed)
         {
+            if (HDungeonStoryIntroCutscene.IsPlaying)
+                return;
+
             if (UICardInventoryHUD.I != null)
             {
                 UICardInventoryHUD.I.ToggleSettingsMenu();
@@ -506,17 +505,11 @@ public class GameScene : Singleton<GameScene>
 
 
     protected override void OnDestroy()
-
-
-
     {
-
-
-
+        StopStage2SettingsGuide();
+        HRenewSettingsModal.SetBeginnerGuideHighlight(false);
+        HDungeonSettingsModal.SetBeginnerGuideHighlight(false);
         base.OnDestroy();
-
-
-
     }
 
 
@@ -597,35 +590,20 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        if (GameObject.Find("HGameInstance") == null)
-
-
-
-            SceneManager.LoadScene("1_LogoScene");
-
-
-
-#else
-
-
-
-        if (HGameInstance.I != null)
-
-
-
+        if (GameObject.Find("HGameInstance") == null && Application.CanStreamedLevelBeLoaded("1_LogoScene"))
         {
-
-
-
-            if (HGameInstance.I != null) HGameInstance.I.isGameStarted = false; // 카드 선택 전 일시정지
-
-
-
+            SceneManager.LoadScene("1_LogoScene");
+            return;
         }
 
 
 
 #endif
+
+        if (HGameInstance.I != null)
+        {
+            HGameInstance.I.isGameStarted = false; // 카드 선택 전 일시정지
+        }
 
 
 
@@ -726,29 +704,13 @@ public class GameScene : Singleton<GameScene>
 
 
     private void OnCardUsed(int slotIndex, CardData card)
-
-
-
     {
-
-
+        if (_isStageCleared) return;
 
         if (playerController != null && card != null)
-
-
-
         {
-
-
-
             playerController.UseCardSkill(card);
-
-
-
         }
-
-
-
     }
 
 
@@ -782,8 +744,29 @@ public class GameScene : Singleton<GameScene>
 
 
     {
+        StopStage2SettingsGuide();
+        HRenewSettingsModal.SetBeginnerGuideHighlight(false);
+        HDungeonSettingsModal.SetBeginnerGuideHighlight(false);
+        if (UICardInventoryHUD.I != null)
+            UICardInventoryHUD.I.CloseSettingsMenu();
+        else
+        {
+            HRenewSettingsModal.Close();
+            HDungeonSettingsModal.Close();
+        }
 
+        if (_stage5EndingDelayCoroutine != null)
+        {
+            StopCoroutine(_stage5EndingDelayCoroutine);
+            _stage5EndingDelayCoroutine = null;
+            UIMng.CloseActivePopup();
+        }
 
+        if (stageNumber != 1)
+        {
+            HDungeonStoryIntroCutscene.ForceAbortIfPlaying();
+            HStage1InteractiveTutorial.StopAndReset();
+        }
 
         if (stageDatabase == null)
 
@@ -809,42 +792,20 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        if (stageData == null)
-
-
-
+        if (stageData == null && HChapterContext.GetActiveSceneChapter() == HChapterContext.ChapterForest)
         {
+            stageData = stageDatabase.GetStageByNumber(HChapterContext.ToStorageStageNumber(HChapterContext.ChapterForest, 1));
+        }
 
-
-
+        if (stageData == null)
+        {
             if (stageDatabase.stages != null && stageDatabase.stages.Count > 0)
-
-
-
                 stageData = stageDatabase.stages[0];
-
-
-
             else
-
-
-
             {
-
-
-
                 stageDatabase.PopulateDefaultStages();
-
-
-
                 stageData = stageDatabase.stages[0];
-
-
-
             }
-
-
-
         }
 
 
@@ -976,6 +937,7 @@ public class GameScene : Singleton<GameScene>
 
 
         Physics.SyncTransforms();
+        PuzzleInteractableObject.InvalidateStageCaches();
 
 
 
@@ -996,22 +958,15 @@ public class GameScene : Singleton<GameScene>
 
 
         foreach (var goal in goals)
-
-
-
         {
-
-
-
             if (goal != null)
-
-
-
                 goal.ResetGoal();
-
-
-
         }
+
+        // 스테이지 클리어 순간 프레임 히칭(사운드 동기 로드·파티클 머티리얼 생성·SQLite 더미 정리)을 스테이지 진입 시점에 미리 예열
+        HJumpMapGoal.PrewarmClearEffects();
+        HSoundMng.PreloadClips(SoundClipNames.StageClear, SoundClipNames.Open, "Vo_Guide_StageClear");
+        HClearRecordBoard.Prewarm();
 
 
 
@@ -1122,33 +1077,79 @@ public class GameScene : Singleton<GameScene>
 
 
         if (HGameInstance.I != null)
-
-
-
         {
-
-
-
             if (HGameInstance.I != null) HGameInstance.I.isGameStarted = true;
-
-
-
             if (HGameInstance.I != null) HGameInstance.I.isPaused = false;
-
-
-
         }
 
+        HBeginnerGuideController.RefreshForCurrentStage(stageData.stageNumber);
 
-
-
-
-
+        if (stageData.stageNumber == 2)
+        {
+            OpenStage2SettingsGuide();
+        }
 
         Debug.Log($"<color=cyan>[스테이지 로드 완료]</color> {stageData.stageName} (스폰 위치: {stageData.spawnPosition}, 패시브 3종 지급 완료: {stageData.passive1}, {stageData.passive2}, {stageData.passive3})");
+    }
 
+    private void StopStage2SettingsGuide()
+    {
+        if (_stage2SettingsGuideCoroutine == null) return;
+        StopCoroutine(_stage2SettingsGuideCoroutine);
+        _stage2SettingsGuideCoroutine = null;
+    }
 
+    private const string Stage2SettingsGuideShownKey = "Stage2_SettingsGuideShown";
 
+    private void OpenStage2SettingsGuide()
+    {
+        if (_isStageCleared || currentStageNumber != 2) return;
+        if (UIMng.IsMsgBoxOpen || HStage1InteractiveTutorial.IsActive) return;
+        if (PlayerPrefs.GetInt(Stage2SettingsGuideShownKey, 0) == 1) return;
+
+        PlayerPrefs.SetInt(Stage2SettingsGuideShownKey, 1);
+        PlayerPrefs.Save();
+
+        if (!HRenewSettingsModal.IsOpen && !HDungeonSettingsModal.IsOpen)
+        {
+            if (UICardInventoryHUD.I != null)
+                UICardInventoryHUD.I.OpenSettingsMenu();
+            else if (!HRenewSettingsModal.Open(onResume: null, onRestart: null, onExitToTitle: GotoLobbySceneBtn))
+                HDungeonSettingsModal.Open(isGameScene: true, onResume: null, onRestart: null, onExitToTitle: GotoLobbySceneBtn);
+        }
+
+        if (HRenewSettingsModal.IsOpen)
+            HRenewSettingsModal.SetBeginnerGuideHighlight(true);
+        else if (HDungeonSettingsModal.IsOpen)
+            HDungeonSettingsModal.SetBeginnerGuideHighlight(true);
+
+        if (HSceneLoadingOverlay.IsLoadingActive)
+            _stage2SettingsGuideCoroutine = StartCoroutine(CoShowStage2SettingsDialogueAfterLoading());
+        else
+            ShowStage2SettingsDialogue();
+    }
+
+    private System.Collections.IEnumerator CoShowStage2SettingsDialogueAfterLoading()
+    {
+        while (HSceneLoadingOverlay.IsLoadingActive)
+            yield return null;
+
+        _stage2SettingsGuideCoroutine = null;
+        if (_isStageCleared || currentStageNumber != 2) yield break;
+        if (UIMng.IsMsgBoxOpen || HStage1InteractiveTutorial.IsActive) yield break;
+        if (!HRenewSettingsModal.IsOpen && !HDungeonSettingsModal.IsOpen) yield break;
+
+        ShowStage2SettingsDialogue();
+    }
+
+    private static void ShowStage2SettingsDialogue()
+    {
+        HRenewGuideDialogue.Show(
+            "2스테이지부터는 발판 위에 초보자 추천 배치가 표시됩니다! 여기 설정창에서 언제든 끄거나 켤 수 있어요.",
+            9.5f,
+            false,
+            "수습 기사 토마스",
+            "Vo_Stage2_SettingsGuide");
     }
 
 
@@ -1158,6 +1159,7 @@ public class GameScene : Singleton<GameScene>
 
 
     private bool _isStageCleared = false;
+    public bool IsStageCleared => _isStageCleared;
 
 
 
@@ -1285,19 +1287,19 @@ public class GameScene : Singleton<GameScene>
 
 
 
-        // 단일 던전 맵([Stage_1_DungeonMap])은 항상 활성화하고, 각 코스의 발판 그룹만 현재 코스에 맞춰 토글
-        int baseCourseIndex = activeStageIndex % CourseCount;
+        // 공용 배경 맵([Stage_1_DungeonMap] 또는 [Forest_Environment])은 항상 활성화하고, 각 코스의 발판 그룹만 현재 코스에 맞춰 토글
+        int baseCourseIndex = ResolveActiveCourseIndex(activeStageIndex);
         var rootObjects = SceneManager.GetActiveScene().GetRootGameObjects();
 
         foreach (var root in rootObjects)
         {
             if (root == null) continue;
-            if (root.name == "[Stage_1_DungeonMap]")
+            if (root.name == "[Stage_1_DungeonMap]" || root.name == "[Forest_Environment]")
             {
                 root.SetActive(true);
                 continue;
             }
-            if (root.name.EndsWith("_DungeonMap]"))
+            if (root.name.EndsWith("_DungeonMap]") || root.name.EndsWith("_ForestMap]"))
             {
                 root.SetActive(false);
                 continue;
@@ -1328,6 +1330,7 @@ public class GameScene : Singleton<GameScene>
 
 
         Physics.SyncTransforms();
+        PuzzleInteractableObject.InvalidateStageCaches();
 
 
 
@@ -1343,23 +1346,45 @@ public class GameScene : Singleton<GameScene>
     public bool HasMapBounds { get; private set; }
     public Bounds MapBounds { get; private set; }
 
+    private int ResolveActiveCourseIndex(int activeStageIndex)
+    {
+        if (stageDatabase != null && stageDatabase.stages != null &&
+            activeStageIndex >= 0 && activeStageIndex < stageDatabase.stages.Count)
+        {
+            var stage = stageDatabase.stages[activeStageIndex];
+            if (stage != null)
+            {
+                if (TryParseStagePlatformsCourseIndex(stage.stageGroupName, out int explicitCourse))
+                    return explicitCourse;
+                if (string.Equals(stage.stageGroupName, "[CustomPuzzlePlatforms]", System.StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(stage.stageGroupName, "Environment", System.StringComparison.OrdinalIgnoreCase))
+                    return 0;
+
+                int local = HChapterContext.ToLocalStageNumber(stage.stageNumber);
+                return (Mathf.Max(1, local) - 1) % CourseCount;
+            }
+        }
+        return Mathf.Abs(activeStageIndex) % CourseCount;
+    }
+
     private void RefreshMapBounds(int activeStageIndex)
     {
         HasMapBounds = false;
-        int course = activeStageIndex % CourseCount;
+        int course = ResolveActiveCourseIndex(activeStageIndex);
 
         GameObject root = null;
         var rootObjects = SceneManager.GetActiveScene().GetRootGameObjects();
-        string preferredName = $"[Stage_{course + 1}_DungeonMap]";
+        string preferredDungeonName = $"[Stage_{course + 1}_DungeonMap]";
+        string preferredForestName = $"[Stage_{course + 1}_ForestMap]";
         foreach (var r in rootObjects)
         {
-            if (r != null && r.name == preferredName && r.activeInHierarchy) { root = r; break; }
+            if (r != null && (r.name == preferredDungeonName || r.name == preferredForestName) && r.activeInHierarchy) { root = r; break; }
         }
         if (root == null)
         {
             foreach (var r in rootObjects)
             {
-                if (r != null && r.name == "[Stage_1_DungeonMap]" && r.activeInHierarchy) { root = r; break; }
+                if (r != null && (r.name == "[Stage_1_DungeonMap]" || r.name == "[Forest_Environment]") && r.activeInHierarchy) { root = r; break; }
             }
         }
         if (root == null || !root.activeInHierarchy) return;
@@ -1424,10 +1449,12 @@ public class GameScene : Singleton<GameScene>
         while (current != null)
         {
             string nodeName = current.name;
-            if (nodeName.StartsWith("[Stage_", System.StringComparison.OrdinalIgnoreCase) &&
-                nodeName.EndsWith("_DungeonMap]", System.StringComparison.OrdinalIgnoreCase))
+            if ((nodeName.StartsWith("[Stage_", System.StringComparison.OrdinalIgnoreCase) &&
+                 (nodeName.EndsWith("_DungeonMap]", System.StringComparison.OrdinalIgnoreCase) ||
+                  nodeName.EndsWith("_ForestMap]", System.StringComparison.OrdinalIgnoreCase))) ||
+                string.Equals(nodeName, "[Forest_Environment]", System.StringComparison.OrdinalIgnoreCase))
             {
-                // Shared dungeon enclosure (walls/torches/lava) must never be disabled during stage switches.
+                // Shared map enclosure (dungeon walls/lava or forest cliffs/valley/water) must never be disabled during stage switches.
                 return -1;
             }
 
@@ -1572,6 +1599,7 @@ public class GameScene : Singleton<GameScene>
 
 
         _isStageCleared = true;
+        HStage1InteractiveTutorial.StopAndReset();
         string clearNick = HClearRecordBoard.NickName;
         HRenewGuideDialogue.Show($"무사히 골 지점에 도착했습니다. 이끌어주신 덕분입니다, {clearNick} 님!", 3.2f, false, "수습 기사 토마스", "Vo_Guide_StageClear");
 
@@ -1582,45 +1610,31 @@ public class GameScene : Singleton<GameScene>
 
 
         if (HGameInstance.I != null)
-
-
-
             HGameInstance.I.isGameStarted = false;
 
-
-
-
-
-
-
-        // 다음 스테이지 언락 로직 (Progression)
-
-
-
-        int currentUnlocked = PlayerPrefs.GetInt("UnlockedStage", 1);
-
-
-
-        if (currentStageNumber >= currentUnlocked && currentStageNumber < 5)
-
-
-
+        var freezeTarget = playerController != null ? playerController : FindFirstObjectByType<HPlatformerPlayer>();
+        if (freezeTarget != null)
         {
+            playerController = freezeTarget;
+            freezeTarget.SetFreeze(true);
+        }
 
 
 
-            PlayerPrefs.SetInt("UnlockedStage", currentStageNumber + 1);
 
 
 
+
+        // 다음 스테이지 언락 로직 (Progression - 챕터별 독립 저장)
+        int activeChapter = CurrentChapter;
+        int localStage = LocalStageNumber;
+        int currentUnlocked = HChapterContext.GetUnlockedStage(activeChapter);
+
+        if (localStage >= currentUnlocked && localStage < HChapterContext.StagesPerChapter)
+        {
+            HChapterContext.SetUnlockedStage(activeChapter, localStage + 1);
             PlayerPrefs.Save();
-
-
-
-            Debug.Log($"<color=gold>[던전 클리어!]</color> 스테이지 {currentStageNumber} 클리어 완료 -> 스테이지 {currentStageNumber + 1} 해금!");
-
-
-
+            Debug.Log($"<color=gold>[클리어!]</color> 챕터 {activeChapter} 스테이지 {localStage} 클리어 완료 -> {localStage + 1}층 해금!");
         }
 
 
@@ -1635,79 +1649,82 @@ public class GameScene : Singleton<GameScene>
         var clearedStageData = stageDatabase != null ? stageDatabase.GetStageByNumber(currentStageNumber) : null;
         float parTime = clearedStageData != null ? clearedStageData.parTime : 0f;
         var clearResult = HStageRecordStore.Submit(currentStageNumber, clearTime, deaths, parTime);
-        var rankResult = HClearRecordBoard.Submit(currentStageNumber, clearTime);
 
-        // [5스테이지 최종 클리어 -> 마왕성 탈출 엔딩 컷씬 연출]
-        if (currentStageNumber >= 5)
+        float prevOverallTime = 0f;
+        if (localStage >= HClearRecordBoard.TotalOverallStages)
         {
-            PlayerPrefs.SetInt("DemonCastleEscaped", 1);
+            var prevOverall = HClearRecordBoard.GetOverallRanking(activeChapter);
+            if (prevOverall != null && prevOverall.mine != null && prevOverall.mine.item != null)
+                prevOverallTime = prevOverall.mine.item.totalTime;
+        }
+
+        var rankResult = HClearRecordBoard.Submit(currentStageNumber, clearTime);
+        HRankingSlice<HOverallRecord> overallSlice = null;
+        bool isNewOverallRecord = false;
+        if (localStage >= HClearRecordBoard.TotalOverallStages)
+        {
+            overallSlice = HClearRecordBoard.GetOverallRanking(activeChapter);
+            if (overallSlice != null && overallSlice.mine != null && overallSlice.mine.item != null)
+                isNewOverallRecord = prevOverallTime <= 0f || overallSlice.mine.item.totalTime < prevOverallTime - 0.001f;
+        }
+
+        // [1장 마왕의 성탑 5층 최종 클리어 -> 기존 별/결과 팝업 후 성문 탈출 엔딩 컷신]
+        if (activeChapter == HChapterContext.ChapterDungeon && localStage >= HChapterContext.StagesPerChapter)
+        {
+            HChapterContext.SetChapterCleared(HChapterContext.ChapterDungeon, true);
             PlayerPrefs.Save();
 
-            HDungeonEndingCutscene.ShowEnding(
-                clearResult,
-                rankResult,
-                onTitle: () => GotoLobbySceneBtn(),
-                onReplay: () => RestartStage(),
-                onRanking: () =>
-                {
-                    PlayerPrefs.SetInt("OpenRankingOnLobby", 1);
-                    GotoLobbySceneBtn();
-                }
-            );
+            var stage5Result = CreateStageClearResultPopupRequest(clearResult, overallSlice, isNewOverallRecord);
+            UIMng.ShowPopup(stage5Result);
+
+            if (_stage5EndingDelayCoroutine != null)
+                StopCoroutine(_stage5EndingDelayCoroutine);
+            _stage5EndingDelayCoroutine = StartCoroutine(Stage5ClearToEndingRoutine(stage5Result, clearResult, rankResult));
             return;
         }
 
-        var result = new PopupResultRequest
+        // [2장 신비의 고대숲 5층 최종 클리어 -> 고대숲 완주 팝업 & 순위/재도전/로비 이동]
+        if (activeChapter == HChapterContext.ChapterForest && localStage >= HChapterContext.StagesPerChapter)
         {
-            title = "던전 클리어",
-            cancelable = false,
-            showStarsAnimation = true,
-            // [리뉴얼 결과창] 큰 별은 이번 판에 딴 별만 표시 (예전에 딴 별 포함하지 않음)
-            starMask = clearResult.runMask,
-            newStarMask = clearResult.newMask
-        };
-        FillClearDetails(result, clearResult, rankResult);
+            HChapterContext.SetChapterCleared(HChapterContext.ChapterForest, true);
+            PlayerPrefs.Save();
+
+            var forestFinalResult = CreateStageClearResultPopupRequest(clearResult, overallSlice, isNewOverallRecord);
+            forestFinalResult.title = "신비의 고대숲 완주!";
+            forestFinalResult.buttons.Add(new PopupButton("종합 순위 보기", () =>
+            {
+                PlayerPrefs.SetInt("OpenRankingOnLobby", 1);
+                PlayerPrefs.SetInt("OpenRankingChapter", HChapterContext.ChapterForest);
+                PlayerPrefs.Save();
+                GotoLobbySceneBtn();
+            }));
+            forestFinalResult.buttons.Add(new PopupButton(!string.IsNullOrEmpty(clearRetryLabel) ? clearRetryLabel : "다시 도전", () =>
+            {
+                RestartStage();
+            }));
+            forestFinalResult.buttons.Add(new PopupButton(!string.IsNullOrEmpty(clearLobbyLabel) ? clearLobbyLabel : "스테이지 선택으로", () =>
+            {
+                GotoLobbySceneBtn();
+            }));
+            UIMng.ShowPopup(forestFinalResult);
+            return;
+        }
+
+        var result = CreateStageClearResultPopupRequest(clearResult, overallSlice, isNewOverallRecord);
 
         // 다음 스테이지가 존재하면 [다음 스테이지] 버튼 추가
-
-
-
-        if (currentStageNumber < 5)
-
-
-
+        if (localStage < HChapterContext.StagesPerChapter)
         {
+            int nextLocalStage = localStage + 1;
+            int nextStorageStage = HChapterContext.ToStorageStageNumber(activeChapter, nextLocalStage);
 
-
-
-            int nextStageNumber = currentStageNumber + 1;
-
-
-
-            result.buttons.Add(new PopupButton($"다음 층 도전 ({nextStageNumber}층)", () =>
-
-
-
+            result.buttons.Add(new PopupButton($"다음 층 도전 ({nextLocalStage}층)", () =>
             {
-
-
-
-                PlayerPrefs.SetInt("SelectedStage", nextStageNumber);
-
-
-
+                HChapterContext.SetSelectedChapter(activeChapter);
+                HChapterContext.SetSelectedLocalStage(activeChapter, nextLocalStage);
                 PlayerPrefs.Save();
-
-
-
-                LoadStage(nextStageNumber);
-
-
-
+                LoadStage(nextStorageStage);
             }));
-
-
-
         }
 
 
@@ -1762,13 +1779,70 @@ public class GameScene : Singleton<GameScene>
 
     }
 
+    private PopupResultRequest CreateStageClearResultPopupRequest(HStageClearResult clearResult, HRankingSlice<HOverallRecord> overallSlice, bool isNewOverallRecord)
+    {
+        var request = new PopupResultRequest
+        {
+            title = "던전 클리어",
+            cancelable = false,
+            showStarsAnimation = true,
+            // [리뉴얼 결과창] 큰 별은 이번 판에 딴 별만 표시 (예전에 딴 별 포함하지 않음)
+            starMask = clearResult.runMask,
+            newStarMask = clearResult.newMask
+        };
+        FillClearDetails(request, clearResult, overallSlice, isNewOverallRecord);
+        return request;
+    }
+
+    private System.Collections.IEnumerator Stage5ClearToEndingRoutine(PopupResultRequest resultPopup, HStageClearResult clearResult, HClearRankResult rankResult)
+    {
+        yield return new WaitForSecondsRealtime(3.0f);
+
+        bool isPopupClosed = false;
+        if (resultPopup != null)
+        {
+            Action prevClosed = resultPopup.onClosed;
+            resultPopup.onClosed = () =>
+            {
+                isPopupClosed = true;
+                prevClosed?.Invoke();
+            };
+        }
+        UIMng.CloseActivePopup();
+
+        float closeWait = 0f;
+        while (!isPopupClosed && closeWait < 0.35f)
+        {
+            closeWait += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        Time.timeScale = 1f;
+        HSoundMng.StopVoice();
+        _stage5EndingDelayCoroutine = null;
+
+        HDungeonEndingCutscene.ShowEnding(
+            clearResult,
+            rankResult,
+            onTitle: () => GotoLobbySceneBtn(),
+            onReplay: () => RestartStage(),
+            onRanking: () =>
+            {
+                PlayerPrefs.SetInt("OpenRankingOnLobby", 1);
+                PlayerPrefs.SetInt("OpenRankingChapter", HChapterContext.ChapterDungeon);
+                PlayerPrefs.Save();
+                GotoLobbySceneBtn();
+            }
+        );
+    }
+
     private static string FormatClearTime(float seconds)
     {
         return $"{Mathf.FloorToInt(seconds / 60):00}:{seconds % 60:00.0}";
     }
 
-    /// <summary>[리뉴얼 결과창] 클리어 기록·목표·순위를 칸별 데이터로 채웁니다 (리치텍스트 없음).</summary>
-    private static void FillClearDetails(PopupResultRequest request, HStageClearResult clearResult, HClearRankResult rankResult)
+    /// <summary>[리뉴얼 결과창] 클리어 기록·목표·종합 순위(5스테이지 완주 시)를 칸별 데이터로 채웁니다 (리치텍스트 없음).</summary>
+    private static void FillClearDetails(PopupResultRequest request, HStageClearResult clearResult, HRankingSlice<HOverallRecord> overallSlice, bool isNewOverallRecord)
     {
         request.stats.Add(new PopupResultStat { label = "클리어 타임", value = FormatClearTime(clearResult.clearTime) });
         request.stats.Add(new PopupResultStat { label = "낙하", value = clearResult.deaths + "회" });
@@ -1788,7 +1862,7 @@ public class GameScene : Singleton<GameScene>
         if (clearResult.parTime > 0f)
             request.goals.Add(BuildGoal($"기준 시간 {FormatClearTime(clearResult.parTime)} 이내", HStageRecordStore.StarTime, clearResult));
 
-        request.ranking = BuildRanking(rankResult);
+        request.ranking = BuildOverallRanking(overallSlice, isNewOverallRecord);
     }
 
     private static PopupResultGoal BuildGoal(string label, int bit, HStageClearResult clearResult)
@@ -1803,35 +1877,40 @@ public class GameScene : Singleton<GameScene>
         };
     }
 
-    private static PopupResultRanking BuildRanking(HClearRankResult rankResult)
+    private static PopupResultRanking BuildOverallRanking(HRankingSlice<HOverallRecord> overallSlice, bool isNewOverallRecord)
     {
-        if (rankResult.rank <= 0 || rankResult.top == null || rankResult.top.Count == 0) return null;
+        if (overallSlice == null || overallSlice.mine == null || overallSlice.top == null || overallSlice.top.Count == 0)
+            return null;
 
-        var ranking = new PopupResultRanking { rank = rankResult.rank, isNewRecord = rankResult.isNewPersonalRecord };
+        var ranking = new PopupResultRanking { rank = overallSlice.mine.rank, isNewRecord = isNewOverallRecord };
         bool isMineShown = false;
-        int displayRank = 0;
-        for (int i = 0; i < rankResult.top.Count; i++)
+        int limit = Mathf.Min(HClearRecordBoard.TopCount, overallSlice.top.Count);
+        for (int i = 0; i < limit; i++)
         {
-            var record = rankResult.top[i];
-            // 같은 시간은 같은 순위로 표시 (순위 계산과 동일한 규칙)
-            if (i == 0 || record.clearTime > rankResult.top[i - 1].clearTime) displayRank = i + 1;
-            bool isMine = record.nickName == rankResult.nickName;
+            var entry = overallSlice.top[i];
+            bool isMine = entry.item.nickName == overallSlice.mine.item.nickName;
             isMineShown |= isMine;
-            ranking.lines.Add(BuildRankLine(displayRank, record, isMine));
+            ranking.lines.Add(BuildOverallRankLine(entry, isMine));
         }
 
         // 내 기록이 상위 목록 밖이면 구분 줄 뒤에 따로 붙임
-        if (!isMineShown && rankResult.myRecord != null)
+        if (!isMineShown)
         {
             ranking.lines.Add(new PopupResultRankLine { isGap = true });
-            ranking.lines.Add(BuildRankLine(rankResult.rank, rankResult.myRecord, true));
+            ranking.lines.Add(BuildOverallRankLine(overallSlice.mine, true));
         }
         return ranking;
     }
 
-    private static PopupResultRankLine BuildRankLine(int rank, HClearRecord record, bool isMine)
+    private static PopupResultRankLine BuildOverallRankLine(HRanked<HOverallRecord> entry, bool isMine)
     {
-        return new PopupResultRankLine { rank = rank, name = record.nickName, time = FormatClearTime(record.clearTime), isMine = isMine };
+        return new PopupResultRankLine
+        {
+            rank = entry.rank,
+            name = entry.item.nickName,
+            time = FormatClearTime(entry.item.totalTime),
+            isMine = isMine
+        };
     }
 
 
@@ -1857,21 +1936,38 @@ public class GameScene : Singleton<GameScene>
 
 
     public void RestartStage(bool keepCards = false)
-
-
-
     {
-
-
-
         LoadStage(currentStageNumber);
-        if (PlayerPrefs.GetInt("TutorialCompleted", 0) == 0 && currentStageNumber == 1)
+        if (CurrentChapter == HChapterContext.ChapterDungeon && LocalStageNumber == 1)
         {
-            HDungeonGuideDialogue.ShowTutorialPopup();
+            BeginStage1Flow(allowIntro: false);
+        }
+    }
+
+    private static void ShowForestStageGreeting(int localStage)
+    {
+        string nick = HClearRecordBoard.NickName;
+        string line = localStage == 1
+            ? $"초록빛 바람이 흐르는 신비의 고대숲에 들어섰습니다, {nick} 님! 이끼와 나무 발판을 타고 숲의 성소를 향해 나아가시죠."
+            : $"고대숲 {localStage}구역에 도착했습니다, {nick} 님. 자연의 특성 발판을 살려 꼭대기 성소까지 함께 가보죠!";
+        HRenewGuideDialogue.Show(line, 4.2f, false, "수습 기사 토마스", "Vo_Guide_StageStart");
+    }
+
+    private void BeginStage1Flow(bool allowIntro)
+    {
+        if (allowIntro && PlayerPrefs.GetInt("IntroStorySeen", 0) == 0)
+        {
+            HDungeonStoryIntroCutscene.ShowCutscene(onComplete: () =>
+            {
+                if (this == null || !isActiveAndEnabled || currentStageNumber != 1 || _isStageCleared)
+                    return;
+
+                HStage1InteractiveTutorial.BeginForStage1();
+            });
+            return;
         }
 
-
-
+        HStage1InteractiveTutorial.BeginForStage1();
     }
 
 

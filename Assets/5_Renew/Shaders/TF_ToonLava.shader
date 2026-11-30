@@ -54,7 +54,7 @@ Shader "TraitFall/ToonLava"
             CBUFFER_END
 
             struct Attributes { float4 positionOS:POSITION; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half fog:TEXCOORD1; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half fog:TEXCOORD1; float3 positionLS:TEXCOORD2; };
 
             float hash12(float2 p) { float3 p3 = frac(float3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
             float2 hash22(float2 p) { float3 p3 = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.xx + p3.yz) * p3.zy); }
@@ -80,6 +80,13 @@ Shader "TraitFall/ToonLava"
                 Varyings o;
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS;
+                float4x4 m = GetObjectToWorldMatrix();
+                float3 objScale = float3(
+                    length(float3(m[0][0], m[1][0], m[2][0])),
+                    length(float3(m[0][1], m[1][1], m[2][1])),
+                    length(float3(m[0][2], m[1][2], m[2][2]))
+                );
+                o.positionLS = v.positionOS.xyz * objScale;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -87,7 +94,7 @@ Shader "TraitFall/ToonLava"
             half4 frag(Varyings i) : SV_Target
             {
                 float t = _Time.y;
-                float2 w = i.positionWS.xz;
+                float2 w = i.positionLS.xz;
 
                 // --- flowing molten surface (domain warping) ---
                 float2 uv = w * _Scale + _FlowSpeed.xy * t;

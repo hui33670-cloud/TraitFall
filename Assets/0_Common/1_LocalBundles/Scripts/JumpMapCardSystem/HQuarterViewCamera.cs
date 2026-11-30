@@ -136,6 +136,12 @@ public class HQuarterViewCamera : MonoBehaviour
 
     public static void ApplyDarkAbyssBackground(Camera cam)
     {
+        if (HChapterContext.IsForestScene())
+        {
+            ApplyForestCanopyBackground(cam);
+            return;
+        }
+
         Color abyssColor = new Color(0.012f, 0.010f, 0.015f, 1f);
         if (cam != null)
         {
@@ -157,6 +163,30 @@ public class HQuarterViewCamera : MonoBehaviour
         RenderSettings.fogEndDistance = 95f;
 
         HStormAbyssAtmosphere.EnsureAtmosphere();
+    }
+
+    public static void ApplyForestCanopyBackground(Camera cam)
+    {
+        Color mistColor = new Color(0.42f, 0.56f, 0.49f, 1f);
+        var skyMat = Resources.Load<Material>("Materials/Forest/M_ForestCanopySkybox");
+        if (cam != null)
+        {
+            cam.clearFlags = skyMat != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+            cam.backgroundColor = mistColor;
+        }
+        if (skyMat != null)
+        {
+            RenderSettings.skybox = skyMat;
+        }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.64f, 0.72f, 0.65f, 1f);
+        RenderSettings.ambientEquatorColor = new Color(0.45f, 0.52f, 0.44f, 1f);
+        RenderSettings.ambientGroundColor = new Color(0.28f, 0.33f, 0.27f, 1f);
+        RenderSettings.ambientIntensity = 0.86f;
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = mistColor;
+        RenderSettings.fogDensity = 0.0102f;
     }
 
     private void Start()

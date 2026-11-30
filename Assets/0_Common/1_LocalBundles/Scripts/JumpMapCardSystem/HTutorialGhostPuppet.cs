@@ -18,6 +18,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
         KeyD,
         KeyJump,
         ClimbPrompt,
+        CardDenyDrag,
         CardDrag,
         CardDrop
     }
@@ -298,10 +299,11 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(p0, p1, p);
+                float sp = Mathf.SmoothStep(0f, 1f, p);
+                transform.position = Vector3.Lerp(p0, p1, sp);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 14f);
                 _isGrounded = true;
-                _speedRatio = 0.95f;
+                _speedRatio = Mathf.Sin(p * Mathf.PI) * 0.25f + 0.78f;
                 chapterProgress = elapsed / totalDuration;
                 yield return null;
             }
@@ -319,10 +321,11 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(p0, p1, p);
+                float sp = Mathf.SmoothStep(0f, 1f, p);
+                transform.position = Vector3.Lerp(p0, p1, sp);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 14f);
                 _isGrounded = true;
-                _speedRatio = 0.95f;
+                _speedRatio = Mathf.Sin(p * Mathf.PI) * 0.25f + 0.78f;
                 chapterProgress = elapsed / totalDuration;
                 yield return null;
             }
@@ -340,7 +343,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(p0, p1, p);
+                transform.position = Vector3.Lerp(p0, p1, Mathf.SmoothStep(0f, 1f, p));
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 14f);
                 _isGrounded = true;
                 _speedRatio = 1.0f;
@@ -362,7 +365,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                float arcY = Mathf.Sin(p * Mathf.PI) * 1.95f;
+                float arcY = 4f * p * (1f - p) * 2.05f;
                 Vector3 horiz = Vector3.Lerp(p0, p1, p);
                 transform.position = new Vector3(horiz.x, horiz.y + arcY, horiz.z);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 14f);
@@ -386,7 +389,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(p0, p1, p);
+                transform.position = Vector3.Lerp(p0, p1, Mathf.SmoothStep(0f, 1f, p));
                 _isGrounded = true;
                 _speedRatio = Mathf.Lerp(0.9f, 0f, p);
                 chapterProgress = elapsed / totalDuration;
@@ -452,7 +455,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(startPos, wallFootPos, p);
+                transform.position = Vector3.Lerp(startPos, wallFootPos, Mathf.SmoothStep(0f, 1f, p));
                 _isGrounded = true;
                 _speedRatio = 1.0f;
                 chapterProgress = elapsed / totalDuration;
@@ -570,7 +573,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(targetTopPos, endWalkPos, p);
+                transform.position = Vector3.Lerp(targetTopPos, endWalkPos, Mathf.SmoothStep(0f, 1f, p));
                 _isGrounded = true;
                 _speedRatio = Mathf.Lerp(0.95f, 0f, p * p);
                 chapterProgress = elapsed / totalDuration;
@@ -597,20 +600,22 @@ public class HTutorialGhostPuppet : MonoBehaviour
     // =========================================================================
     private IEnumerator RoutineChapter3_CardInteraction()
     {
-        const float totalDuration = 5.6f;
+        const float totalDuration = 7.4f;
 
         while (true)
         {
             ResetAnimState();
             Vector3 origin = _stage.StageRootPos;
-            Vector3 startPos = origin + new Vector3(0f, 1.5f, -1.8f);
-            Vector3 cardPadStandPos = origin + new Vector3(0f, 1.45f, 3.0f);
-            Vector3 highGoalStandPos = origin + new Vector3(0f, 5.5f, 10.2f);
+            Vector3 startPos = origin + new Vector3(-0.9f, 1.5f, -1.8f);
+            Vector3 edgePos = origin + new Vector3(-0.9f, 1.5f, 0.2f);
+            Vector3 cardPadStandPos = origin + new Vector3(-0.9f, 1.45f, 3.0f);
+            Vector3 highGoalStandPos = origin + new Vector3(-0.9f, 5.5f, 10.2f);
 
             transform.position = startPos;
             transform.rotation = Quaternion.Euler(0f, 0f, 0f);
             activeKey = EDemoKey.None;
             chapterProgress = 0f;
+            _stage.SetMovingPadDenyState(false);
             _stage.SetCardHoverState(false);
             _stage.SetCardInstalled(false);
             float elapsed = 0f;
@@ -629,7 +634,26 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 yield return null;
             }
 
-            // 2. 하단 슬롯에서 [슬라임 도약] 카드를 앞쪽 발판으로 드래그 (0.45s ~ 1.65s)
+            // 2. 움직이는 발판 위로 카드 드래그 시 -> 붉은색 [배치 불가] 표시! (0.45s ~ 2.25s)
+            activeKey = EDemoKey.CardDenyDrag;
+            stepDur = 1.8f;
+            t = 0f;
+            while (t < stepDur)
+            {
+                float dt = Time.unscaledDeltaTime;
+                t += dt;
+                elapsed += dt;
+                float p = Mathf.Clamp01(t / stepDur);
+                _stage.SetMovingPadDenyState(p > 0.30f);
+                // 토마스가 움직이는 발판 쪽을 바라봄
+                Quaternion lookMoving = Quaternion.Euler(0f, 34f, 0f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, lookMoving, dt * 8f);
+                chapterProgress = elapsed / totalDuration;
+                yield return null;
+            }
+            _stage.SetMovingPadDenyState(false);
+
+            // 3. 일반 발판 위로 카드를 옮겨 [배치 가능] 하이라이트 표시 (2.25s ~ 3.45s)
             activeKey = EDemoKey.CardDrag;
             stepDur = 1.2f;
             t = 0f;
@@ -639,16 +663,17 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                // 드래그 후반부(p > 0.55)에 발판 노란색 [배치 가능] 하이라이트 표시
-                _stage.SetCardHoverState(p > 0.55f);
+                _stage.SetCardHoverState(p > 0.38f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.identity, dt * 10f);
                 chapterProgress = elapsed / totalDuration;
                 yield return null;
             }
 
-            // 3. 발판에 카드 드롭! -> 실제 슬라임 머티리얼(MT_Slime) 변환 & 탄성 스쿼시 (1.65s ~ 2.15s)
+            // 4. 발판에 카드 드롭! -> 슬라임 머티리얼 변환 & 탄성 스쿼시 (3.45s ~ 3.95s)
             activeKey = EDemoKey.CardDrop;
             _stage.SetCardHoverState(false);
             _stage.SetCardInstalled(true);
+            transform.rotation = Quaternion.identity;
             stepDur = 0.5f;
             t = 0f;
             while (t < stepDur)
@@ -660,9 +685,8 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 yield return null;
             }
 
-            // 4. [W] + [JUMP] 슬라임 특성이 부여된 발판 위로 달려가 도약 착지! (2.15s ~ 3.10s)
+            // 5. [W] + [JUMP] 슬라임 특성이 부여된 발판 위로 달려가 도약 착지! (3.95s ~ 4.90s)
             activeKey = EDemoKey.KeyW;
-            Vector3 edgePos = origin + new Vector3(0f, 1.5f, 0.2f);
             stepDur = 0.45f;
             t = 0f;
             while (t < stepDur)
@@ -671,7 +695,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(startPos, edgePos, p);
+                transform.position = Vector3.Lerp(startPos, edgePos, Mathf.SmoothStep(0f, 1f, p));
                 _isGrounded = true;
                 _speedRatio = 1.0f;
                 chapterProgress = elapsed / totalDuration;
@@ -688,7 +712,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                float arcY = Mathf.Sin(p * Mathf.PI) * 1.2f;
+                float arcY = 4f * p * (1f - p) * 1.25f;
                 Vector3 horiz = Vector3.Lerp(edgePos, cardPadStandPos, p);
                 transform.position = new Vector3(horiz.x, horiz.y + arcY, horiz.z);
                 _isGrounded = false;
@@ -698,7 +722,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 yield return null;
             }
 
-            // 5. 슬라임 발판 착지 즉시 초고공 바운스 발동! (3.10s ~ 4.45s)
+            // 6. 슬라임 발판 착지 즉시 초고공 바운스 발동! (4.90s ~ 6.25s)
             _stage.TriggerSuperBounceFx();
             TriggerJumpLaunch(16.5f);
             stepDur = 1.35f;
@@ -710,9 +734,8 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
 
-                // 슬라임 도약 포물선 궤적 (고공 성벽 위로 시원하게 솟구침)
                 float baseH = Mathf.Lerp(cardPadStandPos.y, highGoalStandPos.y, p);
-                float arcY = Mathf.Sin(p * Mathf.PI) * 3.8f;
+                float arcY = 4f * p * (1f - p) * 3.8f;
                 Vector3 horiz = Vector3.Lerp(cardPadStandPos, highGoalStandPos, p);
                 transform.position = new Vector3(horiz.x, baseH + arcY, horiz.z);
 
@@ -723,7 +746,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 yield return null;
             }
 
-            // 6. 고공 성벽 발판에 안전하게 착지 후 앞으로 전진 (4.45s ~ 5.60s)
+            // 7. 고공 성벽 발판에 안전하게 착지 후 앞으로 전진 (6.25s ~ 7.40s)
             TriggerLanding(12.0f);
             activeKey = EDemoKey.KeyW;
             Vector3 goalWalkEnd = highGoalStandPos + new Vector3(0f, 0f, 1.3f);
@@ -735,7 +758,7 @@ public class HTutorialGhostPuppet : MonoBehaviour
                 t += dt;
                 elapsed += dt;
                 float p = Mathf.Clamp01(t / stepDur);
-                transform.position = Vector3.Lerp(highGoalStandPos, goalWalkEnd, p);
+                transform.position = Vector3.Lerp(highGoalStandPos, goalWalkEnd, Mathf.SmoothStep(0f, 1f, p));
                 _isGrounded = true;
                 _speedRatio = Mathf.Lerp(0.85f, 0f, p);
                 chapterProgress = elapsed / totalDuration;

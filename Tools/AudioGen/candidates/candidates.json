@@ -1,0 +1,42 @@
+{
+  "1": {
+    "slug": "cand1_junho_v4_drama_actor",
+    "name": "Thomas - Jun Ho - Friendly & Drama Actor",
+    "label": "후보 1 (Jun Ho 한국어 드라마 성우 + eleven_v4 — 감정 기복·호흡이 살아있는 정통 연기 톤)",
+    "model_id": "eleven_v4",
+    "description": "Young Korean male drama actor with expressive emotional range and natural dialogue breath.",
+    "voice_id": "HrAPO433QYkPmU4F4CHw",
+    "generated_voice_id": "",
+    "wav_path": "C:\\UnityProjects\\2026_TraitFall_Leegangmin\\Tools\\AudioGen\\candidates\\cand1_junho_v4_drama_actor.wav"
+  },
+  "2": {
+    "slug": "cand2_hun_v4_upbeat_storyteller",
+    "name": "Thomas - Hun Upbeat Storyteller",
+    "label": "후보 2 (Hun 젊은 스토리텔러 + eleven_v4 — 밝고 에너지 넘치는 청년 기사 내레이션)",
+    "model_id": "eleven_v4",
+    "description": "Natural, upbeat, engaging young Korean male storyteller with warm energetic delivery.",
+    "voice_id": "AjALR5PRxl87zOoe9Q31",
+    "generated_voice_id": "",
+    "wav_path": "C:\\UnityProjects\\2026_TraitFall_Leegangmin\\Tools\\AudioGen\\candidates\\cand2_hun_v4_upbeat_storyteller.wav"
+  },
+  "3": {
+    "slug": "cand3_taemin_v4_character_actor",
+    "name": "Thomas - Taemin Character Actor",
+    "label": "후보 3 (Taemin 캐릭터 성우 + eleven_v4 — 게임·애니메이션 20대 소년기사 연기 톤)",
+    "model_id": "eleven_v4",
+    "description": "Warm, clear young Korean male character voice suited for animation and games.",
+    "voice_id": "Ir7oQcBXWiq4oFGROCfj",
+    "generated_voice_id": "",
+    "wav_path": "C:\\UnityProjects\\2026_TraitFall_Leegangmin\\Tools\\AudioGen\\candidates\\cand3_taemin_v4_character_actor.wav"
+  },
+  "4": {
+    "slug": "cand4_hellouky_v3_acting",
+    "name": "Thomas - Hellouky Expressive Acting",
+    "label": "후보 4 (Hellouky 연기형 성우 + eleven_v3 — 드라마틱한 오디오 태그 반응 비교용)",
+    "model_id": "eleven_v3",
+    "description": "Versatile, expressive young Korean male voice ideal for acting and dramatic narration.",
+    "voice_id": "ENxIX6JCr0Qis0pdHGWa",
+    "generated_voice_id": "",
+    "wav_path": "C:\\UnityProjects\\2026_TraitFall_Leegangmin\\Tools\\AudioGen\\candidates\\cand4_hellouky_v3_acting.wav"
+  }
+}

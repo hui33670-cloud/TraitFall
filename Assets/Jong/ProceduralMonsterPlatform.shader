@@ -479,15 +479,16 @@ Shader "Custom/ProceduralMonsterPlatform"
                 float height = centerEval.x;
                 float accentMask = centerEval.y;
 
-                float eps = 0.018;
-                float3 tangOS = normalize(TransformWorldToObjectDir(input.tangentWS));
-                float3 bitangOS = normalize(TransformWorldToObjectDir(input.bitangentWS));
-                float hT = EvaluateMonsterSurface(objPos + tangOS * eps, input.positionWS + input.tangentWS * eps).x;
-                float hB = EvaluateMonsterSurface(objPos + bitangOS * eps, input.positionWS + input.bitangentWS * eps).x;
-
-                float dHt = (hT - height) / eps;
-                float dHb = (hB - height) / eps;
-                float3 normalWS = normalize(baseNormalWS - (input.tangentWS * dHt + input.bitangentWS * dHb) * _BumpStrength);
+                float dHx = ddx(height);
+                float dHy = ddy(height);
+                float3 dPosX = ddx(input.positionWS);
+                float3 dPosY = ddy(input.positionWS);
+                float3 r1 = cross(dPosY, baseNormalWS);
+                float3 r2 = cross(baseNormalWS, dPosX);
+                float det = dot(dPosX, r1);
+                float3 surfGrad = sign(det) * (dHx * r1 + dHy * r2);
+                float3 rawNormalWS = abs(det) > 1e-7 ? (abs(det) * baseNormalWS - surfGrad * _BumpStrength) : baseNormalWS;
+                float3 normalWS = normalize(rawNormalWS);
 
                 // 3. 4-Stop Monster Color Ramp Evaluation
                 float curvedT = pow(saturate(height), _InnerGlowPower);

@@ -227,7 +227,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 421d2714166b79d4da671fdbbb593d02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HLocalizedText
-  stringReference:
+  _stringReference:
     m_TableReference:
       m_TableCollectionName: 
     m_TableEntryReference:
@@ -236,6 +236,7 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
+  _editorPreviewLocaleCode: ko-KR
   references:
     version: 2
     RefIds: []
@@ -530,7 +531,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 421d2714166b79d4da671fdbbb593d02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HLocalizedText
-  stringReference:
+  _stringReference:
     m_TableReference:
       m_TableCollectionName: 
     m_TableEntryReference:
@@ -539,6 +540,7 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
+  _editorPreviewLocaleCode: ko-KR
   references:
     version: 2
     RefIds: []
@@ -553,6 +555,7 @@ GameObject:
   - component: {fileID: 4896638921676579697}
   - component: {fileID: 3874646125809886170}
   - component: {fileID: 500358575932351293}
+  - component: {fileID: 903683310091486559}
   m_Layer: 0
   m_Name: Dim
   m_TagString: Untagged
@@ -617,6 +620,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &903683310091486559
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7651650562190429616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6d60749cbb0e294a9ebd557b23d6e52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HRenewFullScreenRect
 --- !u!1 &7893689027116327796
 GameObject:
   m_ObjectHideFlags: 0

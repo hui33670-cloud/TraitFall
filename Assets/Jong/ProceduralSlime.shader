@@ -292,16 +292,17 @@ Shader "Custom/ProceduralSlime"
                 // 2. Procedural Slime Height Map
                 float height = SampleSlimeHeight(objPos);
 
-                // 3. Procedural Bump Normal Mapping (Finite Differences)
-                float eps = 0.02;
-                float hCenter = height;
-                float hT = SampleSlimeHeight(objPos + input.tangentWS * eps);
-                float hB = SampleSlimeHeight(objPos + input.bitangentWS * eps);
-
-                float dHt = (hT - hCenter) / eps;
-                float dHb = (hB - hCenter) / eps;
-
-                float3 normalWS = normalize(baseNormalWS - (input.tangentWS * dHt + input.bitangentWS * dHb) * _BumpStrength);
+                // 3. Procedural Bump Normal Mapping (Screen-Space Surface Gradient, single evaluation)
+                float dHx = ddx(height);
+                float dHy = ddy(height);
+                float3 dPosX = ddx(input.positionWS);
+                float3 dPosY = ddy(input.positionWS);
+                float3 r1 = cross(dPosY, baseNormalWS);
+                float3 r2 = cross(baseNormalWS, dPosX);
+                float det = dot(dPosX, r1);
+                float3 surfGrad = sign(det) * (dHx * r1 + dHy * r2);
+                float3 rawNormalWS = abs(det) > 1e-7 ? (abs(det) * baseNormalWS - surfGrad * _BumpStrength) : baseNormalWS;
+                float3 normalWS = normalize(rawNormalWS);
 
                 // 4. Color Ramp & S-Curve Evaluation (Juicy Lime & Mint Gelatin)
                 float cellFactor = pow(height, _InnerGlowPower);

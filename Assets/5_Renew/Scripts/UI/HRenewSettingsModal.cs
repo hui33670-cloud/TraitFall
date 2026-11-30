@@ -1,4 +1,5 @@
 using System;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,6 +18,7 @@ public class HRenewSettingsModal : MonoBehaviour
 {
     private const string MutedLabel = "음소거";
     private const string OnLabel = "켜짐";
+    private const string OffLabel = "꺼짐";
     private const string ExitConfirmMessage = "타이틀로 나갈까요?\n\n이번 도전의 시간과 추락 기록은 저장되지 않습니다.";
     private const string ExitConfirmLabel = "나가기";
 
@@ -44,6 +46,11 @@ public class HRenewSettingsModal : MonoBehaviour
     [SerializeField] private Image _sfxMuteImage;
     [SerializeField] private TextMeshProUGUI _sfxMuteText;
 
+    [Header("초보자 추천 배치")]
+    [SerializeField] private Button _beginnerGuideToggleButton;
+    [SerializeField] private Image _beginnerGuideToggleImage;
+    [SerializeField] private TextMeshProUGUI _beginnerGuideToggleText;
+
     [Header("행동 버튼")]
     [SerializeField] private Button _resumeButton;
     [SerializeField] private Button _restartButton;
@@ -57,9 +64,25 @@ public class HRenewSettingsModal : MonoBehaviour
     [SerializeField] private Color _muteTextOnColor = new Color32(60, 22, 30, 255);
     [SerializeField] private Color _muteTextMutedColor = new Color32(90, 20, 20, 255);
 
+    private const string FocusFrameResourcePath = "UI/Tutorial/Tut_FocusFrame_Card";
+    private const string PointerArrowResourcePath = "UI/Tutorial/Tut_PointerArrow";
+
+    internal sealed class BeginnerGuideHighlightState
+    {
+        public GameObject rootObject;
+        public RectTransform focusRect;
+        public Image focusImage;
+        public RectTransform pulseRect;
+        public Image pulseImage;
+        public RectTransform arrowRect;
+        public Image rowFocusImage;
+        public Sequence pulseSequence;
+    }
+
     private Action _onResume;
     private Action _onRestart;
     private Action _onExitToTitle;
+    private BeginnerGuideHighlightState _beginnerGuideHighlight;
 
     /// <summary>창을 엽니다. 리뉴얼 창이 씬에 없으면 false를 돌려줍니다(호출부가 기존 창으로 대체).</summary>
     public static bool Open(Action onResume, Action onRestart, Action onExitToTitle)
@@ -75,6 +98,13 @@ public class HRenewSettingsModal : MonoBehaviour
         if (IsOpen) I.CloseInternal(true);
     }
 
+    /// <summary>초보자 추천 배치 토글 버튼 강조 연출을 켜거나 끕니다.</summary>
+    public static void SetBeginnerGuideHighlight(bool isHighlighted)
+    {
+        if (I == null) return;
+        ApplyBeginnerGuideHighlight(ref I._beginnerGuideHighlight, I._beginnerGuideToggleButton, isHighlighted);
+    }
+
     private void Awake()
     {
         I = this;
@@ -87,13 +117,23 @@ public class HRenewSettingsModal : MonoBehaviour
         if (_sfxMuteButton != null) _sfxMuteButton.onClick.AddListener(OnClickSfxMute);
         if (_bgmSlider != null) _bgmSlider.onValueChanged.AddListener(OnBgmVolumeChanged);
         if (_sfxSlider != null) _sfxSlider.onValueChanged.AddListener(OnSfxVolumeChanged);
+        if (_beginnerGuideToggleButton != null) _beginnerGuideToggleButton.onClick.AddListener(OnClickBeginnerGuideToggle);
+        HBeginnerGuideController.OnSettingChanged += OnBeginnerGuideSettingChanged;
 
         if (_modalRoot != null) _modalRoot.SetActive(false);
+    }
+
+    private void OnDisable()
+    {
+        StopBeginnerGuideHighlight(_beginnerGuideHighlight);
     }
 
     private void OnDestroy()
     {
         if (I == this) I = null;
+
+        CleanupBeginnerGuideHighlight(ref _beginnerGuideHighlight);
+        HBeginnerGuideController.OnSettingChanged -= OnBeginnerGuideSettingChanged;
 
         if (_closeButton != null) _closeButton.onClick.RemoveListener(OnClickResume);
         if (_resumeButton != null) _resumeButton.onClick.RemoveListener(OnClickResume);
@@ -103,6 +143,7 @@ public class HRenewSettingsModal : MonoBehaviour
         if (_sfxMuteButton != null) _sfxMuteButton.onClick.RemoveListener(OnClickSfxMute);
         if (_bgmSlider != null) _bgmSlider.onValueChanged.RemoveListener(OnBgmVolumeChanged);
         if (_sfxSlider != null) _sfxSlider.onValueChanged.RemoveListener(OnSfxVolumeChanged);
+        if (_beginnerGuideToggleButton != null) _beginnerGuideToggleButton.onClick.RemoveListener(OnClickBeginnerGuideToggle);
     }
 
     private void OpenInternal(Action onResume, Action onRestart, Action onExitToTitle)
@@ -113,12 +154,15 @@ public class HRenewSettingsModal : MonoBehaviour
 
         _modalRoot.SetActive(true);
         transform.SetAsLastSibling();
+        StopBeginnerGuideHighlight(_beginnerGuideHighlight);
         SyncFromSoundManager();
+        RefreshBeginnerGuideToggle();
         if (HSoundMng.I != null) HSoundMng.PlayEffect(SoundClipNames.Open);
     }
 
     private void CloseInternal(bool isPlayingSound)
     {
+        StopBeginnerGuideHighlight(_beginnerGuideHighlight);
         _modalRoot.SetActive(false);
         if (isPlayingSound) HSoundMng.PlayButtonClick();
     }
@@ -195,23 +239,214 @@ public class HRenewSettingsModal : MonoBehaviour
         if (slider != null)
             slider.SetValueWithoutNotify(isMuted ? 0f : volume);
 
-        if (valueText != null)
+        string valueLabel = isMuted ? MutedLabel : $"{Mathf.RoundToInt(volume * 100f)}%";
+        ApplyToggleRowVisuals(isInactive: isMuted, valueText, valueLabel, muteImage, muteText, isMuted ? MutedLabel : OnLabel);
+    }
+
+    // ------------------------------------------------------------------ beginner guide
+
+    private void OnClickBeginnerGuideToggle()
+    {
+        bool nextEnabled = !HBeginnerGuideController.IsBeginnerGuideEnabled;
+        HBeginnerGuideController.SetBeginnerGuideEnabled(nextEnabled);
+        HSoundMng.PlayButtonClick();
+        RefreshBeginnerGuideToggle();
+    }
+
+    private void OnBeginnerGuideSettingChanged(bool _)
+    {
+        RefreshBeginnerGuideToggle();
+    }
+
+    private void RefreshBeginnerGuideToggle()
+    {
+        bool isEnabled = HBeginnerGuideController.IsBeginnerGuideEnabled;
+        string toggleLabel = isEnabled ? OnLabel : OffLabel;
+        ApplyToggleRowVisuals(isInactive: !isEnabled, null, null, _beginnerGuideToggleImage, _beginnerGuideToggleText, toggleLabel);
+    }
+
+    private void ApplyToggleRowVisuals(
+        bool isInactive,
+        TextMeshProUGUI stateText,
+        string stateLabel,
+        Image toggleImage,
+        TextMeshProUGUI toggleText,
+        string toggleLabel)
+    {
+        if (stateText != null)
         {
-            if (isMuted) valueText.text = MutedLabel;
-            else valueText.SetText("{0}%", Mathf.RoundToInt(volume * 100f));
-            valueText.color = isMuted ? _mutedValueColor : _valueColor;
+            stateText.text = stateLabel;
+            stateText.color = isInactive ? _mutedValueColor : _valueColor;
         }
-        if (muteImage != null)
+        if (toggleImage != null)
         {
-            Color targetColor = isMuted ? _muteButtonMutedColor : _muteButtonOnColor;
-            muteImage.color = targetColor;
-            var uiBtn = muteImage.GetComponent<HDungeonUIButton>();
+            Color targetColor = isInactive ? _muteButtonMutedColor : _muteButtonOnColor;
+            toggleImage.color = targetColor;
+            var uiBtn = toggleImage.GetComponent<HDungeonUIButton>();
             if (uiBtn != null) uiBtn.SetNormalColor(targetColor);
         }
-        if (muteText != null)
+        if (toggleText != null)
         {
-            muteText.text = isMuted ? MutedLabel : OnLabel;
-            muteText.color = isMuted ? _muteTextMutedColor : _muteTextOnColor;
+            toggleText.text = toggleLabel;
+            toggleText.color = isInactive ? _muteTextMutedColor : _muteTextOnColor;
         }
+    }
+
+    internal static void ApplyBeginnerGuideHighlight(ref BeginnerGuideHighlightState state, Button targetButton, bool isHighlighted)
+    {
+        if (!isHighlighted || targetButton == null)
+        {
+            StopBeginnerGuideHighlight(state);
+            return;
+        }
+
+        if (state == null || state.rootObject == null)
+            state = CreateBeginnerGuideHighlight(targetButton.transform);
+
+        StopBeginnerGuideHighlight(state);
+        state.rootObject.transform.SetAsLastSibling();
+        state.rootObject.SetActive(true);
+
+        if (state.focusRect != null)
+        {
+            state.focusRect.localScale = Vector3.one;
+            state.focusRect.DOScale(1.06f, 0.62f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+        }
+        if (state.focusImage != null)
+        {
+            state.focusImage.color = new Color(1f, 0.90f, 0.42f, 1f);
+            state.focusImage.DOFade(0.68f, 0.62f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+        }
+        if (state.rowFocusImage != null)
+        {
+            state.rowFocusImage.gameObject.SetActive(true);
+            state.rowFocusImage.color = new Color(1f, 0.85f, 0.36f, 0.65f);
+            state.rowFocusImage.DOFade(0.30f, 0.62f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+        }
+        if (state.pulseRect != null && state.pulseImage != null)
+        {
+            BeginnerGuideHighlightState localState = state;
+            localState.pulseRect.localScale = Vector3.one;
+            localState.pulseImage.color = new Color(1f, 0.84f, 0.30f, 0.92f);
+            localState.pulseSequence = DOTween.Sequence().SetLoops(-1).SetUpdate(true);
+            localState.pulseSequence.AppendCallback(() =>
+            {
+                if (localState.pulseRect != null) localState.pulseRect.localScale = Vector3.one;
+                if (localState.pulseImage != null) localState.pulseImage.color = new Color(1f, 0.84f, 0.30f, 0.92f);
+            });
+            localState.pulseSequence.Append(localState.pulseRect.DOScale(new Vector3(1.26f, 1.42f, 1f), 0.95f).SetEase(Ease.OutCubic));
+            localState.pulseSequence.Join(localState.pulseImage.DOFade(0f, 0.95f).SetEase(Ease.OutQuad));
+            localState.pulseSequence.AppendInterval(0.15f);
+        }
+        if (state.arrowRect != null)
+        {
+            state.arrowRect.anchoredPosition = new Vector2(-14f, 0f);
+            state.arrowRect.DOAnchorPosX(-26f, 0.48f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+        }
+    }
+
+    internal static void StopBeginnerGuideHighlight(BeginnerGuideHighlightState state)
+    {
+        if (state == null) return;
+        state.pulseSequence?.Kill();
+        state.pulseSequence = null;
+
+        if (state.focusRect != null)
+        {
+            state.focusRect.DOKill();
+            state.focusRect.localScale = Vector3.one;
+        }
+        if (state.focusImage != null) state.focusImage.DOKill();
+        if (state.rowFocusImage != null)
+        {
+            state.rowFocusImage.DOKill();
+            state.rowFocusImage.gameObject.SetActive(false);
+        }
+        if (state.pulseRect != null)
+        {
+            state.pulseRect.DOKill();
+            state.pulseRect.localScale = Vector3.one;
+        }
+        if (state.pulseImage != null) state.pulseImage.DOKill();
+        if (state.arrowRect != null)
+        {
+            state.arrowRect.DOKill();
+            state.arrowRect.anchoredPosition = new Vector2(-14f, 0f);
+        }
+        if (state.rootObject != null) state.rootObject.SetActive(false);
+    }
+
+    internal static void CleanupBeginnerGuideHighlight(ref BeginnerGuideHighlightState state)
+    {
+        if (state == null) return;
+        StopBeginnerGuideHighlight(state);
+        if (state.rowFocusImage != null) UnityEngine.Object.Destroy(state.rowFocusImage.gameObject);
+        if (state.rootObject != null) UnityEngine.Object.Destroy(state.rootObject);
+        state = null;
+    }
+
+    private static BeginnerGuideHighlightState CreateBeginnerGuideHighlight(Transform buttonTransform)
+    {
+        var state = new BeginnerGuideHighlightState();
+        var rootObj = new GameObject("BeginnerGuideHighlight", typeof(RectTransform));
+        rootObj.transform.SetParent(buttonTransform, false);
+        var rootRect = rootObj.GetComponent<RectTransform>();
+        rootRect.anchorMin = Vector2.zero;
+        rootRect.anchorMax = Vector2.one;
+        rootRect.offsetMin = Vector2.zero;
+        rootRect.offsetMax = Vector2.zero;
+        state.rootObject = rootObj;
+
+        Sprite focusSprite = Resources.Load<Sprite>(FocusFrameResourcePath);
+        if (buttonTransform.parent != null && focusSprite != null)
+        {
+            var rowRect = CreateFrameChild("BeginnerGuideRowHighlight", buttonTransform.parent, focusSprite, new Vector2(4f, 4f), 1.8f, out state.rowFocusImage);
+            rowRect.SetSiblingIndex(Mathf.Min(1, buttonTransform.GetSiblingIndex()));
+        }
+        state.pulseRect = CreateFrameChild("OuterPulse", rootObj.transform, focusSprite, new Vector2(11f, 8f), 1.6f, out state.pulseImage);
+        state.focusRect = CreateFrameChild("FocusBorder", rootObj.transform, focusSprite, new Vector2(11f, 8f), 1.6f, out state.focusImage);
+
+        Sprite arrowSprite = Resources.Load<Sprite>(PointerArrowResourcePath);
+        if (arrowSprite != null)
+        {
+            var arrowObj = new GameObject("PointerArrow", typeof(RectTransform), typeof(Image));
+            arrowObj.transform.SetParent(rootObj.transform, false);
+            var arrowRect = arrowObj.GetComponent<RectTransform>();
+            arrowRect.anchorMin = new Vector2(0f, 0.5f);
+            arrowRect.anchorMax = new Vector2(0f, 0.5f);
+            arrowRect.pivot = new Vector2(1f, 0.5f);
+            arrowRect.anchoredPosition = new Vector2(-14f, 0f);
+            arrowRect.sizeDelta = new Vector2(36f, 36f);
+
+            var arrowImg = arrowObj.GetComponent<Image>();
+            arrowImg.sprite = arrowSprite;
+            arrowImg.color = new Color(1f, 0.94f, 0.50f, 1f);
+            arrowImg.preserveAspect = true;
+            arrowImg.raycastTarget = false;
+            state.arrowRect = arrowRect;
+        }
+
+        return state;
+    }
+
+    private static RectTransform CreateFrameChild(string name, Transform parent, Sprite focusSprite, Vector2 padding, float ppuMultiplier, out Image image)
+    {
+        var obj = new GameObject(name, typeof(RectTransform), typeof(Image));
+        obj.transform.SetParent(parent, false);
+        var rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = -padding;
+        rect.offsetMax = padding;
+
+        image = obj.GetComponent<Image>();
+        image.sprite = focusSprite;
+        if (focusSprite != null)
+        {
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = ppuMultiplier;
+        }
+        image.raycastTarget = false;
+        return rect;
     }
 }

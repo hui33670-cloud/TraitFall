@@ -15,7 +15,7 @@ public class PuzzleCourseSetup : MonoBehaviour
 
     private void Awake()
     {
-        if (buildExcitingCourse)
+        if (buildExcitingCourse && !HChapterContext.IsForestScene())
         {
             SetupExcitingJumpMapCourse();
         }
@@ -26,6 +26,7 @@ public class PuzzleCourseSetup : MonoBehaviour
     /// </summary>
     public void SetupExcitingJumpMapCourse()
     {
+        if (HChapterContext.IsForestScene()) return;
         RemoveColoredDynamicBlocks();
         RemodelExistingPlatforms();
         AlignMarkersAndHazards();
@@ -109,14 +110,14 @@ public class PuzzleCourseSetup : MonoBehaviour
             }
         }
 
-        // 3. [Plat_2_Turn]: 동쪽 외곽 보루 착지대 (X: 18.0, Y: 1.2, Z: 8.0)
-        // Plat_1 -> Plat_3 간격 12.9m 구간에서 카드(고블린 돌진/브릿지) 없이 우회 점프로 날먹 클리어하는 것을 원천 방지하기 위해 비활성화!
+        // 3. [Plat_2_Turn]: 동쪽 외곽 보루 착지대 (X: 16.0, Y: 1.2, Z: 11.5)
+        // Plat_1 -> Plat_2 가속 발판 착지 후, 일반 점프로 다음 목표 발판(Plat_3)에 여유 있게 도달할 수 있는 간격 보장
         var plat2 = FindPlatformByKeyword("Plat_2");
         if (plat2 != null)
         {
             plat2.SetActive(true);
-            plat2.transform.position = new Vector3(18.0f, 1.2f, 8.0f);
-            plat2.transform.localScale = new Vector3(4.0f, 0.8f, 4.5f);
+            plat2.transform.position = new Vector3(16.0f, 1.2f, 11.5f);
+            plat2.transform.localScale = new Vector3(4.2f, 0.8f, 4.6f);
             var p = EnsurePuzzleComponent(plat2);
             if (p != null)
             {
@@ -161,6 +162,8 @@ public class PuzzleCourseSetup : MonoBehaviour
         }
 
         // 6. [S1_Hub]: 중간 세이브 체크포인트 광장 (X: 12.0, Y: 6.8, Z: 31.0)
+        // 구버전 잔류 몬스터(S1_Hub_Guard, S1_Turn_Guard)는 스케일 왜곡·초반 동선 방해를 막기 위해 정리하고,
+        // 1스테이지 순찰 몬스터 1마리는 S1_A3 위(S1_A3_Mob_X)에 스케일 (1,1,1)로 배치합니다.
         var hub = FindPlatformByKeyword("S1_Hub");
         if (hub != null)
         {
@@ -169,14 +172,27 @@ public class PuzzleCourseSetup : MonoBehaviour
             hub.transform.localScale = new Vector3(4.8f, 1.0f, 4.8f);
             EnsurePuzzleComponent(hub);
             var guard = hub.transform.Find("S1_Hub_Guard");
-            if (guard == null)
+            if (guard != null)
             {
-                var mob = new GameObject("S1_Hub_Guard");
-                mob.transform.parent = hub.transform;
-                mob.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-                var pm = mob.AddComponent<HPatrolMob>();
-                pm.patrolRange = 1.6f;
-                pm.patrolSpeed = 2.0f;
+                if (Application.isPlaying) Destroy(guard.gameObject);
+                else DestroyImmediate(guard.gameObject);
+            }
+        }
+
+        string[] stage1MobNames = { "S1_Hub_Guard", "S1_Turn_Guard" };
+        foreach (var mobName in stage1MobNames)
+        {
+            var mobObj = FindPlatformByKeyword(mobName);
+            while (mobObj != null)
+            {
+                if (Application.isPlaying)
+                {
+                    mobObj.SetActive(false);
+                    Destroy(mobObj);
+                    break;
+                }
+                DestroyImmediate(mobObj);
+                mobObj = FindPlatformByKeyword(mobName);
             }
         }
 
@@ -355,6 +371,43 @@ public class PuzzleCourseSetup : MonoBehaviour
             a5Spikes.SetActive(true);
             a5Spikes.transform.position = new Vector3(25.0f, 20.0f, 67.0f);
         }
+
+        AlignStage1PatrolMob();
+    }
+
+    private void AlignStage1PatrolMob()
+    {
+        GameObject mobObj = FindPlatformByKeyword("S1_A3_Mob_X");
+        if (mobObj == null)
+        {
+            mobObj = new GameObject("S1_A3_Mob_X");
+            mobObj.transform.SetParent(transform, false);
+        }
+        else if (mobObj.transform.parent != transform)
+        {
+            mobObj.transform.SetParent(transform, true);
+        }
+
+        mobObj.SetActive(true);
+        mobObj.transform.SetPositionAndRotation(new Vector3(17.5f, 8.95f, 48.35f), Quaternion.identity);
+        mobObj.transform.localScale = Vector3.one;
+
+        var mob = mobObj.GetComponent<HPatrolMob>();
+        if (mob == null) mob = mobObj.AddComponent<HPatrolMob>();
+        mob.patrolRange = 0.9f;
+        mob.patrolSpeed = 1.1f;
+        mob.contactRadius = 0.65f;
+        mob.stompBounce = 13.0f;
+        if (mob.solidMaterial == null || mob.solidMaterial.name.Contains("M_DungeonBrickPlatform"))
+            mob.solidMaterial = Resources.Load<Material>("Materials/M_DungeonAltar");
+        if (mob.beamMaterial == null)
+            mob.beamMaterial = Resources.Load<Material>("Materials/M_TrapFireAdditive")
+                ?? Resources.Load<Material>("Materials/MT_FootDustParticle");
+
+        if (Application.isPlaying)
+        {
+            mob.ResetObject();
+        }
     }
 
     /// <summary>
@@ -389,6 +442,7 @@ public class PuzzleCourseSetup : MonoBehaviour
         {
             p.startWithTrait = false;
             p.normalColor = Color.white;
+            p.SyncBaseTransformToCurrent();
         }
 
         var rend = target.GetComponentInChildren<Renderer>();

@@ -58,7 +58,7 @@ Shader "TraitFall/ToonVertexColor"
             }
 
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; half4 color:COLOR; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half4 color:COLOR; half fog:TEXCOORD2; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half4 color:COLOR; half fog:TEXCOORD2; float3 positionLS:TEXCOORD3; half3 normalOS:TEXCOORD4; };
 
             Varyings vert(Attributes v)
             {
@@ -66,6 +66,14 @@ Shader "TraitFall/ToonVertexColor"
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                float4x4 m = GetObjectToWorldMatrix();
+                float3 objScale = float3(
+                    length(float3(m[0][0], m[1][0], m[2][0])),
+                    length(float3(m[0][1], m[1][1], m[2][1])),
+                    length(float3(m[0][2], m[1][2], m[2][2]))
+                );
+                o.positionLS = v.positionOS.xyz * objScale;
+                o.normalOS = v.normalOS;
                 o.color = v.color;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
@@ -74,13 +82,14 @@ Shader "TraitFall/ToonVertexColor"
             half4 frag(Varyings i, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 half3 n = normalize(i.normalWS) * (isFront ? 1.0h : -1.0h);
+                half3 ln = normalize(i.normalOS) * (isFront ? 1.0h : -1.0h);
                 // FBX vertex colors arrive gamma-encoded; convert so contrast matches the authored palette
                 half3 vcol = SRGBToLinear(i.color.rgb);
-                half3 albedo = vcol * _BaseColor.rgb * SampleDetail(i.positionWS, n);
+                half3 albedo = vcol * _BaseColor.rgb * SampleDetail(i.positionLS, ln);
                 half3 col = TF_ToonLighting(albedo, n, i.positionWS, i.positionCS,
                     _ShadowThreshold, _ShadowSoftness, _ShadowColor.rgb, _RimColor.rgb, _RimPower, _AmbientStrength);
                 half emissive = 1.0h - i.color.a;
-                half pulse = 0.85h + 0.15h * sin(_Time.y * _EmissionPulse + i.positionWS.x * 0.7 + i.positionWS.z * 0.5);
+                half pulse = 0.85h + 0.15h * sin(_Time.y * _EmissionPulse + i.positionLS.x * 0.7 + i.positionLS.z * 0.5);
                 col = lerp(col, _EmissionColor.rgb * pulse, emissive);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

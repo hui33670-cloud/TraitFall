@@ -98,6 +98,7 @@ namespace AirFishLab.ScrollingList
         /// Is the list interactable?
         /// </summary>
         public bool IsInteractable => _isInteractable;
+        public bool IsInitialized => _isInitialized;
 
         #endregion
 
@@ -193,7 +194,10 @@ namespace AirFishLab.ScrollingList
             SetListBoxes();
             InitializeMembers();
 
-            _isInitialized = true;
+            _isInitialized = _rectTransform != null
+                             && _inputProcessor != null
+                             && _listMovementProcessor != null
+                             && _listBoxController != null;
         }
 
         /// <summary>
@@ -223,8 +227,8 @@ namespace AirFishLab.ScrollingList
         private void GetComponentReference()
         {
             _rectTransform = GetComponent<RectTransform>();
-            var parentCanvas = GetComponentInParent<Canvas>();
-            if (parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            var parentCanvas = GetComponentInParent<Canvas>(true);
+            if (parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
                 _canvasRefCamera = parentCanvas.worldCamera;
         }
 
@@ -233,10 +237,15 @@ namespace AirFishLab.ScrollingList
         /// </summary>
         private void InitializeMembers()
         {
+            if (_rectTransform == null)
+            {
+                Debug.LogError($"The 'RectTransform' is missing on list '{name}'.", this);
+                return;
+            }
+
             if (_listSetting.FocusSelectedBox)
                 _listSetting.OnBoxSelected.AddListener(
                     box => SelectContentID(box.ContentID, false));
-            _controlMode = _listSetting.ControlMode;
 
             _inputProcessor =
                 new InputProcessor(_rectTransform, _canvasRefCamera);
@@ -250,6 +259,9 @@ namespace AirFishLab.ScrollingList
                     new List<IListBox>(_listBoxes), _listContentProvider);
             ListStateProcessorManager.GetProcessors(
                 setupData, out _listMovementProcessor, out _listBoxController);
+
+            // Set _controlMode only after processors succeed so drags cannot run with null _inputProcessor.
+            _controlMode = _listSetting.ControlMode;
         }
 
         #endregion
@@ -382,6 +394,9 @@ namespace AirFishLab.ScrollingList
         /// </summary>
         public void EndMovement()
         {
+            if (!_isInitialized || _listMovementProcessor == null)
+                return;
+
             if (_listMovementProcessor.IsMovementEnded())
                 return;
 
@@ -403,13 +418,16 @@ namespace AirFishLab.ScrollingList
         /// Get the focusing box
         /// </summary>
         public ListBox GetFocusingBox() =>
-            _listBoxController.GetFocusingBox() as ListBox;
+            _listBoxController != null ? _listBoxController.GetFocusingBox() as ListBox : null;
 
         /// <summary>
         /// Get the content ID of the focusing box
         /// </summary>
-        public int GetFocusingContentID() =>
-            _listBoxController.GetFocusingBox().ContentID;
+        public int GetFocusingContentID()
+        {
+            var focusingBox = _listBoxController?.GetFocusingBox();
+            return focusingBox != null ? focusingBox.ContentID : -1;
+        }
 
         /// <summary>
         /// Make the boxes recalculate their content ID and reacquire the contents
@@ -422,6 +440,9 @@ namespace AirFishLab.ScrollingList
         /// </param>
         public void Refresh(int focusingContentID = -1)
         {
+            if (!_isInitialized || _listContentProvider == null || _listBoxController == null)
+                return;
+
             _hasNoContent = _listContentProvider.GetContentCount() == 0;
             _listBoxController.RefreshBoxes(focusingContentID);
         }
@@ -435,7 +456,7 @@ namespace AirFishLab.ScrollingList
         /// </param>
         public void SelectContentID(int contentID, bool notToIgnore = true)
         {
-            if (_hasNoContent)
+            if (!_isInitialized || _listContentProvider == null || _hasNoContent)
                 return;
 
             if (!_listContentProvider.IsIDValid(contentID))
@@ -509,7 +530,11 @@ namespace AirFishLab.ScrollingList
         /// </summary>
         private bool ToIgnoreMovement()
         {
-            return _hasNoContent || !_isInteractable;
+            return !_isInitialized
+                   || _inputProcessor == null
+                   || _listMovementProcessor == null
+                   || _hasNoContent
+                   || !_isInteractable;
         }
 
         /// <summary>
@@ -517,7 +542,7 @@ namespace AirFishLab.ScrollingList
         /// </summary>
         private void SetMovement(PointerEventData eventData, InputPhase phase)
         {
-            if (ToIgnoreMovement())
+            if (eventData == null || ToIgnoreMovement())
                 return;
 
             var inputInfo = _inputProcessor.GetInputInfo(eventData, phase);
@@ -547,6 +572,8 @@ namespace AirFishLab.ScrollingList
         /// <param name="notToIgnore">Not to ignore this movement</param>
         private void SetSelectionMovement(int shortestIDDiff, bool notToIgnore)
         {
+            if (!_isInitialized || _listMovementProcessor == null)
+                return;
             if (!notToIgnore && ToIgnoreMovement())
                 return;
 

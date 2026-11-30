@@ -47,7 +47,7 @@ Shader "TraitFall/ToonWorldBrick"
             CBUFFER_END
 
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; float3 positionOS:TEXCOORD2; half fog:TEXCOORD3; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; float3 positionOS:TEXCOORD2; half fog:TEXCOORD3; float3 positionLS:TEXCOORD4; half3 normalOS:TEXCOORD5; };
 
             float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 
@@ -73,6 +73,14 @@ Shader "TraitFall/ToonWorldBrick"
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS; o.positionOS = v.positionOS.xyz;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                float4x4 m = GetObjectToWorldMatrix();
+                float3 objScale = float3(
+                    length(float3(m[0][0], m[1][0], m[2][0])),
+                    length(float3(m[0][1], m[1][1], m[2][1])),
+                    length(float3(m[0][2], m[1][2], m[2][2]))
+                );
+                o.positionLS = v.positionOS.xyz * objScale;
+                o.normalOS = v.normalOS;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -80,8 +88,9 @@ Shader "TraitFall/ToonWorldBrick"
             half4 frag(Varyings i) : SV_Target
             {
                 half3 n = normalize(i.normalWS);
-                float3 w = i.positionWS;
-                half3 an = abs(n);
+                half3 ln = normalize(i.normalOS);
+                float3 w = i.positionLS;
+                half3 an = abs(ln);
                 half3 albedo;
                 if (an.y > an.x && an.y > an.z)
                 {

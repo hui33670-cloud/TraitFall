@@ -40,7 +40,9 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
     private Image _vignetteImg;
     private RectTransform _mistRibbonRect;
     private Image _mistRibbonImg;
+    private Sprite _runtimeParticleSprite;
     private Vector2 _screenSize = new Vector2(1920f, 1080f);
+    private float _mobileUpdateAccum;
 
     private void Awake()
     {
@@ -62,7 +64,8 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
                 var tex = Resources.Load<Texture2D>("Materials/T_ConfettiParticle");
                 if (tex != null)
                 {
-                    particleSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                    _runtimeParticleSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                    particleSprite = _runtimeParticleSprite;
                 }
             }
         }
@@ -87,7 +90,7 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
         // 시네마틱 비네트 (스프라이트가 실제로 존재할 때만 생성)
         if (vignetteSprite != null && transform.Find("VignetteOverlay") == null)
         {
-            var vigObj = new GameObject("VignetteOverlay", typeof(RectTransform), typeof(Image));
+            var vigObj = new GameObject("VignetteOverlay", typeof(RectTransform), typeof(Canvas), typeof(Image));
             vigObj.transform.SetParent(transform, false);
             var vRect = vigObj.GetComponent<RectTransform>();
             vRect.anchorMin = Vector2.zero;
@@ -110,7 +113,7 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
         var particleRoot = transform.Find("AtmosphereParticles");
         if (particleRoot != null) DestroyImmediate(particleRoot.gameObject);
 
-        var pRootObj = new GameObject("AtmosphereParticles", typeof(RectTransform));
+        var pRootObj = new GameObject("AtmosphereParticles", typeof(RectTransform), typeof(Canvas));
         pRootObj.transform.SetParent(transform, false);
         var prRect = pRootObj.GetComponent<RectTransform>();
         prRect.anchorMin = Vector2.zero;
@@ -204,7 +207,17 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
 
     private void Update()
     {
+        if (HDungeonStoryIntroCutscene.IsPlaying) return;
+
         float dt = Time.unscaledDeltaTime;
+        if (Application.isMobilePlatform)
+        {
+            _mobileUpdateAccum += dt;
+            if (_mobileUpdateAccum < 1f / 30f) return;
+            dt = _mobileUpdateAccum;
+            _mobileUpdateAccum = 0f;
+        }
+
         float time = Time.unscaledTime;
 
         float halfW = _screenSize.x * 0.55f;
@@ -243,8 +256,21 @@ public class HDungeonAtmosphereVFX : MonoBehaviour
                 currentAlpha *= twinkle;
             }
 
-            m.img.color = new Color(m.baseColor.r, m.baseColor.g, m.baseColor.b, currentAlpha);
+            if (Mathf.Abs(m.img.color.a - currentAlpha) >= 0.015f || (currentAlpha <= 0f && m.img.color.a > 0f))
+                m.img.color = new Color(m.baseColor.r, m.baseColor.g, m.baseColor.b, currentAlpha);
             _motes[i] = m;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_vignetteImg != null) _vignetteImg.DOKill();
+        if (_mistRibbonRect != null) _mistRibbonRect.DOKill();
+        if (_mistRibbonImg != null) _mistRibbonImg.DOKill();
+        if (_runtimeParticleSprite != null)
+        {
+            Destroy(_runtimeParticleSprite);
+            _runtimeParticleSprite = null;
         }
     }
 }

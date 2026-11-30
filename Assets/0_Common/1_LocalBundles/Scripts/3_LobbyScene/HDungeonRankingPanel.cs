@@ -5,14 +5,13 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 랭킹 화면. 층별 순위 탭(층 선택 ◀ ▶)과 종합 순위 탭을 가진 던전 테마 패널입니다.
+/// 랭킹 화면. 1~5스테이지를 모두 클리어한 플레이어들의 종합 순위(합산 총 시간)만 표시하는 던전 테마 패널입니다.
 /// ScrollRect를 사용하여 최대 100위 및 내 주변 순위를 부드럽게 스크롤하며 확인할 수 있습니다.
 /// </summary>
 public class HDungeonRankingPanel : MonoBehaviour
 {
-    private enum E_RankingTab { Stage, Overall }
-
     private const float RowHeight = 44f;
+    private const string OverallSubtitleText = "1~5스테이지 모두 클리어 시 종합 순위에 등록됩니다 (총 클리어 시간 순)";
 
     private static readonly Color RowEven = new Color(1.00f, 1.00f, 1.00f, 0.85f);
     private static readonly Color RowOdd = new Color(0.82f, 0.78f, 0.88f, 0.65f);
@@ -42,19 +41,22 @@ public class HDungeonRankingPanel : MonoBehaviour
     private ScrollRect _scrollRect;
     private RectTransform _scrollContent;
 
-    private TextMeshProUGUI _stageLabel;
     private GameObject _stageSelector;
     private TextMeshProUGUI _subtitleLabel;
     private TextMeshProUGUI[] _columnHeaders = new TextMeshProUGUI[4];
     private TextMeshProUGUI _emptyText;
     private TextMeshProUGUI _footerText;
-    private Image _stageTabImage;
     private Image _overallTabImage;
+    private Button _chapter1TabBtn;
+    private Button _chapter2TabBtn;
+    private Image _chapter1TabImg;
+    private Image _chapter2TabImg;
+    private TextMeshProUGUI _chapter1TabLabel;
+    private TextMeshProUGUI _chapter2TabLabel;
 
-    private E_RankingTab _tab = E_RankingTab.Stage;
-    private int _stageNumber = 1;
     private int _totalStages = 5;
-    private JumpMapStageDatabase _stageDatabase;
+    private int _currentChapter = HChapterContext.ChapterDungeon;
+    public int CurrentChapter => _currentChapter;
 
     /// <summary>랭킹 패널을 만들어 parent 아래에 붙입니다. 처음엔 비활성 상태입니다.</summary>
     public static HDungeonRankingPanel Create(Transform parent, TMP_FontAsset koreanFont, TMP_FontAsset headerFont, Sprite backSprite, int totalStages, Action onBack)
@@ -85,22 +87,31 @@ public class HDungeonRankingPanel : MonoBehaviour
         _totalStages = Mathf.Max(1, totalStages);
         _onBack = onBack;
 
-        var tabStage = transform.Find("Tab_Stage");
-        var tabOverall = transform.Find("Tab_Overall");
-        if (tabStage != null)
+        var titleTr = transform.Find("Title_Ranking");
+        if (titleTr is RectTransform titleRect)
         {
-            _stageTabImage = tabStage.GetComponent<Image>();
-            WireButton(tabStage.gameObject, () => SetTab(E_RankingTab.Stage), replaceExisting: true);
+            ApplyTopHeaderRect(titleRect, new Vector2(0f, -22f), new Vector2(700f, 74f));
         }
+
+        // 층별 순위 탭·층 선택 UI는 제거/숨김 처리하고 종합 순위 단일 화면으로 고정
+        var tabStage = transform.Find("Tab_Stage");
+        if (tabStage != null) tabStage.gameObject.SetActive(false);
+
+        var tabOverall = transform.Find("Tab_Overall");
         if (tabOverall != null)
         {
-            _overallTabImage = tabOverall.GetComponent<Image>();
-            WireButton(tabOverall.gameObject, () => SetTab(E_RankingTab.Overall), replaceExisting: true);
+            _overallTabImage = ConfigureOverallBanner(tabOverall.gameObject, _koreanFont);
         }
 
         var content = transform.Find("ContentPanel");
         if (content != null)
         {
+            if (content is RectTransform contentRect)
+            {
+                contentRect.anchorMin = contentRect.anchorMax = new Vector2(0.5f, 0.5f);
+                contentRect.pivot = new Vector2(0.5f, 0.5f);
+                contentRect.anchoredPosition = new Vector2(0f, -87f);
+            }
             var contentImg = content.GetComponent<Image>();
             if (contentImg != null)
             {
@@ -110,14 +121,7 @@ public class HDungeonRankingPanel : MonoBehaviour
             }
 
             _stageSelector = content.Find("StageSelector")?.gameObject;
-            if (_stageSelector != null)
-            {
-                _stageLabel = _stageSelector.transform.Find("StageLabel")?.GetComponent<TextMeshProUGUI>();
-                var prevTr = _stageSelector.transform.Find("Btn_PrevStage");
-                if (prevTr != null) WireButton(prevTr.gameObject, () => ChangeStage(-1), replaceExisting: true);
-                var nextTr = _stageSelector.transform.Find("Btn_NextStage");
-                if (nextTr != null) WireButton(nextTr.gameObject, () => ChangeStage(1), replaceExisting: true);
-            }
+            if (_stageSelector != null) _stageSelector.SetActive(false);
 
             _subtitleLabel = content.Find("Subtitle")?.GetComponent<TextMeshProUGUI>();
             for (int i = 0; i < _columnHeaders.Length; i++)
@@ -135,25 +139,23 @@ public class HDungeonRankingPanel : MonoBehaviour
 
         var backTr = transform.Find("Btn_BackToTitle");
         if (backTr != null) WireButton(backTr.gameObject, () => _onBack?.Invoke(), replaceExisting: true);
+        EnsureChapterTabs();
     }
 
-    /// <summary>화면을 열 때 호출합니다. 선택했던 층을 기본 층으로 보여주되, 해당 층에 기록이 없으면 기록이 있는 첫 층을 자동 표시합니다.</summary>
+    /// <summary>화면을 열 때 호출합니다. 5스테이지까지 모두 클리어한 완주자들의 종합 순위를 표시합니다.</summary>
     public void Open()
     {
+        Open(HChapterContext.GetSelectedChapter());
+    }
+
+    public void Open(int chapter)
+    {
+        _currentChapter = chapter == HChapterContext.ChapterForest
+            ? HChapterContext.ChapterForest
+            : HChapterContext.ChapterDungeon;
         gameObject.SetActive(true);
-        _stageNumber = Mathf.Clamp(PlayerPrefs.GetInt("SelectedStage", 1), 1, _totalStages);
-        if (HClearRecordBoard.GetStageRanking(_stageNumber).totalCount == 0)
-        {
-            for (int s = 1; s <= _totalStages; s++)
-            {
-                if (HClearRecordBoard.GetStageRanking(s).totalCount > 0)
-                {
-                    _stageNumber = s;
-                    break;
-                }
-            }
-        }
-        _tab = E_RankingTab.Stage;
+        EnsureChapterTabs();
+        FitContentToViewport();
         Refresh();
     }
 
@@ -161,25 +163,22 @@ public class HDungeonRankingPanel : MonoBehaviour
 
     private void Build(Sprite backSprite)
     {
-        CreateText("Title_Ranking", transform, "RANKING", 46f, HDungeonUITheme.Gold, new Vector2(0f, 430f), new Vector2(700f, 80f), _headerFont, FontStyles.Bold, 8f);
+        var titleTmp = CreateText("Title_Ranking", transform, "RANKING", 46f, HDungeonUITheme.Gold, new Vector2(0f, -22f), new Vector2(700f, 74f), _headerFont, FontStyles.Bold, 8f);
+        ApplyTopHeaderRect(titleTmp.rectTransform, new Vector2(0f, -22f), new Vector2(700f, 74f));
 
-        // 탭 버튼 모바일 최적화 확대 (300x68, 폰트 24)
-        var stageTab = CreateTabButton("Tab_Stage", "<b>층별 순위</b>", new Vector2(-165f, 360f), () => SetTab(E_RankingTab.Stage));
-        var overallTab = CreateTabButton("Tab_Overall", "<b>종합 순위</b>", new Vector2(165f, 360f), () => SetTab(E_RankingTab.Overall));
-        _stageTabImage = stageTab.GetComponent<Image>();
-        _overallTabImage = overallTab.GetComponent<Image>();
+        var overallBanner = CreateOverallBanner("Tab_Overall", "<b>종합 순위</b>", new Vector2(0f, -110f));
+        _overallTabImage = overallBanner.GetComponent<Image>();
 
         var content = new GameObject("ContentPanel", typeof(RectTransform), typeof(Image));
         content.transform.SetParent(transform, false);
         var contentRect = content.GetComponent<RectTransform>();
         contentRect.anchorMin = contentRect.anchorMax = new Vector2(0.5f, 0.5f);
         contentRect.pivot = new Vector2(0.5f, 0.5f);
-        contentRect.anchoredPosition = new Vector2(0f, -30f);
+        contentRect.anchoredPosition = new Vector2(0f, -87f);
         contentRect.sizeDelta = new Vector2(1200f, 660f);
         HDungeonUITheme.StylePanel(content.GetComponent<Image>(), 1f);
 
-        BuildStageSelector(content.transform);
-        _subtitleLabel = CreateText("Subtitle", content.transform, "전체 층 기록을 합산합니다 (클리어 층 수 → 총 시간 순)", 18f, HDungeonUITheme.Muted, new Vector2(0f, 285f), new Vector2(900f, 40f), _koreanFont);
+        _subtitleLabel = CreateText("Subtitle", content.transform, OverallSubtitleText, 18f, HDungeonUITheme.Muted, new Vector2(0f, 285f), new Vector2(980f, 40f), _koreanFont);
 
         for (int i = 0; i < _columnHeaders.Length; i++)
         {
@@ -190,25 +189,93 @@ public class HDungeonRankingPanel : MonoBehaviour
         // 스크롤뷰 구축 (Viewport + ContentSizeFitter + VerticalLayoutGroup)
         BuildScrollView(content.transform);
 
-        _emptyText = CreateText("EmptyText", content.transform, "아직 기록이 없습니다.\n던전을 클리어하고 첫 기록을 남겨보세요!", 24f, HDungeonUITheme.Muted, new Vector2(0f, 0f), new Vector2(800f, 120f), _koreanFont);
+        _emptyText = CreateText("EmptyText", content.transform, "아직 5스테이지까지 완주한 기록이 없습니다.\n1~5층을 모두 클리어하고 첫 기록을 남겨보세요!", 24f, HDungeonUITheme.Muted, new Vector2(0f, 0f), new Vector2(880f, 120f), _koreanFont);
         _footerText = CreateText("Footer", content.transform, string.Empty, 18f, HDungeonUITheme.Gold, new Vector2(0f, -296f), new Vector2(1100f, 30f), _koreanFont);
 
         CreateBackButton(backSprite);
+        EnsureChapterTabs();
     }
 
-    private void BuildStageSelector(Transform parent)
+    private void EnsureChapterTabs()
     {
-        _stageSelector = new GameObject("StageSelector", typeof(RectTransform));
-        _stageSelector.transform.SetParent(parent, false);
-        var rect = _stageSelector.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, 285f);
-        rect.sizeDelta = new Vector2(900f, 64f);
+        if (_chapter1TabBtn == null)
+        {
+            var existing1 = transform.Find("Tab_Chapter1") as RectTransform;
+            if (existing1 != null)
+            {
+                _chapter1TabBtn = existing1.GetComponent<Button>();
+                _chapter1TabImg = existing1.GetComponent<Image>();
+                _chapter1TabLabel = existing1.Find("Text")?.GetComponent<TextMeshProUGUI>();
+            }
+            else
+            {
+                CreateChapterTabButton("Tab_Chapter1", "1장 · 마왕의 성탑", new Vector2(-340f, -110f), HChapterContext.ChapterDungeon, out _chapter1TabBtn, out _chapter1TabImg, out _chapter1TabLabel);
+            }
+        }
 
-        CreateSmallButton("Btn_PrevStage", _stageSelector.transform, "<b>◀</b>", new Vector2(-330f, 0f), () => ChangeStage(-1));
-        CreateSmallButton("Btn_NextStage", _stageSelector.transform, "<b>▶</b>", new Vector2(330f, 0f), () => ChangeStage(1));
-        _stageLabel = CreateText("StageLabel", _stageSelector.transform, string.Empty, 28f, HDungeonUITheme.TextBody, Vector2.zero, new Vector2(520f, 56f), _koreanFont, FontStyles.Bold);
+        if (_chapter2TabBtn == null)
+        {
+            var existing2 = transform.Find("Tab_Chapter2") as RectTransform;
+            if (existing2 != null)
+            {
+                _chapter2TabBtn = existing2.GetComponent<Button>();
+                _chapter2TabImg = existing2.GetComponent<Image>();
+                _chapter2TabLabel = existing2.Find("Text")?.GetComponent<TextMeshProUGUI>();
+            }
+            else
+            {
+                CreateChapterTabButton("Tab_Chapter2", "2장 · 신비의 고대숲", new Vector2(340f, -110f), HChapterContext.ChapterForest, out _chapter2TabBtn, out _chapter2TabImg, out _chapter2TabLabel);
+            }
+        }
+
+        UpdateChapterTabVisuals();
+    }
+
+    private void CreateChapterTabButton(
+        string name,
+        string label,
+        Vector2 anchoredPos,
+        int chapter,
+        out Button button,
+        out Image image,
+        out TextMeshProUGUI text)
+    {
+        var obj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+        obj.transform.SetParent(transform, false);
+        var rect = obj.GetComponent<RectTransform>();
+        ApplyTopHeaderRect(rect, anchoredPos, new Vector2(280f, 54f));
+
+        image = obj.GetComponent<Image>();
+        HDungeonUITheme.StyleButton(image, HDungeonUITheme.ButtonStyle.Secondary, 1f);
+        text = CreateText("Text", obj.transform, $"<b>{label}</b>", 20f, HDungeonUITheme.TextBody, Vector2.zero, Vector2.zero, _koreanFont);
+        Stretch(text.rectTransform);
+        button = obj.GetComponent<Button>();
+        WireButton(obj, () =>
+        {
+            if (_currentChapter == chapter) return;
+            _currentChapter = chapter;
+            Refresh();
+        }, replaceExisting: true);
+    }
+
+    private void UpdateChapterTabVisuals()
+    {
+        ApplyChapterTabStyle(_chapter1TabImg, _chapter1TabLabel, _currentChapter == HChapterContext.ChapterDungeon);
+        ApplyChapterTabStyle(_chapter2TabImg, _chapter2TabLabel, _currentChapter == HChapterContext.ChapterForest);
+    }
+
+    private static void ApplyChapterTabStyle(Image img, TextMeshProUGUI label, bool active)
+    {
+        if (img != null)
+        {
+            HDungeonUITheme.StyleButton(img, active ? HDungeonUITheme.ButtonStyle.Primary : HDungeonUITheme.ButtonStyle.Secondary, 1f);
+            var hBtn = img.GetComponent<HDungeonUIButton>();
+            if (hBtn != null) hBtn.SetNormalColor(img.color);
+        }
+        if (label != null)
+        {
+            label.color = active ? HDungeonUITheme.Gold : HDungeonUITheme.Muted;
+        }
     }
 
     private void BuildScrollView(Transform parent)
@@ -296,35 +363,75 @@ public class HDungeonRankingPanel : MonoBehaviour
         return slot;
     }
 
-    private GameObject CreateTabButton(string name, string richText, Vector2 position, Action onClick)
+    private static void ApplyTopHeaderRect(RectTransform rect, Vector2 anchoredPosition, Vector2 sizeDelta)
     {
-        var obj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+        if (rect == null) return;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = anchoredPosition;
+        rect.sizeDelta = sizeDelta;
+    }
+
+    private void FitContentToViewport()
+    {
+        var panelRect = transform as RectTransform;
+        var contentRect = transform.Find("ContentPanel") as RectTransform;
+        if (panelRect == null || contentRect == null) return;
+
+        Canvas.ForceUpdateCanvases();
+        float availW = panelRect.rect.width;
+        float availH = panelRect.rect.height;
+        if (availW <= 0f || availH <= 0f) return;
+
+        float scaleX = availW < 1240f ? (availW - 40f) / 1200f : 1f;
+        float scaleY = availH < 860f ? (availH - 200f) / 660f : 1f;
+        float fit = Mathf.Clamp(Mathf.Min(1f, scaleX, scaleY), 0.7f, 1f);
+        contentRect.localScale = Vector3.one * fit;
+    }
+
+    private GameObject CreateOverallBanner(string name, string richText, Vector2 position)
+    {
+        var obj = new GameObject(name, typeof(RectTransform), typeof(Image));
         obj.transform.SetParent(transform, false);
         var rect = obj.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(300f, 68f);
-        HDungeonUITheme.StyleButton(obj.GetComponent<Image>(), HDungeonUITheme.ButtonStyle.Secondary, 1f);
-        WireButton(obj, onClick);
-        var label = CreateText("Text", obj.transform, richText, 24f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
+        ApplyTopHeaderRect(rect, position, new Vector2(340f, 64f));
+        var label = CreateText("Text", obj.transform, richText, 26f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
         Stretch(label.rectTransform);
+        ConfigureOverallBanner(obj, _koreanFont);
         return obj;
     }
 
-    private void CreateSmallButton(string name, Transform parent, string richText, Vector2 position, Action onClick)
+    private static Image ConfigureOverallBanner(GameObject bannerObj, TMP_FontAsset koreanFont)
     {
-        var obj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
-        obj.transform.SetParent(parent, false);
-        var rect = obj.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(92f, 64f);
-        HDungeonUITheme.StyleButton(obj.GetComponent<Image>(), HDungeonUITheme.ButtonStyle.Icon, 1f);
-        WireButton(obj, onClick);
-        var label = CreateText("Text", obj.transform, richText, 28f, HDungeonUITheme.Gold, Vector2.zero, Vector2.zero, _koreanFont);
-        Stretch(label.rectTransform);
+        if (bannerObj == null) return null;
+        if (bannerObj.TryGetComponent<RectTransform>(out var rect))
+        {
+            ApplyTopHeaderRect(rect, new Vector2(0f, -110f), new Vector2(340f, 64f));
+        }
+        if (bannerObj.TryGetComponent<Button>(out var btn))
+        {
+            btn.onClick.RemoveAllListeners();
+            btn.enabled = false;
+        }
+        if (bannerObj.TryGetComponent<HDungeonUIButton>(out var hBtn))
+        {
+            hBtn.enabled = false;
+        }
+        var img = bannerObj.GetComponent<Image>();
+        if (img != null)
+        {
+            HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Primary, 1f);
+            img.raycastTarget = false;
+        }
+        var label = bannerObj.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
+        if (label != null)
+        {
+            label.text = "<b>종합 순위</b>";
+            label.fontSize = 26f;
+            label.color = HDungeonUITheme.Gold;
+            if (koreanFont != null) label.font = koreanFont;
+        }
+        return img;
     }
 
     private void CreateBackButton(Sprite backSprite)
@@ -353,7 +460,7 @@ public class HDungeonRankingPanel : MonoBehaviour
         Stretch(label.rectTransform);
     }
 
-    private static void WireButton(GameObject obj, Action onClick, bool replaceExisting = false)
+    private static void WireButton(GameObject obj, Action onClick, bool replaceExisting = false, string soundClipName = SoundClipNames.ButtonClick)
     {
         var button = obj.GetComponent<Button>();
         button.transition = Selectable.Transition.None;
@@ -361,7 +468,7 @@ public class HDungeonRankingPanel : MonoBehaviour
         if (replaceExisting) button.onClick.RemoveAllListeners();
         button.onClick.AddListener(() =>
         {
-            HSoundMng.PlayButtonClick();
+            HSoundMng.PlayEffect(soundClipName);
             if (dungeonButton != null) dungeonButton.AnimateClick(() => onClick?.Invoke());
             else onClick?.Invoke();
         });
@@ -369,32 +476,20 @@ public class HDungeonRankingPanel : MonoBehaviour
 
     // ── 동작 ──────────────────────────────────────────────
 
-    private void SetTab(E_RankingTab tab)
-    {
-        if (_tab == tab) return;
-        _tab = tab;
-        Refresh();
-    }
-
-    private void ChangeStage(int delta)
-    {
-        int next = Mathf.Clamp(_stageNumber + delta, 1, _totalStages);
-        if (next == _stageNumber) return;
-        _stageNumber = next;
-        Refresh();
-    }
-
     public void Refresh()
     {
-        bool isStageTab = _tab == E_RankingTab.Stage;
-        HDungeonUITheme.StyleButton(_stageTabImage, isStageTab ? HDungeonUITheme.ButtonStyle.Primary : HDungeonUITheme.ButtonStyle.Secondary, 1f);
-        HDungeonUITheme.StyleButton(_overallTabImage, isStageTab ? HDungeonUITheme.ButtonStyle.Secondary : HDungeonUITheme.ButtonStyle.Primary, 1f);
-        _stageSelector.SetActive(isStageTab);
-        _subtitleLabel.gameObject.SetActive(!isStageTab);
+        EnsureChapterTabs();
+        UpdateChapterTabVisuals();
+        if (_stageSelector != null) _stageSelector.SetActive(false);
+        if (_overallTabImage != null) HDungeonUITheme.StyleButton(_overallTabImage, HDungeonUITheme.ButtonStyle.Primary, 1f);
+        if (_subtitleLabel != null)
+        {
+            _subtitleLabel.gameObject.SetActive(true);
+            string chTitle = HChapterContext.GetChapterTitle(_currentChapter);
+            _subtitleLabel.text = $"[{chTitle}] 1~5스테이지 모두 클리어 시 종합 순위에 등록됩니다 (총 클리어 시간 순)";
+        }
 
-        if (isStageTab) RefreshStageTab();
-        else RefreshOverallTab();
-
+        RefreshOverallTab();
         ResetScrollToTop();
     }
 
@@ -408,30 +503,12 @@ public class HDungeonRankingPanel : MonoBehaviour
         }
     }
 
-    private void RefreshStageTab()
-    {
-        _stageLabel.text = GetStageDisplayName(_stageNumber);
-        SetColumnHeaders("순위", "닉네임", "클리어 시간", "1위와 차이");
-
-        var slice = HClearRecordBoard.GetStageRanking(_stageNumber);
-        float bestTime = slice.top.Count > 0 ? slice.top[0].item.clearTime : 0f;
-
-        int used = 0;
-        for (int i = 0; i < slice.top.Count; i++)
-            FillRow(used++, slice.top[i].rank, slice.top[i].item.nickName, FormatTime(slice.top[i].item.clearTime), FormatGap(slice.top[i].item.clearTime, bestTime, slice.top[i].rank), slice.mine != null && slice.top[i].rank == slice.mine.rank && slice.top[i].item.nickName == slice.mine.item.nickName);
-
-        AppendAround(slice, ref used, entry => FormatTime(entry.item.clearTime), entry => FormatGap(entry.item.clearTime, bestTime, entry.rank), entry => entry.item.nickName);
-        HideRowsFrom(used);
-
-        _emptyText.gameObject.SetActive(slice.totalCount == 0);
-        _footerText.text = BuildStageFooter(slice, bestTime);
-    }
-
     private void RefreshOverallTab()
     {
         SetColumnHeaders("순위", "닉네임", "클리어 층", "총 시간");
 
-        var slice = HClearRecordBoard.GetOverallRanking();
+        var slice = HClearRecordBoard.GetOverallRanking(_currentChapter);
+        string chapterTitle = HChapterContext.GetChapterTitle(_currentChapter);
 
         int used = 0;
         for (int i = 0; i < slice.top.Count; i++)
@@ -443,10 +520,30 @@ public class HDungeonRankingPanel : MonoBehaviour
         AppendAround(slice, ref used, entry => $"{entry.item.clearedCount} / {_totalStages} 층", entry => FormatTime(entry.item.totalTime), entry => entry.item.nickName);
         HideRowsFrom(used);
 
-        _emptyText.gameObject.SetActive(slice.totalCount == 0);
-        _footerText.text = slice.mine != null
-            ? $"내 순위: <b>{slice.mine.rank}위</b>  ·  {slice.mine.item.nickName}  ·  {slice.mine.item.clearedCount}개 층 클리어  ·  총 {FormatTime(slice.mine.item.totalTime)}"
-            : $"{HClearRecordBoard.NickName}  ·  아직 클리어한 층이 없습니다";
+        if (_emptyText != null)
+        {
+            _emptyText.text = $"아직 [{chapterTitle}] 5스테이지까지 완주한 기록이 없습니다.\n1~5층을 모두 클리어하고 첫 기록을 남겨보세요!";
+            _emptyText.gameObject.SetActive(slice.totalCount == 0);
+        }
+
+        if (_footerText != null)
+        {
+            if (!HClearRecordBoard.HasNickName)
+            {
+                _footerText.text = $"지휘관 이름을 등록하고 [{chapterTitle}] 1~{_totalStages}스테이지를 클리어하면 순위에 등록됩니다";
+            }
+            else if (slice.mine != null)
+            {
+                _footerText.text = $"내 순위: <b>{slice.mine.rank}위</b>  ·  {slice.mine.item.nickName}  ·  {chapterTitle} 1~{_totalStages}층 완주  ·  총 {FormatTime(slice.mine.item.totalTime)}";
+            }
+            else
+            {
+                int clearedCount = HClearRecordBoard.GetClearedStageCount(_currentChapter, _totalStages);
+                _footerText.text = clearedCount > 0
+                    ? $"{HClearRecordBoard.NickName}  ·  [{chapterTitle}] 현재 {clearedCount} / {_totalStages}층 클리어 (5층까지 모두 클리어 시 순위 등록)"
+                    : $"{HClearRecordBoard.NickName}  ·  [{chapterTitle}] 1~{_totalStages}스테이지까지 모두 클리어 시 종합 순위에 등록됩니다";
+            }
+        }
     }
 
     /// <summary>내가 상위 밖이면 생략 표시("···") 뒤에 내 주변 줄을 붙입니다.</summary>
@@ -459,24 +556,6 @@ public class HDungeonRankingPanel : MonoBehaviour
         {
             FillRow(used++, entry.rank, nickName(entry), value(entry), extra(entry), slice.mine != null && entry.rank == slice.mine.rank && nickName(entry) == nickName(slice.mine));
         }
-    }
-
-    private string BuildStageFooter(HRankingSlice<HClearRecord> slice, float bestTime)
-    {
-        if (slice.mine == null)
-            return $"{HClearRecordBoard.NickName}  ·  이 층 기록이 아직 없습니다";
-
-        string footer = $"내 순위: <b>{slice.mine.rank}위</b>  ·  {slice.mine.item.nickName}  ·  {FormatTime(slice.mine.item.clearTime)}";
-        if (slice.mine.rank > 1)
-            footer += $"  ·  1위까지 <color=#E8705A>+{slice.mine.item.clearTime - bestTime:F1}초</color>";
-        return footer;
-    }
-
-    private string GetStageDisplayName(int stageNumber)
-    {
-        if (_stageDatabase == null) _stageDatabase = JumpMapStageDatabase.LoadOrCreateDatabase();
-        var stage = _stageDatabase != null ? _stageDatabase.GetStageByNumber(stageNumber) : null;
-        return stage != null && !string.IsNullOrEmpty(stage.stageName) ? stage.stageName : $"{stageNumber}층";
     }
 
     private void SetColumnHeaders(string rank, string name, string value, string extra)
@@ -522,11 +601,6 @@ public class HDungeonRankingPanel : MonoBehaviour
     private static string FormatTime(float seconds)
     {
         return $"{Mathf.FloorToInt(seconds / 60f):00}:{seconds % 60f:00.0}";
-    }
-
-    private static string FormatGap(float time, float bestTime, int rank)
-    {
-        return rank <= 1 ? "—" : $"+{time - bestTime:F1}초";
     }
 
     // ── 생성 헬퍼 ─────────────────────────────────────────

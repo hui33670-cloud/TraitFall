@@ -1,5 +1,3 @@
 # ninja log v5
-1	351	8135120410004507	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	d6784e1fff7db838
-353	542	8135120411788761	C:/UnityProjects/2026_TraitFall_Leegangmin/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/1u2f1t5b/obj/arm64-v8a/libswappywrapper.so	34554030e1f159c8
-2	393	8135895437288377	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	d6784e1fff7db838
-394	588	8135895439156646	C:/UnityProjects/2026_TraitFall_Leegangmin/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/1u2f1t5b/obj/arm64-v8a/libswappywrapper.so	34554030e1f159c8
+0	334	8165271347302602	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	d6784e1fff7db838
+335	538	8165271349147710	C:/UnityProjects/2026_TraitFall_Leegangmin/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/1u2f1t5b/obj/arm64-v8a/libswappywrapper.so	34554030e1f159c8

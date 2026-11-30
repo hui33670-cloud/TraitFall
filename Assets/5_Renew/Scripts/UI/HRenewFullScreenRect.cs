@@ -45,7 +45,11 @@ public class HRenewFullScreenRect : MonoBehaviour
     private void Apply()
     {
         if (_selfRectTransform == null || _parentRectTransform == null || _rootCanvasRectTransform == null)
-            return;
+        {
+            CacheReferences();
+            if (_selfRectTransform == null || _parentRectTransform == null || _rootCanvasRectTransform == null)
+                return;
+        }
 
         // 루트 캔버스(전체 화면)의 모서리를 부모 좌표로 옮겨서, 부모 영역 대비 얼마나 더 늘려야 하는지 구합니다.
         _rootCanvasRectTransform.GetWorldCorners(RootCorners);

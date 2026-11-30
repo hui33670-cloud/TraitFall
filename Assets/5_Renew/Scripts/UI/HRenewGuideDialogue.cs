@@ -189,7 +189,7 @@ public class HRenewGuideDialogue : MonoBehaviour
 
     private void HandlePlayerRespawned()
     {
-        if (!_isReactionEnabled || HTutorialVideoGuide.IsTutorialActive) return;
+        if (!_isReactionEnabled || HTutorialVideoGuide.IsTutorialActive || HStage1InteractiveTutorial.IsActive) return;
 
         _respawnCount++;
         if (_respawnCount % Mathf.Max(1, _respawnReactionInterval) != 0) return;
@@ -198,7 +198,8 @@ public class HRenewGuideDialogue : MonoBehaviour
         (string text, string voice)[] lines;
         switch (HPlatformerPlayer.LastDeathCause)
         {
-            case HPlatformerPlayer.EDeathCause.Lava: lines = LavaLines; break;
+            case HPlatformerPlayer.EDeathCause.Lava:
+            case HPlatformerPlayer.EDeathCause.Fire: lines = LavaLines; break;
             case HPlatformerPlayer.EDeathCause.Monster: lines = MonsterLines; break;
             case HPlatformerPlayer.EDeathCause.Spike: lines = SpikeLines; break;
             default: lines = FallLines; break;
@@ -210,7 +211,7 @@ public class HRenewGuideDialogue : MonoBehaviour
 
     private void HandleCardApplied(CardData card, PuzzleInteractableObject target)
     {
-        if (!_isReactionEnabled || HTutorialVideoGuide.IsTutorialActive) return;
+        if (!_isReactionEnabled || HTutorialVideoGuide.IsTutorialActive || HStage1InteractiveTutorial.IsActive) return;
 
         _cardAppliedCount++;
         if (_cardAppliedCount % Mathf.Max(1, _cardReactionInterval) != 0) return;

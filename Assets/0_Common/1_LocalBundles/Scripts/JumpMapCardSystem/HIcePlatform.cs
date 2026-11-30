@@ -15,6 +15,14 @@ public class HIcePlatform : HStageObject
 
     private void Awake()
     {
+        // 3~5층 구 빙판 발판도 1층과 동일하게 카드 설치 대상으로 취급합니다.
+        if (GetComponent<PuzzleInteractableObject>() == null)
+        {
+            var pio = gameObject.AddComponent<PuzzleInteractableObject>();
+            pio.startWithTrait = false;
+            pio.normalColor = Color.white;
+        }
+
         BuildStoneVisual();
     }
 
@@ -45,6 +53,11 @@ public class HIcePlatform : HStageObject
         else
         {
             Paint(slab, Color.white, Color.black);
+        }
+
+        if (TryGetComponent<PuzzleInteractableObject>(out var puzzle))
+        {
+            puzzle.RefreshRendererCache(slab);
         }
     }
 }

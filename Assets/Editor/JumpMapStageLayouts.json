@@ -78,7 +78,7 @@
         {
           "kind": "stone",
           "name": "S2_11_LaunchDeck",
-          "center": [-3.5, 11.7, 72.6],
+          "center": [-2.5, 12.6, 72.8],
           "size": [4.0, 0.8, 4.0]
         }
       ],
@@ -286,8 +286,8 @@
         {
           "kind": "basic",
           "name": "S4_06_SpikeCatwalk",
-          "center": [5.8, 4.3, 37.2],
-          "size": [4.4, 0.8, 4.6]
+          "center": [5.8, 4.3, 35.6],
+          "size": [4.4, 0.8, 3.8]
         },
         {
           "kind": "plaza",
@@ -334,27 +334,27 @@
         {
           "kind": "stone",
           "name": "S4_12_HighBalcony",
-          "center": [14.0, 17.0, 56.0],
-          "size": [4.0, 0.8, 4.0]
+          "center": [7.8, 15.2, 58.0],
+          "size": [4.2, 0.8, 4.2]
         },
         {
           "kind": "basic",
           "name": "S4_12b_SawBridge",
-          "center": [19.0, 17.5, 59.8],
+          "center": [12.8, 15.6, 61.6],
           "size": [4.4, 0.8, 4.0]
         },
         {
           "kind": "stone",
           "name": "S4_13_FinalDeck",
-          "center": [19.0, 18.0, 65.8],
-          "size": [4.0, 0.8, 4.0]
+          "center": [12.6, 15.9, 68.2],
+          "size": [4.2, 0.8, 4.2]
         }
       ],
       "extras": [
         {
           "kind": "spikeStrip",
           "name": "S4_06_Spikes",
-          "center": [5.8, 4.75, 37.2],
+          "center": [5.8, 4.75, 35.6],
           "width": 3.8,
           "height": 1.1
         },
@@ -378,7 +378,7 @@
         {
           "kind": "sawblade",
           "name": "S4_Saw_2",
-          "center": [19.0, 18.0, 59.8],
+          "center": [12.8, 16.1, 61.6],
           "size": [1.6, 1.6, 1.6],
           "patrolAxis": [1.0, 0.0, 0.0],
           "patrolDistance": 1.8,

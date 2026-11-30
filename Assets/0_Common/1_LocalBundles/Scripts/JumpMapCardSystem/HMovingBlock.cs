@@ -24,6 +24,7 @@ public class HMovingBlock : PuzzleInteractableObject
     private float _moveCycleTimer = 0f;
     private bool _isSlowed = false;
     private HPlatformerPlayer _activeRider = null;
+    private HPlatformerPlayer _cachedPlayer = null;
 
     /// <summary>이 블록은 카드 없이도 항상 움직이므로 무조건 true — 체크포인트/리스폰 안전 판정에 사용됩니다.</summary>
     public override bool IsMovingPlatform => true;
@@ -32,6 +33,7 @@ public class HMovingBlock : PuzzleInteractableObject
     {
         // 부모 Awake 가림으로 _basePosition이 (0,0,0)이 되어 특성 제거 시 발판이 원점으로 사라지던 문제 방지
         InitializePlatformBase();
+        _cachedCollider = GetComponent<Collider>();
         _moveOrigin = transform.position;
         _moveBasePosition = _moveOrigin;
 
@@ -45,13 +47,25 @@ public class HMovingBlock : PuzzleInteractableObject
         rb.useGravity = false;
     }
 
+    private Collider GetCachedCollider()
+    {
+        if (_cachedCollider == null)
+            _cachedCollider = GetComponent<Collider>();
+        return _cachedCollider;
+    }
+
+    private HPlatformerPlayer ResolvePlayer()
+    {
+        if (HPlatformerPlayer.I != null)
+            return HPlatformerPlayer.I;
+        if (_cachedPlayer == null)
+            _cachedPlayer = FindFirstObjectByType<HPlatformerPlayer>();
+        return _cachedPlayer;
+    }
+
     private HPlatformerPlayer DetectRider()
     {
-        var player = HPlatformerPlayer.I;
-        if (player == null || !player.gameObject.activeInHierarchy)
-        {
-            player = FindFirstObjectByType<HPlatformerPlayer>();
-        }
+        var player = ResolvePlayer();
         if (player == null || !player.gameObject.activeInHierarchy)
         {
             _activeRider = null;
@@ -65,7 +79,7 @@ public class HMovingBlock : PuzzleInteractableObject
             return null;
         }
 
-        Collider col = GetComponent<Collider>();
+        Collider col = GetCachedCollider();
         if (col == null)
         {
             _activeRider = null;
@@ -146,9 +160,16 @@ public class HMovingBlock : PuzzleInteractableObject
         // 이동 전 탑승자 확인
         var rider = DetectRider();
 
-        transform.position = targetPos;
-        // autoSyncTransforms=false 환경에서 PhysX 충돌체 좌표를 즉각 동기화하여 1프레임 지연/오차 방지
-        Physics.SyncTransforms();
+        if (delta.sqrMagnitude > 1e-8f)
+        {
+            transform.position = targetPos;
+            // autoSyncTransforms=false 환경에서 플레이어가 탑승/인접한 움직이는 블럭만 PhysX 충돌체 좌표를 즉각 동기화
+            var player = rider ?? ResolvePlayer();
+            if (rider != null || (player != null && (player.transform.position - targetPos).sqrMagnitude <= 196f))
+            {
+                Physics.SyncTransforms();
+            }
+        }
 
         if (rider != null)
         {
@@ -156,7 +177,7 @@ public class HMovingBlock : PuzzleInteractableObject
             rider.ApplyExternalMotion(delta);
 
             // 발판 상단 표면에 발바닥 밀착 동기화 (발판 파묻힘/허공 분리 방지)
-            Collider col = GetComponent<Collider>();
+            Collider col = GetCachedCollider();
             if (col != null)
             {
                 rider.StickFeetToSurface(col.bounds.max.y);

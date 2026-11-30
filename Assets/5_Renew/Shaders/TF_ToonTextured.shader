@@ -93,6 +93,8 @@ Shader "TraitFall/ToonTextured"
                 half3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half fog : TEXCOORD3;
+                float3 positionLS : TEXCOORD4;
+                half3 normalOS : TEXCOORD5;
                 half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
@@ -108,6 +110,14 @@ Shader "TraitFall/ToonTextured"
                 o.positionCS = vp.positionCS;
                 o.positionWS = vp.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
+                float4x4 m = GetObjectToWorldMatrix();
+                float3 objScale = float3(
+                    length(float3(m[0][0], m[1][0], m[2][0])),
+                    length(float3(m[0][1], m[1][1], m[2][1])),
+                    length(float3(m[0][2], m[1][2], m[2][2]))
+                );
+                o.positionLS = i.positionOS.xyz * objScale;
+                o.normalOS = i.normalOS;
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.fog = ComputeFogFactor(vp.positionCS.z);
                 o.color = i.color;
@@ -118,9 +128,10 @@ Shader "TraitFall/ToonTextured"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half3 n = normalize(i.normalWS) * (isFront ? 1.0h : -1.0h);
+                half3 ln = normalize(i.normalOS) * (isFront ? 1.0h : -1.0h);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 half3 vcol = lerp(half3(1.0h, 1.0h, 1.0h), SRGBToLinear(i.color.rgb), _UseVertexColor);
-                half3 albedo = tex.rgb * _BaseColor.rgb * vcol * SampleDetail(i.positionWS, n);
+                half3 albedo = tex.rgb * _BaseColor.rgb * vcol * SampleDetail(i.positionLS, ln);
                 half3 col = TF_ToonLighting(albedo, n, i.positionWS, i.positionCS,
                     _ShadowThreshold, _ShadowSoftness, _ShadowColor.rgb, _RimColor.rgb, _RimPower, _AmbientStrength);
                 col += _EmissionColor.rgb * _EmissionStrength;

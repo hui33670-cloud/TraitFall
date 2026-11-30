@@ -1,4 +1,5 @@
 using System;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -26,9 +27,20 @@ public class HDungeonSettingsModal : MonoBehaviour
     private TextMeshProUGUI _sfxMuteBtnText;
     private Image _bgmMuteBtnBg;
     private Image _sfxMuteBtnBg;
+    private TextMeshProUGUI _beginnerGuideToggleBtnText;
+    private Image _beginnerGuideToggleBtnBg;
+    private Button _beginnerGuideToggleBtn;
+    private HRenewSettingsModal.BeginnerGuideHighlightState _beginnerGuideHighlight;
 
     private GameObject _gameActionsContainer;
     private GameObject _lobbyActionsContainer;
+    private GameObject _endingLockOverlay;
+    private RectTransform _endingLockIconRect;
+    private GameObject _inlineAlertRoot;
+    private TextMeshProUGUI _inlineAlertText;
+    private TextMeshProUGUI _endingBtnLabel;
+    private Image _endingBtnBg;
+    private static Sprite _chainLinkSprite;
 
     private Action _onResume;
     private Action _onRestart;
@@ -64,22 +76,34 @@ public class HDungeonSettingsModal : MonoBehaviour
             inst._gameActionsContainer.SetActive(isGameScene);
         if (inst._lobbyActionsContainer != null)
             inst._lobbyActionsContainer.SetActive(!isGameScene);
+        if (!isGameScene)
+            inst.RefreshEndingReplayLockState();
 
         // 타이틀/인게임 설정창 크기는 생성 시 지정된 780x660 그대로 유지 (런타임 리사이즈 안 함)
 
         // 타이틀 화면 위에 설정 창이 열릴 때 뒤쪽 메뉴 버튼(게임 종료 등)이 창 하단 테두리와 겹쳐 보이지 않도록 잠시 숨김
         if (!isGameScene && HDungeonStageSelectHUD.Instance != null && HDungeonStageSelectHUD.Instance.titlePanel != null)
         {
-            var menu = HDungeonStageSelectHUD.Instance.titlePanel.transform.Find("MenuContainer");
+            var titleTransform = HDungeonStageSelectHUD.Instance.titlePanel.transform;
+            var menu = titleTransform.Find("TitleMenuButtons") ?? titleTransform.Find("MenuContainer");
             if (menu != null) menu.gameObject.SetActive(false);
         }
 
         inst._modalRoot.SetActive(true);
         inst._modalRoot.transform.SetAsLastSibling();
+        HRenewSettingsModal.StopBeginnerGuideHighlight(inst._beginnerGuideHighlight);
         inst.SyncValuesFromSoundManager();
+        inst.UpdateBeginnerGuideToggleVisual();
 
         if (HSoundMng.I != null)
             HSoundMng.PlayEffect(SoundClipNames.Open);
+    }
+
+    /// <summary>초보자 추천 배치 토글 버튼 강조 연출을 켜거나 끕니다.</summary>
+    public static void SetBeginnerGuideHighlight(bool isHighlighted)
+    {
+        if (_instance == null) return;
+        HRenewSettingsModal.ApplyBeginnerGuideHighlight(ref _instance._beginnerGuideHighlight, _instance._beginnerGuideToggleBtn, isHighlighted);
     }
 
     /// <summary>
@@ -89,9 +113,16 @@ public class HDungeonSettingsModal : MonoBehaviour
     {
         if (HDungeonStageSelectHUD.Instance != null && HDungeonStageSelectHUD.Instance.titlePanel != null)
         {
-            var menu = HDungeonStageSelectHUD.Instance.titlePanel.transform.Find("MenuContainer");
+            var titleTransform = HDungeonStageSelectHUD.Instance.titlePanel.transform;
+            var menu = titleTransform.Find("TitleMenuButtons") ?? titleTransform.Find("MenuContainer");
             if (menu != null) menu.gameObject.SetActive(true);
         }
+
+        if (_instance != null)
+            HRenewSettingsModal.StopBeginnerGuideHighlight(_instance._beginnerGuideHighlight);
+
+        if (_instance != null && _instance._inlineAlertRoot != null)
+            _instance._inlineAlertRoot.SetActive(false);
 
         if (_instance != null && _instance._modalRoot != null)
         {
@@ -153,8 +184,22 @@ public class HDungeonSettingsModal : MonoBehaviour
         _instance = this;
         if (Application.isPlaying) DontDestroyOnLoad(gameObject);
 
+        HBeginnerGuideController.OnSettingChanged += OnBeginnerGuideSettingChanged;
+
         // 씬 내 잔류 모달 바인딩 및 즉시 숨김
         BindAndHideExistingModal();
+    }
+
+    private void OnDestroy()
+    {
+        HRenewSettingsModal.CleanupBeginnerGuideHighlight(ref _beginnerGuideHighlight);
+        HBeginnerGuideController.OnSettingChanged -= OnBeginnerGuideSettingChanged;
+        if (_instance == this) _instance = null;
+    }
+
+    private void OnBeginnerGuideSettingChanged(bool _)
+    {
+        UpdateBeginnerGuideToggleVisual();
     }
 
     private void BindAndHideExistingModal()
@@ -204,6 +249,12 @@ public class HDungeonSettingsModal : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame && !UIMng.IsMsgBoxOpen)
         {
+            if (_inlineAlertRoot != null && _inlineAlertRoot.activeSelf)
+            {
+                _inlineAlertRoot.SetActive(false);
+                HSoundMng.PlayButtonClick();
+                return;
+            }
             if (_onResume != null) _onResume.Invoke();
             Close();
         }
@@ -303,6 +354,11 @@ public class HDungeonSettingsModal : MonoBehaviour
         var mImg = _modalRoot.GetComponent<Image>();
         HDungeonUITheme.StyleDim(mImg);
         mImg.raycastTarget = true;
+
+        if (isInUIRoot && _modalRoot.GetComponent<HRenewFullScreenRect>() == null)
+        {
+            _modalRoot.AddComponent<HRenewFullScreenRect>();
+        }
 
         // UIRoot 레이어 안이면 하이어라키 순서(Fixed < Normal0 < Normal1 < Front < MsgBox)로 그려지므로
         // 별도 정렬 캔버스를 쓰지 않습니다 (써버리면 확인용 MsgBox가 설정 창 아래에 깔림).
@@ -476,6 +532,9 @@ public class HDungeonSettingsModal : MonoBehaviour
                 UpdateAudioRowLabels();
             });
 
+        // 4-2. 플레이 가이드 설정 영역 (초보자 전용 추천 배치 ON/OFF)
+        CreateGuideSection(winObj.transform);
+
         // 5. 인게임 전용 액션 버튼 컨테이너 (하단)
         _gameActionsContainer = new GameObject("GameActions", typeof(RectTransform));
         _gameActionsContainer.transform.SetParent(winObj.transform, false);
@@ -514,7 +573,7 @@ public class HDungeonSettingsModal : MonoBehaviour
                     exit();
             });
 
-        // 6. 로비/타이틀 전용 액션 버튼 컨테이너 (오프닝 스토리 / 게임 다시 시작 2종 구성)
+        // 6. 로비/타이틀 전용 액션 버튼 컨테이너 (스토리 다시보기 행[인트로·엔딩] / 게임 다시 시작)
         _lobbyActionsContainer = new GameObject("LobbyActions", typeof(RectTransform));
         _lobbyActionsContainer.transform.SetParent(winObj.transform, false);
         var laRect = _lobbyActionsContainer.GetComponent<RectTransform>();
@@ -532,12 +591,28 @@ public class HDungeonSettingsModal : MonoBehaviour
         laVLayout.childForceExpandWidth = true;
         laVLayout.childForceExpandHeight = false;
 
-        CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyStory", "<b><color=#FAE6B3>오프닝 스토리 다시보기</color></b>",
+        // 6-1. 인트로 다시보기 + 엔딩 다시보기 (나란히 2열 배치)
+        var storyRow = new GameObject("StoryReplayRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        storyRow.transform.SetParent(_lobbyActionsContainer.transform, false);
+        var rowLe = storyRow.GetComponent<LayoutElement>();
+        rowLe.preferredHeight = 62f;
+        rowLe.flexibleWidth = 1f;
+        var rowLayout = storyRow.GetComponent<HorizontalLayoutGroup>();
+        rowLayout.spacing = 14f;
+        rowLayout.childAlignment = TextAnchor.MiddleCenter;
+        rowLayout.childControlWidth = true;
+        rowLayout.childControlHeight = true;
+        rowLayout.childForceExpandWidth = true;
+        rowLayout.childForceExpandHeight = true;
+
+        CreateActionButton(storyRow.transform, "Btn_LobbyStory", "<b><color=#FAE6B3>인트로 다시보기</color></b>",
             HDungeonUITheme.ButtonStyle.Secondary, () =>
             {
                 Close();
                 HDungeonStoryIntroCutscene.ShowCutscene();
             });
+
+        CreateEndingReplayButton(storyRow.transform);
 
         CreateActionButton(_lobbyActionsContainer.transform, "Btn_LobbyReset", "<b><color=#E8705A>게임 다시 시작 (진행도 & 이름 초기화)</color></b>",
             HDungeonUITheme.ButtonStyle.Danger, () =>
@@ -549,19 +624,342 @@ public class HDungeonSettingsModal : MonoBehaviour
                 ResetAllProgress();
             });
 
+        RefreshEndingReplayLockState();
         _modalRoot.SetActive(false);
+    }
+
+    private void CreateEndingReplayButton(Transform parent)
+    {
+        var btnObj = new GameObject("Btn_LobbyEnding", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement), typeof(RectMask2D));
+        btnObj.transform.SetParent(parent, false);
+
+        var le = btnObj.GetComponent<LayoutElement>();
+        le.preferredHeight = 62f;
+        le.flexibleWidth = 1f;
+
+        _endingBtnBg = btnObj.GetComponent<Image>();
+        HDungeonUITheme.StyleButton(_endingBtnBg, HDungeonUITheme.ButtonStyle.Primary, 1f);
+        _endingBtnBg.raycastTarget = true;
+
+        var dBtn = btnObj.AddComponent<HDungeonUIButton>();
+        var btn = btnObj.GetComponent<Button>();
+        btn.transition = Selectable.Transition.None;
+
+        var tObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        tObj.transform.SetParent(btnObj.transform, false);
+        var tRect = tObj.GetComponent<RectTransform>();
+        tRect.anchorMin = Vector2.zero;
+        tRect.anchorMax = Vector2.one;
+        tRect.offsetMin = Vector2.zero;
+        tRect.offsetMax = Vector2.zero;
+
+        _endingBtnLabel = tObj.GetComponent<TextMeshProUGUI>();
+        _endingBtnLabel.text = "<b><color=#FFF4D0>엔딩 다시보기</color></b>";
+        _endingBtnLabel.fontSize = 24f;
+        _endingBtnLabel.alignment = TextAlignmentOptions.Center;
+        _endingBtnLabel.raycastTarget = false;
+        if (fontAsset != null) _endingBtnLabel.font = fontAsset;
+
+        BuildEndingLockOverlay(btnObj.transform);
+
+        btn.onClick.AddListener(() =>
+        {
+            if (!IsEndingUnlocked())
+            {
+                HSoundMng.PlayEffectIfExists(SoundClipNames.CardDeny);
+                if (_endingLockIconRect != null)
+                {
+                    _endingLockIconRect.DOKill();
+                    _endingLockIconRect.localRotation = Quaternion.identity;
+                    _endingLockIconRect.DOPunchRotation(new Vector3(0f, 0f, 16f), 0.35f, 14, 0.8f).SetUpdate(true);
+                }
+                const string lockedMsg = "아직 엔딩을 보지 못했습니다!\n\n5층(최종 스테이지)을 클리어하면\n엔딩을 다시 볼 수 있습니다.";
+                ShowLockedEndingAlert(lockedMsg);
+                return;
+            }
+
+            HSoundMng.PlayButtonClick();
+            dBtn.AnimateClick(() =>
+            {
+                Close();
+                HDungeonEndingCutscene.ShowEndingReplay();
+            });
+        });
+    }
+
+    private void ShowLockedEndingAlert(string message)
+    {
+        if (UIMng.CanShowMsgBox)
+        {
+            var req = new MsgBoxRequest { message = message };
+            req.buttons.Add(new MsgBoxButtonData(MsgBoxButtonType.Ok, label: "확인"));
+            UIMng.ShowMsgBox(req);
+            return;
+        }
+
+        if (_modalRoot == null) return;
+        if (_inlineAlertRoot == null)
+        {
+            _inlineAlertRoot = new GameObject("LockedEndingAlertModal", typeof(RectTransform), typeof(Image));
+            _inlineAlertRoot.transform.SetParent(_modalRoot.transform, false);
+            var bgRt = _inlineAlertRoot.GetComponent<RectTransform>();
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+            var bgImg = _inlineAlertRoot.GetComponent<Image>();
+            HDungeonUITheme.StyleDim(bgImg);
+            bgImg.raycastTarget = true;
+
+            var panel = new GameObject("AlertPanel", typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(_inlineAlertRoot.transform, false);
+            var pRt = panel.GetComponent<RectTransform>();
+            pRt.anchorMin = new Vector2(0.5f, 0.5f);
+            pRt.anchorMax = new Vector2(0.5f, 0.5f);
+            pRt.pivot = new Vector2(0.5f, 0.5f);
+            pRt.sizeDelta = new Vector2(540f, 300f);
+            HDungeonUITheme.StylePanel(panel.GetComponent<Image>(), 1f);
+
+            var titleRibbon = new GameObject("Header", typeof(RectTransform), typeof(Image));
+            titleRibbon.transform.SetParent(panel.transform, false);
+            var hr = titleRibbon.GetComponent<RectTransform>();
+            hr.anchorMin = new Vector2(0.5f, 1f);
+            hr.anchorMax = new Vector2(0.5f, 1f);
+            hr.pivot = new Vector2(0.5f, 0.5f);
+            hr.anchoredPosition = new Vector2(0f, -4f);
+            hr.sizeDelta = new Vector2(260f, 48f);
+            HDungeonUITheme.StyleHeader(titleRibbon.GetComponent<Image>(), 1f);
+
+            var htObj = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
+            htObj.transform.SetParent(titleRibbon.transform, false);
+            var htr = htObj.GetComponent<RectTransform>();
+            htr.anchorMin = Vector2.zero;
+            htr.anchorMax = Vector2.one;
+            htr.offsetMin = Vector2.zero;
+            htr.offsetMax = Vector2.zero;
+            var ht = htObj.GetComponent<TextMeshProUGUI>();
+            if (fontAsset != null) ht.font = fontAsset;
+            ht.text = "<b>잠김</b>";
+            ht.fontSize = 23f;
+            ht.alignment = TextAlignmentOptions.Center;
+            ht.color = new Color(1f, 0.96f, 0.84f);
+
+            var msgObj = new GameObject("Message", typeof(RectTransform), typeof(TextMeshProUGUI));
+            msgObj.transform.SetParent(panel.transform, false);
+            var mr = msgObj.GetComponent<RectTransform>();
+            mr.anchorMin = new Vector2(0f, 0f);
+            mr.anchorMax = new Vector2(1f, 1f);
+            mr.offsetMin = new Vector2(34f, 88f);
+            mr.offsetMax = new Vector2(-34f, -46f);
+            _inlineAlertText = msgObj.GetComponent<TextMeshProUGUI>();
+            if (fontAsset != null) _inlineAlertText.font = fontAsset;
+            _inlineAlertText.fontSize = 22f;
+            _inlineAlertText.alignment = TextAlignmentOptions.Center;
+            _inlineAlertText.color = HDungeonUITheme.TextBody;
+            _inlineAlertText.lineSpacing = 8f;
+
+            var okBtn = new GameObject("Btn_Ok", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+            okBtn.transform.SetParent(panel.transform, false);
+            var obr = okBtn.GetComponent<RectTransform>();
+            obr.anchorMin = new Vector2(0.5f, 0f);
+            obr.anchorMax = new Vector2(0.5f, 0f);
+            obr.pivot = new Vector2(0.5f, 0f);
+            obr.anchoredPosition = new Vector2(0f, 24f);
+            obr.sizeDelta = new Vector2(200f, 54f);
+            HDungeonUITheme.StyleButton(okBtn.GetComponent<Image>(), HDungeonUITheme.ButtonStyle.Primary, 1f);
+            var btnComp = okBtn.GetComponent<Button>();
+            var uiBtn = okBtn.GetComponent<HDungeonUIButton>();
+            btnComp.transition = Selectable.Transition.None;
+            btnComp.onClick.AddListener(() =>
+            {
+                HSoundMng.PlayButtonClick();
+                uiBtn.AnimateClick(() => _inlineAlertRoot.SetActive(false));
+            });
+
+            var okTxtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            okTxtObj.transform.SetParent(okBtn.transform, false);
+            var otr = okTxtObj.GetComponent<RectTransform>();
+            otr.anchorMin = Vector2.zero;
+            otr.anchorMax = Vector2.one;
+            otr.offsetMin = Vector2.zero;
+            otr.offsetMax = Vector2.zero;
+            var okTxt = okTxtObj.GetComponent<TextMeshProUGUI>();
+            if (fontAsset != null) okTxt.font = fontAsset;
+            okTxt.text = "<b><color=#FFF4D0>확인</color></b>";
+            okTxt.fontSize = 22f;
+            okTxt.alignment = TextAlignmentOptions.Center;
+            okTxt.raycastTarget = false;
+        }
+
+        if (_inlineAlertText != null)
+            _inlineAlertText.text = message;
+        _inlineAlertRoot.transform.SetAsLastSibling();
+        _inlineAlertRoot.SetActive(true);
+    }
+
+    private void BuildEndingLockOverlay(Transform buttonRoot)
+    {
+        _endingLockOverlay = new GameObject("EndingLockOverlay", typeof(RectTransform), typeof(Image));
+        _endingLockOverlay.transform.SetParent(buttonRoot, false);
+        var ovRect = _endingLockOverlay.GetComponent<RectTransform>();
+        ovRect.anchorMin = Vector2.zero;
+        ovRect.anchorMax = Vector2.one;
+        ovRect.offsetMin = Vector2.zero;
+        ovRect.offsetMax = Vector2.zero;
+        var ovImg = _endingLockOverlay.GetComponent<Image>();
+        ovImg.color = new Color(0.05f, 0.04f, 0.07f, 0.66f);
+        ovImg.raycastTarget = false;
+
+        // X자로 교차하여 버튼을 묶는 쇠사슬 2줄
+        Sprite chainSprite = GetOrCreateChainLinkSprite();
+        CreateChainBand(_endingLockOverlay.transform, "ChainBand_A", chainSprite, 10.5f);
+        CreateChainBand(_endingLockOverlay.transform, "ChainBand_B", chainSprite, -10.5f);
+
+        // 중앙 자물쇠 배지 (어두운 원판 배경 + 메탈릭 자물쇠)
+        var lockObj = new GameObject("LockIcon", typeof(RectTransform), typeof(Image));
+        lockObj.transform.SetParent(_endingLockOverlay.transform, false);
+        _endingLockIconRect = lockObj.GetComponent<RectTransform>();
+        _endingLockIconRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _endingLockIconRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _endingLockIconRect.pivot = new Vector2(0.5f, 0.5f);
+        _endingLockIconRect.sizeDelta = new Vector2(46f, 46f);
+        var badgeImg = lockObj.GetComponent<Image>();
+        badgeImg.color = new Color(0.10f, 0.08f, 0.14f, 0.92f);
+        badgeImg.raycastTarget = false;
+        var badgeOutline = lockObj.AddComponent<Outline>();
+        badgeOutline.effectColor = new Color(0.65f, 0.68f, 0.76f, 0.85f);
+        badgeOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+        var iconInner = new GameObject("PadlockSprite", typeof(RectTransform), typeof(Image));
+        iconInner.transform.SetParent(lockObj.transform, false);
+        var iRect = iconInner.GetComponent<RectTransform>();
+        iRect.anchorMin = new Vector2(0.5f, 0.5f);
+        iRect.anchorMax = new Vector2(0.5f, 0.5f);
+        iRect.pivot = new Vector2(0.5f, 0.5f);
+        iRect.sizeDelta = new Vector2(36f, 36f);
+        var lockImg = iconInner.GetComponent<Image>();
+        lockImg.raycastTarget = false;
+        var lockSpr = Resources.Load<Sprite>("UI/Carousel/level_Lock");
+        if (lockSpr != null)
+        {
+            lockImg.sprite = lockSpr;
+            lockImg.preserveAspect = true;
+            lockImg.color = Color.white;
+        }
+        else
+        {
+            lockImg.color = new Color(0.85f, 0.86f, 0.90f, 1f);
+        }
+    }
+
+    private static void CreateChainBand(Transform parent, string name, Sprite chainSprite, float zAngle)
+    {
+        var chainObj = new GameObject(name, typeof(RectTransform), typeof(Image));
+        chainObj.transform.SetParent(parent, false);
+        var cRect = chainObj.GetComponent<RectTransform>();
+        cRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cRect.pivot = new Vector2(0.5f, 0.5f);
+        cRect.sizeDelta = new Vector2(400f, 20f);
+        cRect.localRotation = Quaternion.Euler(0f, 0f, zAngle);
+
+        var img = chainObj.GetComponent<Image>();
+        img.sprite = chainSprite;
+        img.type = Image.Type.Tiled;
+        img.pixelsPerUnitMultiplier = 1.0f;
+        img.color = Color.white;
+        img.raycastTarget = false;
+    }
+
+    private static Sprite GetOrCreateChainLinkSprite()
+    {
+        if (_chainLinkSprite != null) return _chainLinkSprite;
+
+        const int w = 64;
+        const int h = 32;
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.filterMode = FilterMode.Bilinear;
+        Color[] pixels = new Color[w * h];
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Color col = Color.clear;
+
+                // 1) 중앙의 정면 타원 체인 고리 (안쪽이 뚫린 금속 링)
+                float nx = (x - w * 0.5f) / (w * 0.34f);
+                float ny = (y - h * 0.5f) / (h * 0.34f);
+                float ellipseDist = Mathf.Abs(Mathf.Sqrt(nx * nx + ny * ny) - 0.78f);
+
+                // 2) 좌우 경계(0, 64)에서 다음 고리와 직교로 맞물리는 측면 고리 바
+                bool isCrossLink = (x < 14 || x >= w - 14) && Mathf.Abs(y - h * 0.5f) <= 4.2f;
+
+                if (isCrossLink)
+                {
+                    float edgeShade = Mathf.Abs(y - h * 0.5f) / 4.2f;
+                    float light = (y > h * 0.5f) ? Mathf.Lerp(0.92f, 0.35f, edgeShade) : Mathf.Lerp(0.75f, 0.22f, edgeShade);
+                    col = new Color(light * 0.90f, light * 0.93f, light, 1f);
+                }
+                else if (ellipseDist < 0.25f)
+                {
+                    float outline = Mathf.Clamp01((0.25f - ellipseDist) / 0.08f);
+                    float highlight = (y > h * 0.5f) ? 0.90f : 0.45f;
+                    if (ellipseDist > 0.16f) highlight *= 0.28f; // 진한 철제 외곽선
+                    col = new Color(highlight * 0.86f, highlight * 0.90f, highlight * 0.98f, outline);
+                }
+
+                pixels[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+
+        // 160 PPU -> 1타일이 40 x 20 px 크기로 버튼 높이 20px 체인 띠에 정확히 맞음
+        _chainLinkSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 160f);
+        return _chainLinkSprite;
+    }
+
+    private static bool IsEndingUnlocked()
+    {
+        if (PlayerPrefs.GetInt("DemonCastleEscaped", 0) == 1)
+            return true;
+        var rec5 = HStageRecordStore.Get(5);
+        return rec5 != null && rec5.clearCount > 0;
+    }
+
+    private void RefreshEndingReplayLockState()
+    {
+        bool unlocked = IsEndingUnlocked();
+        if (_endingLockOverlay != null)
+            _endingLockOverlay.SetActive(!unlocked);
+
+        if (_endingBtnBg != null)
+        {
+            Color targetColor = unlocked ? Color.white : new Color(0.55f, 0.52f, 0.58f, 1f);
+            _endingBtnBg.color = targetColor;
+            var uiBtn = _endingBtnBg.GetComponent<HDungeonUIButton>();
+            if (uiBtn != null) uiBtn.SetNormalColor(targetColor);
+        }
+        if (_endingBtnLabel != null)
+        {
+            _endingBtnLabel.text = unlocked
+                ? "<b><color=#FFF4D0>엔딩 다시보기</color></b>"
+                : "<b><color=#9E9589>엔딩 다시보기</color></b>";
+        }
     }
 
     /// <summary>던전 진행도·별·클리어 기록·튜토리얼/스토리 시청 여부를 초기화하고 처음 흐름(스토리 → 닉네임)으로 돌아갑니다.</summary>
     private void ResetAllProgress()
     {
-        PlayerPrefs.SetInt("UnlockedStage", 1);
+        HChapterContext.ResetAllChapters();
         HStageRecordStore.Reset();
         HClearRecordBoard.Reset();
-        PlayerPrefs.SetInt("SelectedStage", 1);
         PlayerPrefs.SetInt("TutorialCompleted", 0);
         PlayerPrefs.SetInt("IntroStorySeen", 0);
         PlayerPrefs.Save();
+        RefreshEndingReplayLockState();
         Close();
         if (HDungeonStageSelectHUD.Instance != null)
         {
@@ -816,21 +1214,149 @@ public class HDungeonSettingsModal : MonoBehaviour
         if (_sfxValText != null)
             _sfxValText.text = sfxMuted ? "<color=#A8977E>음소거</color>" : $"{Mathf.RoundToInt(sfx * 100f)}%";
 
-        ApplyMuteButtonVisual(_bgmMuteBtnText, _bgmMuteBtnBg, bgmMuted);
-        ApplyMuteButtonVisual(_sfxMuteBtnText, _sfxMuteBtnBg, sfxMuted);
+        ApplyPillToggleVisual(_bgmMuteBtnText, _bgmMuteBtnBg, bgmMuted, "음소거", "켜짐");
+        ApplyPillToggleVisual(_sfxMuteBtnText, _sfxMuteBtnBg, sfxMuted, "음소거", "켜짐");
     }
 
-    private void ApplyMuteButtonVisual(TextMeshProUGUI btnText, Image btnBg, bool isMuted)
+    private void CreateGuideSection(Transform winTransform)
+    {
+        GameObject guideSection = new GameObject("GuideSection", typeof(RectTransform));
+        guideSection.transform.SetParent(winTransform, false);
+        var gRect = guideSection.GetComponent<RectTransform>();
+        gRect.anchorMin = new Vector2(0.5f, 1f);
+        gRect.anchorMax = new Vector2(0.5f, 1f);
+        gRect.pivot = new Vector2(0.5f, 1f);
+        gRect.anchoredPosition = new Vector2(0f, -308f);
+        gRect.sizeDelta = new Vector2(692f, 114f);
+
+        GameObject gTitle = new GameObject("SectionTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
+        gTitle.transform.SetParent(guideSection.transform, false);
+        var gtRect = gTitle.GetComponent<RectTransform>();
+        gtRect.anchorMin = new Vector2(0f, 1f);
+        gtRect.anchorMax = new Vector2(0f, 1f);
+        gtRect.pivot = new Vector2(0f, 1f);
+        gtRect.anchoredPosition = new Vector2(4f, 0f);
+        gtRect.sizeDelta = new Vector2(500f, 26f);
+
+        var gtTmp = gTitle.GetComponent<TextMeshProUGUI>();
+        gtTmp.text = "<b><color=#FDE68A>플레이 가이드</color></b>";
+        gtTmp.fontSize = 18f;
+        gtTmp.alignment = TextAlignmentOptions.Left;
+        gtTmp.raycastTarget = false;
+        if (fontAsset != null) gtTmp.font = fontAsset;
+
+        GameObject rowObj = new GameObject("Row_BeginnerGuide", typeof(RectTransform), typeof(Image));
+        rowObj.transform.SetParent(guideSection.transform, false);
+        var rRect = rowObj.GetComponent<RectTransform>();
+        rRect.anchorMin = new Vector2(0.5f, 1f);
+        rRect.anchorMax = new Vector2(0.5f, 1f);
+        rRect.pivot = new Vector2(0.5f, 1f);
+        rRect.anchoredPosition = new Vector2(0f, -30f);
+        rRect.sizeDelta = new Vector2(692f, 76f);
+
+        var rowImg = rowObj.GetComponent<Image>();
+        HDungeonUITheme.StyleInset(rowImg, 1f);
+        rowImg.raycastTarget = false;
+
+        GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        lblObj.transform.SetParent(rowObj.transform, false);
+        var lRect = lblObj.GetComponent<RectTransform>();
+        lRect.anchorMin = new Vector2(0f, 1f);
+        lRect.anchorMax = new Vector2(0f, 1f);
+        lRect.pivot = new Vector2(0f, 1f);
+        lRect.anchoredPosition = new Vector2(18f, -11f);
+        lRect.sizeDelta = new Vector2(360f, 30f);
+        var lTmp = lblObj.GetComponent<TextMeshProUGUI>();
+        lTmp.text = "<b><color=#FFF5D6>초보자 추천 배치</color></b>";
+        lTmp.fontSize = 22f;
+        lTmp.alignment = TextAlignmentOptions.Left;
+        lTmp.raycastTarget = false;
+        if (fontAsset != null) lTmp.font = fontAsset;
+
+        GameObject descObj = new GameObject("Desc", typeof(RectTransform), typeof(TextMeshProUGUI));
+        descObj.transform.SetParent(rowObj.transform, false);
+        var dRect = descObj.GetComponent<RectTransform>();
+        dRect.anchorMin = new Vector2(0f, 1f);
+        dRect.anchorMax = new Vector2(0f, 1f);
+        dRect.pivot = new Vector2(0f, 1f);
+        dRect.anchoredPosition = new Vector2(18f, -43f);
+        dRect.sizeDelta = new Vector2(400f, 24f);
+        var dTmp = descObj.GetComponent<TextMeshProUGUI>();
+        dTmp.text = "발판 위에 추천 카드 위치 표시";
+        dTmp.fontSize = 15f;
+        dTmp.alignment = TextAlignmentOptions.Left;
+        dTmp.color = new Color(0.81f, 0.76f, 0.65f, 1f);
+        dTmp.raycastTarget = false;
+        if (fontAsset != null) dTmp.font = fontAsset;
+
+        GameObject toggleBtnObj = new GameObject("Btn_Toggle", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+        toggleBtnObj.transform.SetParent(rowObj.transform, false);
+        var tbRect = toggleBtnObj.GetComponent<RectTransform>();
+        tbRect.anchorMin = new Vector2(1f, 0.5f);
+        tbRect.anchorMax = new Vector2(1f, 0.5f);
+        tbRect.pivot = new Vector2(1f, 0.5f);
+        tbRect.anchoredPosition = new Vector2(-14f, 0f);
+        tbRect.sizeDelta = new Vector2(96f, 40f);
+
+        _beginnerGuideToggleBtnBg = toggleBtnObj.GetComponent<Image>();
+        var pillSprite = HDungeonUITheme.PillSprite;
+        if (pillSprite != null)
+        {
+            _beginnerGuideToggleBtnBg.sprite = pillSprite;
+            _beginnerGuideToggleBtnBg.type = Image.Type.Sliced;
+            _beginnerGuideToggleBtnBg.pixelsPerUnitMultiplier = 1f;
+            _beginnerGuideToggleBtnBg.color = Color.white;
+        }
+        else
+        {
+            HDungeonUITheme.StyleButton(_beginnerGuideToggleBtnBg, HDungeonUITheme.ButtonStyle.Icon, 1f);
+        }
+        _beginnerGuideToggleBtnBg.raycastTarget = true;
+
+        var toggleBtn = toggleBtnObj.GetComponent<Button>();
+        _beginnerGuideToggleBtn = toggleBtn;
+        toggleBtn.transition = Selectable.Transition.None;
+        toggleBtn.onClick.AddListener(() =>
+        {
+            bool nextEnabled = !HBeginnerGuideController.IsBeginnerGuideEnabled;
+            HBeginnerGuideController.SetBeginnerGuideEnabled(nextEnabled);
+            HSoundMng.PlayButtonClick();
+            UpdateBeginnerGuideToggleVisual();
+        });
+
+        GameObject tbTxtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        tbTxtObj.transform.SetParent(toggleBtnObj.transform, false);
+        var tbtRect = tbTxtObj.GetComponent<RectTransform>();
+        tbtRect.anchorMin = Vector2.zero;
+        tbtRect.anchorMax = Vector2.one;
+        tbtRect.offsetMin = Vector2.zero;
+        tbtRect.offsetMax = Vector2.zero;
+        _beginnerGuideToggleBtnText = tbTxtObj.GetComponent<TextMeshProUGUI>();
+        _beginnerGuideToggleBtnText.fontSize = 18f;
+        _beginnerGuideToggleBtnText.alignment = TextAlignmentOptions.Center;
+        _beginnerGuideToggleBtnText.raycastTarget = false;
+        if (fontAsset != null) _beginnerGuideToggleBtnText.font = fontAsset;
+
+        UpdateBeginnerGuideToggleVisual();
+    }
+
+    private void UpdateBeginnerGuideToggleVisual()
+    {
+        bool isEnabled = HBeginnerGuideController.IsBeginnerGuideEnabled;
+        ApplyPillToggleVisual(_beginnerGuideToggleBtnText, _beginnerGuideToggleBtnBg, !isEnabled, "꺼짐", "켜짐");
+    }
+
+    private void ApplyPillToggleVisual(TextMeshProUGUI btnText, Image btnBg, bool isInactive, string inactiveLabel, string activeLabel)
     {
         if (btnText != null)
         {
-            btnText.text = isMuted ? "<b>음소거</b>" : "<b>켜짐</b>";
-            btnText.color = isMuted ? new Color(0.353f, 0.078f, 0.078f, 1f) : new Color(0.235f, 0.086f, 0.118f, 1f);
+            btnText.text = isInactive ? $"<b>{inactiveLabel}</b>" : $"<b>{activeLabel}</b>";
+            btnText.color = isInactive ? new Color(0.353f, 0.078f, 0.078f, 1f) : new Color(0.235f, 0.086f, 0.118f, 1f);
         }
 
         if (btnBg != null)
         {
-            Color targetColor = isMuted ? MutedTint : Color.white;
+            Color targetColor = isInactive ? MutedTint : Color.white;
             btnBg.color = targetColor;
             var uiBtn = btnBg.GetComponent<HDungeonUIButton>();
             if (uiBtn != null) uiBtn.SetNormalColor(targetColor);

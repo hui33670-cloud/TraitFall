@@ -135,3 +135,12 @@ BasicSampleUnity.slnx
 __pycache__/
 *.py[cod]
 
+# Unity Android native build cache & local sample / recovery / temp test files
+.utmp/
+unitybasicsample/
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/Scenes/__CIPlay.unity
+/[Aa]ssets/Scenes/__CIPlay.unity.meta
+/[Aa]ssets/Editor/TempSubStageVerify.cs
+/[Aa]ssets/Editor/TempSubStageVerify.cs.meta
+

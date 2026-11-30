@@ -18,6 +18,10 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     private Color _normalColor = Color.white;
     private bool _isPressed = false;
     private bool _hasCustomNormalColor = false;
+    private Vector2 _pointerDownPos;
+    private bool _wasDragRelease = false;
+
+    public bool WasDragRelease => _wasDragRelease;
 
     private void Awake()
     {
@@ -77,6 +81,7 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     public void ResetToRestState()
     {
         _isPressed = false;
+        _wasDragRelease = false;
         if (_rect != null)
         {
             _rect.DOKill();
@@ -93,6 +98,8 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     public void OnPointerDown(PointerEventData eventData)
     {
         _isPressed = true;
+        _wasDragRelease = false;
+        if (eventData != null) _pointerDownPos = eventData.position;
         if (_rect != null)
         {
             _rect.DOKill();
@@ -108,6 +115,7 @@ public class HDungeonUIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHa
     public void OnPointerUp(PointerEventData eventData)
     {
         _isPressed = false;
+        _wasDragRelease = eventData != null && (eventData.dragging || Vector2.Distance(_pointerDownPos, eventData.position) > 15f);
         RestoreRestState();
     }
 

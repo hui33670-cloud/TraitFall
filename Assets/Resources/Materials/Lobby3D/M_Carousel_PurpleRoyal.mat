@@ -45,9 +45,9 @@ Material:
     - _ShadowThreshold: 0.48
     - _UseVertexColor: 0
     m_Colors:
-    - _BaseColor: {r: 0.5, g: 0.16, b: 0.65, a: 1}
-    - _EmissionColor: {r: 0.2, g: 0.06, b: 0.32, a: 1}
+    - _BaseColor: {r: 0.28, g: 0.1, b: 0.48, a: 1}
+    - _EmissionColor: {r: 0.24, g: 0.08, b: 0.46, a: 1}
     - _RimColor: {r: 0.13999996, g: 0.11999995, b: 0.21999997, a: 1}
-    - _ShadowColor: {r: 0.38, g: 0.32, b: 0.56, a: 1}
+    - _ShadowColor: {r: 0.14, g: 0.06, b: 0.28, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

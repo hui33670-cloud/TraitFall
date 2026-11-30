@@ -321,7 +321,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   manager: {fileID: 11452418}
-  maxLogCount: 2147483647
+  maxLogCount: 300
   maxElapsedTime: Infinity
 --- !u!1 &118212
 GameObject:
@@ -875,7 +875,7 @@ MonoBehaviour:
   receiveExceptionLogs: 1
   captureLogTimestamps: 0
   alwaysDisplayTimestamps: 0
-  maxLogCount: 2147483647
+  maxLogCount: 300
   logsToRemoveAfterMaxLogCount: 16
   queuedLogLimit: 256
   clearCommandAfterExecution: 1

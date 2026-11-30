@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_UI_TutorialSpotlightDim
+  m_Shader: {fileID: 4800000, guid: 071e66898bd03c4459d8d1e9fdbfa88f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ColorMask: 15
+    - _OverallAlpha: 0
+    - _Stencil: 0
+    - _StencilComp: 8
+    - _StencilOp: 0
+    - _StencilReadMask: 255
+    - _StencilWriteMask: 255
+    - _UseUIAlphaClip: 0
+    m_Colors:
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _DimColor: {r: 0, g: 0, b: 0, a: 0.88}
+    - _Hole1: {r: 960, g: 540, b: 120, a: 120}
+    - _Hole1Params: {r: 120, g: 0, b: 14, a: 10}
+    - _Hole2: {r: 960, g: 540, b: 160, a: 100}
+    - _Hole2Params: {r: 40, g: 0, b: 16, a: 10}
+    - _Hole3: {r: 960, g: 540, b: 120, a: 90}
+    - _Hole3Params: {r: 28, g: 0, b: 12, a: 0}
+    - _RectSize: {r: 1920, g: 1080, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

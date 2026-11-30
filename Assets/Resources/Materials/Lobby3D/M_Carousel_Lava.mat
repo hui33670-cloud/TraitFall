@@ -25,25 +25,25 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Band1: 0.42
-    - _Band2: 0.62
+    - _Band1: 0.44
+    - _Band2: 0.76
     - _BandSoft: 0.015
-    - _BubbleScale: 4.2
+    - _BubbleScale: 5.2
     - _BubbleSize: 0.22
     - _BubbleSpeed: 0.7
-    - _CrustAmount: 0.32
-    - _CrustScale: 1.15
+    - _CrustAmount: 0.38
+    - _CrustScale: 2.1
     - _RimWidth: 0.05
-    - _Scale: 1.65
+    - _Scale: 2.9
     - _Swirl: 0.12
     - _Warp: 3
     m_Colors:
     - _CrustColor: {r: 0.11999995, g: 0.049999982, b: 0.049999982, a: 1}
     - _CrustHighlight: {r: 0.31999996, g: 0.11999995, b: 0.079999976, a: 1}
-    - _DeepColor: {r: 0.28, g: 0.05, b: 0.06, a: 1}
+    - _DeepColor: {r: 0.24, g: 0.03, b: 0.05, a: 1}
     - _FlowSpeed: {r: 0.05, g: 0.02, b: 0, a: 0}
-    - _HotColor: {r: 1.35, g: 0.76, b: 0.2, a: 1}
-    - _MidColor: {r: 0.92, g: 0.28, b: 0.05, a: 1}
-    - _RimColor: {r: 1.45, g: 0.72, b: 0.22, a: 1}
+    - _HotColor: {r: 1.12, g: 0.54, b: 0.12, a: 1}
+    - _MidColor: {r: 0.86, g: 0.22, b: 0.03, a: 1}
+    - _RimColor: {r: 1.18, g: 0.46, b: 0.1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

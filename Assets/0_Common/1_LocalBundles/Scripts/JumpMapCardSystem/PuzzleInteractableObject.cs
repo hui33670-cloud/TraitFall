@@ -20,8 +20,8 @@ public class PuzzleInteractableObject : MonoBehaviour
     public float floatSpeed = 2.5f;
 
     [Header("[점프 / 슈퍼 바운스 (Jump / SuperBounce)]")]
-    public float playerBounceForce = 14.0f;
-    public float playerSuperBounceForce = 24.0f;
+    public float playerBounceForce = 18.5f;
+    public float playerSuperBounceForce = 23.5f;
     public float visualSquashAmount = 0.42f;
 
     [Header("[확장 다리 (Scale)]")]
@@ -60,6 +60,11 @@ public class PuzzleInteractableObject : MonoBehaviour
     public Color updraftColor = new Color(0.7f, 0.95f, 1.0f, 1.0f);
     public Color safetyNetColor = new Color(1.0f, 0.92f, 0.15f, 1.0f);
     public Color slowColor = new Color(1.0f, 0.55f, 0.1f, 1.0f);
+    public Color vineZipColor = new Color(0.32f, 0.72f, 0.38f, 1.0f);
+    public Color sporeFloatColor = new Color(0.46f, 0.78f, 0.84f, 1.0f);
+    public Color purifyWindColor = new Color(0.60f, 0.88f, 0.72f, 1.0f);
+    public Color vineLadderColor = new Color(0.42f, 0.66f, 0.34f, 1.0f);
+    public Color amberShieldColor = new Color(0.86f, 0.68f, 0.28f, 1.0f);
     [Header("[슬라임 특성 머티리얼]")]
     [Tooltip("슬라임(Jump) 특성 적용 시 전환될 머티리얼 (비어있으면 Assets/Jong/MT_Slime.mat 자동 로드)")]
     public Material slimeMaterial;
@@ -81,6 +86,16 @@ public class PuzzleInteractableObject : MonoBehaviour
     private GameObject _spawnedBeacon = null;
     private GameObject _spawnedMagnetRing = null;
     private GameObject _spawnedCatapultRig = null;
+    private GameObject _spawnedVineZipRoot = null;
+    private Transform _vineZipPulley = null;
+    private GameObject _spawnedSporeCluster = null;
+    private GameObject _spawnedPurifyRing = null;
+    private GameObject _spawnedVineLadderRoot = null;
+    private GameObject _spawnedAmberRig = null;
+    private GameObject _spawnedUpdraftRig = null;
+    private readonly List<IForestPurifiable> _purifiedHazards = new List<IForestPurifiable>();
+    private float _purifyBoostCooldown = 0f;
+    private float _amberStepCooldown = 0f;
     private Transform _catapultCradle = null;
     private readonly List<Transform> _catapultPistons = new List<Transform>();
     private readonly List<Renderer> _catapultChevronRenderers = new List<Renderer>();
@@ -136,8 +151,8 @@ public class PuzzleInteractableObject : MonoBehaviour
     }
 
     /// <summary>
-    /// 출발지(fromPos)에서 이 발판을 향해 도약/발사할 때, 발판 뒤로 넘어가 낙하하는 것을 방지하기 위해
-    /// 진입 모서리 안쪽(안전 착지 구역)의 최적 목표 좌표를 산출합니다.
+    /// 출발지(fromPos)에서 이 발판을 향해 도약/발사할 때, 모바일에서도 안정적으로 안착하도록
+    /// 발판 중심부(넓은 광장만 진입 방향 0.30m 이내 미세 보정)를 목표 좌표로 산출합니다.
     /// </summary>
     public Vector3 GetSafeEntryLandingPosition(Vector3 fromPos)
     {
@@ -151,11 +166,10 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (toSource.sqrMagnitude < 0.04f) return center;
 
         Vector3 dirToSource = toSource.normalized;
-        // 출발지 방향의 모서리 반경 계산
         float radius = Mathf.Abs(dirToSource.x) * b.extents.x + Mathf.Abs(dirToSource.z) * b.extents.z;
-        // 모서리 끝에서 안쪽으로 0.85m 여유를 둔 안전 진입 착지점
-        float safeOffset = Mathf.Max(0f, radius - 0.85f);
-        Vector3 landingPos = center + dirToSource * safeOffset;
+        // 일반 발판(반경 2m 내외)은 정중앙(offset=0)을 조준하고, 6m 이상 광장만 진입 방향으로 최대 0.30m 보정
+        float centerBias = Mathf.Clamp(radius - 1.85f, 0f, 0.30f);
+        Vector3 landingPos = center + dirToSource * centerBias;
         landingPos.y = b.max.y + 0.1f;
         return landingPos;
     }
@@ -175,12 +189,168 @@ public class PuzzleInteractableObject : MonoBehaviour
     private float _squashTimer = 0f;
     private bool _playerRiding = false;
 
-    // 3D 빌보드 가이드 마커
-    private GameObject _guideMarkerObj;
-    private TextMeshPro _guideTextMesh;
-    private Vector3 _markerBaseLocalPos;
+    // 공용 스크린 오버레이 호버 배지 (배치 가능 / 배치 불가)
+    private static PuzzleInteractableObject _activeHoveredPlatform;
+    private static GameObject _sharedHoverCanvasObj;
+    private static RectTransform _sharedHoverCanvasRect;
+    private static RectTransform _sharedHoverBadgeRect;
+    private static UnityEngine.UI.Image _sharedHoverBadgeBg;
+    private static UnityEngine.UI.Image _sharedHoverBadgeIcon;
+    private static TextMeshProUGUI _sharedHoverText;
+    [System.NonSerialized] protected Collider _cachedCollider;
+    private static Sprite _cachedHoverValidSpr;
+    private static Sprite _cachedHoverDenySpr;
+    private static Sprite _cachedHoverArrowSpr;
+    private static Sprite _cachedHoverWarnSpr;
 
     public static readonly List<PuzzleInteractableObject> AllPlatforms = new List<PuzzleInteractableObject>();
+
+    private static TMP_FontAsset _cachedGuideFont;
+    private static Material _cachedDefaultBrickMat;
+    private static int _stageCacheVersion = 1;
+    private static int _sceneCacheVersion = -1;
+    private static HStageMarker[] _cachedMarkers;
+    private static HStageObject[] _cachedStageTraps;
+    private static HLadder[] _cachedLadders;
+    private static HJumpMapGoal[] _cachedGoals;
+    private static bool _hasPrewarmedCardAssets = false;
+
+    private Transform _cachedNextStone;
+    private int _cachedNextStoneVersion = -1;
+
+    /// <summary>
+    /// 스테이지 전환/재배치 시 발판·마커·함정·사다리·골 정적 캐시를 무효화합니다.
+    /// </summary>
+    public static void InvalidateStageCaches()
+    {
+        _stageCacheVersion++;
+        _sceneCacheVersion = -1;
+        _cachedMarkers = null;
+        _cachedStageTraps = null;
+        _cachedLadders = null;
+        _cachedGoals = null;
+    }
+
+    private static void EnsureSceneCaches()
+    {
+        if (_sceneCacheVersion == _stageCacheVersion &&
+            _cachedMarkers != null &&
+            _cachedStageTraps != null &&
+            _cachedLadders != null &&
+            _cachedGoals != null)
+        {
+            return;
+        }
+
+        _cachedMarkers = FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        _cachedStageTraps = FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        _cachedLadders = FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        _cachedGoals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        _sceneCacheVersion = _stageCacheVersion;
+    }
+
+    private static TMP_FontAsset LoadGuideFont()
+    {
+        if (_cachedGuideFont == null)
+        {
+            _cachedGuideFont = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+            if (_cachedGuideFont == null)
+                _cachedGuideFont = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
+            if (_cachedGuideFont != null && _cachedGuideFont.atlasPopulationMode == AtlasPopulationMode.Dynamic)
+            {
+                _cachedGuideFont.TryAddCharacters(
+                    "특성바운스슈퍼확장회전부스터워프포탈투석기자석부유다리상승기류안전망감속감염해제진입불가",
+                    out _);
+            }
+        }
+        return _cachedGuideFont;
+    }
+
+    private static Material LoadDefaultBrickMaterial()
+    {
+        if (_cachedDefaultBrickMat == null)
+        {
+            _cachedDefaultBrickMat = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
+            if (_cachedDefaultBrickMat == null)
+            {
+#if UNITY_EDITOR
+                _cachedDefaultBrickMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
+                if (_cachedDefaultBrickMat == null)
+                    _cachedDefaultBrickMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat");
+#endif
+            }
+        }
+        return _cachedDefaultBrickMat;
+    }
+
+    /// <summary>
+    /// 4_GameScene 진입 시 카드 호버/설치에 필요한 폰트, 머티리얼, VFX, 사운드 및 셰이더 PSO를 사전 예열합니다.
+    /// </summary>
+    public static void PrewarmCardAssets(Camera cam)
+    {
+        EnsureSceneCaches();
+        LoadGuideFont();
+        LoadDefaultBrickMaterial();
+        HVfxManager.EnsureResources();
+
+        foreach (E_CardEffect effect in System.Enum.GetValues(typeof(E_CardEffect)))
+        {
+            GetPassiveMaterial(effect);
+        }
+
+        if (HSoundMng.I != null)
+        {
+            HSoundMng.I.FindClip(SoundClipNames.CardPick);
+            HSoundMng.I.FindClip(SoundClipNames.CardPlace);
+            HSoundMng.I.FindClip(SoundClipNames.CardDeny);
+            HSoundMng.I.FindClip(SoundClipNames.CardRecall);
+            HSoundMng.I.FindClip(SoundClipNames.PlatformStep);
+            HSoundMng.I.FindClip(SoundClipNames.PlatformBounce);
+            HSoundMng.I.FindClip(SoundClipNames.PlatformSuperBounce);
+            HSoundMng.I.FindClip(SoundClipNames.PlatformTeleport);
+            HSoundMng.I.FindClip(SoundClipNames.CatapultLaunch);
+            HSoundMng.I.FindClip(SoundClipNames.SafetyNetBounce);
+            HSoundMng.I.FindClip(SoundClipNames.PlatformSink);
+            HSoundMng.I.FindClip("Platform_Trampoline");
+            HSoundMng.I.FindClip("Vo_Guide_Card0");
+            HSoundMng.I.FindClip("Vo_Guide_Card1");
+            HSoundMng.I.FindClip("Vo_Guide_Card2");
+        }
+
+        if (_hasPrewarmedCardAssets) return;
+        _hasPrewarmedCardAssets = true;
+
+        if (cam == null) cam = Camera.main;
+        if (cam == null) return;
+
+        // URP 씬 라이트/섀도우 키워드 조합 PSO를 첫 카드 드롭이 아닌 씬 로딩 직후 컴파일하도록 초소형 더미를 몇 프레임 렌더
+        Material[] warmupMats =
+        {
+            GetPassiveMaterial(E_CardEffect.Jump),
+            GetPassiveMaterial(E_CardEffect.SuperBounce)
+        };
+        Vector3 pos = cam.transform.position + cam.transform.forward * (cam.nearClipPlane + 0.35f);
+        for (int i = 0; i < warmupMats.Length; i++)
+        {
+            if (warmupMats[i] == null) continue;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = $"_ShaderWarmup_{i}";
+            go.layer = 2; // Ignore Raycast
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.position = pos + cam.transform.right * ((i - 0.5f) * 0.002f);
+            go.transform.rotation = cam.transform.rotation;
+            go.transform.localScale = Vector3.one * 0.001f;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterial = warmupMats[i];
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            Destroy(go, 0.15f);
+        }
+    }
 
     protected virtual void OnEnable()
     {
@@ -191,6 +361,15 @@ public class PuzzleInteractableObject : MonoBehaviour
     protected virtual void OnDisable()
     {
         AllPlatforms.Remove(this);
+        if (_isHovered)
+        {
+            _isHovered = false;
+            _hoveredCard = null;
+        }
+        if (_activeHoveredPlatform == this)
+        {
+            HideSharedHoverBadge();
+        }
     }
 
     private void Awake()
@@ -205,7 +384,17 @@ public class PuzzleInteractableObject : MonoBehaviour
     protected void InitializePlatformBase()
     {
         EnsureComponentsCached();
-        CreateWorldGuideMarker();
+    }
+
+    /// <summary>
+    /// 코스 리모델링(PuzzleCourseSetup) 등으로 발판의 기준 위치·크기·회전이 바뀐 직후 내부 원점 캐시를 현재 트랜스폼으로 동기화합니다.
+    /// </summary>
+    public void SyncBaseTransformToCurrent()
+    {
+        _basePosition = transform.position;
+        _initialScale = transform.localScale;
+        _initialRotation = transform.rotation;
+        _targetScale = _initialScale;
     }
 
     private void EnsureComponentsCached()
@@ -237,15 +426,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         if (_originalMaterial == null || (_originalMaterial != null && (_originalMaterial.name == "Lit" || _originalMaterial.name == "MT_StageMarker")))
         {
-            Material defaultBrick = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
-            if (defaultBrick == null)
-            {
-#if UNITY_EDITOR
-                defaultBrick = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
-                if (defaultBrick == null)
-                    defaultBrick = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/MT_JumpPlatform.mat");
-#endif
-            }
+            Material defaultBrick = LoadDefaultBrickMaterial();
             if (defaultBrick != null)
             {
                 _originalMaterial = defaultBrick;
@@ -292,98 +473,186 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private void LateUpdate()
     {
-        // 화살표 마커가 켜져 있을 때만 카메라 정면을 바라보도록 빌보드 회전 및 크기/위치 연산
-        if (_guideMarkerObj != null && _guideMarkerObj.activeSelf)
+        if (_activeHoveredPlatform == this && _isHovered)
         {
-            Camera cam = Camera.main;
-            if (cam == null && HQuarterViewCamera.I != null)
-                cam = HQuarterViewCamera.I.GetComponent<Camera>();
-
-            if (cam != null)
-            {
-                _guideMarkerObj.transform.rotation = cam.transform.rotation;
-            }
-
-            // 부모의 불균일 스케일/회전에 의한 왜곡(shearing/skew)을 차단하기 위해 마커의 월드 스케일을 항상 균일하게 유지
-            _guideMarkerObj.transform.localScale = Vector3.one;
-
-            // 콜라이더 바운즈를 기준으로 회전/스케일에 구애받지 않고 항상 발판 상단 정중앙에 화살표 배치
-            Collider col = GetComponent<Collider>();
-            Vector3 topCenter;
-            if (col != null)
-            {
-                Bounds b = col.bounds;
-                topCenter = new Vector3(b.center.x, b.max.y, b.center.z);
-            }
-            else
-            {
-                topCenter = transform.position + Vector3.up * (transform.lossyScale.y * 0.5f);
-            }
-
-            // 발판 윗면 높이에 맞춰 쫀득하게 둥실둥실 움직여 대상 위치를 직관적으로 가리킴
-            float hoverFloat = Mathf.Sin(Time.time * 7.0f) * 0.22f;
-            _guideMarkerObj.transform.position = topCenter + Vector3.up * (1.15f + hoverFloat);
+            UpdateSharedHoverBadgePosition();
         }
     }
 
-    /// <summary>
-    /// 발판 상단에 카드를 올렸을 때만 위아래로 움직이며 대상을 표시하는 3D 화살표 인디케이터 생성
-    /// (평상시에는 비활성화되어 플레이어의 시야를 일절 방해하지 않습니다)
-    /// </summary>
-    private void CreateWorldGuideMarker()
+    private static void EnsureHoverBadgeSpritesLoaded()
     {
-        if (_guideMarkerObj != null) return;
+        if (_cachedHoverValidSpr == null)
+            _cachedHoverValidSpr = Resources.Load<Sprite>("UI/Tutorial/Tut_WorldHover_Valid") ?? Resources.Load<Sprite>("UI/Tutorial/Tut_TargetBadge_Bg");
+        if (_cachedHoverDenySpr == null)
+            _cachedHoverDenySpr = Resources.Load<Sprite>("UI/Tutorial/Tut_WorldHover_Deny") ?? Resources.Load<Sprite>("UI/Tutorial/Tut_Toast_Warning");
+        if (_cachedHoverArrowSpr == null)
+            _cachedHoverArrowSpr = Resources.Load<Sprite>("UI/Tutorial/Tut_PointerArrow");
+        if (_cachedHoverWarnSpr == null)
+            _cachedHoverWarnSpr = Resources.Load<Sprite>("UI/Tutorial/Tut_Icon_Warning");
+    }
 
-        // 기존 자식 중 Label이 있다면 제거하고 통합 마커로 재생성
-        var oldLabel = transform.Find("Label");
-        if (oldLabel != null) Destroy(oldLabel.gameObject);
+    private static void EnsureSharedHoverBadge()
+    {
+        if (_sharedHoverCanvasObj != null && _sharedHoverBadgeRect != null) return;
 
-        _guideMarkerObj = new GameObject("WorldGuideMarker_" + gameObject.name);
-        // 부모의 불균일 스케일 및 회전 왜곡을 차단하기 위해 월드 최상위 루트로 분리
-        _guideMarkerObj.transform.SetParent(null, false);
+        EnsureHoverBadgeSpritesLoaded();
 
-        _guideTextMesh = _guideMarkerObj.AddComponent<TextMeshPro>();
-        _guideTextMesh.alignment = TextAlignmentOptions.Center;
-        _guideTextMesh.fontSize = 6.0f;
-        _guideTextMesh.color = new Color(1.0f, 0.9f, 0.1f, 1.0f);
+        _sharedHoverCanvasObj = new GameObject("HoverGuideOverlayCanvas", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
+        var canvas = _sharedHoverCanvasObj.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 62;
 
-        var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
-        if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/Maplestory Bold SDF");
-        if (font != null) _guideTextMesh.font = font;
+        var scaler = _sharedHoverCanvasObj.GetComponent<UnityEngine.UI.CanvasScaler>();
+        scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
 
-        // [중요] 평상시에는 텍스트를 완전히 꺼두어 시야를 깨끗하게 보장!
-        _guideMarkerObj.SetActive(false);
+        _sharedHoverCanvasRect = _sharedHoverCanvasObj.GetComponent<RectTransform>();
+
+        var badgeObj = new GameObject("HoverStatusBadge", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        badgeObj.transform.SetParent(_sharedHoverCanvasObj.transform, false);
+        _sharedHoverBadgeRect = badgeObj.GetComponent<RectTransform>();
+        _sharedHoverBadgeRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _sharedHoverBadgeRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _sharedHoverBadgeRect.pivot = new Vector2(0.5f, 0.5f);
+        _sharedHoverBadgeRect.sizeDelta = new Vector2(194f, 40f);
+
+        _sharedHoverBadgeBg = badgeObj.GetComponent<UnityEngine.UI.Image>();
+        _sharedHoverBadgeBg.type = UnityEngine.UI.Image.Type.Sliced;
+        _sharedHoverBadgeBg.pixelsPerUnitMultiplier = 2.0f;
+        _sharedHoverBadgeBg.raycastTarget = false;
+
+        var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        iconObj.transform.SetParent(badgeObj.transform, false);
+        var ir = iconObj.GetComponent<RectTransform>();
+        ir.anchorMin = new Vector2(0f, 0.5f);
+        ir.anchorMax = new Vector2(0f, 0.5f);
+        ir.pivot = new Vector2(0f, 0.5f);
+        ir.anchoredPosition = new Vector2(14f, 0f);
+        ir.sizeDelta = new Vector2(22f, 22f);
+        _sharedHoverBadgeIcon = iconObj.GetComponent<UnityEngine.UI.Image>();
+        _sharedHoverBadgeIcon.preserveAspect = true;
+        _sharedHoverBadgeIcon.raycastTarget = false;
+
+        var txtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        txtObj.transform.SetParent(badgeObj.transform, false);
+        var tr = txtObj.GetComponent<RectTransform>();
+        tr.anchorMin = Vector2.zero;
+        tr.anchorMax = Vector2.one;
+        tr.offsetMin = new Vector2(40f, 4f);
+        tr.offsetMax = new Vector2(-14f, -4f);
+
+        _sharedHoverText = txtObj.GetComponent<TextMeshProUGUI>();
+        _sharedHoverText.alignment = TextAlignmentOptions.Center;
+        _sharedHoverText.enableAutoSizing = true;
+        _sharedHoverText.fontSizeMin = 13f;
+        _sharedHoverText.fontSizeMax = 17f;
+        _sharedHoverText.raycastTarget = false;
+
+        var font = LoadGuideFont();
+        if (font != null) _sharedHoverText.font = font;
+
+        _sharedHoverBadgeRect.gameObject.SetActive(false);
+    }
+
+    private static void HideSharedHoverBadge()
+    {
+        _activeHoveredPlatform = null;
+        if (_sharedHoverBadgeRect != null)
+            _sharedHoverBadgeRect.gameObject.SetActive(false);
+    }
+
+    private void UpdateSharedHoverBadgePosition()
+    {
+        if (_sharedHoverBadgeRect == null || _sharedHoverCanvasRect == null) return;
+
+        Camera cam = Camera.main;
+        if (cam == null && HQuarterViewCamera.I != null)
+            cam = HQuarterViewCamera.I.GetComponent<Camera>();
+        if (cam == null) return;
+
+        if (_cachedCollider == null)
+            _cachedCollider = GetComponent<Collider>();
+
+        Vector3 topCenter = _cachedCollider != null
+            ? new Vector3(_cachedCollider.bounds.center.x, _cachedCollider.bounds.max.y, _cachedCollider.bounds.center.z)
+            : transform.position + Vector3.up * (transform.lossyScale.y * 0.5f);
+
+        bool isPlayerOnThis = HPlatformerPlayer.I != null && HPlatformerPlayer.I.GetCurrentStandingPlatform() == this;
+        float heightOffset = isPlayerOnThis ? 2.25f : 1.45f;
+        Vector3 worldAnchor = topCenter + Vector3.up * heightOffset;
+        Vector3 screenPt = cam.WorldToScreenPoint(worldAnchor);
+
+        if (screenPt.z < 0.05f)
+        {
+            _sharedHoverBadgeRect.gameObject.SetActive(false);
+            return;
+        }
+
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_sharedHoverCanvasRect, new Vector2(screenPt.x, screenPt.y), null, out Vector2 localPos))
+            return;
+
+        Vector2 canvasSize = _sharedHoverCanvasRect.rect.size;
+        float halfW = Mathf.Max(100f, canvasSize.x * 0.5f - 115f);
+        float halfH = Mathf.Max(80f, canvasSize.y * 0.5f - 45f);
+        localPos.x = Mathf.Clamp(localPos.x, -halfW, halfW);
+        localPos.y = Mathf.Clamp(localPos.y, -halfH, halfH);
+
+        float bob = Mathf.Sin(Time.unscaledTime * 6.5f) * 5f;
+        _sharedHoverBadgeRect.gameObject.SetActive(true);
+        _sharedHoverBadgeRect.anchoredPosition = localPos + new Vector2(0f, bob);
     }
 
     private void UpdateGuideMarkerText(bool canAccept = true, bool isMoving = false)
     {
-        if (_guideMarkerObj == null)
-        {
-            CreateWorldGuideMarker();
-        }
-        if (_guideMarkerObj == null || _guideTextMesh == null) return;
-
-        // 카드를 발판 위로 올렸을 때만(호버 중일 때만) 명확하게 하향 타겟 화살표 표시!
         if (_isHovered)
         {
-            _guideMarkerObj.SetActive(true);
+            EnsureSharedHoverBadge();
+            _activeHoveredPlatform = this;
+            if (_sharedHoverBadgeRect == null || _sharedHoverText == null) return;
+
             if (!canAccept)
             {
-                // 설치 불가 시 붉은색 화살표
-                _guideTextMesh.text = "<color=#FF4444><b>[배치 불가]</b></color>";
-                _guideTextMesh.fontSize = 4.2f;
+                if (_sharedHoverBadgeBg != null && _cachedHoverDenySpr != null)
+                {
+                    _sharedHoverBadgeBg.sprite = _cachedHoverDenySpr;
+                    _sharedHoverBadgeBg.type = UnityEngine.UI.Image.Type.Sliced;
+                    _sharedHoverBadgeBg.pixelsPerUnitMultiplier = 2.0f;
+                    _sharedHoverBadgeBg.color = Color.white;
+                }
+                if (_sharedHoverBadgeIcon != null)
+                {
+                    _sharedHoverBadgeIcon.gameObject.SetActive(_cachedHoverWarnSpr != null);
+                    _sharedHoverBadgeIcon.sprite = _cachedHoverWarnSpr;
+                    _sharedHoverBadgeIcon.rectTransform.localRotation = Quaternion.identity;
+                    _sharedHoverBadgeIcon.color = Color.white;
+                }
+                _sharedHoverText.text = "<b><color=#FCA5A5>배치 불가</color></b>";
             }
             else
             {
-                // 유효 설치 대상: 밝은 골드 옐로우 하향 지시 화살표
-                _guideTextMesh.text = "<color=#FFEE00><b>[배치 가능]</b></color>";
-                _guideTextMesh.fontSize = 4.5f;
+                if (_sharedHoverBadgeBg != null && _cachedHoverValidSpr != null)
+                {
+                    _sharedHoverBadgeBg.sprite = _cachedHoverValidSpr;
+                    _sharedHoverBadgeBg.type = UnityEngine.UI.Image.Type.Sliced;
+                    _sharedHoverBadgeBg.pixelsPerUnitMultiplier = 2.0f;
+                    _sharedHoverBadgeBg.color = Color.white;
+                }
+                if (_sharedHoverBadgeIcon != null)
+                {
+                    _sharedHoverBadgeIcon.gameObject.SetActive(_cachedHoverArrowSpr != null);
+                    _sharedHoverBadgeIcon.sprite = _cachedHoverArrowSpr;
+                    _sharedHoverBadgeIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+                    _sharedHoverBadgeIcon.color = Color.white;
+                }
+                _sharedHoverText.text = "<b><color=#FDE68A>배치 가능</color></b>";
             }
+
+            UpdateSharedHoverBadgePosition();
         }
-        else
+        else if (_activeHoveredPlatform == this)
         {
-            // 호버가 벗어나면 화살표를 즉시 숨겨 평상시에는 화면을 깨끗하게 유지
-            _guideMarkerObj.SetActive(false);
+            HideSharedHoverBadge();
         }
     }
 
@@ -404,6 +673,11 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Updraft: return "상승 기류";
             case E_CardEffect.SafetyNet: return "세이프티 네트";
             case E_CardEffect.SlowMovingBlock: return "감속 특성";
+            case E_CardEffect.VineZip: return "덩굴 매달리기";
+            case E_CardEffect.SporeFloat: return "포자 계단";
+            case E_CardEffect.PurifyWind: return "정화 순풍";
+            case E_CardEffect.VineLadder: return "덩굴 사다리";
+            case E_CardEffect.AmberShield: return "호박 돌진방패";
             default: return "특성";
         }
     }
@@ -500,16 +774,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.Scale:
             case E_CardEffect.Rotate:
-                Vector3 candidate = Vector3.Lerp(transform.localScale, _targetScale, Time.deltaTime * scaleSpeed);
-                // 실시간으로 다른 발판/벽과 닿기 직전(0.06m)인지 감지 -> 닿기 직전에 확장 즉시 정지
-                if (IsScaleNearObstacle(candidate, 0.06f))
-                {
-                    _targetScale = transform.localScale;
-                }
-                else
-                {
-                    transform.localScale = candidate;
-                }
+                transform.localScale = Vector3.Lerp(transform.localScale, _targetScale, Time.deltaTime * scaleSpeed);
 
                 if (_currentTrait == E_CardEffect.Rotate)
                 {
@@ -557,6 +822,29 @@ public class PuzzleInteractableObject : MonoBehaviour
                 UpdateUpdraftBehavior();
                 UpdateUpdraftVisual();
                 break;
+
+            case E_CardEffect.VineZip:
+                // 점프해 상단 덩굴을 잡을 때만 매달리기 대기 -> 재점프 시 전방 스윙 도약 (바닥 접촉 시 자동 발사 안 함)
+                break;
+
+            case E_CardEffect.SporeFloat:
+                break;
+
+            case E_CardEffect.AmberShield:
+                if (_amberStepCooldown > 0f) _amberStepCooldown -= Time.deltaTime;
+                if (ridingPlayer != null && _amberStepCooldown <= 0f)
+                {
+                    TriggerTraitInteraction(ridingPlayer);
+                }
+                break;
+
+            case E_CardEffect.PurifyWind:
+                if (_purifyBoostCooldown > 0f) _purifyBoostCooldown -= Time.deltaTime;
+                if (ridingPlayer != null && _purifyBoostCooldown <= 0f)
+                {
+                    TriggerTraitInteraction(ridingPlayer);
+                }
+                break;
         }
     }
 
@@ -590,6 +878,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                     return singletonPlayer;
                 }
             }
+            return null;
         }
 
         // 2. 물리 오버랩 버퍼 폴백 검사 (멀티 충돌체 및 예외 케이스)
@@ -646,7 +935,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     private int _restrictionState = -1;
     private string _restrictionReason;
 
-    /// <summary>시작/끝/체크포인트 지점이거나 함정이 놓인 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
+    /// <summary>시작/끝/체크포인트 지점이거나 사다리 이용 구역 발판인지. 이런 발판에는 능력(카드)을 부여할 수 없습니다.</summary>
     public bool IsAbilityRestricted
     {
         get
@@ -677,29 +966,18 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         Bounds b = col.bounds;
 
-        foreach (var marker in FindObjectsByType<HStageMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        EnsureSceneCaches();
+        foreach (var marker in _cachedMarkers)
         {
+            if (marker == null || !marker.gameObject.activeInHierarchy) continue;
             if (IsOnTop(marker.transform.position, b, 0.5f))
                 return marker.markerType == E_StageMarkerType.Checkpoint ? "체크포인트 지점" : "스테이지의 시작/끝 지점";
         }
 
-        // 불 나오는 발판(HFirePlatform) 또는 가시 함정(HSpikeHazard)이 설치된 발판에는 카드 능력을 쓸 수 없음
-        if (GetComponent<HFirePlatform>() != null || GetComponentInChildren<HFirePlatform>(true) != null || GetComponentInParent<HFirePlatform>() != null)
-            return "화염 함정이 설치된 발판";
-
-        if (GetComponent<HSpikeHazard>() != null || GetComponentInChildren<HSpikeHazard>(true) != null || GetComponentInParent<HSpikeHazard>() != null)
-            return "함정이 설치된 발판";
-
-        foreach (var trap in FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-        {
-            if (trap == null || trap.gameObject == gameObject) continue;
-            if (!(trap is HSpikeHazard) && !(trap is HFirePlatform)) continue;
-            if (trap.name.Contains("SpikeFloor")) continue;
-            if (IsOnTop(trap.transform.position, b, 1.0f)) return "함정이 설치된 발판";
-        }
         // 사다리(HLadder) 및 사다리가 설치된 기둥(HPillar) 주변 — 사다리가 있는 곳에는 블록(능력) 설치 불가
-        foreach (var ladder in FindObjectsByType<HLadder>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        foreach (var ladder in _cachedLadders)
         {
+            if (ladder == null || !ladder.gameObject.activeInHierarchy) continue;
             if (ladder == null) continue;
 
             // 1. 발판 본인이 사다리이거나 사다리의 자식/부모인 경우
@@ -749,8 +1027,8 @@ public class PuzzleInteractableObject : MonoBehaviour
         _hoveredCard = card;
         _isHovered = true;
 
-        bool canAccept = CanAcceptCard(card);
-        bool isMoving = this is HMovingBlock || gameObject.name.ToLower().Contains("moving");
+        bool canAccept = CanAcceptCard(card) && HStage1InteractiveTutorial.IsTargetAllowedByTutorial(this, card);
+        bool isMoving = this is HMovingBlock || gameObject.name.IndexOf("moving", System.StringComparison.OrdinalIgnoreCase) >= 0;
 
         if (canAccept)
         {
@@ -860,6 +1138,10 @@ public class PuzzleInteractableObject : MonoBehaviour
                 SpawnBridgeSteppingStones();
                 break;
 
+            case E_CardEffect.Updraft:
+                SpawnUpdraftVisuals();
+                break;
+
             case E_CardEffect.SafetyNet:
                 SpawnSafetyNet();
                 break;
@@ -868,6 +1150,29 @@ public class PuzzleInteractableObject : MonoBehaviour
                 _playerDepartedCooldown = 0f;
                 _hasPlayerVisited = false;
                 CreateMagnetRingVisual();
+                break;
+
+            case E_CardEffect.VineZip:
+                SpawnVineZipVisuals();
+                break;
+
+            case E_CardEffect.SporeFloat:
+                SpawnSporeFloatVisuals();
+                break;
+
+            case E_CardEffect.PurifyWind:
+                _purifyBoostCooldown = 0f;
+                PurifyNearbyHazards(playVfx: true);
+                SpawnPurifyWindVisuals();
+                break;
+
+            case E_CardEffect.VineLadder:
+                SpawnVineLadderVisuals();
+                break;
+
+            case E_CardEffect.AmberShield:
+                _amberStepCooldown = 0f;
+                SpawnAmberShieldVisuals();
                 break;
         }
 
@@ -990,6 +1295,8 @@ public class PuzzleInteractableObject : MonoBehaviour
         _playerRiding = false;
         _teleportCooldown = 0f;
         _bounceCooldown = 0f;
+        _purifyBoostCooldown = 0f;
+        _amberStepCooldown = 0f;
         _isHovered = false;
         _hoveredCard = null;
         _conveyorTargetPlatform = null;
@@ -1093,42 +1400,12 @@ public class PuzzleInteractableObject : MonoBehaviour
                     HVfxManager.PlayBounceVfx(footPos, isSuper: false);
                 }
 
-                // [스마트 도약력/추진력 자동 조절]: 다음 목표 발판의 안전 진입 영역에 맞춰 도약력과 수평 비행 속도를 계산!
-                if (FindNextCourseTarget(out Vector3 nextTargetPos, out PuzzleInteractableObject nextPlat))
-                {
-                    // 발판 뒤로 넘어가지 않도록 진입 모서리 안쪽 안전 착지점 타겟팅
-                    Vector3 targetLandingPos = nextPlat != null ? nextPlat.GetSafeEntryLandingPosition(footPos) : nextTargetPos;
-                    float deltaY = targetLandingPos.y - footPos.y;
-                    Vector3 toNextHoriz = new Vector3(targetLandingPos.x - footPos.x, 0f, targetLandingPos.z - footPos.z);
-                    float horizDist = toNextHoriz.magnitude;
-
-                    // 다음 발판에 안착하기 위한 이상적인 정점 높이 계산 (다음 발판 상단보다 최소 1.3m~1.6m 높게 체공)
-                    float minBaseApex = isSuper ? 4.6f : 3.5f;
-                    float desiredApex = Mathf.Max(minBaseApex, deltaY + (isSuper ? 1.6f : 1.3f));
-                    desiredApex = Mathf.Clamp(desiredApex, minBaseApex, isSuper ? 9.0f : 6.5f);
-
-                    float launchVy = Mathf.Sqrt(2f * g * desiredApex);
-
-                    // 체공 시간(총 비행 시간): 상승 시간 + 정점에서 목표 발판 높이까지의 하강 시간
-                    float tUp = launchVy / g;
-                    float dropH = Mathf.Max(0.2f, desiredApex - deltaY);
-                    float tDown = Mathf.Sqrt(2f * dropH / g);
-                    float totalFlightTime = Mathf.Max(0.35f, tUp + tDown);
-
-                    // 다음 블럭을 지나치지 않도록 적정 수평 속도로 상한 제한
-                    float targetHorizSpeed = horizDist / totalFlightTime;
-                    Vector3 horizLaunchVel = horizDist > 0.05f
-                        ? (toNextHoriz.normalized * Mathf.Clamp(targetHorizSpeed, 2.0f, isSuper ? 10.5f : 8.0f))
-                        : Vector3.zero;
-
-                    player.SetSmartLandingTarget(nextPlat, targetLandingPos);
-                    player.LaunchUpwardSmart(launchVy, horizLaunchVel);
-                    Debug.Log($"<color={(isSuper ? "yellow" : "lime")}>[스마트 바운스]</color> '{gameObject.name}' -> 도약Vy={launchVy:F1}m/s, 수평={horizLaunchVel.magnitude:F1}m/s, 목표거리={horizDist:F1}m, 높이차={deltaY:F1}m");
-                }
-                else
-                {
-                    player.LaunchUpward(isSuper ? playerSuperBounceForce : playerBounceForce);
-                }
+                // 순수 수직 탄성 도약 + 공중 100% 자유 조향 (자동 발판 유도/배달 없음)
+                player.ClearSmartLandingTarget();
+                float bounceForce = isSuper
+                    ? Mathf.Max(playerSuperBounceForce, 23.5f)
+                    : Mathf.Max(playerBounceForce, 18.5f);
+                player.LaunchUpward(bounceForce);
                 break;
             }
 
@@ -1158,36 +1435,11 @@ public class PuzzleInteractableObject : MonoBehaviour
                     _catapultCooldown = 0.85f;
                     _squashTimer = 1.0f;
 
-                    Vector3 launchDir = GetCourseForwardDirection();
-                    float targetDist = 8.0f;
-                    float deltaY = 0f;
-                    Vector3 targetLandingPos = transform.position + launchDir * targetDist;
-
-                    if (FindNextCourseTarget(out Vector3 nextTargetPos, out PuzzleInteractableObject nextPlat))
-                    {
-                        targetLandingPos = nextPlat != null ? nextPlat.GetSafeEntryLandingPosition(transform.position) : nextTargetPos;
-                        Vector3 toNext = targetLandingPos - transform.position;
-                        deltaY = targetLandingPos.y - footPos.y;
-                        toNext.y = 0f;
-                        if (toNext.sqrMagnitude > 0.01f)
-                        {
-                            launchDir = toNext.normalized;
-                            targetDist = toNext.magnitude;
-                        }
-                        player.SetSmartLandingTarget(nextPlat, targetLandingPos);
-                    }
-
-                    _catapultLaunchDir = launchDir;
-
-                    // [오우거 투석기 스마트 탄도학]: 다음 발판 안전 진입 영역에 정밀 안착!
-                    float apexH = Mathf.Max(deltaY + 2.0f, 3.6f);
-                    float upForce = Mathf.Sqrt(2f * g * apexH);
-                    float tUp = upForce / g;
-                    float tDown = Mathf.Sqrt(2f * Mathf.Max(0.2f, apexH - deltaY) / g);
-                    float totalFlightTime = Mathf.Max(0.4f, tUp + tDown);
-                    // 투석기 발사 속도 상한을 13.5m/s로 안정화하여 발판 뒤로 날아가는 현상 완전 차단
-                    float speed = Mathf.Clamp(targetDist / totalFlightTime, 5.0f, 13.5f);
-                    upForce = Mathf.Clamp(upForce, 12.0f, 20.0f);
+                    Vector3 launchDir = _catapultLaunchDir.sqrMagnitude > 0.01f
+                        ? _catapultLaunchDir.normalized
+                        : GetCourseForwardDirection();
+                    float speed = Mathf.Max(catapultForwardSpeed, 14.0f);
+                    float upForce = Mathf.Max(catapultUpwardForce, 18.2f);
 
                     if (HQuarterViewCamera.I != null)
                     {
@@ -1196,8 +1448,45 @@ public class PuzzleInteractableObject : MonoBehaviour
                     }
                     HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
                     HVfxManager.PlayCatapultLaunchVfx(player.transform.position, launchDir, player);
-                    player.LaunchInDirection(launchDir, speed, upForce);
-                    Debug.Log($"<color=orange>[오우거 투석기 스마트 발사]</color> '{gameObject.name}' -> {launchDir} 방향! 거리={targetDist:F1}m, 높이차={deltaY:F1}m, 속도={speed:F1}m/s, 상향력={upForce:F1}");
+                    player.ClearSmartLandingTarget();
+                    player.LaunchInDirection(launchDir, speed, upForce, 0.12f);
+                }
+                break;
+
+            case E_CardEffect.VineZip:
+                // 점프해 상단 덩굴(HForestVineGrip)을 잡았을 때만 매달리기 -> 재점프 도약이 발동됨
+                break;
+
+            case E_CardEffect.SporeFloat:
+                // 포자 계단(HSporeStepMushroom) 버섯 발판들이 발판 위·공중 경로에 생성되어 플레이어가 직접 밟고 오름
+                break;
+
+            case E_CardEffect.AmberShield:
+                player.ActivateAmberShield(10.0f);
+                if (_amberStepCooldown <= 0f)
+                {
+                    _amberStepCooldown = 0.90f;
+                    player.ClearSmartLandingTarget();
+                    player.ActivateAmberChargeInvuln(1.0f);
+                    PurifyNearbyHazards(playVfx: true, maxRangeOverride: 5.5f);
+                    HVfxManager.PlayCardInstallVfx(footPos + Vector3.up * 0.35f, E_CardEffect.AmberShield);
+                    if (HSoundMng.HasClip(SoundClipNames.CatapultLaunch))
+                        HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
+                    player.TriggerFloatingBonusText("<color=#FBBF24>호박 수호막 + 민첩 도약 강화!</color>");
+                }
+                break;
+
+            case E_CardEffect.PurifyWind:
+                if (_purifyBoostCooldown <= 0f)
+                {
+                    _purifyBoostCooldown = 0.90f;
+                    player.ClearSmartLandingTarget();
+                    PurifyNearbyHazards(playVfx: true, maxRangeOverride: 15.0f);
+                    player.ActivatePurifyWindBuff(6.5f);
+                    HVfxManager.PlayCardInstallVfx(footPos + Vector3.up * 0.25f, E_CardEffect.PurifyWind);
+                    if (HSoundMng.HasClip(SoundClipNames.PlayerJump))
+                        HSoundMng.PlayEffect(SoundClipNames.PlayerJump);
+                    player.TriggerFloatingBonusText("<color=#86EFAC>정화 완료 + 순풍 가속!</color>");
                 }
                 break;
 
@@ -1216,7 +1505,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         var result = new List<PuzzleInteractableObject>();
         Vector3 currentPos = transform.position;
-        var all = FindObjectsByType<PuzzleInteractableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var all = AllPlatforms;
 
         foreach (var plat in all)
         {
@@ -1245,10 +1534,24 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     public Transform ResolveNextCourseSteppingStone()
     {
+        if (_cachedNextStoneVersion == _stageCacheVersion &&
+            (_cachedNextStone == null || _cachedNextStone.gameObject.activeInHierarchy))
+        {
+            return _cachedNextStone;
+        }
+
+        _cachedNextStone = ResolveNextCourseSteppingStoneInternal();
+        _cachedNextStoneVersion = _stageCacheVersion;
+        return _cachedNextStone;
+    }
+
+    private Transform ResolveNextCourseSteppingStoneInternal()
+    {
         Vector3 currentPos = transform.position;
 
         // 1. 스테이지 번호 판별 (부모 계층 우선 -> 활성 스테이지 -> X좌표 폴백)
         int stageNum = 0;
+        bool isLegacyEnvStage1 = false;
         Transform cursor = transform.parent;
         while (cursor != null)
         {
@@ -1257,6 +1560,7 @@ public class PuzzleInteractableObject : MonoBehaviour
                 string.Equals(pName, "Environment", System.StringComparison.OrdinalIgnoreCase))
             {
                 stageNum = 1;
+                isLegacyEnvStage1 = true;
                 break;
             }
             if (pName.StartsWith("[Stage_") && pName.EndsWith("_Platforms]"))
@@ -1276,7 +1580,10 @@ public class PuzzleInteractableObject : MonoBehaviour
         {
             if (GameScene.I != null && GameScene.I.currentStageNumber > 0)
             {
-                stageNum = ((GameScene.I.currentStageNumber - 1) % 6) + 1;
+                int localStage = HChapterContext.ToLocalStageNumber(GameScene.I.currentStageNumber);
+                stageNum = GameScene.I.CurrentChapter == 2 ? localStage : ((localStage - 1) % 6) + 1;
+                if (stageNum == 1 && GameObject.Find("[Stage_1_Platforms]") == null && GameObject.Find("Plat_0_Start") != null)
+                    isLegacyEnvStage1 = true;
             }
             else
             {
@@ -1286,25 +1593,30 @@ public class PuzzleInteractableObject : MonoBehaviour
                 else if (x > 180f) stageNum = 4;
                 else if (x > 110f) stageNum = 3;
                 else if (x > 45f) stageNum = 2;
-                else stageNum = 1;
+                else
+                {
+                    stageNum = 1;
+                    isLegacyEnvStage1 = GameObject.Find("[Stage_1_Platforms]") == null && GameObject.Find("Plat_0_Start") != null;
+                }
             }
         }
 
         List<Transform> stones = new List<Transform>();
         Transform goal = null;
 
-        if (stageNum == 1)
+        if (stageNum == 1 && isLegacyEnvStage1)
         {
             string[] s1Names = new string[] {
                 "Plat_0_Start", "Plat_1_Basic", "Plat_2_Turn",
                 "Plat_3_LongJump_Gap", "Plat_4_HighWall",
-                "S1_Hub", "S1_A1_Fire", "S1_A2_Ice", "S1_A3", "S1_A3b",
+                "S1_Hub", "S1_Step_A1", "S1_A1_Fire", "S1_Step_A2", "S1_A2_Ice", "S1_A3", "S1_A3b",
                 "S1_A4", "S1_Pillar", "S1_A5"
             };
             for (int i = 0; i < s1Names.Length; i++)
             {
                 GameObject go = GameObject.Find(s1Names[i]);
-                if (go != null && go.activeInHierarchy) stones.Add(go.transform);
+                if (go != null && go.activeInHierarchy && !stones.Contains(go.transform))
+                    stones.Add(go.transform);
             }
             GameObject g = GameObject.Find("Plat_5_Goal");
             if (g != null) goal = g.transform;
@@ -1319,11 +1631,33 @@ public class PuzzleInteractableObject : MonoBehaviour
                     Transform ch = root.transform.GetChild(i);
                     if (!ch.gameObject.activeInHierarchy) continue;
                     string chName = ch.name;
-                    if (chName.Contains("SpikeFloor") || chName.Contains("Mob") || chName.Contains("Spikes") ||
-                        chName.Contains("Marker") || chName.Contains("Ladder") || chName.Contains("DynamicPuzzleBlocks") ||
-                        chName.Contains("Decorations") || chName.Contains("Sawblade") || chName.Contains("Traphome"))
+                    if (chName.Contains("DynamicPuzzleBlocks") || chName.Contains("Decorations"))
                         continue;
-                    if (chName.Contains("Goal")) { goal = ch; continue; }
+                    if (chName.Contains("Goal"))
+                    {
+                        if (!chName.Contains("Marker") && ch.GetComponent<HStageMarker>() == null)
+                            goal = ch;
+                        continue;
+                    }
+
+                    bool hasPlatformComp = ch.GetComponent<PuzzleInteractableObject>() != null
+                        || ch.GetComponent<HPillar>() != null
+                        || ch.GetComponent<HFirePlatform>() != null
+                        || ch.GetComponent<HIcePlatform>() != null;
+                    if (!hasPlatformComp)
+                    {
+                        if (ch.GetComponent<HStageObject>() != null || ch.GetComponent<HStageMarker>() != null)
+                            continue;
+                        if (chName.Contains("SpikeFloor") || chName.Contains("Mob") || chName.Contains("Spikes") ||
+                            chName.Contains("Spike_") || chName.Contains("_Spike") ||
+                            chName.Contains("_Snap_") || chName.Contains("SnapTrap") ||
+                            chName.Contains("_Spore_") || chName.Contains("SporeVent") ||
+                            chName.Contains("_Wind_") || chName.Contains("WindGust") ||
+                            chName.Contains("Marker") || chName.Contains("Ladder") ||
+                            chName.Contains("Sawblade") || chName.Contains("_Saw_") ||
+                            chName.Contains("Traphome"))
+                            continue;
+                    }
                     stones.Add(ch);
                 }
             }
@@ -1335,9 +1669,13 @@ public class PuzzleInteractableObject : MonoBehaviour
             int hitCount = Physics.OverlapSphereNonAlloc(goalPos, 2.5f, _sharedOverlapBuffer);
             for (int i = 0; i < hitCount; i++)
             {
-                if (_sharedOverlapBuffer[i] != null && (_sharedOverlapBuffer[i].name.Contains("Goal") || _sharedOverlapBuffer[i].GetComponent<HJumpMapGoal>() != null))
+                var hitCol = _sharedOverlapBuffer[i];
+                if (hitCol == null || hitCol.name.Contains("Marker") || hitCol.GetComponent<HStageMarker>() != null) continue;
+                if (hitCol.name.Contains("Goal") || hitCol.GetComponent<HJumpMapGoal>() != null)
                 {
-                    goal = _sharedOverlapBuffer[i].transform;
+                    goal = hitCol.GetComponent<PuzzleInteractableObject>() != null
+                        ? hitCol.transform
+                        : (hitCol.transform.parent != null && hitCol.transform.parent.name.Contains("Goal") ? hitCol.transform.parent : hitCol.transform);
                     break;
                 }
             }
@@ -1406,20 +1744,34 @@ public class PuzzleInteractableObject : MonoBehaviour
         if (nextTargetTr != null)
         {
             nextPlatform = nextTargetTr.GetComponent<PuzzleInteractableObject>();
+            if (nextPlatform == null)
+            {
+                var pillar = nextTargetTr.GetComponent<HPillar>();
+                nextPlatform = pillar != null ? pillar.AbilityPad : nextTargetTr.GetComponentInChildren<PuzzleInteractableObject>();
+            }
             if (nextPlatform != null)
             {
                 targetPos = nextPlatform.GetSafeStandingPosition();
             }
             else
             {
-                Collider col = nextTargetTr.GetComponent<Collider>();
-                if (col != null)
+                var pillar = nextTargetTr.GetComponent<HPillar>();
+                if (pillar != null)
                 {
-                    targetPos = new Vector3(col.bounds.center.x, col.bounds.max.y + 0.15f, col.bounds.center.z);
+                    Bounds pb = pillar.GetTopBounds();
+                    targetPos = new Vector3(pb.center.x, pb.max.y + 0.1f, pb.center.z);
                 }
                 else
                 {
-                    targetPos = nextTargetTr.position + Vector3.up * 0.5f;
+                    Collider col = nextTargetTr.GetComponent<Collider>();
+                    if (col != null)
+                    {
+                        targetPos = new Vector3(col.bounds.center.x, col.bounds.max.y + 0.15f, col.bounds.center.z);
+                    }
+                    else
+                    {
+                        targetPos = nextTargetTr.position + Vector3.up * 0.5f;
+                    }
                 }
             }
             return true;
@@ -1537,7 +1889,8 @@ public class PuzzleInteractableObject : MonoBehaviour
     private Vector3 ResolveNearestGoalPosition()
     {
         Vector3 currentPos = transform.position;
-        var goals = FindObjectsByType<HJumpMapGoal>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        EnsureSceneCaches();
+        var goals = _cachedGoals;
 
         // 스테이지들은 X축으로 나란히 떨어져 배치되므로, 이 발판과 X좌표가 가장 가까운 골이 같은 스테이지의 골.
         // (스테이지가 길어져도 이웃 스테이지의 골로 잘못 매칭되지 않도록 거리 대신 X 편차를 우선 비교)
@@ -1547,7 +1900,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
         foreach (var goal in goals)
         {
-            if (goal == null) continue;
+            if (goal == null || !goal.gameObject.activeInHierarchy) continue;
             float dx = Mathf.Abs(goal.transform.position.x - currentPos.x);
             float dist = Vector3.Distance(currentPos, goal.transform.position);
 
@@ -1616,107 +1969,24 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// <summary>
     /// 부스터(Conveyor) 발판이 플레이어에게 매 프레임 가해야 할 월드 수평 속도(m/s).
     /// </summary>
-    public Vector3 GetConveyorWorldVelocity()
+    public Vector3 GetConveyorWorldVelocity() => GetConveyorWorldVelocity(transform.position);
+
+    /// <summary>발판에 고정된 정방향 부스터 수평 속도를 반환합니다(플레이어 위치에 따른 매 프레임 자동 조준 없음).</summary>
+    public Vector3 GetConveyorWorldVelocity(Vector3 playerFootPos)
     {
         if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
             return Vector3.zero;
 
-        float targetSpeed = conveyorSpeed;
-
-        if (_conveyorTargetPlatform == null)
-        {
-            FindNextCourseTarget(out _, out _conveyorTargetPlatform);
-        }
-
-        // 타겟 발판이 동적 이동 블록이거나 위치가 변했을 때를 위해 실시간 정렬
-        if (_conveyorTargetPlatform != null)
-        {
-            Vector3 targetLandingPos = _conveyorTargetPlatform.GetSafeEntryLandingPosition(transform.position);
-            Vector3 toTarget = targetLandingPos - transform.position;
-            toTarget.y = 0f;
-            float dist = toTarget.magnitude;
-            if (dist > 0.01f)
-            {
-                conveyorDirection = toTarget.normalized;
-                if (_propBlock != null && _renderer != null)
-                {
-                    _propBlock.SetVector("_ConveyorDir", new Vector4(conveyorDirection.x, 0f, conveyorDirection.z, 0f));
-                    _renderer.SetPropertyBlock(_propBlock);
-                }
-                // 목표 거리 맞춤형 부스터 속도 스케일링 (다음 블럭을 넘어가지 않도록 6.5~12.0m/s로 안정화)
-                targetSpeed = Mathf.Clamp(dist * 1.25f, 6.5f, 12.0f);
-            }
-        }
-        else if (conveyorDirection.sqrMagnitude < 0.01f)
-        {
+        if (conveyorDirection.sqrMagnitude < 0.01f)
             AlignConveyorDirectionTowardsNextPlatform();
-        }
 
         Vector3 dir = conveyorDirection;
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.01f)
             dir = GetCourseForwardDirection();
 
-        return dir.normalized * Mathf.Max(targetSpeed, 0f);
-    }
-
-    /// <summary>
-    /// 부스터(고블린의 돌진 가속) 발판에서 다음 목표 발판을 향해 완벽하게 안착하기 위한 스마트 도약 파라미터(수직력 Vy, 수평속도 Vh)를 산출합니다.
-    /// 높이차(deltaY)와 거리(horizDist)를 고려한 정밀 탄도학 계산으로, 다음 발판 앞벽에 부딪히거나 허공으로 추락하지 않고 상단에 여유 있게 도달합니다.
-    /// </summary>
-    public bool GetConveyorLeapParameters(Vector3 footPos, float gravity, out float launchVy, out Vector3 horizVelocity, out PuzzleInteractableObject targetPlat, out Vector3 targetLandingPos)
-    {
-        launchVy = 12.0f;
-        horizVelocity = Vector3.forward * 8.5f;
-        targetPlat = null;
-        targetLandingPos = Vector3.zero;
-
-        if (!_hasTrait || _currentTrait != E_CardEffect.Conveyor)
-            return false;
-
-        float g = Mathf.Abs(gravity);
-        if (g < 1.0f) g = 22.0f;
-
-        if (_conveyorTargetPlatform == null)
-        {
-            FindNextCourseTarget(out _, out _conveyorTargetPlatform);
-        }
-
-        targetPlat = _conveyorTargetPlatform;
-        if (targetPlat == null)
-        {
-            if (!FindNextCourseTarget(out Vector3 fallbackTarget, out targetPlat))
-            {
-                targetLandingPos = ResolveNearestGoalPosition();
-            }
-            else
-            {
-                targetLandingPos = fallbackTarget;
-            }
-        }
-        else
-        {
-            targetLandingPos = targetPlat.GetSafeEntryLandingPosition(footPos);
-        }
-
-        Vector3 toTarget = targetLandingPos - footPos;
-        float deltaY = toTarget.y;
-        Vector3 toTargetHoriz = new Vector3(toTarget.x, 0f, toTarget.z);
-        float horizDist = toTargetHoriz.magnitude;
-
-        // 다음 발판 상단 표면보다 최소 1.6m 높게 정점을 형성하도록 apex 높이 계산 (앞벽 충돌 원천 방지)
-        float apexH = Mathf.Max(deltaY + 1.6f, 3.8f);
-        launchVy = Mathf.Sqrt(2f * g * apexH);
-
-        float tUp = launchVy / g;
-        float dropH = Mathf.Max(0.2f, apexH - deltaY);
-        float tDown = Mathf.Sqrt(2f * dropH / g);
-        float totalFlightTime = Mathf.Max(0.35f, tUp + tDown);
-
-        float targetHorizSpeed = Mathf.Clamp(horizDist / totalFlightTime, 7.5f, 13.5f);
-        horizVelocity = horizDist > 0.05f ? (toTargetHoriz.normalized * targetHorizSpeed) : (GetCourseForwardDirection() * 8.5f);
-
-        return true;
+        float targetSpeed = Mathf.Max(conveyorSpeed, 14.5f);
+        return dir.normalized * targetSpeed;
     }
 
     /// <summary>
@@ -1747,21 +2017,24 @@ public class PuzzleInteractableObject : MonoBehaviour
         Vector3 startEdge = srcCol != null ? srcCol.ClosestPoint(startPos + unitDir * 60f) : (startPos + unitDir * 1.5f);
         Vector3 targetEdge = dstCol != null ? dstCol.ClosestPoint(targetPos - unitDir * 60f) : (targetPos - unitDir * 1.5f);
 
-        // 두 발판 외곽선 사이의 순수 공중 간격 (Gap)
+        // 두 발판 외곽선 사이의 실제 간격 (수평 Gap + 수직 높이차)
         float gapDist = Vector3.Distance(new Vector3(startEdge.x, 0f, startEdge.z), new Vector3(targetEdge.x, 0f, targetEdge.z));
-        if (gapDist < 0.6f)
+        float vertGap = Mathf.Abs(targetEdge.y - startEdge.y);
+        if (gapDist < 0.6f && vertGap < 1.5f)
         {
             Debug.LogWarning($"<color=orange>[도미노 브릿지]</color> 발판 사이 간격({gapDist:F2}m)이 너무 좁아 디딤돌 생성을 건너뜁니다.");
             return;
         }
 
-        // 간격 길이에 따라 최적의 디딤돌 개수 결정 (징검다리 균등 간격 배치)
-        int stepCount = gapDist >= 4.5f ? 3 : (gapDist >= 2.0f ? 2 : 1);
+        // 수평 간격과 높이차를 모두 반영해 오르막 절벽에서도 밟고 올라갈 수 있는 계단 개수 산출
+        int countByDist = gapDist >= 4.5f ? 3 : (gapDist >= 2.0f ? 2 : 1);
+        int countByHeight = vertGap > 1.8f ? Mathf.CeilToInt(vertGap / 1.9f) : 1;
+        int stepCount = Mathf.Clamp(Mathf.Max(countByDist, countByHeight), 1, 5);
         float spacing = gapDist / (stepCount + 1);
 
-        // 발판 모서리에 끼이거나 파묻히지 않도록 블록 크기(가로/세로)를 공중 간격에 맞춰 동적 조절 (최소 0.25m 공중 여유 공간 보장)
-        float stepWidth = Mathf.Clamp(spacing * 0.65f, 0.75f, 1.4f);
-        float stepLength = Mathf.Clamp(spacing * 0.65f, 0.75f, 1.3f);
+        // 발판 모서리에 끼이거나 파묻히지 않도록 블록 크기(가로/세로)를 공중 간격에 맞춰 동적 조절
+        float stepWidth = Mathf.Clamp(Mathf.Max(spacing * 0.72f, 0.95f), 0.85f, 1.45f);
+        float stepLength = Mathf.Clamp(spacing * 0.65f, 0.70f, 1.30f);
         Vector3 blockSize = new Vector3(stepWidth, 0.35f, stepLength);
 
         // 점프 경로 방향으로 디딤돌 회전 정렬
@@ -1847,7 +2120,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     private void UpdateMagnetBehavior()
     {
-        var player = FindObjectOfType<HPlatformerPlayer>();
+        var player = HPlatformerPlayer.I != null ? HPlatformerPlayer.I : FindFirstObjectByType<HPlatformerPlayer>();
         if (player == null) return;
 
         // 1. 플레이어가 이미 이 발판 위에 서 있거나 탑승 중이면 자력 완전 비활성화 (보행 및 도약 100% 보장)
@@ -1949,7 +2222,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     /// </summary>
     private void UpdateUpdraftBehavior()
     {
-        var player = FindObjectOfType<HPlatformerPlayer>();
+        var player = HPlatformerPlayer.I != null ? HPlatformerPlayer.I : FindFirstObjectByType<HPlatformerPlayer>();
         if (player == null) return;
 
         Collider col = GetComponent<Collider>();
@@ -1982,7 +2255,12 @@ public class PuzzleInteractableObject : MonoBehaviour
                 _lastUpdraftSoundTime = Time.unscaledTime;
                 HSoundMng.PlayEffect(SoundClipNames.UpdraftWind);
             }
+
+            if (player.IsUpdraftJumpSuppressed) return;
+
             float heightRatio = Mathf.Clamp01((pPos.y - b.max.y) / effectiveUpdraftHeight);
+            player.NotifyUpdraftGliding(heightRatio >= 0.55f);
+            player.ActivateUpdraftWindGlideBuff(1.65f);
 
             if (heightRatio < 0.70f)
             {
@@ -1999,8 +2277,12 @@ public class PuzzleInteractableObject : MonoBehaviour
                 float targetHoverY = apexY + windBob;
                 float hoverDelta = targetHoverY - pPos.y;
 
-                // 정점 높이로 부드럽게 감속 수렴
+                // 정점 높이로 부드럽게 감속 수렴 (활공 점프로 상승 중일 때는 아래로 끌어내리지 않음)
                 float hoverPush = Mathf.Clamp(hoverDelta * 3.5f, -2.0f, 3.5f);
+                if (hoverPush < 0f && player.Velocity.y > 0.15f)
+                {
+                    hoverPush = 0f;
+                }
                 player.ApplyExternalMotion(Vector3.up * (hoverPush * Time.deltaTime));
 
                 // 공중 체공 중 낙하 가속도 거의 무력화 (구름 위 글라이딩 체감)
@@ -2025,7 +2307,7 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         if (!_hasTrait || _currentTrait != E_CardEffect.Magnet) return;
 
-        var player = FindObjectOfType<HPlatformerPlayer>();
+        var player = HPlatformerPlayer.I != null ? HPlatformerPlayer.I : FindFirstObjectByType<HPlatformerPlayer>();
         bool isAttracting = false;
         if (player != null && GetRidingPlayer() == null && _playerDepartedCooldown <= 0f)
         {
@@ -2046,6 +2328,56 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
+    private void SpawnUpdraftVisuals()
+    {
+        if (_spawnedUpdraftRig != null) Destroy(_spawnedUpdraftRig);
+
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        float effectiveH = updraftHeight;
+        if (FindNextCourseTarget(out Vector3 nextTargetPos, out _))
+        {
+            float deltaY = nextTargetPos.y - b.max.y;
+            if (deltaY > 1.0f)
+                effectiveH = Mathf.Max(updraftHeight, deltaY + 1.2f);
+        }
+
+        var rig = new GameObject($"UpdraftRig_{gameObject.name}");
+        rig.transform.position = new Vector3(b.center.x, b.max.y, b.center.z);
+        rig.transform.SetParent(transform, true);
+        _spawnedUpdraftRig = rig;
+
+        Material windMat = GetTraitMaterial(E_CardEffect.Updraft) ?? HVfxManager.GetGlowMaterial();
+        float ringDiam = Mathf.Clamp(Mathf.Min(b.size.x, b.size.z) * 0.92f, 1.5f, 3.4f);
+        const int ringCount = 4;
+        for (int i = 0; i < ringCount; i++)
+        {
+            float baseH = ((i + 0.5f) / ringCount) * effectiveH;
+            var ring = CreateStaticRigPart(
+                PrimitiveType.Cylinder,
+                $"UpdraftWindRing_{i}",
+                rig.transform,
+                rig.transform.position + Vector3.up * baseH,
+                Quaternion.identity,
+                new Vector3(ringDiam, 0.05f, ringDiam),
+                windMat);
+            if (ring != null)
+            {
+                var r = ring.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    var pb = SharedPropBlock;
+                    pb.Clear();
+                    Color windCol = new Color(0.55f, 0.92f, 1.0f, 0.48f);
+                    pb.SetColor("_Color", windCol);
+                    pb.SetColor("_BaseColor", windCol);
+                    pb.SetColor("_EmissionColor", windCol * 0.7f);
+                    r.SetPropertyBlock(pb);
+                }
+            }
+        }
+    }
+
     private void UpdateUpdraftVisual()
     {
         if (!_hasTrait || _currentTrait != E_CardEffect.Updraft) return;
@@ -2059,6 +2391,29 @@ public class PuzzleInteractableObject : MonoBehaviour
             _renderer.GetPropertyBlock(_propBlock);
             _propBlock.SetColor("_EmissionColor", glowColor);
             _renderer.SetPropertyBlock(_propBlock);
+        }
+
+        if (_spawnedUpdraftRig != null)
+        {
+            Collider col = GetComponent<Collider>();
+            float spanH = updraftHeight;
+            if (col != null && FindNextCourseTarget(out Vector3 nextTargetPos, out _))
+            {
+                float dy = nextTargetPos.y - col.bounds.max.y;
+                if (dy > 1.0f) spanH = Mathf.Max(updraftHeight, dy + 1.2f);
+            }
+
+            int childCount = _spawnedUpdraftRig.transform.childCount;
+            for (int i = 0; i < childCount; i++)
+            {
+                var ch = _spawnedUpdraftRig.transform.GetChild(i);
+                float phase = ((Time.time * 0.65f) + (float)i / Mathf.Max(1, childCount)) % 1.0f;
+                Vector3 lp = ch.localPosition;
+                float parentYScale = Mathf.Max(0.1f, Mathf.Abs(transform.lossyScale.y));
+                lp.y = (phase * spanH) / parentYScale;
+                ch.localPosition = lp;
+                ch.Rotate(Vector3.up, (110f + i * 25f) * Time.deltaTime, Space.Self);
+            }
         }
     }
 
@@ -2219,6 +2574,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         _catapultPointLight.color = new Color(1.0f, 0.58f, 0.12f);
         _catapultPointLight.range = 4.5f;
         _catapultPointLight.intensity = 1.35f;
+        _catapultPointLight.shadows = LightShadows.None;
     }
 
     private void UpdateCatapultVisual(float dt)
@@ -2362,14 +2718,453 @@ public class PuzzleInteractableObject : MonoBehaviour
             _spawnedMagnetRing = null;
         }
 
+        if (_spawnedVineZipRoot != null)
+        {
+            Destroy(_spawnedVineZipRoot);
+            _spawnedVineZipRoot = null;
+            _vineZipPulley = null;
+        }
+
+        if (_spawnedSporeCluster != null)
+        {
+            Destroy(_spawnedSporeCluster);
+            _spawnedSporeCluster = null;
+        }
+
+        if (_spawnedPurifyRing != null)
+        {
+            Destroy(_spawnedPurifyRing);
+            _spawnedPurifyRing = null;
+        }
+
+        if (_spawnedVineLadderRoot != null)
+        {
+            Destroy(_spawnedVineLadderRoot);
+            _spawnedVineLadderRoot = null;
+        }
+
+        if (_spawnedAmberRig != null)
+        {
+            Destroy(_spawnedAmberRig);
+            _spawnedAmberRig = null;
+        }
+
+        if (_spawnedUpdraftRig != null)
+        {
+            Destroy(_spawnedUpdraftRig);
+            _spawnedUpdraftRig = null;
+        }
+
+        for (int i = 0; i < _purifiedHazards.Count; i++)
+        {
+            if (_purifiedHazards[i] != null)
+                _purifiedHazards[i].RestoreFromPurify();
+        }
+        _purifiedHazards.Clear();
+
         _playerDepartedCooldown = 0f;
         _hasPlayerVisited = false;
+    }
+
+    private void SpawnVineZipVisuals()
+    {
+        if (_spawnedVineZipRoot != null) Destroy(_spawnedVineZipRoot);
+
+        Physics.SyncTransforms();
+        Vector3 startBase = GetSafeStandingPosition();
+        PuzzleInteractableObject nextPlat = null;
+        Vector3 destBase = startBase + GetCourseForwardDirection() * 10.5f;
+        if (FindNextCourseTarget(out Vector3 foundTargetPos, out nextPlat))
+        {
+            destBase = nextPlat != null ? GetTeleportLandingPosition(nextPlat, transform.position) : foundTargetPos;
+        }
+
+        Vector3 flatDir = new Vector3(destBase.x - startBase.x, 0f, destBase.z - startBase.z);
+        Vector3 dir = flatDir.sqrMagnitude > 0.01f ? flatDir.normalized : GetCourseForwardDirection();
+        Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
+        if (right.sqrMagnitude < 0.01f) right = Vector3.right;
+
+        // 두 발판 외곽선 사이의 실제 허공(블럭과 블럭 사이) 좌표 산출
+        Collider srcCol = GetComponent<Collider>();
+        Collider dstCol = nextPlat != null ? nextPlat.GetComponent<Collider>() : null;
+        Bounds sb = srcCol != null ? srcCol.bounds : new Bounds(transform.position, transform.localScale);
+        float startHalfSpan = Mathf.Abs(dir.x) * sb.extents.x + Mathf.Abs(dir.z) * sb.extents.z;
+
+        Vector3 startEdge = (srcCol is BoxCollider || srcCol is SphereCollider || srcCol is CapsuleCollider)
+            ? srcCol.ClosestPoint(startBase + dir * 60f)
+            : (startBase + dir * startHalfSpan);
+        startEdge.y = startBase.y;
+
+        Vector3 targetEdge;
+        if (dstCol != null && (dstCol is BoxCollider || dstCol is SphereCollider || dstCol is CapsuleCollider))
+        {
+            targetEdge = dstCol.ClosestPoint(destBase - dir * 60f);
+        }
+        else if (dstCol != null)
+        {
+            Bounds db = dstCol.bounds;
+            float dstHalfSpan = Mathf.Abs(dir.x) * db.extents.x + Mathf.Abs(dir.z) * db.extents.z;
+            targetEdge = destBase - dir * dstHalfSpan;
+        }
+        else
+        {
+            targetEdge = destBase - dir * 1.5f;
+        }
+        targetEdge.y = destBase.y;
+
+        float gapDist = Vector2.Distance(new Vector2(startEdge.x, startEdge.z), new Vector2(targetEdge.x, targetEdge.z));
+        // 좁은 간격은 정확히 블럭 사이 정중앙, 넓은 협곡 간격은 시작 블럭에서 점프 도달 거리(+2.65m)의 블럭 사이 허공에 배치
+        float hangAdvance = gapDist <= 5.5f ? Mathf.Max(1.10f, gapDist * 0.5f) : 2.65f;
+        Vector3 gapPos = startEdge + dir * hangAdvance;
+
+        // 플레이어가 점프해 높은 허공에서 매달리도록 충분한 높이(+3.45m ~ +4.15m)로 배치
+        float heightBonus = Mathf.Clamp((destBase.y - startBase.y) * 0.28f, -0.15f, 0.70f);
+        float gripRestY = startBase.y + 3.45f + heightBonus;
+        Vector3 gripRestPos = new Vector3(gapPos.x, gripRestY, gapPos.z);
+        Vector3 topHook = new Vector3(gapPos.x, gripRestY + 6.20f, gapPos.z);
+
+        var root = new GameObject($"VineHangRig_{gameObject.name}");
+        if (transform.parent != null)
+            root.transform.SetParent(transform.parent, true);
+        _spawnedVineZipRoot = root;
+
+        Material vineMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_FoliageBright") ?? GetTraitMaterial(E_CardEffect.VineZip);
+        Material leafMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_GrassLush") ?? vineMat;
+        Material flowerRedMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_FlowerRed") ?? leafMat;
+        Material flowerYellowMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_FlowerYellow") ?? flowerRedMat;
+
+        // 지지대 없이 블럭과 블럭 사이 상공에서 붉은 꽃이 섞인 선명한 덩굴 줄기만 아래로 내려오도록 구성
+        Vector3 initialGripPos = topHook + Vector3.down * 0.55f;
+        var ropeGo = CreateStaticRigPart(PrimitiveType.Cylinder, "HangingVineRope", root.transform, (topHook + initialGripPos) * 0.5f, Quaternion.identity, new Vector3(0.22f, 0.275f, 0.22f), vineMat);
+
+        var vineFlowerNodes = new Transform[4];
+        for (int i = 0; i < vineFlowerNodes.Length; i++)
+        {
+            vineFlowerNodes[i] = CreateVineFlowerCluster($"VineFlower_{i}", root.transform, initialGripPos, i * 95f, flowerRedMat, flowerYellowMat, leafMat);
+        }
+
+        var gripGo = CreateStaticRigPart(PrimitiveType.Sphere, "VineGripNode", root.transform, initialGripPos, Quaternion.LookRotation(dir, Vector3.up), new Vector3(0.76f, 0.44f, 0.76f), leafMat);
+        if (gripGo != null)
+        {
+            // 손잡이 매듭 주위에도 빨강 꽃잎·노랑 꽃술을 둘러 시인성을 높임
+            for (int p = 0; p < 4; p++)
+            {
+                float ang = p * 90f * Mathf.Deg2Rad;
+                Vector3 petalOffset = new Vector3(Mathf.Cos(ang) * 0.34f, 0.02f, Mathf.Sin(ang) * 0.34f);
+                CreateStaticRigPart(PrimitiveType.Sphere, $"GripFlowerPetal_{p}", gripGo.transform, gripGo.transform.position + petalOffset, Quaternion.identity, new Vector3(0.26f, 0.16f, 0.26f), flowerRedMat);
+            }
+            CreateStaticRigPart(PrimitiveType.Sphere, "GripFlowerCore", gripGo.transform, gripGo.transform.position + Vector3.down * 0.18f, Quaternion.identity, new Vector3(0.24f, 0.18f, 0.24f), flowerYellowMat);
+        }
+
+        _vineZipPulley = gripGo != null ? gripGo.transform : null;
+        if (gripGo != null)
+        {
+            var trig = gripGo.AddComponent<SphereCollider>();
+            trig.isTrigger = true;
+            trig.radius = 2.15f; // 0.76 스케일 보정: 월드 약 1.63m 포착 반경
+            var grip = gripGo.AddComponent<HForestVineGrip>();
+            grip.Configure(
+                startBase,
+                startHalfSpan,
+                topHook,
+                gripRestPos,
+                destBase + Vector3.up * 0.15f,
+                nextPlat,
+                ropeGo != null ? ropeGo.transform : null,
+                vineFlowerNodes);
+        }
+    }
+
+    private static Transform CreateVineFlowerCluster(string clusterName, Transform parent, Vector3 worldPos, float yawDeg, Material petalMat, Material coreMat, Material leafMat)
+    {
+        var cluster = new GameObject(clusterName);
+        cluster.transform.SetParent(parent, false);
+        cluster.transform.position = worldPos;
+        cluster.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+        CreateStaticRigPart(PrimitiveType.Cube, "LeafL", cluster.transform, worldPos + cluster.transform.TransformDirection(new Vector3(-0.18f, 0.02f, 0f)), cluster.transform.rotation * Quaternion.Euler(0f, 0f, 18f), new Vector3(0.26f, 0.06f, 0.16f), leafMat);
+        CreateStaticRigPart(PrimitiveType.Cube, "LeafR", cluster.transform, worldPos + cluster.transform.TransformDirection(new Vector3(0.18f, -0.02f, 0f)), cluster.transform.rotation * Quaternion.Euler(0f, 0f, -18f), new Vector3(0.26f, 0.06f, 0.16f), leafMat);
+
+        for (int p = 0; p < 4; p++)
+        {
+            float ang = p * 90f * Mathf.Deg2Rad;
+            Vector3 localOff = new Vector3(Mathf.Cos(ang) * 0.12f, 0f, 0.16f + Mathf.Sin(ang) * 0.12f);
+            CreateStaticRigPart(PrimitiveType.Sphere, $"Petal_{p}", cluster.transform, worldPos + cluster.transform.TransformDirection(localOff), Quaternion.identity, new Vector3(0.18f, 0.14f, 0.18f), petalMat);
+        }
+        CreateStaticRigPart(PrimitiveType.Sphere, "FlowerCore", cluster.transform, worldPos + cluster.transform.TransformDirection(new Vector3(0f, 0f, 0.20f)), Quaternion.identity, new Vector3(0.12f, 0.12f, 0.12f), coreMat);
+        return cluster.transform;
+    }
+
+    private void SpawnVineLadderVisuals()
+    {
+        if (_spawnedVineLadderRoot != null) Destroy(_spawnedVineLadderRoot);
+
+        Vector3 startBase = GetSafeStandingPosition();
+        PuzzleInteractableObject nextPlat = null;
+        Vector3 targetPos = startBase + Vector3.up * 5.0f + GetCourseForwardDirection() * 4.5f;
+        if (FindNextCourseTarget(out Vector3 foundPos, out nextPlat))
+        {
+            targetPos = nextPlat != null ? GetTeleportLandingPosition(nextPlat, transform.position) : foundPos;
+        }
+
+        Vector3 flatDir = targetPos - startBase;
+        flatDir.y = 0f;
+        Vector3 forward = flatDir.sqrMagnitude > 0.01f ? flatDir.normalized : GetCourseForwardDirection();
+        float horizDist = flatDir.magnitude;
+
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        float edgeAdvance = Mathf.Max(0.85f, Mathf.Abs(forward.x) * b.extents.x + Mathf.Abs(forward.z) * b.extents.z - 0.15f);
+        Vector3 postBase = startBase + forward * edgeAdvance;
+
+        float rise = Mathf.Max(2.8f, targetPos.y - startBase.y + 0.15f);
+        float topY = startBase.y + rise;
+
+        var root = new GameObject($"VineLadderRig_{gameObject.name}");
+        if (transform.parent != null)
+            root.transform.SetParent(transform.parent, true);
+        _spawnedVineLadderRoot = root;
+
+        Material barkMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_BarkWarm") ?? GetTraitMaterial(E_CardEffect.VineLadder);
+        Material leafMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_MossPlatform") ?? GetTraitMaterial(E_CardEffect.VineLadder);
+
+        // 등반 가능한 수직 나무 기둥(몸통 콜라이더 포함)
+        var pillarGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        pillarGo.name = "VineLadderTrunk";
+        pillarGo.transform.SetParent(root.transform, false);
+        pillarGo.transform.position = postBase + Vector3.up * (rise * 0.5f);
+        pillarGo.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+        pillarGo.transform.localScale = new Vector3(2.2f, rise, 2.2f);
+        var pMr = pillarGo.GetComponent<Renderer>();
+        if (pMr != null && barkMat != null) pMr.sharedMaterial = barkMat;
+
+        // 기둥 옆면에 숲 스타일 HLadder 부착 후 런타임 치수·비주얼 즉시 재구성
+        var ladderGo = new GameObject("SproutedVineLadder");
+        ladderGo.transform.SetParent(root.transform, false);
+        ladderGo.transform.position = postBase - forward * 1.12f;
+        ladderGo.transform.rotation = Quaternion.LookRotation(-forward, Vector3.up);
+        var ladder = ladderGo.AddComponent<HLadder>();
+        ladder.RebuildRuntime(rise, 1.05f, 0f, true);
+
+        // 기둥 윗면과 다음 절벽을 잇는 수관 가지 다리
+        float bridgeSpan = Mathf.Max(1.6f, horizDist - edgeAdvance + 0.35f);
+        Vector3 bridgeMid = postBase + forward * (bridgeSpan * 0.5f);
+        bridgeMid.y = topY - 0.18f;
+        var bridgeGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        bridgeGo.name = "CanopyTopBranch";
+        bridgeGo.transform.SetParent(root.transform, false);
+        bridgeGo.transform.position = bridgeMid;
+        bridgeGo.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+        bridgeGo.transform.localScale = new Vector3(2.1f, 0.36f, bridgeSpan);
+        var bMr = bridgeGo.GetComponent<Renderer>();
+        if (bMr != null && leafMat != null) bMr.sharedMaterial = leafMat;
+    }
+
+    private void SpawnAmberShieldVisuals()
+    {
+        if (_spawnedAmberRig != null) Destroy(_spawnedAmberRig);
+
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        var rig = new GameObject($"AmberShieldRig_{gameObject.name}");
+        rig.transform.position = new Vector3(b.center.x, b.max.y, b.center.z);
+        rig.transform.SetParent(transform, true);
+        _spawnedAmberRig = rig;
+
+        Vector3 dir = GetCourseForwardDirection();
+        Quaternion faceRot = Quaternion.LookRotation(dir, Vector3.up);
+        Material amberMat = GetTraitMaterial(E_CardEffect.AmberShield);
+
+        // 전방을 가리키는 황금 호박 돌진 문장(V자 수정 방패)
+        Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
+        CreateStaticRigPart(PrimitiveType.Cube, "AmberChevronL", rig.transform, rig.transform.position - right * 0.42f + Vector3.up * 0.18f, faceRot * Quaternion.Euler(0f, 32f, 0f), new Vector3(0.22f, 0.26f, 0.82f), amberMat);
+        CreateStaticRigPart(PrimitiveType.Cube, "AmberChevronR", rig.transform, rig.transform.position + right * 0.42f + Vector3.up * 0.18f, faceRot * Quaternion.Euler(0f, -32f, 0f), new Vector3(0.22f, 0.26f, 0.82f), amberMat);
+        CreateStaticRigPart(PrimitiveType.Cube, "AmberCoreCrystal", rig.transform, rig.transform.position + dir * 0.35f + Vector3.up * 0.42f, faceRot * Quaternion.Euler(45f, 0f, 45f), new Vector3(0.32f, 0.32f, 0.32f), amberMat);
+    }
+
+    private void SpawnSporeFloatVisuals()
+    {
+        if (_spawnedSporeCluster != null) Destroy(_spawnedSporeCluster);
+
+        Physics.SyncTransforms();
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        Vector3 startBase = GetSafeStandingPosition();
+
+        PuzzleInteractableObject nextPlat = null;
+        Vector3 targetBase = startBase + GetCourseForwardDirection() * 6.0f + Vector3.up * 5.0f;
+        if (FindNextCourseTarget(out Vector3 foundTargetPos, out nextPlat))
+        {
+            targetBase = nextPlat != null ? nextPlat.GetSafeStandingPosition() : foundTargetPos;
+        }
+
+        Vector3 flatOffset = new Vector3(targetBase.x - startBase.x, 0f, targetBase.z - startBase.z);
+        Vector3 unitDir = flatOffset.sqrMagnitude > 0.05f ? flatOffset.normalized : GetCourseForwardDirection();
+        Vector3 right = Vector3.Cross(Vector3.up, unitDir).normalized;
+        if (right.sqrMagnitude < 0.01f) right = Vector3.right;
+
+        Collider dstCol = nextPlat != null ? nextPlat.GetComponent<Collider>() : null;
+        Vector3 startEdge = col != null ? col.ClosestPoint(startBase + unitDir * 60f) : (startBase + unitDir * 1.5f);
+        startEdge.y = startBase.y;
+        Vector3 targetEdge = dstCol != null ? dstCol.ClosestPoint(targetBase - unitDir * 60f) : (targetBase - unitDir * 1.5f);
+        targetEdge.y = targetBase.y;
+
+        float gapDist = Vector2.Distance(new Vector2(startEdge.x, startEdge.z), new Vector2(targetEdge.x, targetEdge.z));
+        float vertDiff = targetEdge.y - startEdge.y;
+
+        // 부모 스케일 영향을 받지 않도록 독립 루트 생성 후 _spawnedSporeCluster로 회수 관리
+        var cluster = new GameObject($"SporeCluster_{gameObject.name}");
+        cluster.transform.position = new Vector3(b.center.x, b.max.y, b.center.z);
+        if (transform.parent != null)
+            cluster.transform.SetParent(transform.parent, true);
+        _spawnedSporeCluster = cluster;
+
+        Material capMat = GetTraitMaterial(E_CardEffect.SporeFloat);
+        Material stemMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_Cream") ?? capMat;
+
+        // 출발 발판 위 작은 장식 포자 무리 (콜라이더 없음)
+        float rx = Mathf.Max(0.45f, b.extents.x * 0.68f);
+        float rz = Mathf.Max(0.45f, b.extents.z * 0.68f);
+        CreateStaticRigPart(PrimitiveType.Sphere, "OriginSporeDecoL", cluster.transform, startBase + new Vector3(-rx, 0.08f, -rz * 0.5f), Quaternion.identity, new Vector3(0.42f, 0.22f, 0.42f), capMat);
+        CreateStaticRigPart(PrimitiveType.Sphere, "OriginSporeDecoR", cluster.transform, startBase + new Vector3(rx, 0.08f, -rz * 0.5f), Quaternion.identity, new Vector3(0.36f, 0.18f, 0.36f), capMat);
+
+        // 공중에 밟고 오를 수 있는 탄성 빛버섯 발판 3개 생성
+        const int stepCount = 3;
+        bool useSteepZigzag = gapDist < 4.5f && vertDiff > 1.8f;
+        float[] steepLateralOffsets = { 1.55f, -1.55f, 1.05f };
+
+        for (int i = 1; i <= stepCount; i++)
+        {
+            float t = (float)i / (stepCount + 1);
+            Vector3 stepPos = Vector3.Lerp(startEdge, targetEdge, t);
+
+            if (useSteepZigzag)
+            {
+                stepPos += right * steepLateralOffsets[i - 1];
+                // 시작 발판과 너무 멀지 않으면서 천장 간섭 없이 계단식으로 올라감
+                stepPos.y = startEdge.y + vertDiff * (0.27f * i);
+            }
+            else
+            {
+                stepPos.y = Mathf.Lerp(startEdge.y, targetEdge.y, t) + Mathf.Sin(t * Mathf.PI) * 0.35f;
+            }
+
+            Vector3 stepSize = useSteepZigzag
+                ? new Vector3(1.85f, 0.36f, 1.85f)
+                : new Vector3(Mathf.Clamp(gapDist * 0.24f, 1.35f, 1.95f), 0.36f, Mathf.Clamp(gapDist * 0.24f, 1.35f, 1.95f));
+
+            var stepRoot = new GameObject($"SporeStepMushroom_{i}");
+            stepRoot.transform.SetParent(cluster.transform, false);
+            stepRoot.transform.position = stepPos;
+            stepRoot.transform.rotation = Quaternion.LookRotation(unitDir, Vector3.up);
+
+            // 캐릭터가 안정적으로 디딜 수 있는 평평한 BoxCollider (렌더러 없이 버섯 갓을 감쌈)
+            var box = stepRoot.AddComponent<BoxCollider>();
+            box.size = stepSize;
+            box.center = Vector3.zero;
+
+            var capGo = CreateStaticRigPart(PrimitiveType.Sphere, "MushroomCap", stepRoot.transform, stepPos + Vector3.up * 0.02f, Quaternion.identity, new Vector3(stepSize.x * 1.06f, 0.44f, stepSize.z * 1.06f), capMat);
+            CreateStaticRigPart(PrimitiveType.Cylinder, "MushroomStem", stepRoot.transform, stepPos + Vector3.down * 0.42f, Quaternion.identity, new Vector3(stepSize.x * 0.34f, 0.36f, stepSize.z * 0.34f), stemMat);
+
+            var mushroomComp = stepRoot.AddComponent<HSporeStepMushroom>();
+            mushroomComp.Initialize(capGo != null ? capGo.transform : stepRoot.transform, (i - 1) * 0.09f);
+        }
+    }
+
+    private void SpawnPurifyWindVisuals()
+    {
+        if (_spawnedPurifyRing != null) Destroy(_spawnedPurifyRing);
+
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        var rig = new GameObject($"PurifyWindRig_{gameObject.name}");
+        rig.transform.position = new Vector3(b.center.x, b.max.y + 0.08f, b.center.z);
+        rig.transform.SetParent(transform, true);
+        _spawnedPurifyRing = rig;
+
+        Material auraMat = GetTraitMaterial(E_CardEffect.PurifyWind);
+        CreateStaticRigPart(PrimitiveType.Cylinder, "PurifyPadSeal", rig.transform, rig.transform.position, Quaternion.identity, new Vector3(Mathf.Min(b.size.x, b.size.z) * 0.62f, 0.03f, Mathf.Min(b.size.x, b.size.z) * 0.62f), auraMat);
+    }
+
+    private static GameObject CreateStaticRigPart(PrimitiveType type, string partName, Transform parent, Vector3 worldPos, Quaternion worldRot, Vector3 worldScale, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = partName;
+        var c = go.GetComponent<Collider>();
+        if (c != null)
+        {
+            c.enabled = false;
+            if (Application.isPlaying) Destroy(c);
+            else DestroyImmediate(c);
+        }
+        go.transform.SetParent(parent, false);
+        go.transform.SetPositionAndRotation(worldPos, worldRot);
+        go.transform.localScale = Vector3.one;
+        if (parent != null)
+        {
+            Vector3 ps = parent.lossyScale;
+            go.transform.localScale = new Vector3(
+                Mathf.Abs(ps.x) > 0.001f ? worldScale.x / ps.x : worldScale.x,
+                Mathf.Abs(ps.y) > 0.001f ? worldScale.y / ps.y : worldScale.y,
+                Mathf.Abs(ps.z) > 0.001f ? worldScale.z / ps.z : worldScale.z);
+        }
+        else
+        {
+            go.transform.localScale = worldScale;
+        }
+        var mr = go.GetComponent<Renderer>();
+        if (mr != null && mat != null)
+        {
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        return go;
+    }
+
+    private void PurifyNearbyHazards(bool playVfx, float maxRangeOverride = -1f)
+    {
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+        float extraRange = maxRangeOverride > 0f ? maxRangeOverride : 14.5f;
+        float maxRadius = Mathf.Max(b.extents.x, b.extents.z) + extraRange;
+
+        int newlyPurified = 0;
+        var stageObjects = FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < stageObjects.Length; i++)
+        {
+            if (stageObjects[i] is IForestPurifiable purifiable && !purifiable.IsPurified)
+            {
+                Vector3 pos = stageObjects[i].transform.position;
+                float horizDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(b.center.x, b.center.z));
+                float vertDist = Mathf.Abs(pos.y - b.max.y);
+                if (horizDist <= maxRadius && vertDist <= 7.5f)
+                {
+                    if (purifiable.TryPurify(b.center))
+                    {
+                        if (!_purifiedHazards.Contains(purifiable))
+                            _purifiedHazards.Add(purifiable);
+                        newlyPurified++;
+                        if (playVfx)
+                            HVfxManager.PlayCardInstallVfx(pos + Vector3.up * 0.4f, E_CardEffect.PurifyWind);
+                    }
+                }
+            }
+        }
+
+        if (playVfx && newlyPurified > 0)
+        {
+            HVfxManager.PlayCardInstallVfx(new Vector3(b.center.x, b.max.y + 0.1f, b.center.z), E_CardEffect.PurifyWind);
+        }
     }
 
     private void OnDestroy()
     {
         AllPlatforms.Remove(this);
         ClearSpawnedObjects();
+        if (_activeHoveredPlatform == this)
+        {
+            HideSharedHoverBadge();
+        }
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -2400,7 +3195,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
     private const string SlimeMaterialPath = "Assets/Jong/MT_Slime.mat";
     private static readonly Dictionary<E_CardEffect, Material> _passiveMaterialCache = new Dictionary<E_CardEffect, Material>();
-    private static readonly Collider[] _sharedOverlapBuffer = new Collider[16];
+    private static readonly Collider[] _sharedOverlapBuffer = new Collider[32];
     private static MaterialPropertyBlock _sharedPropBlock;
     public static MaterialPropertyBlock SharedPropBlock => _sharedPropBlock ?? (_sharedPropBlock = new MaterialPropertyBlock());
 
@@ -2443,6 +3238,11 @@ public class PuzzleInteractableObject : MonoBehaviour
             E_CardEffect.Magnet => "M_Passive_BlackHole",
             E_CardEffect.Updraft => "M_Passive_Harpy",
             E_CardEffect.SafetyNet => "M_Passive_GuardianSpider",
+            E_CardEffect.VineZip => "M_Passive_VineZip",
+            E_CardEffect.SporeFloat => "M_Passive_SporeFloat",
+            E_CardEffect.PurifyWind => "M_Passive_PurifyWind",
+            E_CardEffect.VineLadder => "M_Passive_VineLadder",
+            E_CardEffect.AmberShield => "M_Passive_AmberShield",
             _ => null
         };
 
@@ -2530,6 +3330,11 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Updraft: return updraftColor;
             case E_CardEffect.SafetyNet: return safetyNetColor;
             case E_CardEffect.SlowMovingBlock: return slowColor;
+            case E_CardEffect.VineZip: return vineZipColor;
+            case E_CardEffect.SporeFloat: return sporeFloatColor;
+            case E_CardEffect.PurifyWind: return purifyWindColor;
+            case E_CardEffect.VineLadder: return vineLadderColor;
+            case E_CardEffect.AmberShield: return amberShieldColor;
             default: return normalColor;
         }
     }
@@ -2551,8 +3356,17 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
         if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
         _renderer.GetPropertyBlock(_propBlock);
+        Color tintColor = color;
+        if (_isHovered && _renderer.sharedMaterial != null && _renderer.sharedMaterial.shader != null &&
+            (_renderer.sharedMaterial.shader.name.IndexOf("ToonWorldTexture", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+             _renderer.sharedMaterial.shader.name.IndexOf("ToonTextured", System.StringComparison.OrdinalIgnoreCase) >= 0))
+        {
+            // ToonWorldTexture/ToonTextured 위에서도 호버 강조가 선명하도록 밝기를 보정
+            tintColor = new Color(color.r * 1.55f, color.g * 1.55f, color.b * 1.55f, color.a);
+        }
         _propBlock.SetColor("_Color", color);
         _propBlock.SetColor("_BaseColor", color);
+        _propBlock.SetColor("_Tint", tintColor);
         _renderer.SetPropertyBlock(_propBlock);
     }
 
@@ -2587,13 +3401,16 @@ public class PuzzleInteractableObject : MonoBehaviour
     {
         EnsureComponentsCached();
         Collider myCol = GetComponent<Collider>();
+        Vector3 colSize = myCol is BoxCollider boxCol ? boxCol.size : Vector3.one;
+        float safeColX = Mathf.Max(0.0001f, colSize.x);
+        float safeColZ = Mathf.Max(0.0001f, colSize.z);
         Vector3 center = myCol != null ? myCol.bounds.center : transform.position;
 
-        float desiredMaxHalfX = (baseScale.x * multiplier.x) * 0.5f;
-        float desiredMaxHalfZ = (baseScale.z * multiplier.z) * 0.5f;
+        float desiredMaxHalfX = (baseScale.x * safeColX * multiplier.x) * 0.5f;
+        float desiredMaxHalfZ = (baseScale.z * safeColZ * multiplier.z) * 0.5f;
         float maxHalfX = desiredMaxHalfX;
         float maxHalfZ = desiredMaxHalfZ;
-        float halfY = (baseScale.y * multiplier.y) * 0.5f;
+        float halfY = (baseScale.y * colSize.y * multiplier.y) * 0.5f;
 
         // 씬 내 모든 장애물 콜라이더 순회
         var allCols = Object.FindObjectsByType<Collider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
@@ -2625,13 +3442,13 @@ public class PuzzleInteractableObject : MonoBehaviour
                 if (b.min.z > center.z)
                 {
                     float dist = b.min.z - center.z;
-                    float allowedHalf = Mathf.Max(baseScale.z * 0.5f, dist - safetyMargin);
+                    float allowedHalf = Mathf.Max(baseScale.z * safeColZ * 0.5f, dist - safetyMargin);
                     maxHalfZ = Mathf.Min(maxHalfZ, allowedHalf);
                 }
                 else if (b.max.z < center.z)
                 {
                     float dist = center.z - b.max.z;
-                    float allowedHalf = Mathf.Max(baseScale.z * 0.5f, dist - safetyMargin);
+                    float allowedHalf = Mathf.Max(baseScale.z * safeColZ * 0.5f, dist - safetyMargin);
                     maxHalfZ = Mathf.Min(maxHalfZ, allowedHalf);
                 }
             }
@@ -2644,69 +3461,70 @@ public class PuzzleInteractableObject : MonoBehaviour
                 if (b.min.x > center.x)
                 {
                     float dist = b.min.x - center.x;
-                    float allowedHalf = Mathf.Max(baseScale.x * 0.5f, dist - safetyMargin);
+                    float allowedHalf = Mathf.Max(baseScale.x * safeColX * 0.5f, dist - safetyMargin);
                     maxHalfX = Mathf.Min(maxHalfX, allowedHalf);
                 }
                 else if (b.max.x < center.x)
                 {
                     float dist = center.x - b.max.x;
-                    float allowedHalf = Mathf.Max(baseScale.x * 0.5f, dist - safetyMargin);
+                    float allowedHalf = Mathf.Max(baseScale.x * safeColX * 0.5f, dist - safetyMargin);
                     maxHalfX = Mathf.Min(maxHalfX, allowedHalf);
                 }
             }
         }
 
-        Vector3 candidateScale = new Vector3(maxHalfX * 2f, baseScale.y, maxHalfZ * 2f);
-        return RefineScaleWithPhysics(center, candidateScale, baseScale, safetyMargin);
+        Vector3 candidateScale = new Vector3((maxHalfX * 2f) / safeColX, baseScale.y, (maxHalfZ * 2f) / safeColZ);
+        return RefineScaleWithPhysics(center, candidateScale, baseScale, colSize, safetyMargin);
     }
 
-    private Vector3 RefineScaleWithPhysics(Vector3 center, Vector3 candidateScale, Vector3 baseScale, float margin)
+    private bool IsBoxOverlappingObstacle(Collider myCol, Vector3 center, Vector3 scale, Vector3 colSize, float margin)
     {
-        Collider myCol = GetComponent<Collider>();
-        int iterations = 0;
-        while (iterations < 15)
+        Vector3 halfExtents = new Vector3(
+            (scale.x * colSize.x * 0.5f) + margin * 0.5f,
+            scale.y * colSize.y * 0.5f,
+            (scale.z * colSize.z * 0.5f) + margin * 0.5f);
+        int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _sharedOverlapBuffer, transform.rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hitCount; i++)
         {
-            Vector3 halfExtents = new Vector3((candidateScale.x * 0.5f) + margin * 0.5f, candidateScale.y * 0.5f, (candidateScale.z * 0.5f) + margin * 0.5f);
-            var hits = Physics.OverlapBox(center, halfExtents, transform.rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
-            bool hasBlocked = false;
-            for (int i = 0; i < hits.Length; i++)
-            {
-                var h = hits[i];
-                if (h == myCol || h.transform.IsChildOf(transform) || h.isTrigger) continue;
-                if (h.GetComponentInParent<HPlatformerPlayer>() != null) continue;
-                if (h.GetComponentInParent<HPatrolMob>() != null) continue;
-
-                hasBlocked = true;
-                break;
-            }
-
-            if (!hasBlocked) break;
-
-            candidateScale.x = Mathf.Max(baseScale.x, candidateScale.x - 0.08f);
-            candidateScale.z = Mathf.Max(baseScale.z, candidateScale.z - 0.08f);
-            iterations++;
-        }
-
-        return candidateScale;
-    }
-
-    private bool IsScaleNearObstacle(Vector3 candidateScale, float margin)
-    {
-        Collider myCol = GetComponent<Collider>();
-        Vector3 center = myCol != null ? myCol.bounds.center : transform.position;
-        Vector3 halfExtents = new Vector3((candidateScale.x * 0.5f) + margin, candidateScale.y * 0.5f, (candidateScale.z * 0.5f) + margin);
-
-        var hits = Physics.OverlapBox(center, halfExtents, transform.rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < hits.Length; i++)
-        {
-            var h = hits[i];
-            if (h == myCol || h.transform.IsChildOf(transform) || h.isTrigger) continue;
+            var h = _sharedOverlapBuffer[i];
+            if (h == null || h == myCol || h.transform.IsChildOf(transform) || h.isTrigger) continue;
             if (h.GetComponentInParent<HPlatformerPlayer>() != null) continue;
             if (h.GetComponentInParent<HPatrolMob>() != null) continue;
-
             return true;
         }
         return false;
+    }
+
+    private Vector3 RefineScaleWithPhysics(Vector3 center, Vector3 candidateScale, Vector3 baseScale, Vector3 colSize, float margin)
+    {
+        Collider myCol = GetComponent<Collider>();
+        float safeColX = Mathf.Max(0.0001f, colSize.x);
+        float safeColZ = Mathf.Max(0.0001f, colSize.z);
+        // X축과 Z축을 독립적으로 좁혀서 한쪽 옆/뒤 발판이 가까워도 여유 있는 다른 축은 최대한 확장되도록 보장
+        for (int iterations = 0; iterations < 20; iterations++)
+        {
+            if (!IsBoxOverlappingObstacle(myCol, center, candidateScale, colSize, margin))
+                break;
+
+            Vector3 shrunkX = candidateScale;
+            shrunkX.x = Mathf.Max(baseScale.x, candidateScale.x - (0.12f / safeColX));
+            Vector3 shrunkZ = candidateScale;
+            shrunkZ.z = Mathf.Max(baseScale.z, candidateScale.z - (0.12f / safeColZ));
+
+            bool xClear = !IsBoxOverlappingObstacle(myCol, center, shrunkX, colSize, margin);
+            bool zClear = !IsBoxOverlappingObstacle(myCol, center, shrunkZ, colSize, margin);
+            if (xClear && (!zClear || candidateScale.x >= candidateScale.z))
+                candidateScale = shrunkX;
+            else if (zClear)
+                candidateScale = shrunkZ;
+            else
+            {
+                candidateScale.x = shrunkX.x;
+                candidateScale.z = shrunkZ.z;
+            }
+        }
+
+        return candidateScale;
     }
 }
 
@@ -2872,6 +3690,600 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
             yield return null;
         }
         transform.localScale = _targetScale;
+    }
+}
+
+/// <summary>
+/// 요정의 덩굴 매달리기(VineZip) 손잡이 트리거 컴포넌트.
+/// 블럭과 블럭 사이 상단 가지에 감겨 있다가 플레이어 접근/탑승 시 줄 내려오는 모션을 재생한 뒤 잡을 수 있는 상태로 전환됩니다.
+/// 공중에서 손잡이에 닿으면 매달린 채 방향키 입력에 따라 진자 운동하며 스윙하고, 재차 점프 키를 누르면 모인 반동으로 전방 도약합니다.
+/// </summary>
+public class HForestVineGrip : MonoBehaviour
+{
+    private enum E_VineDropState
+    {
+        PreviewDrop,
+        PreviewHold,
+        CoilingUp,
+        CoiledWait,
+        Dropping,
+        Ready
+    }
+
+    private static readonly List<HForestVineGrip> _activeGrips = new List<HForestVineGrip>();
+
+    public static bool IsGrabbableVineNear(Vector3 grabOrigin, float maxDistance = 3.1f)
+    {
+        float sqMax = maxDistance * maxDistance;
+        for (int i = _activeGrips.Count - 1; i >= 0; i--)
+        {
+            var g = _activeGrips[i];
+            if (g == null)
+            {
+                _activeGrips.RemoveAt(i);
+                continue;
+            }
+            if (!g.isActiveAndEnabled || !g._isGrabbable) continue;
+            if ((g.transform.position - grabOrigin).sqrMagnitude <= sqMax)
+                return true;
+        }
+        return false;
+    }
+
+    private Vector3 _sourcePlatformCenter;
+    private float _sourceHalfSpan;
+    private Vector3 _topHookPos;
+    private Vector3 _restGripPos;
+    private Vector3 _coiledGripPos;
+    private Vector3 _targetLandingPos;
+    private PuzzleInteractableObject _targetPlatform;
+    private Transform _ropeTransform;
+    private Transform[] _flowerNodes;
+    private Vector3 _baseNodeScale = new Vector3(0.76f, 0.44f, 0.76f);
+    private float _swayPhase;
+
+    // 진자 운동 물리 상태 (호의 중심: _topHookPos, +각도: 전방 _baseSwingForwardDir 방향)
+    private Vector3 _baseSwingForwardDir = Vector3.forward;
+    private float _ropeLength = 6.2f;
+    private float _swingAngle = 0f;
+    private float _swingAngularVel = 0f;
+    private float _swingYawAngle = 0f;
+    private bool _isPlayerControllingSwing = false;
+
+    private E_VineDropState _state = E_VineDropState.PreviewDrop;
+    private float _stateTimer = 0f;
+    private bool _isGrabbable = false;
+
+    private const float PreviewDropDuration = 0.45f;
+    private const float PreviewHoldDuration = 1.05f;
+    private const float CoilDuration = 0.35f;
+    private const float ApproachDropDuration = 0.40f;
+
+    private const float MaxSwingAngleRad = 52f * Mathf.Deg2Rad;
+    private const float MaxSwingYawRad = 32f * Mathf.Deg2Rad;
+    private const float PendulumGravity = 22.0f;
+    private const float EffectivePendulumLen = 3.8f;
+    private const float PlayerPumpAccel = 6.2f;
+    private const float ResonantPumpBonus = 3.2f;
+
+    public Vector3 SwingForwardDir => Quaternion.AngleAxis(_swingYawAngle * Mathf.Rad2Deg, Vector3.up) * _baseSwingForwardDir;
+    public float SwingAngleRad => _swingAngle;
+    public float SwingAngularVelocity => _swingAngularVel;
+
+    /// <summary>
+    /// 현재 스윙의 순수 전방 반동 강도(0~1)를 반환합니다. 정지·역스윙이면 0에 가깝고, 앞으로 강하게 박차고 나갈 때 1에 가까워집니다.
+    /// </summary>
+    public float ReboundFactor
+    {
+        get
+        {
+            float fwdVelNorm = Mathf.Clamp01(_swingAngularVel / 3.2f);
+            float fwdAngNorm = Mathf.Clamp01(Mathf.Sin(_swingAngle) / Mathf.Max(0.1f, Mathf.Sin(MaxSwingAngleRad)));
+            return Mathf.Clamp01(fwdVelNorm * 0.72f + fwdAngNorm * 0.28f);
+        }
+    }
+
+    public Vector3 GetCurrentRopeDownDirection()
+    {
+        return (Vector3.down * Mathf.Cos(_swingAngle) + SwingForwardDir * Mathf.Sin(_swingAngle)).normalized;
+    }
+
+    public Vector3 GetCurrentSwingTangent()
+    {
+        return (Vector3.up * Mathf.Sin(_swingAngle) + SwingForwardDir * Mathf.Cos(_swingAngle)).normalized;
+    }
+
+    private void OnEnable()
+    {
+        if (!_activeGrips.Contains(this)) _activeGrips.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        _activeGrips.Remove(this);
+        _isPlayerControllingSwing = false;
+    }
+
+    public void Configure(
+        Vector3 sourcePlatformCenter,
+        float sourceHalfSpan,
+        Vector3 topHookPos,
+        Vector3 restGripPos,
+        Vector3 targetLandingPos,
+        PuzzleInteractableObject targetPlatform,
+        Transform ropeTransform,
+        Transform[] flowerNodes = null)
+    {
+        _sourcePlatformCenter = sourcePlatformCenter;
+        _sourceHalfSpan = Mathf.Max(1.0f, sourceHalfSpan);
+        _topHookPos = topHookPos;
+        _restGripPos = restGripPos;
+        _coiledGripPos = topHookPos + Vector3.down * 0.55f;
+        _targetLandingPos = targetLandingPos;
+        _targetPlatform = targetPlatform;
+        _ropeTransform = ropeTransform;
+        _flowerNodes = flowerNodes;
+        _baseNodeScale = transform.localScale;
+        _swayPhase = Mathf.Abs(_restGripPos.x + _restGripPos.z);
+
+        _ropeLength = Mathf.Max(2.2f, (_topHookPos - _restGripPos).magnitude);
+        Vector3 toTarget = _targetLandingPos - _sourcePlatformCenter;
+        toTarget.y = 0f;
+        _baseSwingForwardDir = toTarget.sqrMagnitude > 0.01f ? toTarget.normalized : transform.forward;
+        _swingAngle = 0f;
+        _swingAngularVel = 0f;
+        _swingYawAngle = 0f;
+        _isPlayerControllingSwing = false;
+
+        transform.position = _coiledGripPos;
+        UpdateRopeGeometry(_coiledGripPos);
+
+        var player = HPlatformerPlayer.I;
+        if (IsPlayerNearActivationZone(player))
+            StartDrop(ApproachDropDuration, playVfx: true);
+        else
+            StartPreview();
+    }
+
+    /// <summary>
+    /// 플레이어가 덩굴을 잡는 순간 실제 진입 속도를 진자 각속도로 변환해 스윙을 시작합니다.
+    /// </summary>
+    public void BeginPlayerSwing(Vector3 playerHorizontalVelocity)
+    {
+        _isPlayerControllingSwing = true;
+        _state = E_VineDropState.Ready;
+        _isGrabbable = true;
+        _swingYawAngle = 0f;
+
+        float forwardSpeed = Vector3.Dot(playerHorizontalVelocity, _baseSwingForwardDir);
+        float entryAngVel = Mathf.Clamp(forwardSpeed / EffectivePendulumLen, -2.8f, 3.2f);
+        _swingAngularVel = Mathf.Clamp(_swingAngularVel * 0.35f + entryAngVel, -3.4f, 3.6f);
+    }
+
+    /// <summary>
+    /// 매달린 동안 앞뒤 반동(forwardPump)과 좌우 조향(sidePump)으로 순수 진자 스윙 물리를 갱신합니다.
+    /// </summary>
+    public void StepPlayerSwing(float forwardPump, float sidePump, float dt)
+    {
+        if (dt <= 0f) return;
+
+        if (Mathf.Abs(sidePump) > 0.05f)
+        {
+            _swingYawAngle = Mathf.Clamp(_swingYawAngle + sidePump * 1.15f * dt, -MaxSwingYawRad, MaxSwingYawRad);
+        }
+        else
+        {
+            _swingYawAngle = Mathf.MoveTowards(_swingYawAngle, 0f, 0.55f * dt);
+        }
+
+        float gravTorque = -(PendulumGravity / EffectivePendulumLen) * Mathf.Sin(_swingAngle);
+        float pumpTorque = forwardPump * PlayerPumpAccel;
+        if (Mathf.Abs(forwardPump) > 0.1f && Mathf.Abs(_swingAngularVel) > 0.08f && Mathf.Sign(forwardPump) == Mathf.Sign(_swingAngularVel))
+        {
+            pumpTorque += forwardPump * ResonantPumpBonus;
+        }
+
+        float damping = Mathf.Abs(forwardPump) > 0.1f ? 0.10f : 0.36f;
+        _swingAngularVel += (gravTorque + pumpTorque - _swingAngularVel * damping) * dt;
+        _swingAngularVel = Mathf.Clamp(_swingAngularVel, -3.8f, 3.8f);
+        _swingAngle += _swingAngularVel * dt;
+
+        if (_swingAngle > MaxSwingAngleRad)
+        {
+            _swingAngle = MaxSwingAngleRad;
+            if (_swingAngularVel > 0f) _swingAngularVel = 0f;
+        }
+        else if (_swingAngle < -MaxSwingAngleRad)
+        {
+            _swingAngle = -MaxSwingAngleRad;
+            if (_swingAngularVel < 0f) _swingAngularVel = 0f;
+        }
+
+        ApplyReadySwingTransform(1.08f);
+    }
+
+    /// <summary>
+    /// 덩굴을 놓는 순간의 진자 각도·각속도와 조작 방향만으로 순수 물리 도약 속도를 산출합니다(자동 경로 찾기·목표 좌표 조준 없음).
+    /// </summary>
+    public void ComputePendulumReleaseVelocity(
+        Vector3 moveInputDir,
+        out Vector3 horizontalVelocity,
+        out float upwardVelocity,
+        out bool isForwardSwing,
+        out bool isStrongRebound)
+    {
+        Vector3 fwd = SwingForwardDir;
+        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+        const float releaseRadius = 4.1f;
+
+        // 1) 순수 진자 끝점의 접선 속도 (각속도의 부호와 각도에 따라 전방·후방·정점이 그대로 갈림)
+        float tangentialSpeed = _swingAngularVel * releaseRadius;
+        float pendulumHorizAlongFwd = tangentialSpeed * Mathf.Cos(_swingAngle);
+        float pendulumVert = tangentialSpeed * Mathf.Sin(_swingAngle);
+
+        isForwardSwing = _swingAngularVel > 0.25f;
+        isStrongRebound = _swingAngularVel >= 1.45f && _swingAngle >= -10f * Mathf.Deg2Rad && _swingAngle <= 40f * Mathf.Deg2Rad;
+
+        // 2) 앞으로 흔드는 중 점프 키를 찼을 때만 발차기 반동(+추력) 반영, 멈췄거나 뒤로 흔들 때는 추진력 없음
+        float kickNorm = _swingAngularVel > 0.20f ? Mathf.Clamp01(_swingAngularVel / 2.65f) : 0f;
+        float forwardSpeedAlongPlane = pendulumHorizAlongFwd + kickNorm * 3.8f;
+
+        // 3) 입력 방향 보정(좌우 미세 조향 및 약한 도약 방향 가감)
+        moveInputDir.y = 0f;
+        float inputFwd = moveInputDir.sqrMagnitude > 0.01f ? Vector3.Dot(moveInputDir.normalized, fwd) : 0f;
+        float inputSide = moveInputDir.sqrMagnitude > 0.01f ? Vector3.Dot(moveInputDir.normalized, right) : 0f;
+
+        forwardSpeedAlongPlane += inputFwd * 2.4f;
+        float lateralSpeed = inputSide * 3.4f;
+
+        horizontalVelocity = fwd * forwardSpeedAlongPlane + right * lateralSpeed;
+
+        // 상향 속도: 스윙 상승 구간에서 놓을수록 높고, 정지/역스윙에서 놓으면 짧게 떨어짐
+        float baseJumpOff = isForwardSwing ? Mathf.Lerp(6.2f, 9.2f, kickNorm) : 5.4f;
+        upwardVelocity = Mathf.Clamp(baseJumpOff + Mathf.Max(-1.2f, pendulumVert), 4.6f, 12.8f);
+    }
+
+    /// <summary>
+    /// 플레이어가 점프해 덩굴에서 분리될 때 호출되며, 발 박차는 반작용으로 덩굴이 자연스럽게 여진합니다.
+    /// </summary>
+    public void EndPlayerSwing(bool addRecoilOnJump)
+    {
+        _isPlayerControllingSwing = false;
+        if (addRecoilOnJump)
+        {
+            _swingAngularVel = Mathf.Clamp(_swingAngularVel - 1.15f, -3.2f, 2.5f);
+        }
+    }
+
+    private void StartPreview()
+    {
+        _state = E_VineDropState.PreviewDrop;
+        _stateTimer = 0f;
+        _isGrabbable = false;
+        _swingAngle = 0f;
+        _swingAngularVel = 0f;
+        HVfxManager.PlayCardInstallVfx(_topHookPos, E_CardEffect.VineZip);
+    }
+
+    private void StartDrop(float duration, bool playVfx)
+    {
+        _state = E_VineDropState.Dropping;
+        _stateTimer = 0f;
+        _isGrabbable = false;
+        _swingAngle = 0f;
+        _swingAngularVel = 0f;
+        if (playVfx)
+        {
+            HVfxManager.PlayCardInstallVfx(_topHookPos, E_CardEffect.VineZip);
+            if (HSoundMng.HasClip(SoundClipNames.PlayerClimb))
+                HSoundMng.PlayEffect(SoundClipNames.PlayerClimb);
+        }
+    }
+
+    private bool IsPlayerNearActivationZone(HPlatformerPlayer player)
+    {
+        if (player == null || !player.gameObject.activeInHierarchy || player.IsDying) return false;
+        Vector3 pFoot = player.GetFootPosition();
+        float distSourceH = Vector2.Distance(new Vector2(pFoot.x, pFoot.z), new Vector2(_sourcePlatformCenter.x, _sourcePlatformCenter.z));
+        float distGapH = Vector2.Distance(new Vector2(pFoot.x, pFoot.z), new Vector2(_restGripPos.x, _restGripPos.z));
+        bool inHeightBand = pFoot.y >= _sourcePlatformCenter.y - 2.0f && pFoot.y <= _topHookPos.y + 1.0f;
+        return inHeightBand && (distSourceH <= _sourceHalfSpan + 2.8f || distGapH <= 4.2f);
+    }
+
+    private bool ShouldResetToCoiled(HPlatformerPlayer player)
+    {
+        if (player == null || !player.gameObject.activeInHierarchy || player.IsDying) return true;
+        if (player.IsHoldingVineGrip(transform)) return false;
+        Vector3 pFoot = player.GetFootPosition();
+        float distSourceH = Vector2.Distance(new Vector2(pFoot.x, pFoot.z), new Vector2(_sourcePlatformCenter.x, _sourcePlatformCenter.z));
+        return distSourceH > _sourceHalfSpan + 5.5f;
+    }
+
+    private void TryGrabPlayer(HPlatformerPlayer player)
+    {
+        if (!_isGrabbable || player == null || !player.CanGrabVine || player.IsGrounded) return;
+        if (player.GetFootPosition().y < transform.position.y - 3.10f || player.Velocity.y < -12.0f) return;
+
+        float chestDist = Vector3.Distance(player.transform.position + Vector3.up * 1.15f, transform.position);
+        float handDist = Vector3.Distance(player.transform.position + Vector3.up * 1.55f, transform.position);
+        if (Mathf.Min(chestDist, handDist) <= 1.75f)
+        {
+            player.EnterVineHang(transform, _targetLandingPos, _targetPlatform);
+        }
+    }
+
+    private void ApplyReadySwingTransform(float nodeScaleMult)
+    {
+        Vector3 ropeDown = GetCurrentRopeDownDirection();
+        Vector3 gripPos = _topHookPos + ropeDown * _ropeLength;
+        transform.position = gripPos;
+        transform.localScale = _baseNodeScale * nodeScaleMult;
+
+        Vector3 forwardTilt = GetCurrentSwingTangent();
+        Quaternion baseAlign = Quaternion.LookRotation(forwardTilt, -ropeDown);
+        float gentleRoll = Mathf.Sin(Time.time * 2.4f + _swayPhase) * 4f;
+        transform.rotation = baseAlign * Quaternion.Euler(0f, 0f, gentleRoll);
+        UpdateRopeGeometry(gripPos);
+    }
+
+    private void Update()
+    {
+        var player = HPlatformerPlayer.I;
+        float dt = Time.deltaTime;
+        _stateTimer += dt;
+        Vector3 targetPos = _restGripPos;
+        float nodeScaleMult = 1f;
+        bool handledByReadySwing = false;
+
+        switch (_state)
+        {
+            case E_VineDropState.PreviewDrop:
+            {
+                float t = Mathf.Clamp01(_stateTimer / PreviewDropDuration);
+                targetPos = Vector3.Lerp(_coiledGripPos, _restGripPos, t);
+                nodeScaleMult = Mathf.Lerp(0.60f, 1.0f, t);
+                _isGrabbable = (t >= 0.60f);
+
+                if (IsPlayerNearActivationZone(player))
+                {
+                    if (t >= 1f) _state = E_VineDropState.Ready;
+                }
+                else if (t >= 1f)
+                {
+                    _state = E_VineDropState.PreviewHold;
+                    _stateTimer = 0f;
+                    _isGrabbable = true;
+                }
+                break;
+            }
+            case E_VineDropState.PreviewHold:
+            {
+                targetPos = _restGripPos;
+                if (IsPlayerNearActivationZone(player))
+                {
+                    _state = E_VineDropState.Ready;
+                    _stateTimer = 0f;
+                    _isGrabbable = true;
+                }
+                else if (_stateTimer >= PreviewHoldDuration)
+                {
+                    _state = E_VineDropState.CoilingUp;
+                    _stateTimer = 0f;
+                    _isGrabbable = false;
+                }
+                break;
+            }
+            case E_VineDropState.CoilingUp:
+            {
+                float t = Mathf.Clamp01(_stateTimer / CoilDuration);
+                targetPos = Vector3.Lerp(_restGripPos, _coiledGripPos, t);
+                nodeScaleMult = Mathf.Lerp(1.0f, 0.58f, t);
+                _isGrabbable = false;
+                _swingAngle = Mathf.Lerp(_swingAngle, 0f, dt * 8f);
+                _swingAngularVel = 0f;
+                if (IsPlayerNearActivationZone(player))
+                {
+                    StartDrop(ApproachDropDuration, playVfx: true);
+                }
+                else if (t >= 1f)
+                {
+                    _state = E_VineDropState.CoiledWait;
+                    _stateTimer = 0f;
+                }
+                break;
+            }
+            case E_VineDropState.CoiledWait:
+            {
+                float pulse = 0.58f + Mathf.Sin(Time.time * 3.2f) * 0.05f;
+                targetPos = _coiledGripPos + Vector3.up * (Mathf.Sin(Time.time * 2.4f) * 0.05f);
+                nodeScaleMult = pulse;
+                _isGrabbable = false;
+                if (IsPlayerNearActivationZone(player))
+                {
+                    StartDrop(ApproachDropDuration, playVfx: true);
+                }
+                break;
+            }
+            case E_VineDropState.Dropping:
+            {
+                float t = Mathf.Clamp01(_stateTimer / ApproachDropDuration);
+                targetPos = Vector3.Lerp(_coiledGripPos, _restGripPos, t);
+                nodeScaleMult = Mathf.Lerp(0.62f, 1.0f, t);
+                if (!_isGrabbable && t >= 0.50f)
+                {
+                    _isGrabbable = true;
+                    HVfxManager.PlayCardInstallVfx(_restGripPos, E_CardEffect.VineZip);
+                }
+                if (t >= 1f)
+                {
+                    _state = E_VineDropState.Ready;
+                    _stateTimer = 0f;
+                    _isGrabbable = true;
+                    _swingAngle = 0.06f;
+                    _swingAngularVel = 0.25f;
+                }
+                break;
+            }
+            case E_VineDropState.Ready:
+            {
+                _isGrabbable = true;
+                handledByReadySwing = true;
+                bool isGrabbed = player != null && player.IsHoldingVineGrip(transform);
+
+                if (isGrabbed)
+                {
+                    // 매달린 동안의 진자 물리는 HPlatformerPlayer.UpdateVineHanging -> StepPlayerSwing 이 전담
+                    if (!_isPlayerControllingSwing)
+                    {
+                        StepPlayerSwing(0f, 0f, dt);
+                    }
+                }
+                else
+                {
+                    _isPlayerControllingSwing = false;
+                    // 대기·분리 후에는 자연스러운 산들바람 진자 운동 + 잔여 반동 서서히 감쇠
+                    float gravTorque = -(PendulumGravity / EffectivePendulumLen) * Mathf.Sin(_swingAngle);
+                    float breezeTorque = Mathf.Sin(Time.time * 1.95f + _swayPhase) * 0.42f;
+                    _swingAngularVel += (gravTorque + breezeTorque - _swingAngularVel * 0.72f) * dt;
+                    _swingAngle = Mathf.Clamp(_swingAngle + _swingAngularVel * dt, -MaxSwingAngleRad, MaxSwingAngleRad);
+                    float idlePulse = 1.0f + Mathf.Sin(Time.time * 4.2f) * 0.06f;
+                    ApplyReadySwingTransform(idlePulse);
+                }
+
+                if (ShouldResetToCoiled(player))
+                {
+                    _isPlayerControllingSwing = false;
+                    _state = E_VineDropState.CoilingUp;
+                    _stateTimer = 0f;
+                    _isGrabbable = false;
+                }
+                break;
+            }
+        }
+
+        if (!handledByReadySwing)
+        {
+            transform.position = targetPos;
+            transform.localScale = _baseNodeScale * nodeScaleMult;
+            float bob = Mathf.Sin(Time.time * 2.2f + _swayPhase) * 0.04f;
+            transform.localRotation = Quaternion.Euler(0f, Time.time * (_isGrabbable ? 54f : 18f), bob * 35f);
+            UpdateRopeGeometry(targetPos);
+        }
+
+        TryGrabPlayer(player);
+    }
+
+    private void UpdateRopeGeometry(Vector3 currentGripPos)
+    {
+        if (_ropeTransform == null) return;
+        Vector3 span = _topHookPos - currentGripPos;
+        float len = Mathf.Max(0.18f, span.magnitude);
+        _ropeTransform.position = (_topHookPos + currentGripPos) * 0.5f;
+        Quaternion ropeAlign = span.sqrMagnitude > 0.0001f ? Quaternion.FromToRotation(Vector3.up, span) : Quaternion.identity;
+        _ropeTransform.rotation = ropeAlign;
+        _ropeTransform.localScale = new Vector3(0.22f, len * 0.5f, 0.22f);
+
+        if (_flowerNodes != null)
+        {
+            for (int i = 0; i < _flowerNodes.Length; i++)
+            {
+                var fn = _flowerNodes[i];
+                if (fn == null) continue;
+                float t = (i + 1f) / (_flowerNodes.Length + 0.35f);
+                Vector3 spinePos = Vector3.Lerp(_topHookPos, currentGripPos, t);
+                fn.position = spinePos;
+                fn.rotation = ropeAlign * Quaternion.Euler(0f, i * 95f, 0f);
+                fn.localScale = Vector3.one * Mathf.Clamp01((len - 0.35f) / 1.4f);
+            }
+        }
+    }
+
+    private void OnTriggerStay(Collider other)
+    {
+        if (!_isGrabbable) return;
+        var player = other.GetComponent<HPlatformerPlayer>() ?? other.GetComponentInParent<HPlatformerPlayer>();
+        TryGrabPlayer(player);
+    }
+}
+
+/// <summary>
+/// 빛버섯의 포자 계단(SporeFloat) 카드가 공중에 피워 올리는 개별 버섯 발판.
+/// 순차적으로 피어나며 플레이어가 밟을 때 탄성 있는 갓 스쿼시 연출을 보여줍니다.
+/// </summary>
+public class HSporeStepMushroom : MonoBehaviour
+{
+    private Transform _capTransform;
+    private Collider _stepCollider;
+    private Vector3 _baseCapScale = Vector3.one;
+    private float _delayTimer;
+    private float _bloomElapsed;
+    private bool _wasPlayerOnCap;
+    private float _squashTimer;
+
+    private const float BloomDuration = 0.24f;
+
+    public void Initialize(Transform capTransform, float delay)
+    {
+        _capTransform = capTransform;
+        _stepCollider = GetComponent<Collider>();
+        _delayTimer = Mathf.Max(0f, delay);
+        if (_capTransform != null)
+            _baseCapScale = _capTransform.localScale;
+        transform.localScale = Vector3.zero;
+    }
+
+    private void Update()
+    {
+        float dt = Time.deltaTime;
+        if (_delayTimer > 0f)
+        {
+            _delayTimer -= dt;
+            return;
+        }
+
+        if (_bloomElapsed < BloomDuration)
+        {
+            _bloomElapsed = Mathf.Min(BloomDuration, _bloomElapsed + dt);
+            float t = _bloomElapsed / BloomDuration;
+            transform.localScale = Vector3.one * Mathf.Lerp(0.05f, 1f, t);
+            return;
+        }
+
+        if (_capTransform == null) return;
+
+        var player = HPlatformerPlayer.I;
+        bool isPlayerOnCap = false;
+        if (player != null && player.IsGrounded && _stepCollider != null)
+        {
+            Vector3 foot = player.GetFootPosition();
+            Bounds b = _stepCollider.bounds;
+            isPlayerOnCap = foot.y >= b.max.y - 0.25f && foot.y <= b.max.y + 0.30f &&
+                foot.x >= b.min.x - 0.3f && foot.x <= b.max.x + 0.3f &&
+                foot.z >= b.min.z - 0.3f && foot.z <= b.max.z + 0.3f;
+        }
+
+        if (isPlayerOnCap && !_wasPlayerOnCap)
+        {
+            _squashTimer = 0.22f;
+            HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.15f, E_CardEffect.SporeFloat);
+        }
+        _wasPlayerOnCap = isPlayerOnCap;
+
+        if (_squashTimer > 0f)
+        {
+            _squashTimer = Mathf.Max(0f, _squashTimer - dt);
+            float p = _squashTimer / 0.22f;
+            float sq = Mathf.Sin(p * Mathf.PI) * 0.28f;
+            _capTransform.localScale = new Vector3(
+                _baseCapScale.x * (1f + sq * 0.45f),
+                _baseCapScale.y * Mathf.Max(0.45f, 1f - sq),
+                _baseCapScale.z * (1f + sq * 0.45f));
+        }
+        else
+        {
+            float idle = 1f + Mathf.Sin(Time.time * 3.2f) * 0.03f;
+            _capTransform.localScale = new Vector3(_baseCapScale.x * idle, _baseCapScale.y, _baseCapScale.z * idle);
+        }
     }
 }
 

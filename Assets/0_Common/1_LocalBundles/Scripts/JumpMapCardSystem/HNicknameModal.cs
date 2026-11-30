@@ -13,12 +13,22 @@ public class HNicknameModal : MonoBehaviour
     private static HNicknameModal _instance;
     public static bool IsOpen => _instance != null && _instance._root != null && _instance._root.activeSelf;
 
+    /// <summary>외부(무응답 자동 타이틀 복귀 등)에서 콜백 실행 없이 모달을 즉시 닫습니다.</summary>
+    public static void ForceClose()
+    {
+        if (_instance == null) return;
+        _instance._onDone = null;
+        if (_instance._root != null && _instance._root.activeSelf)
+            _instance._root.SetActive(false);
+    }
+
     private GameObject _root;
     private TMP_InputField _inputField;
     private TextMeshProUGUI _errorText;
     private TMP_FontAsset _fontAsset;
     private Action _onDone;
 
+    private GameObject _btnCloseX;
     private GameObject _btnSkip;
     private GameObject _btnCancel;
 
@@ -52,6 +62,7 @@ public class HNicknameModal : MonoBehaviour
 
     private void UpdateButtons(bool isRequired)
     {
+        if (_btnCloseX != null) _btnCloseX.SetActive(!isRequired);
         if (_btnSkip != null) _btnSkip.SetActive(isRequired);
         if (_btnCancel != null) _btnCancel.SetActive(!isRequired);
     }
@@ -61,7 +72,16 @@ public class HNicknameModal : MonoBehaviour
         string raw = _inputField != null ? _inputField.text : string.Empty;
         if (string.IsNullOrWhiteSpace(raw))
         {
-            raw = HClearRecordBoard.HasNickName ? HClearRecordBoard.NickName : HClearRecordBoard.DefaultNickName;
+            if (HClearRecordBoard.HasNickName)
+            {
+                raw = HClearRecordBoard.NickName;
+            }
+            else
+            {
+                if (_errorText != null) _errorText.text = $"닉네임은 {HClearRecordBoard.MinNickNameLength}자 이상 입력해주세요.";
+                if (_inputField != null) _inputField.ActivateInputField();
+                return;
+            }
         }
 
         if (!HClearRecordBoard.TrySetNickName(raw, out string error))
@@ -86,8 +106,19 @@ public class HNicknameModal : MonoBehaviour
 
     private void SkipWithDefault()
     {
-        // 기본 이름 사용: 기본 닉네임 설정 후 게임 진행
-        HClearRecordBoard.TrySetNickName(HClearRecordBoard.DefaultNickName, out _);
+        // 기본 이름이 이미 랭킹에 존재하면 통과시키지 않고 새 이름을 입력하도록 안내
+        if (!HClearRecordBoard.TrySetNickName(HClearRecordBoard.DefaultNickName, out string error))
+        {
+            if (_errorText != null)
+            {
+                _errorText.text = string.IsNullOrEmpty(error)
+                    ? "이미 존재하는 닉네임입니다. 다른 이름을 입력해주세요."
+                    : $"기본 이름('{HClearRecordBoard.DefaultNickName}')이 {error} 새 이름을 입력해주세요.";
+            }
+            if (_inputField != null) _inputField.ActivateInputField();
+            return;
+        }
+
         string defaultName = HClearRecordBoard.NickName;
         HRenewGuideDialogue.Show($"{defaultName} 님, 제 목소리가 들리십니까. 앞으로 잘 부탁드립니다.", 3.5f, false, "수습 기사 토마스", "Vo_Guide_Welcome");
         CloseModal(invokeCallback: true);
@@ -155,8 +186,8 @@ public class HNicknameModal : MonoBehaviour
         Stretch(ribbonTitle.rectTransform);
         CreateText("Guide", window.transform, "수습 기사 토마스를 조종할 지휘관님의 이름을 알려주세요. (1~10자)", 21f, HDungeonUITheme.Parchment, new Vector2(0f, 128f), new Vector2(620f, 36f));
 
-        // 닫기 X 버튼 (인게임 PF_R_SettingsModal과 동일 위치/크기)
-        CreateButton("Btn_CloseX", window.transform, "<b><color=#FFE7B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(315f, 196f), new Vector2(62f, 60f), Cancel, 26f);
+        // 닫기 X 버튼 (인게임 PF_R_SettingsModal과 동일 위치/크기, 필수 등록 상태에서는 우회 방지를 위해 숨김)
+        _btnCloseX = CreateButton("Btn_CloseX", window.transform, "<b><color=#FFE7B3>X</color></b>", HDungeonUITheme.ButtonStyle.Icon, new Vector2(315f, 196f), new Vector2(62f, 60f), Cancel, 26f);
 
         BuildInputField(window.transform);
 

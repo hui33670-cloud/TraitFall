@@ -37,6 +37,17 @@ public class HStageStatusHUD : MonoBehaviour
     private int _totalCrystals = 3;
     private float _stageStartZ = 0f;
     private float _stageGoalZ = 50f;
+    private float _lastProgressWidth = -1f;
+    private int _lastProgressPct = -1;
+    private int _lastStatsMinutes = -1;
+    private int _lastStatsSeconds = -1;
+    private int _lastStatsDeaths = -1;
+    private bool _isQuestStaticDirty = true;
+    private int _lastQuestDeaths = -1;
+    private int _lastQuestMaxDeaths = -1;
+    private int _lastQuestRemainSeconds = int.MinValue;
+    private bool _lastQuestHasTimeGoal;
+    private int _lastQuestHeaderState = -1;
 
     // --- 스테이지 퀘스트(별 3개 목표) ---
     private int _questStageNumber;
@@ -107,7 +118,11 @@ public class HStageStatusHUD : MonoBehaviour
         if (HGameInstance.I != null && (!HGameInstance.I.isGameStarted || HGameInstance.I.isPaused))
             return;
 
-        if (HTutorialVideoGuide.IsTutorialActive)
+        if (HTutorialVideoGuide.IsTutorialActive
+            || HStage1InteractiveTutorial.IsTimerPaused
+            || HRenewSettingsModal.IsOpen
+            || HDungeonSettingsModal.IsOpen
+            || HDungeonStoryIntroCutscene.IsPlaying)
             return;
 
         _elapsedTime += Time.deltaTime;
@@ -407,7 +422,7 @@ public class HStageStatusHUD : MonoBehaviour
         float bestSqrDist = float.MaxValue;
 
         int preferredCourseNumber = GameScene.I != null
-            ? ((Mathf.Max(1, GameScene.I.currentStageNumber) - 1) % 6) + 1
+            ? ((Mathf.Max(1, GameScene.I.LocalStageNumber) - 1) % 6) + 1
             : -1;
         bool matchedCourseHierarchy = false;
 
@@ -457,6 +472,8 @@ public class HStageStatusHUD : MonoBehaviour
 
     private void UpdateProgressDisplay()
     {
+        if (_progressBarFill == null && _progressPercentText == null) return;
+
         var player = HPlatformerPlayer.I;
         if (player == null) return;
 
@@ -466,14 +483,23 @@ public class HStageStatusHUD : MonoBehaviour
         if (_progressBarFill != null && _progressBarFill.transform.parent is RectTransform bgRect)
         {
             float fullWidth = bgRect.rect.width > 10f ? bgRect.rect.width : 380f;
-            _progressBarFill.rectTransform.sizeDelta = new Vector2(fullWidth * progress, 0f);
-            _progressBarFill.color = Color.Lerp(new Color(0.96f, 0.56f, 0.14f, 1f), new Color(1.0f, 0.86f, 0.28f, 1f), progress);
+            float fillWidth = fullWidth * progress;
+            if (Mathf.Abs(fillWidth - _lastProgressWidth) > 0.05f)
+            {
+                _lastProgressWidth = fillWidth;
+                _progressBarFill.rectTransform.sizeDelta = new Vector2(fillWidth, 0f);
+                _progressBarFill.color = Color.Lerp(new Color(0.96f, 0.56f, 0.14f, 1f), new Color(1.0f, 0.86f, 0.28f, 1f), progress);
+            }
         }
 
         if (_progressPercentText != null)
         {
             int pct = Mathf.RoundToInt(progress * 100f);
-            _progressPercentText.text = $"<b>{pct}%</b>";
+            if (pct != _lastProgressPct)
+            {
+                _lastProgressPct = pct;
+                _progressPercentText.text = $"<b>{pct}%</b>";
+            }
         }
     }
 
@@ -544,6 +570,14 @@ public class HStageStatusHUD : MonoBehaviour
     {
         _elapsedTime = 0f;
         _deathCount = 0;
+        _lastProgressWidth = -1f;
+        _lastProgressPct = -1;
+        _lastStatsMinutes = -1;
+        _lastStatsSeconds = -1;
+        _lastStatsDeaths = -1;
+        _lastQuestDeaths = -1;
+        _lastQuestRemainSeconds = int.MinValue;
+        _lastQuestHeaderState = -1;
         RefreshCourseBounds();
         UpdateProgressDisplay();
         UpdateStatsDisplay();
@@ -557,14 +591,19 @@ public class HStageStatusHUD : MonoBehaviour
 
     private void UpdateStatsDisplay()
     {
-        EnsureKoreanFont();
-        int minutes = Mathf.FloorToInt(_elapsedTime / 60f);
-        int seconds = Mathf.FloorToInt(_elapsedTime % 60f);
-
         if (timerText != null)
         {
-            if (_koreanFont != null) timerText.font = _koreanFont;
-            timerText.text = $"<b><color=#FDE68A>시간</color> <color=#FFFFFF>{minutes:00}:{seconds:00}</color>   <color=#786854>|</color>   <color=#FDE68A>추락</color> <color=#FCA5A5>{_deathCount}회</color></b>";
+            int minutes = Mathf.FloorToInt(_elapsedTime / 60f);
+            int seconds = Mathf.FloorToInt(_elapsedTime % 60f);
+            if (minutes != _lastStatsMinutes || seconds != _lastStatsSeconds || _deathCount != _lastStatsDeaths)
+            {
+                EnsureKoreanFont();
+                _lastStatsMinutes = minutes;
+                _lastStatsSeconds = seconds;
+                _lastStatsDeaths = _deathCount;
+                if (_koreanFont != null && timerText.font != _koreanFont) timerText.font = _koreanFont;
+                timerText.text = $"<b><color=#FDE68A>시간</color> <color=#FFFFFF>{minutes:00}:{seconds:00}</color>   <color=#786854>|</color>   <color=#FDE68A>추락</color> <color=#FCA5A5>{_deathCount}회</color></b>";
+            }
         }
 
         UpdateQuestTracker();
@@ -593,6 +632,11 @@ public class HStageStatusHUD : MonoBehaviour
         _questParTime = parTime;
         _questMaxDeaths = Mathf.Max(0, maxDeaths);
         _questActive = true;
+        _isQuestStaticDirty = true;
+        _lastQuestDeaths = -1;
+        _lastQuestMaxDeaths = -1;
+        _lastQuestRemainSeconds = int.MinValue;
+        _lastQuestHeaderState = -1;
 
         if (FindFirstObjectByType<HRenewStageHUD>() == null && _questPanel == null)
             CreateQuestPanel();
@@ -794,40 +838,59 @@ public class HStageStatusHUD : MonoBehaviour
         const string Lost = "<color=#7F1D1D>☆</color>";
         const string Grey = "<color=#6B6256>☆</color>";
 
-        // ★1 클리어
-        _questLabels[0].text = $"{Gold} 골인 지점 도달";
-        _questStates[0].text = "<color=#D6CBB8>진행 중</color>";
+        // ★1 클리어 (고정 행)
+        if (_isQuestStaticDirty)
+        {
+            _isQuestStaticDirty = false;
+            _questLabels[0].text = $"{Gold} 골인 지점 도달";
+            _questStates[0].text = "<color=#D6CBB8>진행 중</color>";
+        }
 
-        // ★2 추락 횟수
+        // ★2 추락 횟수 (값 변경 시에만 갱신)
         bool isDeathOk = _deathCount <= _questMaxDeaths;
-        _questLabels[1].text = $"{(isDeathOk ? Gold : Lost)} {GoalDeathLabel()}";
-        _questStates[1].text = isDeathOk
-            ? $"<b><color=#86EFAC>{_deathCount}/{_questMaxDeaths}</color></b>"
-            : "<b><color=#F87171>실패</color></b>";
-
-        // ★3 기준 시간
-        bool isTimeOk = false;
-        if (_questParTime > 0f)
+        if (_deathCount != _lastQuestDeaths || _questMaxDeaths != _lastQuestMaxDeaths)
         {
-            float remain = _questParTime - _elapsedTime;
-            isTimeOk = remain >= 0f;
-            _questLabels[2].text = $"{(isTimeOk ? Gold : Lost)} {GoalTimeLabel()}";
-            string remainColor = remain > 10f ? "#86EFAC" : "#FCD34D";
-            _questStates[2].text = isTimeOk
-                ? $"<b><color={remainColor}>남은 {FormatTime(Mathf.Ceil(remain))}</color></b>"
-                : "<b><color=#F87171>시간 초과</color></b>";
-        }
-        else
-        {
-            _questLabels[2].text = $"{Grey} 시간 목표 없음";
-            _questStates[2].text = "";
+            _lastQuestDeaths = _deathCount;
+            _lastQuestMaxDeaths = _questMaxDeaths;
+            _questLabels[1].text = $"{(isDeathOk ? Gold : Lost)} {GoalDeathLabel()}";
+            _questStates[1].text = isDeathOk
+                ? $"<b><color=#86EFAC>{_deathCount}/{_questMaxDeaths}</color></b>"
+                : "<b><color=#F87171>실패</color></b>";
         }
 
-        // 헤더: 아직 지킬 수 있는 별 개수를 한눈에 (잃은 별은 빈 별)
+        // ★3 기준 시간 (초 단위 변경 시에만 갱신)
+        bool hasTimeGoal = _questParTime > 0f;
+        int ceilRemain = hasTimeGoal ? Mathf.CeilToInt(_questParTime - _elapsedTime) : 0;
+        bool isTimeOk = hasTimeGoal && ceilRemain >= 0;
+        if (hasTimeGoal != _lastQuestHasTimeGoal || (hasTimeGoal && ceilRemain != _lastQuestRemainSeconds))
+        {
+            _lastQuestHasTimeGoal = hasTimeGoal;
+            _lastQuestRemainSeconds = ceilRemain;
+            if (hasTimeGoal)
+            {
+                _questLabels[2].text = $"{(isTimeOk ? Gold : Lost)} {GoalTimeLabel()}";
+                string remainColor = ceilRemain > 10 ? "#86EFAC" : "#FCD34D";
+                _questStates[2].text = isTimeOk
+                    ? $"<b><color={remainColor}>남은 {FormatTime(ceilRemain)}</color></b>"
+                    : "<b><color=#F87171>시간 초과</color></b>";
+            }
+            else
+            {
+                _questLabels[2].text = $"{Grey} 시간 목표 없음";
+                _questStates[2].text = "";
+            }
+        }
+
+        // 헤더: 아직 지킬 수 있는 별 개수를 한눈에 (상태 변경 시에만 갱신)
         if (_questHeaderText != null)
         {
-            string stars = Gold + (isDeathOk ? Gold : Lost) + (isTimeOk ? Gold : (_questParTime > 0f ? Lost : Grey));
-            _questHeaderText.text = $"<b><color=#FDE68A>퀘스트</color></b>  {stars}";
+            int headerState = (isDeathOk ? 2 : 0) | (isTimeOk ? 4 : (hasTimeGoal ? 1 : 0));
+            if (headerState != _lastQuestHeaderState)
+            {
+                _lastQuestHeaderState = headerState;
+                string stars = Gold + (isDeathOk ? Gold : Lost) + (isTimeOk ? Gold : (hasTimeGoal ? Lost : Grey));
+                _questHeaderText.text = $"<b><color=#FDE68A>퀘스트</color></b>  {stars}";
+            }
         }
     }
 
@@ -896,5 +959,12 @@ public class HStageStatusHUD : MonoBehaviour
     {
         if (I == this) I = null;
         HPlatformerPlayer.OnRespawned -= HandlePlayerRespawn;
+        StopAllCoroutines();
+        if (_centerBannerGroup != null) _centerBannerGroup.DOKill();
+        if (_centerBannerRoot != null) _centerBannerRoot.transform.DOKill();
+        if (_questBodyRect != null) _questBodyRect.DOKill();
+        if (_questBodyGroup != null) _questBodyGroup.DOKill();
+        if (_questArrow != null) _questArrow.rectTransform.DOKill();
+        if (_questPanel != null) _questPanel.transform.DOKill();
     }
 }

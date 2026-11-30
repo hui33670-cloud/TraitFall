@@ -85,9 +85,10 @@ public class PuzzlePlatformToolWindow : EditorWindow
         (E_CardEffect.Float, "부유 (공중 부양 엘리베이터)"),
         (E_CardEffect.Catapult, "대각 발사대 (45도 포물선 사출)"),
         (E_CardEffect.Updraft, "상승 기류 (체공 및 부드러운 활공)"),
-        (E_CardEffect.Magnet, "마그넷 (플레이어 유인 자기장)"),
-        (E_CardEffect.SafetyNet, "세이프티 네트 (하단 거대 추락 방지망)"),
-        (E_CardEffect.Rotate, "회전 (360도 회전 타이밍 발판)")
+        (E_CardEffect.VineZip, "덩굴 매달리기 (블럭 사이 스윙)"),
+        (E_CardEffect.SporeFloat, "포자 계단 (공중 버섯 발판 3개 생성)"),
+        (E_CardEffect.PurifyWind, "정화 순풍 (함정 정화+순풍 버프)"),
+        (E_CardEffect.AmberShield, "호박 돌진방패 (1회 방어+민첩 버프)")
     };
 
     private void EnsureStageDatabase()

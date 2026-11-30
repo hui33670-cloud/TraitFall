@@ -116,13 +116,20 @@ Shader "TraitFall/ToonLavaTexture"
             }
 
             struct Attributes { float4 positionOS:POSITION; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half fog:TEXCOORD1; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half fog:TEXCOORD1; float3 positionLS:TEXCOORD2; };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS;
+                float4x4 m = GetObjectToWorldMatrix();
+                float3 objScale = float3(
+                    length(float3(m[0][0], m[1][0], m[2][0])),
+                    length(float3(m[0][1], m[1][1], m[2][1])),
+                    length(float3(m[0][2], m[1][2], m[2][2]))
+                );
+                o.positionLS = v.positionOS.xyz * objScale;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -130,7 +137,7 @@ Shader "TraitFall/ToonLavaTexture"
             half4 frag(Varyings i) : SV_Target
             {
                 float t = _Time.y;
-                float2 uv = i.positionWS.xz / max(_TileSize, 0.01);
+                float2 uv = i.positionLS.xz / max(_TileSize, 0.01);
                 uv += _FlowSpeed.xy * t;
                 // gentle liquid wobble (keeps the painted shapes crisp)
                 float2 wob = float2(sin(uv.y * _WobbleScale * 6.2831 + t * _WobbleSpeed),
@@ -149,7 +156,7 @@ Shader "TraitFall/ToonLavaTexture"
                 col += _GlowColor.rgb * g * _GlowStrength * pulse;
 
             #if defined(_LAVA_BUBBLES)
-                col = ApplyBubbles(col, i.positionWS.xz, t);
+                col = ApplyBubbles(col, i.positionLS.xz, t);
             #endif
 
                 col = MixFog(col, i.fog);

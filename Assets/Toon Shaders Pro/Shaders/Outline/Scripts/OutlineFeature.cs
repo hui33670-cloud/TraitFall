@@ -330,6 +330,15 @@ namespace ToonShadersPro.URP
             public void Dispose()
             {
                 tempTexHandle?.Release();
+                maskedObjectsHandle?.Release();
+                tempTexHandle = null;
+                maskedObjectsHandle = null;
+                CoreUtils.Destroy(material);
+                CoreUtils.Destroy(maskMaterial);
+                CoreUtils.Destroy(hullMaterial);
+                material = null;
+                maskMaterial = null;
+                hullMaterial = null;
             }
 
 #if UNITY_6000_0_OR_NEWER

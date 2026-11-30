@@ -81,6 +81,9 @@ public class HTutorialVideoGuide : MonoBehaviour
     // 탭 버튼들
     private Image[] _tabBgs = new Image[3];
     private TextMeshProUGUI[] _tabTexts = new TextMeshProUGUI[3];
+    private GameObject _prevArrowBtn;
+    private GameObject _nextArrowBtn;
+    private GameObject _startDungeonBtn;
     private TextMeshProUGUI _nextBtnText;
 
     // 3D 스테이지 참조
@@ -116,7 +119,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         {
             tabTitle = "3. 카드 설치 & 도약",
             headerTitle = "CH.03 특성 카드 설치 & 슈퍼 도약 상호작용",
-            subtitle = "아래의 <color=#4ADE80><b>[특성 카드]</b></color>를 발판에 놓아주시면, 마법의 힘으로 높은 곳까지 단번에 도약할 수 있습니다."
+            subtitle = "아래의 <color=#4ADE80><b>[특성 카드]</b></color>를 발판에 놓아주시면, 마법의 힘으로 높은 곳까지 단번에 도약할 수 있습니다. <color=#FF7878><b>(단, 움직이는 발판에는 카드 배치 불가)</b></color>"
         }
     };
 
@@ -157,6 +160,7 @@ public class HTutorialVideoGuide : MonoBehaviour
             if (kb.rKey.wasPressedThisFrame) rPressed = true;
         }
 #endif
+#if ENABLE_LEGACY_INPUT_MANAGER
         if (!enterPressed && !escPressed && !leftPressed && !rightPressed && !rPressed)
         {
             try
@@ -169,6 +173,7 @@ public class HTutorialVideoGuide : MonoBehaviour
             }
             catch (InvalidOperationException) { }
         }
+#endif
 
         if (enterPressed) OnClickNext();
         else if (escPressed) OnClickSkip();
@@ -271,7 +276,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         _windowRect.anchorMax = new Vector2(0.5f, 0.5f);
         _windowRect.pivot = new Vector2(0.5f, 0.5f);
         _windowRect.anchoredPosition = Vector2.zero;
-        _windowRect.sizeDelta = new Vector2(1020f, 816f);
+        _windowRect.sizeDelta = new Vector2(1080f, 816f);
 
         var winImg = winObj.GetComponent<Image>();
         HDungeonUITheme.StylePanel(winImg, 1.2f);
@@ -279,6 +284,7 @@ public class HTutorialVideoGuide : MonoBehaviour
         BuildHeader(winObj);
         BuildTabBar(winObj);
         BuildVideoViewport(winObj);
+        BuildSideChapterArrows(winObj);
         BuildSubtitleBox(winObj);
         BuildBottomControls(winObj);
     }
@@ -917,6 +923,90 @@ public class HTutorialVideoGuide : MonoBehaviour
         if (fontAsset != null) _dialogueSubtitleText.font = fontAsset;
     }
 
+    private void BuildSideChapterArrows(GameObject parent)
+    {
+        _prevArrowBtn = CreateArrowBtn(
+            parent, "Btn_Prev", "UI/Carousel/iconRounded_ArrowLeft", "<",
+            new Vector2(-476f, -362f), () => OnClickPrev());
+        _nextArrowBtn = CreateArrowBtn(
+            parent, "Btn_Next", "UI/Carousel/iconRounded_ArrowRight", ">",
+            new Vector2(476f, -362f), () => OnClickNext());
+    }
+
+    private GameObject CreateArrowBtn(
+        GameObject parent, string name, string iconResourcePath, string fallbackText,
+        Vector2 pos, Action onClick)
+    {
+        var btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(HDungeonUIButton));
+        btnObj.transform.SetParent(parent.transform, false);
+        var rect = btnObj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = pos;
+        rect.sizeDelta = new Vector2(68f, 96f);
+
+        var img = btnObj.GetComponent<Image>();
+        var theme = HRenewUIThemeAssets.Load();
+        if (theme != null && theme.btnRoundBlank != null)
+        {
+            img.sprite = theme.btnRoundBlank;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+        }
+        else
+        {
+            HDungeonUITheme.StyleButton(img, HDungeonUITheme.ButtonStyle.Secondary, 1.2f);
+        }
+
+        var btn = btnObj.GetComponent<Button>();
+        btn.transition = Selectable.Transition.None;
+        var nav = btn.navigation;
+        nav.mode = Navigation.Mode.None;
+        btn.navigation = nav;
+
+        var dBtn = btnObj.GetComponent<HDungeonUIButton>();
+        btn.onClick.AddListener(() =>
+        {
+            HSoundMng.PlayButtonClick();
+            if (dBtn != null) dBtn.AnimateClick(onClick);
+            else onClick?.Invoke();
+        });
+
+        Sprite arrowSprite = Resources.Load<Sprite>(iconResourcePath);
+        if (arrowSprite != null)
+        {
+            var iconObj = new GameObject("ArrowIcon", typeof(RectTransform), typeof(Image));
+            iconObj.transform.SetParent(btnObj.transform, false);
+            var iRect = iconObj.GetComponent<RectTransform>();
+            iRect.anchorMin = new Vector2(0.5f, 0.5f);
+            iRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iRect.sizeDelta = new Vector2(34f, 34f);
+            var iImg = iconObj.GetComponent<Image>();
+            iImg.sprite = arrowSprite;
+            iImg.color = new Color(1f, 0.85f, 0.54f, 1f);
+            iImg.preserveAspect = true;
+            iImg.raycastTarget = false;
+        }
+        else
+        {
+            var tObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            tObj.transform.SetParent(btnObj.transform, false);
+            var tRect = tObj.GetComponent<RectTransform>();
+            tRect.anchorMin = Vector2.zero;
+            tRect.anchorMax = Vector2.one;
+            var tmp = tObj.GetComponent<TextMeshProUGUI>();
+            tmp.text = $"<b>{fallbackText}</b>";
+            tmp.fontSize = 30f;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = HDungeonUITheme.Gold;
+            tmp.raycastTarget = false;
+            if (fontAsset != null) tmp.font = fontAsset;
+        }
+
+        return btnObj;
+    }
+
     private void BuildBottomControls(GameObject parent)
     {
         var barObj = new GameObject("BottomControls", typeof(RectTransform));
@@ -931,24 +1021,19 @@ public class HTutorialVideoGuide : MonoBehaviour
         // 1. [다시 보기] (좌측 정렬)
         CreateControlBtn(barObj, "Btn_Replay", "<b>다시 보기</b>",
             anchorMin: new Vector2(0f, 0.5f), anchorMax: new Vector2(0f, 0.5f), pivot: new Vector2(0f, 0.5f),
-            pos: new Vector2(0f, 0f), size: new Vector2(140f, 44f),
+            pos: new Vector2(0f, 0f), size: new Vector2(150f, 44f),
             style: HDungeonUITheme.ButtonStyle.Secondary, onClick: () => OnClickReplay());
 
-        // 2. [< 이전] (중앙 좌측)
-        CreateControlBtn(barObj, "Btn_Prev", "<b>< 이전</b>",
-            anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f), pivot: new Vector2(1f, 0.5f),
-            pos: new Vector2(-10f, 0f), size: new Vector2(140f, 44f),
-            style: HDungeonUITheme.ButtonStyle.Secondary, onClick: () => OnClickPrev());
-
-        // 3. [다음 >] (중앙 우측)
-        var nextBtn = CreateControlBtn(barObj, "Btn_Next", "<b>다음 ></b>",
-            anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f), pivot: new Vector2(0f, 0.5f),
-            pos: new Vector2(10f, 0f), size: new Vector2(165f, 44f),
+        // 2. [던전 출발!] (마지막 챕터 중앙 노출)
+        _startDungeonBtn = CreateControlBtn(barObj, "Btn_Start", "<b>던전 출발!</b>",
+            anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f), pivot: new Vector2(0.5f, 0.5f),
+            pos: new Vector2(0f, 0f), size: new Vector2(210f, 46f),
             style: HDungeonUITheme.ButtonStyle.Primary, onClick: () => OnClickNext());
-        _nextBtnText = nextBtn.GetComponentInChildren<TextMeshProUGUI>();
+        _nextBtnText = _startDungeonBtn.GetComponentInChildren<TextMeshProUGUI>();
+        _startDungeonBtn.SetActive(false);
 
-        // 4. [건너뛰기 >>] (우측 정렬)
-        CreateControlBtn(barObj, "Btn_Skip", "<b>건너뛰기 >></b>",
+        // 3. [건너뛰기] (우측 정렬)
+        CreateControlBtn(barObj, "Btn_Skip", "<b>건너뛰기</b>",
             anchorMin: new Vector2(1f, 0.5f), anchorMax: new Vector2(1f, 0.5f), pivot: new Vector2(1f, 0.5f),
             pos: new Vector2(0f, 0f), size: new Vector2(150f, 44f),
             style: HDungeonUITheme.ButtonStyle.Danger, onClick: () => OnClickSkip());
@@ -1087,10 +1172,13 @@ public class HTutorialVideoGuide : MonoBehaviour
             _dialogueSubtitleText.text = info.subtitle;
         }
 
-        // 4. 다음 버튼 텍스트 변경
+        // 4. 화살표 및 하단 시작 버튼 갱신
+        if (_prevArrowBtn != null) _prevArrowBtn.SetActive(_currentChapter > 1);
+        if (_nextArrowBtn != null) _nextArrowBtn.SetActive(_currentChapter < 3);
+        if (_startDungeonBtn != null) _startDungeonBtn.SetActive(_currentChapter >= 3);
         if (_nextBtnText != null)
         {
-            _nextBtnText.text = _currentChapter >= 3 ? "<b>던전 출발! ></b>" : "<b>다음 단계 ></b>";
+            _nextBtnText.text = "<b>던전 출발!</b>";
         }
 
         // 5. 오버레이 활성화 제어 (챕터 1·2 모두 좌측 WASD + 우측 JUMP 표시)
@@ -1138,17 +1226,26 @@ public class HTutorialVideoGuide : MonoBehaviour
             {
                 Vector2 baseSlotPos = new Vector2(0f, 60f);
 
-                // 1) 드래그 시작 전 대기 (0.00 ~ 0.08): 부채꼴 손패에서 중앙 [슬라임 도약] 카드가 발광하며 살짝 들림
-                if (progress < 0.08f && activeKey != HTutorialGhostPuppet.EDemoKey.CardDrag)
+                // 1) 드래그 시작 전 대기 (0.00 ~ 0.06)
+                if (progress < 0.06f && activeKey != HTutorialGhostPuppet.EDemoKey.CardDenyDrag && activeKey != HTutorialGhostPuppet.EDemoKey.CardDrag)
                 {
                     _virtualCardHand.gameObject.SetActive(true);
-                    float lift = Mathf.Clamp01(progress / 0.08f) * 14f;
+                    float lift = Mathf.Clamp01(progress / 0.06f) * 14f;
                     _virtualCardHand.anchoredPosition = baseSlotPos + new Vector2(0f, lift);
-                    _virtualCardHand.localScale = Vector3.one * Mathf.Lerp(0.95f, 1.04f, progress / 0.08f);
+                    _virtualCardHand.localScale = Vector3.one * Mathf.Lerp(0.95f, 1.04f, progress / 0.06f);
 
                     if (_virtualCardGroup != null) _virtualCardGroup.alpha = 1f;
-                    if (_virtualCardGlow != null) _virtualCardGlow.gameObject.SetActive(true);
-                    if (_dragPointerBadge != null) _dragPointerBadge.SetActive(true);
+                    if (_virtualCardGlow != null)
+                    {
+                        _virtualCardGlow.gameObject.SetActive(true);
+                        _virtualCardGlow.color = Color.white;
+                    }
+                    if (_dragPointerBadge != null)
+                    {
+                        _dragPointerBadge.SetActive(true);
+                        var dpTxt = _dragPointerBadge.GetComponentInChildren<TextMeshProUGUI>();
+                        if (dpTxt != null) dpTxt.text = "<color=#FFE880><b>터치 & 드래그</b></color>";
+                    }
                     if (_virtualCardUsesText != null)
                     {
                         _virtualCardUsesText.text = "남음: 1/1";
@@ -1156,36 +1253,60 @@ public class HTutorialVideoGuide : MonoBehaviour
                     }
                     if (_sideCardsGroup != null) _sideCardsGroup.alpha = 0.92f;
                 }
-                // 2) 드래그 중 (0.08 ~ 0.295, CardDrag): 실제 UICardSlot.OnDrag와 동일하게 발판 위로 반투명(0.58) 이동
+                // 2) 움직이는 발판 위로 드래그 시 거부 (CardDenyDrag)
+                else if (activeKey == HTutorialGhostPuppet.EDemoKey.CardDenyDrag)
+                {
+                    _virtualCardHand.gameObject.SetActive(true);
+                    float denyT = Mathf.Clamp01((progress - 0.06f) / 0.11f);
+                    float smoothT = Mathf.SmoothStep(0f, 1f, denyT);
+                    Vector2 targetLocalPos = GetFallbackTargetLocalPos(_stage != null ? _stage.MovingPadWorldPos : Vector3.zero, new Vector2(180f, 190f));
+                    Vector2 pos = Vector2.Lerp(baseSlotPos + new Vector2(0f, 14f), targetLocalPos, smoothT);
+                    bool rejected = progress > 0.13f;
+                    if (rejected) pos.x += Mathf.Sin(Time.unscaledTime * 34f) * 5f;
+                    _virtualCardHand.anchoredPosition = pos;
+                    _virtualCardHand.localScale = Vector3.one * Mathf.Lerp(1.04f, 0.86f, smoothT);
+                    if (_virtualCardGroup != null) _virtualCardGroup.alpha = 0.74f;
+                    if (_virtualCardGlow != null)
+                    {
+                        _virtualCardGlow.gameObject.SetActive(true);
+                        _virtualCardGlow.color = rejected ? new Color(1f, 0.32f, 0.28f, 1f) : Color.white;
+                    }
+                    if (_dragPointerBadge != null)
+                    {
+                        _dragPointerBadge.SetActive(true);
+                        var dpTxt = _dragPointerBadge.GetComponentInChildren<TextMeshProUGUI>();
+                        if (dpTxt != null) dpTxt.text = rejected ? "<color=#FF7878><b>배치 불가!</b></color>" : "<color=#FFE880><b>터치 & 드래그</b></color>";
+                    }
+                    if (_sideCardsGroup != null) _sideCardsGroup.alpha = 0.78f;
+                }
+                // 3) 일반 발판 위로 이동 -> 배치 가능 하이라이트 (CardDrag)
                 else if (activeKey == HTutorialGhostPuppet.EDemoKey.CardDrag)
                 {
                     _virtualCardHand.gameObject.SetActive(true);
-                    float dragT = Mathf.Clamp01((progress - 0.08f) / 0.21f);
+                    float dragT = Mathf.Clamp01((progress - 0.304f) / 0.12f);
                     float smoothT = Mathf.SmoothStep(0f, 1f, dragT);
 
-                    Vector2 targetLocalPos = new Vector2(0f, 220f);
-                    if (_stage != null && _stage.demoCamera != null && _videoRawImage != null)
-                    {
-                        Vector3 vp = _stage.demoCamera.WorldToViewportPoint(_stage.CardPadWorldPos);
-                        if (vp.z > 0f)
-                        {
-                            Rect rawRect = _videoRawImage.rectTransform.rect;
-                            float lx = (vp.x - 0.5f) * rawRect.width;
-                            float ly = vp.y * rawRect.height - 6f;
-                            targetLocalPos = new Vector2(lx, Mathf.Clamp(ly, 110f, 380f));
-                        }
-                    }
+                    Vector2 startDragPos = GetFallbackTargetLocalPos(_stage != null ? _stage.MovingPadWorldPos : Vector3.zero, new Vector2(180f, 190f));
+                    Vector2 targetLocalPos = GetFallbackTargetLocalPos(_stage != null ? _stage.CardPadWorldPos : Vector3.zero, new Vector2(0f, 220f));
 
-                    _virtualCardHand.anchoredPosition = Vector2.Lerp(baseSlotPos + new Vector2(0f, 14f), targetLocalPos, smoothT);
-                    _virtualCardHand.localScale = Vector3.one * Mathf.Lerp(1.04f, 0.86f, smoothT);
+                    _virtualCardHand.anchoredPosition = Vector2.Lerp(startDragPos, targetLocalPos, smoothT);
+                    _virtualCardHand.localScale = Vector3.one * 0.86f;
 
-                    // 발판 위에 도달할수록 실제 인게임 드래그처럼 카드가 반투명(0.58)해져 아래 [배치 가능] 발판이 비쳐 보임
                     if (_virtualCardGroup != null)
                     {
-                        _virtualCardGroup.alpha = dragT > 0.38f ? 0.58f : Mathf.Lerp(1.0f, 0.72f, dragT / 0.38f);
+                        _virtualCardGroup.alpha = dragT > 0.35f ? 0.58f : Mathf.Lerp(0.74f, 0.62f, dragT / 0.35f);
                     }
-                    if (_virtualCardGlow != null) _virtualCardGlow.gameObject.SetActive(true);
-                    if (_dragPointerBadge != null) _dragPointerBadge.SetActive(true);
+                    if (_virtualCardGlow != null)
+                    {
+                        _virtualCardGlow.gameObject.SetActive(true);
+                        _virtualCardGlow.color = Color.white;
+                    }
+                    if (_dragPointerBadge != null)
+                    {
+                        _dragPointerBadge.SetActive(true);
+                        var dpTxt = _dragPointerBadge.GetComponentInChildren<TextMeshProUGUI>();
+                        if (dpTxt != null) dpTxt.text = "<color=#FFE880><b>터치 & 드래그</b></color>";
+                    }
                     if (_sideCardsGroup != null) _sideCardsGroup.alpha = 0.75f;
                 }
                 // 3) 카드 드롭 직후 (CardDrop): 발판에 카드가 흡수되며 슬라임 발판으로 변하고, 손패 슬롯은 '소진' 상태로 복귀
@@ -1224,6 +1345,17 @@ public class HTutorialVideoGuide : MonoBehaviour
                 }
             }
         }
+    }
+
+    private Vector2 GetFallbackTargetLocalPos(Vector3 worldPos, Vector2 fallback)
+    {
+        if (_stage == null || _stage.demoCamera == null || _videoRawImage == null) return fallback;
+        Vector3 vp = _stage.demoCamera.WorldToViewportPoint(worldPos);
+        if (vp.z <= 0f) return fallback;
+        Rect rawRect = _videoRawImage.rectTransform.rect;
+        float lx = (vp.x - 0.5f) * rawRect.width;
+        float ly = vp.y * rawRect.height - 6f;
+        return new Vector2(lx, Mathf.Clamp(ly, 110f, 380f));
     }
 
     private void OnClickPrev()

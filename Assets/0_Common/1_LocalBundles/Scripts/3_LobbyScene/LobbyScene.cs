@@ -67,7 +67,7 @@ public class LobbyScene : Singleton<LobbyScene>
     private void GotoLogoScene()
     {
 #if !UNITY_EDITOR
-        if (GameObject.Find("HGameInstance") == null)
+        if (GameObject.Find("HGameInstance") == null && Application.CanStreamedLevelBeLoaded("1_LogoScene"))
             SceneManager.LoadScene("1_LogoScene");
 #endif
     }

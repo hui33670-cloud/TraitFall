@@ -70,6 +70,7 @@ public class HSpeedLinesOverlay : MonoBehaviour
         // 절차적 방사형 스피드 라인 텍스처 생성 (256x256)
         _proceduralTexture = GenerateSpeedLinesTexture(256, 256);
         _speedLinesImage.texture = _proceduralTexture;
+        _speedLinesImage.enabled = false;
     }
 
     private Texture2D GenerateSpeedLinesTexture(int width, int height)
@@ -121,8 +122,13 @@ public class HSpeedLinesOverlay : MonoBehaviour
 
         if (!isEnabled)
         {
-            _currentAlpha = 0f;
-            _canvasGroup.alpha = 0f;
+            if (_currentAlpha > 0f)
+            {
+                _currentAlpha = 0f;
+                _canvasGroup.alpha = 0f;
+            }
+            if (_speedLinesImage != null && _speedLinesImage.enabled)
+                _speedLinesImage.enabled = false;
             return;
         }
 
@@ -150,8 +156,24 @@ public class HSpeedLinesOverlay : MonoBehaviour
             }
         }
 
-        // 부드러운 페이드 인/아웃
-        _currentAlpha = Mathf.MoveTowards(_currentAlpha, targetAlpha, Time.deltaTime * (targetAlpha > _currentAlpha ? 8.0f : 4.0f));
-        _canvasGroup.alpha = _currentAlpha;
+        // 부드러운 페이드 인/아웃 (알파가 0일 때는 CanvasGroup/RawImage 갱신·오버드로우 생략)
+        float nextAlpha = Mathf.MoveTowards(_currentAlpha, targetAlpha, Time.deltaTime * (targetAlpha > _currentAlpha ? 8.0f : 4.0f));
+        if (Mathf.Abs(nextAlpha - _currentAlpha) > 0.0001f)
+        {
+            _currentAlpha = nextAlpha;
+            _canvasGroup.alpha = _currentAlpha;
+        }
+        else if (nextAlpha == 0f && _currentAlpha != 0f)
+        {
+            _currentAlpha = 0f;
+            _canvasGroup.alpha = 0f;
+        }
+
+        if (_speedLinesImage != null)
+        {
+            bool shouldShow = _currentAlpha > 0.001f;
+            if (_speedLinesImage.enabled != shouldShow)
+                _speedLinesImage.enabled = shouldShow;
+        }
     }
 }

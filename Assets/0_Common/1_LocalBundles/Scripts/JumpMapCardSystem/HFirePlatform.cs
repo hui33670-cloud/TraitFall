@@ -53,6 +53,14 @@ public class HFirePlatform : HStageObject
 
     private void Awake()
     {
+        // 2~5층 화염 발판 프리팹에 PuzzleInteractableObject가 아직 없는 경우에도 런타임 카드 설치를 보장합니다.
+        if (GetComponent<PuzzleInteractableObject>() == null)
+        {
+            var pio = gameObject.AddComponent<PuzzleInteractableObject>();
+            pio.startWithTrait = false;
+            pio.normalColor = Color.white;
+        }
+
         BuildFirePlatformVisuals();
 
         float topY = size.y * 0.5f;
@@ -443,7 +451,8 @@ public class HFirePlatform : HStageObject
             : phase == E_FirePhase.Warning ? (t - idleSeconds) / Mathf.Max(0.01f, warningSeconds)
             : (t - idleSeconds - warningSeconds) / Mathf.Max(0.01f, fireSeconds);
 
-        if (phase != _phase || phase != E_FirePhase.Idle)
+        bool isVisible = _vent == null || _vent.isVisible;
+        if (phase != _phase || (phase != E_FirePhase.Idle && isVisible))
             ApplyPhase(phase, progress);
         _phase = phase;
 
@@ -602,8 +611,9 @@ public class HFirePlatform : HStageObject
 
         if (TryGetPlayer(other, out var player))
         {
-            float topY = size.y * 0.5f;
-            float flameTopWorldY = transform.position.y + topY + flameHeight * _currentFlameGrow;
+            float scaleY = Mathf.Abs(transform.lossyScale.y);
+            float topY = size.y * 0.5f * scaleY;
+            float flameTopWorldY = transform.position.y + topY + flameHeight * scaleY * _currentFlameGrow;
             if (player.GetFootPosition().y <= flameTopWorldY)
             {
                 TriggerBurnDeath(player);
@@ -613,7 +623,7 @@ public class HFirePlatform : HStageObject
 
     private void TriggerBurnDeath(HPlatformerPlayer player)
     {
-        KillPlayer(player, "불길에 휩싸였습니다", HPlatformerPlayer.EDeathCause.Lava, transform.position);
+        KillPlayer(player, "불길에 휩싸였습니다", HPlatformerPlayer.EDeathCause.Fire, transform.position);
     }
 
     public override void ResetObject()

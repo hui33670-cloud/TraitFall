@@ -15,6 +15,13 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
     public Image innerRingImage;
     public Image iconImage;
     public TextMeshProUGUI labelText;
+    public float touchHitboxPadding = 24f;
+    [HideInInspector] public bool isInputBlocked = false;
+
+    public void ForceRelease()
+    {
+        if (_isPressed) ReleaseJump();
+    }
 
     private bool _isPressed = false;
     private int _activePointerId = -999;
@@ -24,6 +31,9 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
     {
         ResolvePlayer();
         EnsureJumpIcon();
+        var hitImg = backgroundImage != null ? backgroundImage : GetComponent<Image>();
+        if (hitImg != null && touchHitboxPadding > 0f)
+            hitImg.raycastPadding = new Vector4(-touchHitboxPadding, -touchHitboxPadding, -touchHitboxPadding, -touchHitboxPadding);
         UpdateVisualState(force: true);
     }
 
@@ -110,7 +120,7 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
     private void ResolvePlayer()
     {
         if (targetPlayer == null)
-            targetPlayer = FindFirstObjectByType<HPlatformerPlayer>();
+            targetPlayer = HPlatformerPlayer.I != null ? HPlatformerPlayer.I : FindFirstObjectByType<HPlatformerPlayer>();
     }
 
     private void Update()
@@ -141,7 +151,24 @@ public class HMobileJumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpH
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (isInputBlocked)
+        {
+            HStage1InteractiveTutorial.NotifyBlockedAction("jump");
+            return;
+        }
         if (_isPressed && _activePointerId != eventData.pointerId) return;
+
+        if (HStage1InteractiveTutorial.TryConsumePausedJumpPress())
+        {
+            _isPressed = true;
+            _activePointerId = eventData.pointerId;
+            transform.localScale = Vector3.one * 0.92f;
+            if (backgroundImage != null)
+                backgroundImage.color = new Color(0.85f, 0.85f, 0.85f, 1f);
+            if (iconImage != null)
+                iconImage.rectTransform.localScale = Vector3.one * 0.92f;
+            return;
+        }
 
         _isPressed = true;
         _activePointerId = eventData.pointerId;

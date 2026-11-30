@@ -7,12 +7,20 @@ public static class HRenewSceneNames
     /// <summary>로비에서 들어가는 게임 씬 (리뉴얼).</summary>
     public const string GameScene = "4_GameScene";
 
+    /// <summary>제2챕터(신비의 고대숲) 게임 씬.</summary>
+    public const string ForestGameScene = "4_ForestGameScene";
+
     /// <summary>기존 게임 씬.</summary>
     public const string LegacyGameScene = "4_GameScene";
 
-    /// <summary>게임 플레이 씬(리뉴얼·기존)인지.</summary>
+    public static string GetGameSceneName(int chapter)
+    {
+        return chapter == 2 ? ForestGameScene : GameScene;
+    }
+
+    /// <summary>게임 플레이 씬(1장/2장/기존)인지.</summary>
     public static bool IsGameScene(string sceneName)
     {
-        return sceneName == GameScene || sceneName == LegacyGameScene;
+        return sceneName == GameScene || sceneName == LegacyGameScene || sceneName == ForestGameScene;
     }
 }

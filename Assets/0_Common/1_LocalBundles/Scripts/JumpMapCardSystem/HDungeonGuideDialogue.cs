@@ -92,8 +92,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
                        "화면 아래 슬롯의 카드를 원하는 발판 위로 끌어다 놓아주십시오.\n" +
                        "노란색 <color=#FFEE00><b>[배치 가능]</b></color> 화살표가 뜰 때 손을 떼면 발판에 마법 특성이 깃듭니다.\n\n" +
                        "<color=#4ADE80><b>점프 카드</b></color>로 저를 높은 곳까지 올려주시고, " +
-                       "<color=#38BDF8><b>감속 카드</b></color>로 빠르게 움직이는 발판을 진정시켜 길을 열어주실 수 있습니다.\n" +
-                       "<color=#FDE68A><b>팁:</b></color> 카드가 설치된 발판을 다시 터치하면 언제든 회수할 수 있습니다.",
+                       "<color=#38BDF8><b>감속 카드</b></color>로 빠르게 움직이는 발판을 진정시켜 길을 열어주실 수 있습니다.",
             isSurprised = false
         },
         new TutorialStep
@@ -133,6 +132,21 @@ public class HDungeonGuideDialogue : MonoBehaviour
     {
         HPlatformerPlayer.OnRespawned -= HandlePlayerRespawned;
         CardDragDropSlot.OnCardApplied -= HandleCardApplied;
+    }
+
+    private RectTransform _tutorialCharRect;
+
+    private void OnDestroy()
+    {
+        HPlatformerPlayer.OnRespawned -= HandlePlayerRespawned;
+        CardDragDropSlot.OnCardApplied -= HandleCardApplied;
+        StopAllCoroutines();
+        if (_tutorialCharRect != null) _tutorialCharRect.DOKill();
+        if (_tutorialModalGroup != null) _tutorialModalGroup.DOKill();
+        if (_tutorialBoxRect != null) _tutorialBoxRect.DOKill();
+        if (_inGameDialogueGroup != null) _inGameDialogueGroup.DOKill();
+        if (_inGameDialogueRoot != null) _inGameDialogueRoot.transform.DOKill();
+        if (_instance == this) _instance = null;
     }
 
     private const int CardReactionInterval = 3;
@@ -189,7 +203,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         (string text, string voice)[] lines;
         switch (HPlatformerPlayer.LastDeathCause)
         {
-            case HPlatformerPlayer.EDeathCause.Lava: lines = LavaHumorLines; break;
+            case HPlatformerPlayer.EDeathCause.Lava:
+            case HPlatformerPlayer.EDeathCause.Fire: lines = LavaHumorLines; break;
             case HPlatformerPlayer.EDeathCause.Monster: lines = MonsterHumorLines; break;
             case HPlatformerPlayer.EDeathCause.Spike: lines = SpikeHumorLines; break;
             default: lines = FallHumorLines; break;
@@ -232,6 +247,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
                     escPressed = true;
             }
 #endif
+#if ENABLE_LEGACY_INPUT_MANAGER
             if (!enterPressed && !escPressed)
             {
                 try
@@ -241,6 +257,7 @@ public class HDungeonGuideDialogue : MonoBehaviour
                 }
                 catch (InvalidOperationException) { }
             }
+#endif
 
             if (enterPressed)
             {
@@ -453,6 +470,8 @@ public class HDungeonGuideDialogue : MonoBehaviour
         _tutorialCharImage.preserveAspect = true;
 
         // 은은한 호흡/부유 애니메이션
+        _tutorialCharRect = ciRect;
+        ciRect.DOKill();
         ciRect.DOLocalMoveY(18f, 1.8f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
 
         // 캐릭터 명찰 배지

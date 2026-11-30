@@ -32,59 +32,76 @@ API_BASE = "https://api.elevenlabs.io/v1"
 SAMPLE_RATE = 44100
 SAMPLE_WIDTH = 2  # 16-bit signed PCM
 
+DEFAULT_VOICE_MODEL = "eleven_v4"
+
 VOICE_NAME = "Thomas - Young Apprentice Knight"
 VOICE_CANDIDATE_SPECS: Dict[str, dict] = {
     "1": {
-        "slug": "cand1_warm_tenor",
-        "name": "Thomas Cand1 - Warm Tenor",
-        "label": "후보 1 (따뜻한 20대 초반 청년 테너 — 진솔하고 부드러운 대화 톤)",
-        "description": (
-            "A sincere, gentle young Korean male apprentice knight in his early twenties. "
-            "Clear, warm light tenor voice with natural conversational pacing, soft steady breath, "
-            "and subtle earnest emotion. Calm, respectful, never shouting, never gravelly or robotic."
-        ),
+        "slug": "cand1_junho_v4_drama_actor",
+        "name": "Thomas - Jun Ho - Friendly & Drama Actor",
+        "label": "후보 1 (Jun Ho 한국어 드라마 성우 + eleven_v4 — 감정 기복·호흡이 살아있는 정통 연기 톤)",
+        "library_voice_id": "HrAPO433QYkPmU4F4CHw",
+        "public_owner_id": "414600811ad61111111111111111111111111111111111111111111111111111",
+        "model_id": "eleven_v4",
+        "description": "Young Korean male drama actor with expressive emotional range and natural dialogue breath.",
     },
     "2": {
-        "slug": "cand2_calm_knight",
-        "name": "Thomas Cand2 - Calm Knight",
-        "label": "후보 2 (차분한 젊은 기사 — 안정적이고 또렷한 RPG 동료 내레이션 톤)",
-        "description": (
-            "A composed, grounded young Korean male knight in his early twenties. "
-            "Smooth, clear light-baritone voice like a Korean RPG companion voice actor, "
-            "speaking naturally with thoughtful pauses, quiet confidence, and understated emotion. "
-            "Never yelling, never booming."
-        ),
+        "slug": "cand2_hun_v4_upbeat_storyteller",
+        "name": "Thomas - Hun Upbeat Storyteller",
+        "label": "후보 2 (Hun 젊은 스토리텔러 + eleven_v4 — 밝고 에너지 넘치는 청년 기사 내레이션)",
+        "library_voice_id": "AjALR5PRxl87zOoe9Q31",
+        "public_owner_id": "219e2c24fb2ce1f2a9727325609ced8e5548e2320fdd30d5f0e774c19e0604f8",
+        "model_id": "eleven_v4",
+        "description": "Natural, upbeat, engaging young Korean male storyteller with warm energetic delivery.",
     },
     "3": {
-        "slug": "cand3_earnest_youth",
-        "name": "Thomas Cand3 - Earnest Youth",
-        "label": "후보 3 (생동감 있는 청년 모험가 — 안도·긴장·격려 감정이 잘 실리는 톤)",
-        "description": (
-            "An expressive, earnest young Korean male adventurer in his early twenties. "
-            "Natural melodic Korean voice acting with warm relief, slight sighing tension, "
-            "and gentle encouragement, crisp modern Seoul articulation at a comfortable indoor speaking volume."
-        ),
+        "slug": "cand3_taemin_v4_character_actor",
+        "name": "Thomas - Taemin Character Actor",
+        "label": "후보 3 (Taemin 캐릭터 성우 + eleven_v4 — 게임·애니메이션 20대 소년기사 연기 톤)",
+        "library_voice_id": "Ir7oQcBXWiq4oFGROCfj",
+        "public_owner_id": "f1572a8b71b8134998daaa09cb03712d3137605d1ac722ea8264791b924f303d",
+        "model_id": "eleven_v4",
+        "description": "Warm, clear young Korean male character voice suited for animation and games.",
+    },
+    "4": {
+        "slug": "cand4_hellouky_v3_acting",
+        "name": "Thomas - Hellouky Expressive Acting",
+        "label": "후보 4 (Hellouky 연기형 성우 + eleven_v3 — 드라마틱한 오디오 태그 반응 비교용)",
+        "library_voice_id": "ENxIX6JCr0Qis0pdHGWa",
+        "public_owner_id": "91f36a9b0634419728e0da5a4369fb44375908ae13c513a34563240db8a29b29",
+        "model_id": "eleven_v3",
+        "description": "Versatile, expressive young Korean male voice ideal for acting and dramatic narration.",
     },
 }
 VOICE_DESCRIPTION = VOICE_CANDIDATE_SPECS["1"]["description"]
 VOICE_DESIGN_PREVIEW_TEXT = (
-    "안녕하세요, 지휘관님. 제 목소리가 잘 들리십니까. "
-    "왕실 서고 깊은 곳에서 봉인되어 있던 고대 마법서를 발견했습니다... "
-    "휴, 아찔한 추락이었지만 다행히 괜찮습니다. "
-    "지휘관님과 함께라면 저 꼭대기까지 무사히 올라갈 수 있습니다."
+    "[warmly] 안녕하세요, 지휘관님! 제 목소리가 잘 들리십니까? "
+    "[curious] 왕실 서고 깊은 곳에서 봉인되어 있던 고대 마법서를 발견했습니다... "
+    "[panting] [relieved] 휴, 아찔한 추락이었지만 다행히 괜찮습니다! "
+    "[excited, determined] 지휘관님과 함께라면 저 꼭대기까지 반드시 올라갈 수 있습니다!"
 )
 
-# 감정 그룹별 보이스 세팅 (과장된 고함 방지를 위해 style은 0.14~0.22로 절제)
-EMOTION_CALM = {"stability": 0.62, "similarity_boost": 0.78, "style": 0.14, "use_speaker_boost": True}
-EMOTION_WARM = {"stability": 0.55, "similarity_boost": 0.80, "style": 0.20, "use_speaker_boost": True}
-EMOTION_TENSE = {"stability": 0.50, "similarity_boost": 0.78, "style": 0.22, "use_speaker_boost": True}
+# 감정 그룹별 보이스 세팅 (eleven_v4/v3는 stability를 0.28~0.42로 낮추고 Audio Tags로 감정 폭 극대화)
+EMOTION_CALM = {"stability": 0.40, "similarity_boost": 0.78, "use_speaker_boost": True}
+EMOTION_WARM = {"stability": 0.34, "similarity_boost": 0.80, "use_speaker_boost": True}
+EMOTION_TENSE = {"stability": 0.28, "similarity_boost": 0.76, "use_speaker_boost": True}
+EMOTION_DRAMATIC = {"stability": 0.30, "similarity_boost": 0.78, "use_speaker_boost": True}
 
 VOICE_EMOTION_SETTINGS: Dict[str, dict] = {
+    "Vo_Preview": EMOTION_WARM,
     "Vo_Guide_Card0": EMOTION_WARM,
     "Vo_Guide_Card1": EMOTION_WARM,
     "Vo_Guide_Card2": EMOTION_WARM,
-    "Vo_Guide_StageClear": EMOTION_WARM,
+    "Vo_Guide_StageClear": EMOTION_DRAMATIC,
+    "Vo_Intro_Act1": EMOTION_DRAMATIC,
+    "Vo_Intro_Act2": EMOTION_TENSE,
+    "Vo_Intro_Act3": EMOTION_DRAMATIC,
     "Vo_Intro_Act4": EMOTION_WARM,
+    "Vo_Ending_Act1": EMOTION_DRAMATIC,
+    "Vo_Ending_Act2": EMOTION_WARM,
+    "Vo_Ending_Act3": EMOTION_TENSE,
+    "Vo_Ending_Act4": EMOTION_TENSE,
+    "Vo_Idle_TimeoutWarning": EMOTION_WARM,
     "Vo_Guide_Lava0": EMOTION_TENSE,
     "Vo_Guide_Lava1": EMOTION_TENSE,
     "Vo_Guide_Monster0": EMOTION_TENSE,
@@ -93,53 +110,137 @@ VOICE_EMOTION_SETTINGS: Dict[str, dict] = {
     "Vo_Guide_Spike1": EMOTION_TENSE,
     "Vo_Guide_Fall0": EMOTION_TENSE,
     "Vo_Guide_Fall1": EMOTION_TENSE,
-    "Vo_Guide_Fall2": EMOTION_TENSE,
-    "Vo_Guide_StageStart": EMOTION_CALM,
-    "Vo_Guide_Welcome": EMOTION_CALM,
-    "Vo_Guide_TutFinish": EMOTION_CALM,
+    "Vo_Guide_Fall2": EMOTION_WARM,
+    "Vo_Guide_StageStart": EMOTION_WARM,
+    "Vo_Guide_Welcome": EMOTION_WARM,
+    "Vo_Guide_TutFinish": EMOTION_WARM,
     "Vo_Tut_Ch1": EMOTION_CALM,
     "Vo_Tut_Ch2": EMOTION_CALM,
-    "Vo_Tut_Ch3": EMOTION_CALM,
-    "Vo_Intro_Act1": EMOTION_CALM,
-    "Vo_Intro_Act2": EMOTION_CALM,
-    "Vo_Intro_Act3": EMOTION_CALM,
+    "Vo_Tut_Ch3": EMOTION_WARM,
+    "Vo_Cheat_UnlockEnding": EMOTION_DRAMATIC,
+    "Vo_Stage1Tut_MoveSpeed": EMOTION_WARM,
+    "Vo_Stage1Tut_Jump": EMOTION_WARM,
+    "Vo_Stage1Tut_CardCaution": EMOTION_TENSE,
+    "Vo_Stage1Tut_Card1_Conveyor": EMOTION_WARM,
+    "Vo_Stage1Tut_Card1_Done": EMOTION_WARM,
+    "Vo_Stage1Tut_Card2_Jump": EMOTION_WARM,
+    "Vo_Stage1Tut_Card2_Done": EMOTION_WARM,
+    "Vo_Stage1Tut_MonsterStomp": EMOTION_TENSE,
+    "Vo_Stage1Tut_Card3_SuperBounce": EMOTION_DRAMATIC,
+    "Vo_Stage1Tut_Complete": EMOTION_DRAMATIC,
+    "Vo_Stage1Tut_BeginnerGuide": EMOTION_WARM,
+    "Vo_Stage2_SettingsGuide": EMOTION_WARM,
 }
 
 VOICE_LINES: Dict[str, str] = {
-    "Vo_Guide_Card0": "좋습니다, 지휘관님. 열어주신 길로 바로 나아가겠습니다.",
-    "Vo_Guide_Card1": "지휘관님의 마법이군요. 믿고 힘껏 뛰어오르겠습니다.",
-    "Vo_Guide_Card2": "든든한 배치입니다. 이 발판을 딛고 올라가 보겠습니다.",
-    "Vo_Guide_Lava0": "앗, 용암의 열기가 매섭습니다... 발판을 이어 조심히 건너가겠습니다.",
-    "Vo_Guide_Lava1": "휴, 불길이 생각보다 뜨겁군요... 지휘관님, 안전한 길을 열어주십시오.",
-    "Vo_Guide_Monster0": "윽, 마물에게 빈틈을 보이고 말았습니다... 움직임을 잘 살피며 다시 노려보겠습니다.",
-    "Vo_Guide_Monster1": "마물의 공격이 꽤 날카롭군요. 타이밍을 맞춰 침착하게 넘어가겠습니다.",
-    "Vo_Guide_Spike0": "아야... 바닥에 날카로운 가시가 숨어 있었습니다. 다음엔 타이밍을 맞춰 뛰어넘겠습니다.",
-    "Vo_Guide_Spike1": "윽, 가시 함정에 스쳤습니다... 발끝을 더 주의하며 나아가겠습니다.",
-    "Vo_Guide_Fall0": "휴, 아찔한 추락이었습니다... 다행히 괜찮으니 다시 올라가 보겠습니다.",
-    "Vo_Guide_Fall1": "발을 헛디디고 말았군요... 숨을 고르고 다시 도전하겠습니다.",
-    "Vo_Guide_Fall2": "아직 포기하기엔 이릅니다. 지휘관님과 함께라면 끝까지 오를 수 있습니다.",
-    "Vo_Guide_StageStart": "준비를 마쳤습니다, 지휘관님. 저 꼭대기를 향해 함께 나아가시죠.",
-    "Vo_Guide_StageClear": "무사히 골 지점에 도착했습니다. 이끌어주신 덕분입니다, 지휘관님!",
-    "Vo_Guide_Welcome": "제 목소리가 들리십니까, 지휘관님. 앞으로 잘 부탁드립니다.",
-    "Vo_Guide_TutFinish": "기초 훈련을 모두 마쳤습니다. 이제 본격적으로 던전에 올라가 보겠습니다.",
-    "Vo_Tut_Ch1": "방향키나 조이스틱으로 이동하고, 점프 버튼으로 발판을 가볍게 뛰어넘을 수 있습니다.",
-    "Vo_Tut_Ch2": "발판 모서리에 닿았을 때 점프 버튼을 한 번 더 누르면, 벽을 짚고 올라설 수 있습니다.",
-    "Vo_Tut_Ch3": "아래의 특성 카드를 발판에 놓아주시면, 마법의 힘으로 높은 곳까지 단번에 도약할 수 있습니다.",
+    "Vo_Guide_Card0": "[cheerfully] 좋습니다, 지휘관님! 열어주신 길로 바로 나아가겠습니다!",
+    "Vo_Guide_Card1": "[excited] 지휘관님의 마법이군요! [determined] 믿고 힘껏 뛰어오르겠습니다!",
+    "Vo_Guide_Card2": "[warmly] 든든한 배치입니다! 이 발판을 딛고 올라가 보겠습니다.",
+    "Vo_Guide_Lava0": "[gasps] 앗, 용암의 열기가 매섭습니다... [determined] 발판을 이어 조심히 건너가겠습니다!",
+    "Vo_Guide_Lava1": "[panting] 휴, 불길이 생각보다 뜨겁군요... [earnest] 지휘관님, 안전한 길을 열어주십시오!",
+    "Vo_Guide_Monster0": "[wincing] 윽, 마물에게 빈틈을 보이고 말았습니다... [determined] 움직임을 잘 살피며 다시 노려보겠습니다!",
+    "Vo_Guide_Monster1": "[tense] 마물의 공격이 꽤 날카롭군요... [calmly] 타이밍을 맞춰 침착하게 넘어가겠습니다.",
+    "Vo_Guide_Spike0": "[wincing] 아야...! 바닥에 날카로운 가시가 숨어 있었습니다. [determined] 다음엔 타이밍을 맞춰 뛰어넘겠습니다!",
+    "Vo_Guide_Spike1": "[groans] 윽, 가시 함정에 스쳤습니다... 발끝을 더 주의하며 나아가겠습니다.",
+    "Vo_Guide_Fall0": "[panting] [relieved] 휴... 아찔한 추락이었습니다. 다행히 괜찮으니 다시 올라가 보겠습니다!",
+    "Vo_Guide_Fall1": "[sighs] 발을 헛디디고 말았군요... 숨을 고르고 다시 도전하겠습니다.",
+    "Vo_Guide_Fall2": "[earnest] 아직 포기하기엔 이릅니다! [excited] 지휘관님과 함께라면 끝까지 오를 수 있습니다!",
+    "Vo_Guide_StageStart": "[determined] 준비를 마쳤습니다, 지휘관님! [excited] 저 꼭대기를 향해 함께 나아가시죠!",
+    "Vo_Guide_StageClear": "[excited] 무사히 골 지점에 도착했습니다! [grateful, warmly] 이끌어주신 덕분입니다, 지휘관님!",
+    "Vo_Guide_Welcome": "[warmly] 제 목소리가 들리십니까, 지휘관님? [earnest] 앞으로 잘 부탁드립니다!",
+    "Vo_Guide_TutFinish": "[relieved] 기초 훈련을 모두 마쳤습니다! [excited] 이제 본격적으로 던전에 올라가 보겠습니다!",
+    "Vo_Tut_Ch1": "[brightly] 방향키나 조이스틱으로 이동하고, 점프 버튼으로 발판을 가볍게 뛰어넘을 수 있습니다.",
+    "Vo_Tut_Ch2": "[warmly] 발판 모서리에 닿았을 때 점프 버튼을 한 번 더 누르면, 벽을 짚고 올라설 수 있습니다!",
+    "Vo_Tut_Ch3": "[excited] 아래의 특성 카드를 발판에 놓아주시면, 마법의 힘으로 높은 곳까지 단번에 도약할 수 있습니다! [earnest] 단, 움직이는 발판에는 카드를 배치할 수 없으니 주의하세요.",
     "Vo_Intro_Act1": (
-        "왕실 서고 깊은 곳에서 봉인되어 있던 고대 마법서를 발견했습니다. "
-        "조심스레 손을 뻗은 그 순간, 눈부신 마력의 빛이 서고를 가득 채웠습니다."
+        "[earnest] 마을 사람들이 마왕성의 저주에 하나둘 사라지자, 왕국 수습 기사인 제가 조사를 맡았습니다. "
+        "[curious, tense] 마왕성 정문 앞까지 찾아와 조심스레 성문을 열었지만... 어딘가 심상치 않았어요!"
     ),
     "Vo_Intro_Act2": (
-        "거센 마력의 소용돌이와 함께 발밑의 바닥이 무너져 내렸고, "
-        "저는 아득한 심연의 지하 미궁으로 끝없이 추락하고 말았습니다."
+        "[curious] 성 안 어두운 회랑을 살피던 찰나... [gasps, panicked] 바닥에 숨어 있던 마법 함정이 발동해 버렸습니다! "
+        "[desperate, shouting] 발밑이 무너져 내리며— 으아아악! 아득한 최하층으로 떨어지고 말았어요!"
     ),
     "Vo_Intro_Act3": (
-        "정신을 차려보니 차가운 절벽과 함정으로 둘러싸인 낯선 던전이었습니다. "
-        "막막했지만, 수습 기사로서 이대로 주저앉을 수는 없었습니다."
+        "[groans, weary] 아야야... 눈을 떠 보니 용암과 뾰족한 함정이 도사리는 마왕성 지하 최하층이었어요. "
+        "[determined] 하지만 왕국 기사로서 포기할 순 없죠! 저 위 출구까지 반드시 올라갈 겁니다!"
     ),
     "Vo_Intro_Act4": (
-        "바로 그때, 마법서가 은은한 빛을 내며 차원 너머의 지휘관님과 저를 이어주었습니다. "
-        "지휘관님의 특성 카드로 제게 길을 열어주십시오. 함께라면 이 미궁을 반드시 빠져나갈 수 있습니다."
+        "[awe] 바로 그때, 품속 왕실 특성 마법서가 빛나며 차원 너머의 지휘관님과 저를 이어주었습니다! "
+        "[earnest] 지휘관님의 특성 카드로 제 앞길을 열어주세요! [excited] 함께라면 저 꼭대기까지 반드시 올라갈 수 있어요!"
+    ),
+    "Vo_Ending_Act1": (
+        "[gasps] [excited] 지휘관님! 저 문 너머 황혼빛 좀 보세요! "
+        "[relieved, excited] 우리가 마침내... 이 지긋지긋한 마왕성을 탈출했어요!"
+    ),
+    "Vo_Ending_Act2": (
+        "[laughing] [cheerfully] 와, 상쾌한 바깥 바람! 이제 함정도 용암도 없어요! "
+        "[excited] 이렇게 마음껏 달릴 수 있다니 정말 꿈만 같아요!"
+    ),
+    "Vo_Ending_Act3": (
+        "[cheerfully] 이제 지휘관님과 평화롭게 쉬면서... "
+        "[curious] 어, 어라? 발밑에 웬 빛이...? [panicked, shouting] 잠깐만요, 몸이 빨려 들어— 으아아아악!"
+    ),
+    "Vo_Ending_Act4": (
+        "[groans] [confused] 아야야... 여, 여긴 또 어디죠?! 분명 탈출했는데...! "
+        "[determined] 지휘관님! 아무래도 새로운 던전으로 끌려온 것 같아요!"
+    ),
+    "Vo_Idle_TimeoutWarning": (
+        "[curious] 지휘관님? 잠시 자리를 비우셨나요? "
+        "[earnest] 십 초 안에 화면을 누르지 않으시면 타이틀 화면으로 돌아갑니다!"
+    ),
+    "Vo_Cheat_UnlockEnding": (
+        "[excited, determined] 치트 발동! 봉인되어 있던 엔딩의 문이 열렸습니다!"
+    ),
+    "Vo_Stage1Tut_MoveSpeed": (
+        "[warmly] 지휘관님, 1층에서는 기본 조작과 카드 배치를 함께 익혀보겠습니다! "
+        "[brightly] 왼쪽 조이스틱으로 이동할 수 있고, 중심에서 멀리 밀수록 더 빠르게 달릴 수 있습니다! 끝까지 밀어 속도를 느껴보세요!"
+    ),
+    "Vo_Stage1Tut_Jump": (
+        "[brightly] 아주 좋습니다! 이번엔 오른쪽 점프 버튼으로 앞 발판까지 뛰어넘어 보세요! "
+        "[warmly] 빠르게 달리면서 점프하면 더 멀리 도약할 수 있습니다."
+    ),
+    "Vo_Stage1Tut_CardCaution": (
+        "[earnest] 잠시만요, 지휘관님! 카드를 배치하기 전에 꼭 기억해 주세요. "
+        "[tense] 모든 특성 카드는 단 한 번만 쓸 수 있고, 한 번 설치하면 되돌릴 수 없습니다! "
+        "잘못 배치하면 앞으로 나아갈 수 없으니 신중히 배치하셔야 해요. "
+        "만약 꼬였다면 오른쪽 위 재도전 버튼으로 처음부터 다시 시작할 수 있습니다!"
+    ),
+    "Vo_Stage1Tut_Card1_Conveyor": (
+        "[excited] 앞쪽 협곡이 너무 넓어 일반 점프로는 건널 수 없습니다! "
+        "[determined] 화살표가 가리키는 '고블린의 돌진 가속' 카드를 지금 서 있는 발판에 끌어다 놓아주세요!"
+    ),
+    "Vo_Stage1Tut_Card1_Done": (
+        "[cheerfully] 완벽합니다! 방금 쓴 카드는 사라져서 다시 되돌릴 수 없어요. "
+        "이제 가속 발판을 타고 저편으로 힘껏 도약해 보세요!"
+    ),
+    "Vo_Stage1Tut_Card2_Jump": (
+        "[curious] 저 앞 성벽이 너무 높아서 그냥 점프로는 올라갈 수 없군요! "
+        "[brightly] 이번엔 '슬라임의 튕겨내기' 카드를 이 발판에 배치해 주세요!"
+    ),
+    "Vo_Stage1Tut_Card2_Done": (
+        "[excited] 훌륭합니다! 슬라임의 탄성으로 단숨에 올라왔네요! "
+        "이제 앞 체크포인트 깃발을 지나 함정 구간을 돌파해 봅시다!"
+    ),
+    "Vo_Stage1Tut_MonsterStomp": (
+        "[tense] 앞에 순찰 몬스터가 길을 막고 있습니다! "
+        "[excited] 점프해서 머리 위를 밟으면 처치하고 공중 추가 점프도 얻을 수 있어요!"
+    ),
+    "Vo_Stage1Tut_Card3_SuperBounce": (
+        "[determined] 마지막 관문입니다! 저 거대한 절벽을 넘으려면 가장 강력한 도약이 필요해요. "
+        "[excited] 아껴둔 마지막 '킹 슬라임의 대도약' 카드를 지금 발판에 배치해 주세요!"
+    ),
+    "Vo_Stage1Tut_Complete": (
+        "[excited] 마지막 카드까지 완벽하게 활용하셨습니다! "
+        "[warmly] 이제 사다리를 타고 올라가 황금빛 골 지점까지 함께 나아가시죠! "
+        "앞으로 2층부터는 직접 지형을 보고 카드를 신중히 배치해 주세요!"
+    ),
+    "Vo_Stage1Tut_BeginnerGuide": (
+        "[warmly] 지휘관님, 다음 스테이지부터는 발판 위에 초보자 전용 추천 배치가 함께 표시됩니다! "
+        "[brightly] 익숙해져서 혼자 풀고 싶으시다면 설정 메뉴에서 언제든 껐다 켤 수 있습니다!"
+    ),
+    "Vo_Stage2_SettingsGuide": (
+        "[warmly] 지휘관님, 2스테이지부터는 발판 위에 초보자 추천 배치가 표시됩니다! "
+        "[brightly] 여기 설정창의 초보자 추천 배치 버튼에서 언제든 끄거나 켤 수 있어요!"
     ),
 }
 
@@ -388,6 +489,22 @@ SFX_SPECS: Dict[str, Tuple[str, float, float, float, bool]] = {
         0.86,
         True,
     ),
+    "Ending_GateEscape": (
+        "Heavy ancient stone fortress gate unsealing and swinging wide open into crisp outdoor "
+        "wind rush and warm sunlit cathedral chime, triumphant medieval fantasy escape",
+        1.4,
+        0.6,
+        0.86,
+        True,
+    ),
+    "Ending_PeacefulBreeze": (
+        "Gentle sunlit green meadow breeze rustling leaves with soft distant songbird chirps "
+        "and warm acoustic harp shimmer, peaceful serene fantasy ending ambience",
+        2.2,
+        0.6,
+        0.78,
+        False,
+    ),
 }
 
 DEFAULT_SFX_META = """fileFormatVersion: 2
@@ -531,43 +648,70 @@ def save_voice_from_generated_id(api_key: str, voice_name: str, voice_descriptio
     raise RuntimeError(f"Failed to save designed voice '{voice_name}': {last_err}")
 
 
-def find_existing_voice_id(api_key: str, voice_name: str) -> Optional[str]:
+def find_existing_voice_id(api_key: str, voice_name: str, target_voice_id: str = "") -> Optional[str]:
     voices_resp = http_json("GET", f"{API_BASE}/voices", api_key)
     for voice in voices_resp.get("voices", []):
+        if target_voice_id and voice.get("voice_id") == target_voice_id:
+            return voice.get("voice_id")
         if voice.get("name") == voice_name:
             return voice.get("voice_id")
     return None
 
 
-def preview_voice_candidates(api_key: str, candidates_dir: Path) -> Path:
+def add_shared_voice_to_account(api_key: str, public_owner_id: str, voice_id: str, new_name: str) -> str:
+    existing = find_existing_voice_id(api_key, new_name, target_voice_id=voice_id)
+    if existing:
+        return existing
+    resp = http_json(
+        "POST",
+        f"{API_BASE}/voices/add/{public_owner_id}/{voice_id}",
+        api_key,
+        {"new_name": new_name},
+        timeout=60,
+    )
+    return resp.get("voice_id") or voice_id
+
+
+def preview_voice_candidates(api_key: str, candidates_dir: Path, model_id: str = DEFAULT_VOICE_MODEL) -> Path:
     candidates_dir.mkdir(parents=True, exist_ok=True)
     meta_records: Dict[str, dict] = {}
     for key, spec in VOICE_CANDIDATE_SPECS.items():
-        print(f"[Preview] Generating Voice Design previews for Candidate {key} ({spec['name']})...")
-        previews = request_voice_design_previews(api_key, spec["description"], VOICE_DESIGN_PREVIEW_TEXT)
-        chosen = previews[0]
-        gen_id = chosen["generated_voice_id"]
-        b64 = chosen.get("audio_base_64") or chosen.get("audio_base64") or ""
+        cand_model = spec.get("model_id") or model_id
+        print(f"[Preview] Generating preview for Candidate {key} ({spec['name']}, model={cand_model})...")
         out_wav = candidates_dir / f"{spec['slug']}.wav"
-        if b64:
-            raw_bytes = base64.b64decode(b64)
-            frames = decode_audio_bytes(raw_bytes, expected_duration=None, default_channels=1)
-            frames = trim_silence(frames, trim_lead=True, trim_tail=True, threshold_db=-46.0)
-            frames = apply_lowpass(frames, cutoff_hz=13500.0)
-            apply_cosine_fades(frames, fade_in_ms=5.0, fade_out_ms=28.0)
-            normalize_peak(frames, target_peak=0.84)
-            dur, peak = write_wav(out_wav, frames)
+        lib_id = spec.get("library_voice_id", "")
+        owner_id = spec.get("public_owner_id", "")
+        gen_id = ""
+        saved_voice_id = ""
+        if lib_id and owner_id:
+            saved_voice_id = add_shared_voice_to_account(api_key, owner_id, lib_id, spec["name"])
+            dur, peak, _ = generate_voice_clip(api_key, saved_voice_id, "Vo_Preview", VOICE_DESIGN_PREVIEW_TEXT, out_wav, write_meta=False, model_id=cand_model)
             print(f"[Preview]   Candidate {key} saved -> {out_wav} ({dur:.2f}s, peak={peak:.2f})")
         else:
-            # Fallback: save temp voice and synthesize sample line if preview did not include audio bytes
-            temp_id = save_voice_from_generated_id(api_key, spec["name"], spec["description"], gen_id)
-            dur, peak, _ = generate_voice_clip(api_key, temp_id, "Vo_Preview", VOICE_DESIGN_PREVIEW_TEXT, out_wav, write_meta=False)
-            print(f"[Preview]   Candidate {key} saved -> {out_wav} ({dur:.2f}s, peak={peak:.2f})")
+            previews = request_voice_design_previews(api_key, spec["description"], VOICE_DESIGN_PREVIEW_TEXT)
+            chosen = previews[0]
+            gen_id = chosen["generated_voice_id"]
+            b64 = chosen.get("audio_base_64") or chosen.get("audio_base64") or ""
+            if b64:
+                raw_bytes = base64.b64decode(b64)
+                frames = decode_audio_bytes(raw_bytes, expected_duration=None, default_channels=1)
+                frames = trim_silence(frames, trim_lead=True, trim_tail=True, threshold_db=-46.0)
+                frames = apply_lowpass(frames, cutoff_hz=13500.0)
+                apply_cosine_fades(frames, fade_in_ms=5.0, fade_out_ms=28.0)
+                normalize_peak(frames, target_peak=0.84)
+                dur, peak = write_wav(out_wav, frames)
+                print(f"[Preview]   Candidate {key} saved -> {out_wav} ({dur:.2f}s, peak={peak:.2f})")
+            else:
+                saved_voice_id = save_voice_from_generated_id(api_key, spec["name"], spec["description"], gen_id)
+                dur, peak, _ = generate_voice_clip(api_key, saved_voice_id, "Vo_Preview", VOICE_DESIGN_PREVIEW_TEXT, out_wav, write_meta=False, model_id=cand_model)
+                print(f"[Preview]   Candidate {key} saved -> {out_wav} ({dur:.2f}s, peak={peak:.2f})")
         meta_records[key] = {
             "slug": spec["slug"],
             "name": spec["name"],
             "label": spec["label"],
+            "model_id": cand_model,
             "description": spec["description"],
+            "voice_id": saved_voice_id,
             "generated_voice_id": gen_id,
             "wav_path": str(out_wav),
         }
@@ -591,10 +735,18 @@ def get_or_create_hero_voice(
 
     spec = VOICE_CANDIDATE_SPECS.get(candidate_key, VOICE_CANDIDATE_SPECS["1"])
     target_name = spec["name"]
-    existing_id = find_existing_voice_id(api_key, target_name)
+    lib_id = spec.get("library_voice_id", "")
+    owner_id = spec.get("public_owner_id", "")
+
+    existing_id = find_existing_voice_id(api_key, target_name, target_voice_id=lib_id)
     if existing_id:
         print(f"[Voice] Reusing saved voice '{target_name}' ({existing_id})")
         return existing_id
+
+    if lib_id and owner_id:
+        vid = add_shared_voice_to_account(api_key, owner_id, lib_id, target_name)
+        print(f"[Voice] Added shared Korean voice '{target_name}' ({vid})")
+        return vid
 
     if candidates_dir is not None:
         meta_file = candidates_dir / "candidates.json"
@@ -841,6 +993,13 @@ def request_audio_with_format_fallback(url_base: str, api_key: str, payload: dic
     raise RuntimeError(f"Audio request failed for {url_base}: {last_err}")
 
 
+def prepare_voice_text(text: str, model_id: str) -> str:
+    # 오디오 태그([excited] 등)는 eleven_v3/v4 전용이므로 v2 계열에서는 태그를 제거해 글자로 읽지 않게 보호
+    if model_id.startswith("eleven_v3") or model_id.startswith("eleven_v4"):
+        return text
+    return re.sub(r"\[[^\]]+\]\s*", "", text).strip()
+
+
 def generate_voice_clip(
     api_key: str,
     voice_id: str,
@@ -848,11 +1007,17 @@ def generate_voice_clip(
     text: str,
     out_path: Path,
     write_meta: bool = True,
+    model_id: str = DEFAULT_VOICE_MODEL,
 ) -> Tuple[float, float, int]:
-    emotion = VOICE_EMOTION_SETTINGS.get(clip_name, EMOTION_CALM)
+    emotion = dict(VOICE_EMOTION_SETTINGS.get(clip_name, EMOTION_CALM))
+    if not (model_id.startswith("eleven_v3") or model_id.startswith("eleven_v4")):
+        emotion.setdefault("style", 0.25)
+    elif model_id.startswith("eleven_v3"):
+        # eleven_v3는 stability离散값(0.0/0.5/1.0) 권장
+        emotion["stability"] = 0.0 if emotion.get("stability", 0.5) < 0.4 else 0.5
     payload = {
-        "text": text,
-        "model_id": "eleven_multilingual_v2",
+        "text": prepare_voice_text(text, model_id),
+        "model_id": model_id,
         "voice_settings": emotion,
     }
     raw_bytes = request_audio_with_format_fallback(
@@ -938,7 +1103,8 @@ def main() -> int:
     parser.add_argument("--voices-only", action="store_true", help="Generate only Vo_* hero voice clips.")
     parser.add_argument("--sfx-only", action="store_true", help="Generate only dark-fantasy SFX clips.")
     parser.add_argument("--preview-candidates", action="store_true", help="Generate 3 young male voice candidate samples in Tools/AudioGen/candidates/.")
-    parser.add_argument("--candidate", type=str, default="1", choices=tuple(VOICE_CANDIDATE_SPECS.keys()), help="Candidate index (1, 2, or 3) to use for hero voice.")
+    parser.add_argument("--candidate", type=str, default="1", choices=tuple(VOICE_CANDIDATE_SPECS.keys()), help="Candidate index (1..4) to use for hero voice.")
+    parser.add_argument("--model", type=str, default=DEFAULT_VOICE_MODEL, choices=("eleven_v4", "eleven_v4_turbo", "eleven_v3", "eleven_multilingual_v2"), help="ElevenLabs TTS model id.")
     parser.add_argument("--voice-id", type=str, default="", help="Explicit ElevenLabs voice_id override.")
     parser.add_argument("--only", type=str, default="", help="Comma-separated clip stems to regenerate.")
     parser.add_argument("--skip-existing", action="store_true", help="Skip clips whose .wav already exists.")
@@ -959,7 +1125,7 @@ def main() -> int:
     )
 
     if args.preview_candidates:
-        preview_voice_candidates(api_key, candidates_dir)
+        preview_voice_candidates(api_key, candidates_dir, model_id=args.model)
         sub_after = get_subscription(api_key)
         after_used = int(sub_after.get("character_count", 0))
         after_limit = int(sub_after.get("character_limit", 0))
@@ -987,7 +1153,7 @@ def main() -> int:
             if args.skip_existing and out_path.is_file():
                 print(f"[Skip] {clip_name}.wav exists")
                 continue
-            dur, peak, ch = generate_voice_clip(api_key, voice_id, clip_name, text, out_path)
+            dur, peak, ch = generate_voice_clip(api_key, voice_id, clip_name, text, out_path, model_id=args.model)
             generated_voice_paths.append(out_path)
             print(f"[Voice] {clip_name}.wav -> {dur:.2f}s ch={ch} peak={peak:.2f}")
             time.sleep(0.15)

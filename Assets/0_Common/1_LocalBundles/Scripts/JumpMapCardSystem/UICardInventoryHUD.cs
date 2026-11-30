@@ -86,23 +86,23 @@ public class UICardInventoryHUD : MonoBehaviour
 
     [Tooltip("양 끝 슬롯이 중앙 대비 기울어지는 각도(도)")]
 
-    public float fanRotationDegrees = 10f;
+    public float fanRotationDegrees = 5f;
 
     [Tooltip("슬롯 간 가로 겹침 정도(px). 값이 작을수록 더 촘촘하게 모입니다.")]
 
-    public float fanOverlapX = 172f;
+    public float fanOverlapX = 214f;
 
     [Tooltip("양 끝 슬롯이 중앙보다 아래로 처지는 정도(px)")]
 
-    public float fanArcDropY = 26f;
+    public float fanArcDropY = 12f;
 
     [Tooltip("가운데(2번) 카드를 추가로 더 내리는 정도(px). 가운데 카드만 유독 위로 떠 보일 때 조절")]
 
-    public float centerCardExtraDropY = 12f;
+    public float centerCardExtraDropY = 4f;
 
     [Tooltip("카드 핸드 전체가 화면 맨 아래로부터 떨어지는 여백(px)")]
 
-    public float cardHandBottomMargin = 22f;
+    public float cardHandBottomMargin = 24f;
 
 
 
@@ -213,6 +213,8 @@ public class UICardInventoryHUD : MonoBehaviour
     private int _draggingSlotIndex = -1;
 
     private Transform _dragStartParent;
+
+    private Canvas _tutorialDragCanvas;
 
 
 
@@ -352,126 +354,15 @@ public class UICardInventoryHUD : MonoBehaviour
         if (!_isInitialized) return;
 
         HandleKeyboardInputs();
-        HandleCardRecallInput();
         UpdateCooldowns();
-    }
-
-    /// <summary>
-    /// [핵심 재미 요소: 카드 회수 & 전략적 재배치]
-    /// PC에서는 마우스 우클릭, 모바일/터치에서는 배치된 발판을 화면에서 직접 터치하면
-    /// 해당 발판의 특성을 회수하여 손패 슬롯으로 되돌립니다.
-    /// (빈 발판 클릭/터치 시에는 아무 동작도 하지 않아 오작동 자동 설치를 완벽히 방지합니다.)
-    /// </summary>
-    private void HandleCardRecallInput()
-    {
-        if (_draggingSlotIndex >= 0) return;
-        if (HDungeonSettingsModal.IsOpen || HRenewSettingsModal.IsOpen) return;
-        if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf) return;
-
-        bool recallTriggered = false;
-        Vector2 screenPos = Vector2.zero;
-
-        var mouse = Mouse.current;
-        if (mouse != null && mouse.rightButton.wasPressedThisFrame)
-        {
-            screenPos = mouse.position.ReadValue();
-            recallTriggered = true;
-        }
-        else
-        {
-            // 모바일 터치 환경 지원: 화면의 배치된 특성 발판을 직접 터치했을 때 카드 회수
-            var ts = Touchscreen.current;
-            if (ts != null && ts.primaryTouch.press.wasPressedThisFrame)
-            {
-                int touchId = ts.primaryTouch.touchId.ReadValue();
-                // UI(가상 조이스틱, 점프 버튼, 카드 슬롯, 상단 메뉴 등) 위 터치가 아닐 때만 3D 발판 터치 감지
-                if (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject(touchId))
-                {
-                    screenPos = ts.primaryTouch.position.ReadValue();
-                    recallTriggered = true;
-                }
-            }
-        }
-
-        if (!recallTriggered) return;
-
-        Camera cam = Camera.main;
-        if (cam == null && HQuarterViewCamera.I != null) cam = HQuarterViewCamera.I.GetComponent<Camera>();
-        if (cam == null) return;
-
-        Ray ray = cam.ScreenPointToRay(screenPos);
-        if (!Physics.Raycast(ray, out RaycastHit hit, 80f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
-            return;
-
-        var platform = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
-        if (platform == null || !platform.HasTrait || platform.AssignedCard == null)
-            return;
-
-        CardData removedCard = platform.RemoveTrait();
-        if (removedCard == null) return;
-
-        // 손패 슬롯 중 소모된 동일 카드 슬롯(또는 빈 슬롯)을 찾아 즉시 복구 (1.0초 재사용 대기)
-        int restoredSlot = -1;
-        for (int i = 0; i < _slots.Length; i++)
-        {
-            var slot = _slots[i];
-            if (slot != null && slot.cardData != null && slot.remainingUses <= 0 &&
-                slot.cardData.effectType == removedCard.effectType)
-            {
-                restoredSlot = i;
-                break;
-            }
-        }
-        if (restoredSlot < 0)
-        {
-            for (int i = 0; i < _slots.Length; i++)
-            {
-                var slot = _slots[i];
-                if (slot != null && slot.cardData != null && slot.remainingUses <= 0)
-                {
-                    restoredSlot = i;
-                    break;
-                }
-            }
-        }
-
-        if (restoredSlot >= 0)
-        {
-            var slot = _slots[restoredSlot];
-            slot.remainingUses = 1;
-            slot.cooldownTimer = 1.0f;
-            SetSlotActive(slot, true);
-            UpdateSlotVisual(restoredSlot);
-
-            if (slot.rootObject != null)
-            {
-                var rect = slot.rootObject.GetComponent<RectTransform>();
-                if (rect != null)
-                {
-                    rect.DOKill();
-                    rect.localScale = Vector3.one * 0.45f;
-                    rect.DOScale(1f, 0.32f).SetEase(Ease.OutBack);
-                }
-            }
-        }
-
-        HSoundMng.PlayEffectIfExists(SoundClipNames.CardRecall);
-        Vector3 platTop = platform.transform.position + Vector3.up * 0.5f;
-        Color vfxCol = HVfxManager.GetTraitVfxColor(removedCard.effectType);
-        HVfxManager.SpawnParticleBurst(platTop, vfxCol, Color.white, 24, 2.0f, 5.5f, 0.20f, 0.40f, 0.1f, true);
-
-        if (HPlatformerPlayer.I != null)
-        {
-            SpawnCardProjectileVisual(platTop, HPlatformerPlayer.I.transform.position + Vector3.up * 1.0f, vfxCol);
-        }
     }
 
 
 
     private void HandleKeyboardInputs()
     {
-        // [리뉴얼 튜토리얼] 튜토리얼 창이 R(다시 보기)/ESC(건너뛰기)를 쓰므로 그동안 재시작·설정 단축키를 막는다
-        if (HTutorialVideoGuide.IsTutorialActive) return;
+        // [리뉴얼 튜토리얼] 튜토리얼 창/인트로 컷신 중에는 재시작·설정 단축키를 막는다
+        if (HTutorialVideoGuide.IsTutorialActive || HDungeonStoryIntroCutscene.IsPlaying) return;
 
         var kb = Keyboard.current;
         if (kb != null)
@@ -481,15 +372,19 @@ public class UICardInventoryHUD : MonoBehaviour
                 ToggleSettingsMenu();
             }
         }
-
-        try
+#if ENABLE_LEGACY_INPUT_MANAGER
+        else
         {
-            if (Input.GetKeyDown(KeyCode.Escape) && !UIMng.IsMsgBoxOpen)
+            try
             {
-                ToggleSettingsMenu();
+                if (Input.GetKeyDown(KeyCode.Escape) && !UIMng.IsMsgBoxOpen)
+                {
+                    ToggleSettingsMenu();
+                }
             }
+            catch (System.InvalidOperationException) { }
         }
-        catch (System.InvalidOperationException) { }
+#endif
     }
 
 
@@ -533,25 +428,22 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
     /// <summary>
-
-    /// 이미 능력이 있는 발판 클릭/드롭 시 경고 메시지 일시 출력
-
+    /// 이미 능력이 있는 발판 클릭/드롭 시 경고 메시지 일시 출력 (피그마 경고 토스트 우선 활용)
     /// </summary>
-
     public void ShowWarningNotice(string message)
-
     {
+        if (string.IsNullOrEmpty(message)) return;
 
-        if (guideText != null)
-
+        if (HStage1InteractiveTutorial.IsActive)
         {
-
-            StopCoroutine(nameof(WarningNoticeRoutine));
-
-            StartCoroutine(WarningNoticeRoutine(message));
-
+            HStage1InteractiveTutorial.ShowBlockedToast(message);
         }
 
+        if (guideText != null)
+        {
+            StopCoroutine(nameof(WarningNoticeRoutine));
+            StartCoroutine(WarningNoticeRoutine(message));
+        }
     }
 
 
@@ -699,6 +591,8 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
 
+        SetTutorialSlotDim(false);
+
         _isInitialized = true;
 
     }
@@ -776,6 +670,13 @@ public class UICardInventoryHUD : MonoBehaviour
                 var legacyKey = slot.rootObject.transform.Find("Key_TMP");
                 if (legacyKey != null) legacyKey.gameObject.SetActive(false);
             }
+            if (slot.descText != null)
+            {
+                slot.descText.margin = new Vector4(-7f, 0f, -7f, 0f);
+                slot.descText.enableAutoSizing = true;
+                slot.descText.fontSizeMin = Mathf.Min(slot.descText.fontSizeMin, 10f);
+            }
+            EnsureForbiddenIcon(slot);
             return;
         }
 
@@ -1318,65 +1219,58 @@ public class UICardInventoryHUD : MonoBehaviour
 
 
         // 8) 금지 표시: 드래그 중 이 카드를 놓을 수 없는 발판 위에 있을 때 카드 가운데에 뜨는 빨간 X.
+        EnsureForbiddenIcon(slot);
 
-        // 별도 스프라이트 없이 십자로 겹친 빨간 막대 2개로 구성하고, 기본은 비활성 상태
+    }
+
+    private void EnsureForbiddenIcon(CardSlotUI slot)
+    {
+        if (slot == null || slot.rootObject == null) return;
 
         Transform existingForbidden = slot.rootObject.transform.Find("ForbiddenIcon");
-
         GameObject forbiddenObj;
 
         if (existingForbidden == null)
-
         {
-
             forbiddenObj = new GameObject("ForbiddenIcon", typeof(RectTransform));
-
             forbiddenObj.transform.SetParent(slot.rootObject.transform, false);
 
+            var rootRect = slot.rootObject.GetComponent<RectTransform>();
+            float width = rootRect != null && rootRect.rect.width > 10f ? rootRect.rect.width : cardSize.x;
 
+            float badgeSize = width * 0.42f;
+            var bgObj = new GameObject("Backdrop", typeof(RectTransform), typeof(Image));
+            bgObj.transform.SetParent(forbiddenObj.transform, false);
+            var bgRect = bgObj.GetComponent<RectTransform>();
+            bgRect.anchorMin = new Vector2(0.5f, 0.5f);
+            bgRect.anchorMax = new Vector2(0.5f, 0.5f);
+            bgRect.pivot = new Vector2(0.5f, 0.5f);
+            bgRect.sizeDelta = new Vector2(badgeSize, badgeSize);
+            var bgImg = bgObj.GetComponent<Image>();
+            bgImg.color = new Color(0.18f, 0.04f, 0.05f, 0.78f);
+            bgImg.raycastTarget = false;
 
-            float barLength = cardSize.x * 0.55f;
-
-            float barThickness = Mathf.Max(6f, cardSize.x * 0.06f);
-
-            Color barColor = new Color(0.9f, 0.15f, 0.15f, 0.95f);
-
-
+            float barLength = width * 0.34f;
+            float barThickness = Mathf.Max(6f, width * 0.055f);
+            Color barColor = new Color(0.95f, 0.24f, 0.24f, 0.98f);
 
             CreateForbiddenBar(forbiddenObj.transform, barLength, barThickness, 45f, barColor);
-
             CreateForbiddenBar(forbiddenObj.transform, barLength, barThickness, -45f, barColor);
 
-
-
             forbiddenObj.SetActive(false);
-
         }
-
         else
-
         {
-
             forbiddenObj = existingForbidden.gameObject;
-
         }
-
-
 
         var forbiddenRect = forbiddenObj.GetComponent<RectTransform>();
-
         forbiddenRect.anchorMin = new Vector2(0.5f, 0.5f);
-
         forbiddenRect.anchorMax = new Vector2(0.5f, 0.5f);
-
         forbiddenRect.pivot = new Vector2(0.5f, 0.5f);
-
         forbiddenRect.anchoredPosition = Vector2.zero;
-
         forbiddenRect.SetAsLastSibling();
-
         slot.forbiddenIcon = forbiddenObj;
-
     }
 
 
@@ -1455,24 +1349,23 @@ public class UICardInventoryHUD : MonoBehaviour
 
         if (firstRoot.transform.parent != null && firstRoot.transform.parent.name == "CardHandContainer")
         {
+            _cardHandContainer = firstRoot.transform.parent as RectTransform;
             if (!_fanLayoutApplied)
             {
-                _cardHandContainer = firstRoot.transform.parent as RectTransform;
-                int count = _slots.Length;
-                _slotHomeAnchoredPos = new Vector2[count];
-                _slotHomeRotationZ = new float[count];
-                for (int i = 0; i < count; i++)
+                for (int i = 0; i < _slots.Length; i++)
                 {
                     var rootObj = _slots[i].rootObject;
                     if (rootObj == null) continue;
                     var rect = rootObj.GetComponent<RectTransform>();
                     if (rect == null) continue;
-                    _slotHomeAnchoredPos[i] = rect.anchoredPosition;
-                    float z = rect.localEulerAngles.z;
-                    _slotHomeRotationZ[i] = z > 180f ? z - 360f : z;
+                    rect.anchorMin = new Vector2(0.5f, 0f);
+                    rect.anchorMax = new Vector2(0.5f, 0f);
+                    rect.pivot = new Vector2(0.5f, 0f);
                 }
                 _fanLayoutApplied = true;
             }
+            _cardHandContainer.anchoredPosition = new Vector2(0f, cardHandBottomMargin);
+            RecomputeFanHomeTransforms();
             return;
         }
 
@@ -1672,6 +1565,113 @@ public class UICardInventoryHUD : MonoBehaviour
 
     }
 
+    public bool IsDraggingCard => _draggingSlotIndex >= 0;
+    public int DraggingSlotIndex => _draggingSlotIndex;
+
+    public RectTransform GetSlotRect(int slotIndex)
+    {
+        if (_slots == null || slotIndex < 0 || slotIndex >= _slots.Length) return null;
+        var root = _slots[slotIndex].rootObject;
+        return root != null ? root.GetComponent<RectTransform>() : null;
+    }
+
+    /// <summary>
+    /// 호버·드래그 상태와 무관하게 슬롯의 원래 손패 기준 스크린 중심 좌표·크기·회전 각도를 반환합니다.
+    /// </summary>
+    public bool TryGetSlotHomeRectInfo(int slotIndex, out Vector2 centerScreenPos, out Vector2 slotSize, out float localRotationZ)
+    {
+        centerScreenPos = Vector2.zero;
+        slotSize = cardSize;
+        localRotationZ = 0f;
+        if (_slots == null || slotIndex < 0 || slotIndex >= _slots.Length) return false;
+        var root = _slots[slotIndex].rootObject;
+        if (root == null || !root.activeInHierarchy) return false;
+
+        var rect = root.GetComponent<RectTransform>();
+        if (rect == null) return false;
+
+        slotSize = rect.rect.size;
+        if (slotSize.x < 10f || slotSize.y < 10f)
+            slotSize = cardSize;
+
+        if (_parentCanvas == null) _parentCanvas = GetComponentInParent<Canvas>();
+        Camera uiCam = (_parentCanvas != null && _parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            ? _parentCanvas.worldCamera
+            : null;
+
+        if (_cardHandContainer != null && _slotHomeAnchoredPos != null && slotIndex < _slotHomeAnchoredPos.Length)
+        {
+            Vector2 homePos = _slotHomeAnchoredPos[slotIndex];
+            localRotationZ = _slotHomeRotationZ != null && slotIndex < _slotHomeRotationZ.Length
+                ? _slotHomeRotationZ[slotIndex]
+                : 0f;
+
+            Vector2 localPivotOffset = new Vector2((0.5f - rect.pivot.x) * slotSize.x, (0.5f - rect.pivot.y) * slotSize.y);
+            Vector2 rotatedOffset = Quaternion.Euler(0f, 0f, localRotationZ) * localPivotOffset;
+            Vector3 worldCenter = _cardHandContainer.TransformPoint(homePos + rotatedOffset);
+            centerScreenPos = RectTransformUtility.WorldToScreenPoint(uiCam, worldCenter);
+            return true;
+        }
+
+        localRotationZ = rect.localEulerAngles.z;
+        Vector3 fallbackWorldCenter = rect.TransformPoint(rect.rect.center);
+        centerScreenPos = RectTransformUtility.WorldToScreenPoint(uiCam, fallbackWorldCenter);
+        return true;
+    }
+
+    public int FindSlotIndexByEffect(E_CardEffect effect)
+    {
+        if (_slots == null) return -1;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i].cardData != null && _slots[i].cardData.effectType == effect)
+                return i;
+        }
+        return -1;
+    }
+
+    /// <summary>지정 특성의 미사용 카드가 슬롯에 남아 있는지 반환합니다.</summary>
+    public bool HasRemainingCard(E_CardEffect effect)
+    {
+        if (_slots == null) return false;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i].cardData != null &&
+                _slots[i].cardData.effectType == effect &&
+                _slots[i].remainingUses > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>현재 드래그 중인 카드 데이터를 반환합니다. 드래그 중이 아니면 null입니다.</summary>
+    public CardData DraggingCardData
+    {
+        get
+        {
+            if (_slots == null || _draggingSlotIndex < 0 || _draggingSlotIndex >= _slots.Length)
+                return null;
+            var slot = _slots[_draggingSlotIndex];
+            return slot.remainingUses > 0 ? slot.cardData : null;
+        }
+    }
+
+    public void SetTutorialSlotDim(bool hasRestriction, int allowedSlotIndex = -1)
+    {
+        if (_slots == null) return;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var rootObj = _slots[i].rootObject;
+            if (rootObj == null) continue;
+            var cg = rootObj.GetComponent<CanvasGroup>();
+            if (cg == null) cg = rootObj.AddComponent<CanvasGroup>();
+            bool shouldDim = hasRestriction && i != allowedSlotIndex;
+            cg.alpha = shouldDim ? 0.36f : 1f;
+        }
+    }
+
 
 
     public void ConsumeCardUse(int slotIndex)
@@ -1770,6 +1770,21 @@ public class UICardInventoryHUD : MonoBehaviour
 
         UpdateDraggedCardPosition(rect, screenPos);
 
+        if (HStage1InteractiveTutorial.IsActive && slot.rootObject != null)
+        {
+            if (_tutorialDragCanvas != null && _tutorialDragCanvas.gameObject != slot.rootObject)
+            {
+                _tutorialDragCanvas.overrideSorting = false;
+                Destroy(_tutorialDragCanvas);
+                _tutorialDragCanvas = null;
+            }
+            _tutorialDragCanvas = slot.rootObject.GetComponent<Canvas>();
+            if (_tutorialDragCanvas == null)
+                _tutorialDragCanvas = slot.rootObject.AddComponent<Canvas>();
+            _tutorialDragCanvas.overrideSorting = true;
+            _tutorialDragCanvas.sortingOrder = 65;
+        }
+
     }
 
 
@@ -1825,6 +1840,13 @@ public class UICardInventoryHUD : MonoBehaviour
         SetForbiddenIndicator(slotIndex, false);
 
         _draggingSlotIndex = -1;
+
+        if (_tutorialDragCanvas != null)
+        {
+            _tutorialDragCanvas.overrideSorting = false;
+            Destroy(_tutorialDragCanvas);
+            _tutorialDragCanvas = null;
+        }
 
 
 
@@ -1907,6 +1929,8 @@ public class UICardInventoryHUD : MonoBehaviour
         if (slotIndex == _draggingSlotIndex) return; // 드래그 중인 카드는 드래그 연출이 우선
 
         if (!CanUseSlot(slotIndex)) return; // 쿨다운 등으로 사용 불가능한 카드는 반응하지 않음
+
+        if (!HStage1InteractiveTutorial.CanDragCardSlot(slotIndex, out _)) return;
 
 
 
@@ -2045,15 +2069,16 @@ public class UICardInventoryHUD : MonoBehaviour
     /// </summary>
 
     public void SetForbiddenIndicator(int slotIndex, bool show)
-
     {
-
         if (slotIndex < 0 || slotIndex >= _slots.Length) return;
-
+        if (show && _slots[slotIndex].forbiddenIcon == null)
+            EnsureForbiddenIcon(_slots[slotIndex]);
         var icon = _slots[slotIndex].forbiddenIcon;
-
-        if (icon != null) icon.SetActive(show);
-
+        if (icon != null)
+        {
+            icon.SetActive(show);
+            if (show) icon.transform.SetAsLastSibling();
+        }
     }
 
 
@@ -2562,6 +2587,18 @@ public class UICardInventoryHUD : MonoBehaviour
 private void OnDestroy()
     {
         if (I == this) I = null;
+        StopAllCoroutines();
+        if (_pooledProjectileOrb != null)
+        {
+            Destroy(_pooledProjectileOrb);
+            _pooledProjectileOrb = null;
+        }
+        if (_tutorialDragCanvas != null)
+        {
+            _tutorialDragCanvas.overrideSorting = false;
+            Destroy(_tutorialDragCanvas);
+            _tutorialDragCanvas = null;
+        }
     }
 
     /// <summary>
@@ -2721,6 +2758,10 @@ private void OnDestroy()
         var modalBg = _settingsMenuRoot.GetComponent<Image>();
         HDungeonUITheme.StyleDim(modalBg);
         modalBg.raycastTarget = true;
+        if (menuField != null && _settingsMenuRoot.GetComponent<HRenewFullScreenRect>() == null)
+        {
+            _settingsMenuRoot.AddComponent<HRenewFullScreenRect>();
+        }
 
         // 중앙 메뉴 윈도우 패널
         GameObject windowObj = new GameObject("MenuWindow", typeof(RectTransform), typeof(Image));
@@ -3029,10 +3070,12 @@ private void OnDestroy()
             if (mousePos.x >= 0 && mousePos.x <= Screen.width && mousePos.y >= 0 && mousePos.y <= Screen.height)
             {
                 Ray mouseRay = cam.ScreenPointToRay(mousePos);
-                if (Physics.Raycast(mouseRay, out RaycastHit hit, 50f))
+                if (Physics.Raycast(mouseRay, out RaycastHit hit, 50f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
-                    var p = hit.collider.GetComponentInParent<PuzzleInteractableObject>();
-                    if (p != null && !p.HasTrait && !p.IsAbilityRestricted)
+                    var p = CardDragDropSlot.ResolvePuzzleObject(hit.collider);
+                    if (p != null && (card != null
+                            ? p.CanAcceptCard(card)
+                            : (!p.HasTrait && !p.IsAbilityRestricted && !(p is HMovingBlock) && !(p is HSinkingBlock))))
                     {
                         return p;
                     }
@@ -3049,7 +3092,7 @@ private void OnDestroy()
         {
             var p = all[i];
             if (p == null || !p.gameObject.activeInHierarchy) continue;
-            if (p.HasTrait || p.IsAbilityRestricted) continue;
+            if (card != null ? !p.CanAcceptCard(card) : (p.HasTrait || p.IsAbilityRestricted || p is HMovingBlock || p is HSinkingBlock)) continue;
 
             Vector3 toTarget = p.transform.position - playerPos;
             float dist = toTarget.magnitude;
@@ -3079,6 +3122,7 @@ private void OnDestroy()
     public void ExecuteSmartQuickCast()
     {
         if (!enableSmartQuickCast) return;
+        if (HDungeonStoryIntroCutscene.IsPlaying) return;
         if (_settingsMenuRoot != null && _settingsMenuRoot.activeSelf) return;
 
         int targetSlot = _selectedSlotIndex;
@@ -3106,7 +3150,7 @@ private void OnDestroy()
         if (card == null) return;
 
         PuzzleInteractableObject target = _currentSmartTarget;
-        if (target == null || target.HasTrait || target.IsAbilityRestricted)
+        if (target == null || !target.CanAcceptCard(card))
         {
             target = FindBestSmartTarget(card);
         }

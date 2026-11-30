@@ -16,6 +16,8 @@ public class HPillar : HStageObject
     [Header("[모델]")]
     [Tooltip("기둥 모델(ladder.fbx 안의 pillar 메시). 비워두면 코드로 만든 기본 기둥을 사용")]
     public GameObject shaftModel;
+    [Tooltip("제2챕터 고대숲 전용 고목·이끼 토템 외형 사용 여부")]
+    public bool useForestTheme = false;
 
     private static readonly Color StoneColor = new Color(0.42f, 0.38f, 0.34f, 1f);
     private static readonly Color BandColor = new Color(0.3f, 0.27f, 0.24f, 1f);
@@ -32,7 +34,11 @@ public class HPillar : HStageObject
     private void Awake()
     {
         EnsureMaterials();
-        if (!TryBuildModelShaft())
+        if (useForestTheme)
+        {
+            BuildForestTotemShaft();
+        }
+        else if (!TryBuildModelShaft())
         {
             var shaft = CreatePart(PrimitiveType.Cube, "Shaft", transform, new Vector3(0f, -height * 0.5f, 0f), new Vector3(width, height, width), false);
             Paint(shaft, StoneColor, Color.black);
@@ -50,6 +56,30 @@ public class HPillar : HStageObject
         var body = gameObject.AddComponent<BoxCollider>();
         body.size = new Vector3(width, height, width);
         body.center = new Vector3(0f, -height * 0.5f, 0f);
+    }
+
+    private void BuildForestTotemShaft()
+    {
+        Material barkMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_BarkWarm") ?? solidMaterial;
+        Material mossMat = Resources.Load<Material>("Materials/Forest/Palette/M_Forest_FoliageDeep") ?? solidMaterial;
+
+        var coreTrunk = CreatePart(PrimitiveType.Cylinder, "ForestTrunkCore", transform, new Vector3(0f, -height * 0.5f, 0f), new Vector3(width * 0.88f, height * 0.5f, width * 0.88f), false);
+        if (barkMat != null) coreTrunk.sharedMaterial = barkMat;
+
+        for (int i = 0; i < 6; i++)
+        {
+            float ang = i * Mathf.PI / 3f;
+            float rx = Mathf.Cos(ang) * width * 0.36f;
+            float rz = Mathf.Sin(ang) * width * 0.36f;
+            var rib = CreatePart(PrimitiveType.Cylinder, $"BarkRib_{i}", transform, new Vector3(rx, -height * 0.5f, rz), new Vector3(width * 0.26f, height * 0.495f, width * 0.26f), false);
+            if (barkMat != null) rib.sharedMaterial = barkMat;
+        }
+
+        for (float y = -1.8f; y > -height + 0.8f; y -= 3.2f)
+        {
+            var mossCollar = CreatePart(PrimitiveType.Cylinder, "MossVineCollar", transform, new Vector3(0f, y, 0f), new Vector3(width * 1.02f, 0.18f, width * 1.02f), false);
+            if (mossMat != null) mossCollar.sharedMaterial = mossMat;
+        }
     }
 
     /// <summary>FBX 모델의 기둥 메시를 폭/높이에 맞춰 윗면 아래로 늘어뜨립니다. 모델이 없으면 false.</summary>

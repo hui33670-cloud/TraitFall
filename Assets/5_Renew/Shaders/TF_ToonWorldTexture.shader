@@ -45,7 +45,7 @@ Shader "TraitFall/ToonWorldTexture"
             CBUFFER_END
 
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half fog:TEXCOORD2; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half fog:TEXCOORD2; float3 positionLS:TEXCOORD3; half3 normalOS:TEXCOORD4; };
 
             Varyings vert(Attributes v)
             {
@@ -53,6 +53,14 @@ Shader "TraitFall/ToonWorldTexture"
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                float4x4 m = GetObjectToWorldMatrix();
+                float3 objScale = float3(
+                    length(float3(m[0][0], m[1][0], m[2][0])),
+                    length(float3(m[0][1], m[1][1], m[2][1])),
+                    length(float3(m[0][2], m[1][2], m[2][2]))
+                );
+                o.positionLS = v.positionOS.xyz * objScale;
+                o.normalOS = v.normalOS;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -60,15 +68,16 @@ Shader "TraitFall/ToonWorldTexture"
             half4 frag(Varyings i) : SV_Target
             {
                 half3 n = normalize(i.normalWS);
-                float3 w = i.positionWS;
-                half3 an = abs(n);
+                half3 ln = normalize(i.normalOS);
+                float3 w = i.positionLS;
+                half3 an = abs(ln);
                 half3 albedo;
                 if (an.y > an.x && an.y > an.z)
                     albedo = SAMPLE_TEXTURE2D(_TopTex, sampler_TopTex, w.xz / _TopTile * _TopTex_ST.xy + _TopTex_ST.zw).rgb;
                 else if (an.x > an.z)
-                    albedo = SAMPLE_TEXTURE2D(_SideTex, sampler_SideTex, float2(w.z * sign(n.x), w.y) / _SideTile * _SideTex_ST.xy + _SideTex_ST.zw).rgb;
+                    albedo = SAMPLE_TEXTURE2D(_SideTex, sampler_SideTex, float2(w.z * sign(ln.x), w.y) / _SideTile * _SideTex_ST.xy + _SideTex_ST.zw).rgb;
                 else
-                    albedo = SAMPLE_TEXTURE2D(_SideTex, sampler_SideTex, float2(-w.x * sign(n.z), w.y) / _SideTile * _SideTex_ST.xy + _SideTex_ST.zw).rgb;
+                    albedo = SAMPLE_TEXTURE2D(_SideTex, sampler_SideTex, float2(-w.x * sign(ln.z), w.y) / _SideTile * _SideTex_ST.xy + _SideTex_ST.zw).rgb;
                 albedo *= _Tint.rgb;
 
                 half3 col = TF_ToonLighting(albedo, n, i.positionWS, i.positionCS,

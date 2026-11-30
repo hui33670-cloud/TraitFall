@@ -27,8 +27,8 @@ public class HStageObject : MonoBehaviour
     {
         if (solidMaterial == null)
         {
-            solidMaterial = Resources.Load<Material>("Materials/M_DungeonBrickPlatform")
-                ?? Resources.Load<Material>("Materials/M_DungeonAltar");
+            solidMaterial = Resources.Load<Material>("Materials/M_DungeonAltar")
+                ?? Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
         }
         if (beamMaterial == null)
         {

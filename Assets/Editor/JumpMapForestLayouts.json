@@ -1,0 +1,127 @@
+{
+  "stages": [
+    {
+      "stageNumber": 1,
+      "parTime": 60.0,
+      "startCenter": [0.0, 0.0, 0.0],
+      "startSize": [6.5, 1.0, 6.5],
+      "goalCenter": [4.0, 13.7, 76.8],
+      "goalSize": [6.4, 1.2, 6.4],
+      "items": [
+        { "kind": "moss", "name": "F1_01_SteppingMoss", "center": [0.0, 0.6, 6.8], "size": [4.2, 0.8, 3.4] },
+        { "kind": "wood", "name": "F1_02_CedarDeck", "center": [4.2, 1.3, 11.8], "size": [4.2, 0.8, 3.8] },
+        { "kind": "wood", "name": "F1_03_WindLaunch", "center": [4.2, 1.9, 17.5], "size": [4.2, 0.8, 3.8] },
+        { "kind": "moss", "name": "F1_04_GladeArena", "center": [4.2, 2.3, 30.8], "size": [6.0, 1.0, 5.6], "mobs": 1, "mobLane": 0.0, "mobRange": 1.4, "speed": 1.3 },
+        { "kind": "moss", "name": "F1_05_VineStep", "center": [-1.0, 3.2, 36.8], "size": [4.4, 0.8, 4.0] },
+        { "kind": "stone", "name": "F1_06_HubRest", "center": [-1.0, 4.1, 49.4], "size": [6.0, 1.0, 5.6], "checkpoint": true },
+        { "kind": "moss", "name": "F1_07_CanopyLeap", "center": [4.0, 4.8, 55.6], "size": [4.2, 0.8, 3.8] },
+        { "kind": "wood", "name": "F1_08_HighBough", "center": [4.0, 11.2, 62.0], "size": [4.4, 0.8, 4.0] },
+        { "kind": "wood", "name": "F1_09_StreamDeck", "center": [4.0, 13.0, 68.5], "size": [4.2, 0.8, 4.0] }
+      ],
+      "extras": [
+        { "kind": "snapTrap", "name": "F1_Snap_1", "center": [-2.0, 3.6, 36.8], "detectRadius": 1.95, "warningSeconds": 0.72, "activeSeconds": 0.55 }
+      ]
+    },
+    {
+      "stageNumber": 2,
+      "parTime": 65.0,
+      "startCenter": [0.0, 0.0, 0.0],
+      "startSize": [6.5, 1.0, 6.5],
+      "goalCenter": [5.6, 13.4, 75.8],
+      "goalSize": [6.4, 1.2, 6.4],
+      "items": [
+        { "kind": "moss", "name": "F2_01_MossLedge", "center": [0.0, 0.6, 6.6], "size": [4.2, 0.8, 3.4] },
+        { "kind": "wood", "name": "F2_02_LogWalk", "center": [-4.4, 1.3, 11.4], "size": [3.8, 0.8, 3.8] },
+        { "kind": "wood", "name": "F2_03_RavineBridge", "center": [-4.4, 1.9, 17.2], "size": [4.2, 0.8, 3.8] },
+        { "kind": "moss", "name": "F2_04_BramblePlaza", "center": [-4.4, 2.3, 30.6], "size": [5.8, 1.0, 5.4], "mobs": 2, "mobLane": 1.1, "mobRange": 1.5, "speed": 1.45 },
+        { "kind": "stone", "name": "F2_05_StoneStep", "center": [1.4, 3.0, 36.6], "size": [4.8, 0.8, 4.4] },
+        { "kind": "stone", "name": "F2_06_ForestHub", "center": [6.4, 3.8, 48.6], "size": [6.2, 1.0, 5.6], "checkpoint": true },
+        { "kind": "stone", "name": "F2_07_AncientLift", "center": [6.4, 4.4, 55.2], "size": [4.2, 0.8, 3.8] },
+        { "kind": "wood", "name": "F2_08_CanopyArch", "center": [1.8, 10.8, 60.4], "size": [4.4, 0.8, 4.0] },
+        { "kind": "moss", "name": "F2_09_ScaleOverlook", "center": [4.0, 12.6, 66.8], "size": [4.6, 0.8, 4.2] }
+      ],
+      "extras": [
+        { "kind": "spikeStrip", "name": "F2_Spike_1", "center": [2.2, 3.45, 37.8], "width": 2.4, "height": 0.9 },
+        { "kind": "sporeVent", "name": "F2_Spore_1", "center": [0.4, 3.45, 35.6], "idleSeconds": 1.8, "warningSeconds": 0.78, "activeSeconds": 1.2 },
+        { "kind": "windGust", "name": "F2_Wind_1", "center": [5.8, 13.0, 66.8], "direction": [-1.0, 0.0, 0.0], "pushSpeed": 5.2, "rangeLength": 4.8, "laneWidth": 3.4, "idleSeconds": 1.7, "warningSeconds": 0.72, "activeSeconds": 1.35 }
+      ]
+    },
+    {
+      "stageNumber": 3,
+      "parTime": 70.0,
+      "startCenter": [0.0, 0.0, 0.0],
+      "startSize": [6.5, 1.0, 6.5],
+      "goalCenter": [5.6, 18.6, 76.0],
+      "goalSize": [6.4, 1.2, 6.4],
+      "items": [
+        { "kind": "moss", "name": "F3_01_MossStep", "center": [0.0, 0.6, 6.6], "size": [4.0, 0.8, 3.6] },
+        { "kind": "moving", "name": "F3_02_LogMove", "center": [4.4, 1.3, 12.2], "size": [3.6, 0.8, 3.4], "move": [0.0, 0.0, 1.6], "speed": 1.4 },
+        { "kind": "moss", "name": "F3_03_BounceDeck", "center": [4.4, 1.9, 18.8], "size": [4.2, 0.8, 3.8] },
+        { "kind": "wood", "name": "F3_04_MushroomCrown", "center": [4.4, 2.5, 31.2], "size": [5.8, 1.0, 5.2], "mobs": 2, "mobLane": 1.0, "mobRange": 1.4, "speed": 1.5 },
+        { "kind": "stone", "name": "F3_05_ForestRest", "center": [-1.0, 3.3, 38.2], "size": [6.2, 1.0, 5.8], "checkpoint": true },
+        { "kind": "wood", "name": "F3_06_BaseLadder", "center": [-1.0, 4.0, 45.2], "size": [4.4, 0.8, 4.4] },
+        { "kind": "pillar", "name": "F3_Pillar", "center": [-4.8, 9.6, 45.2], "width": 3.4, "height": 16.0 },
+        { "kind": "moss", "name": "F3_07_UpdraftDeck", "center": [-4.8, 10.0, 51.4], "size": [4.2, 0.8, 4.0] },
+        { "kind": "stone", "name": "F3_08_HighMesa", "center": [0.5, 16.4, 57.6], "size": [4.8, 0.8, 4.4] },
+        { "kind": "stone", "name": "F3_09_WarpStone", "center": [5.6, 18.2, 63.8], "size": [4.2, 0.8, 4.0] }
+      ],
+      "extras": [
+        { "kind": "ladder", "name": "F3_Ladder", "center": [-3.1, 4.4, 45.2], "height": 5.2, "dir": "-x" },
+        { "kind": "snapTrap", "name": "F3_Snap_1", "center": [0.5, 4.45, 45.2], "detectRadius": 1.85, "warningSeconds": 0.72, "activeSeconds": 0.55 },
+        { "kind": "sporeVent", "name": "F3_Spore_1", "center": [0.5, 16.8, 57.6], "idleSeconds": 1.9, "warningSeconds": 0.78, "activeSeconds": 1.15 }
+      ]
+    },
+    {
+      "stageNumber": 4,
+      "parTime": 75.0,
+      "startCenter": [0.0, 0.0, 0.0],
+      "startSize": [6.5, 1.0, 6.5],
+      "goalCenter": [6.0, 13.8, 79.4],
+      "goalSize": [6.4, 1.2, 6.4],
+      "items": [
+        { "kind": "stone", "name": "F4_01_RuinEntry", "center": [0.0, 0.7, 6.8], "size": [4.2, 0.8, 3.6] },
+        { "kind": "moss", "name": "F4_02_CatapultDeck", "center": [-4.5, 1.4, 12.6], "size": [4.4, 0.8, 4.0] },
+        { "kind": "stone", "name": "F4_03_TempleArena", "center": [-4.5, 2.2, 26.8], "size": [6.0, 1.0, 6.0], "mobs": 2, "mobLane": 1.2, "mobRange": 1.5, "speed": 1.6 },
+        { "kind": "moss", "name": "F4_04_VineStep", "center": [1.2, 3.1, 33.4], "size": [4.2, 0.8, 3.8] },
+        { "kind": "stone", "name": "F4_05_SanctuaryHub", "center": [6.2, 3.9, 39.8], "size": [6.2, 1.0, 5.8], "checkpoint": true },
+        { "kind": "moving", "name": "F4_06_LogOrbit", "center": [6.2, 4.6, 46.8], "size": [3.6, 0.8, 3.4], "move": [2.2, 0.0, 0.0], "speed": 1.6 },
+        { "kind": "stone", "name": "F4_07_DruidElevator", "center": [1.2, 5.2, 53.2], "size": [4.4, 0.8, 4.0] },
+        { "kind": "moss", "name": "F4_08_UpperShrine", "center": [1.2, 11.4, 59.6], "size": [5.0, 0.8, 4.6] },
+        { "kind": "wood", "name": "F4_09_BridgeAnchor", "center": [6.0, 13.2, 71.2], "size": [4.2, 0.8, 3.8] }
+      ],
+      "extras": [
+        { "kind": "sawblade", "name": "F4_Saw_1", "center": [1.2, 12.3, 59.6], "size": [1.5, 1.5, 1.5], "patrolAxis": [1.0, 0.0, 0.0], "patrolDistance": 1.7, "speed": 2.0, "spinSpeed": 500.0 },
+        { "kind": "windGust", "name": "F4_Wind_1", "center": [2.8, 3.5, 33.4], "direction": [-1.0, 0.0, 0.0], "pushSpeed": 5.4, "rangeLength": 4.8, "laneWidth": 3.4, "idleSeconds": 1.6, "warningSeconds": 0.72, "activeSeconds": 1.4 },
+        { "kind": "sporeVent", "name": "F4_Spore_1", "center": [-0.3, 11.8, 60.8], "idleSeconds": 2.0, "warningSeconds": 0.78, "activeSeconds": 1.15 }
+      ]
+    },
+    {
+      "stageNumber": 5,
+      "parTime": 85.0,
+      "startCenter": [0.0, 0.0, 0.0],
+      "startSize": [6.5, 1.0, 6.5],
+      "goalCenter": [0.0, 23.6, 82.2],
+      "goalSize": [6.6, 1.2, 6.6],
+      "items": [
+        { "kind": "moss", "name": "F5_01_RootStep", "center": [0.0, 0.7, 6.6], "size": [4.0, 0.8, 3.4] },
+        { "kind": "sinking", "name": "F5_02_SinkingMoss", "center": [-4.2, 1.4, 12.0], "size": [3.6, 0.8, 3.4] },
+        { "kind": "wood", "name": "F5_03_CanopyDeck", "center": [-4.2, 2.0, 17.6], "size": [4.2, 0.8, 3.8] },
+        { "kind": "moss", "name": "F5_04_BoughArena", "center": [0.5, 8.4, 23.8], "size": [5.8, 1.0, 5.2], "mobs": 2, "mobLane": 1.1, "mobRange": 1.5, "speed": 1.65 },
+        { "kind": "moving", "name": "F5_05_VineMove", "center": [6.0, 10.1, 30.0], "size": [3.6, 0.8, 3.4], "move": [0.0, 0.0, 1.6], "speed": 1.55 },
+        { "kind": "stone", "name": "F5_06_WorldTreeHub", "center": [6.0, 10.8, 37.0], "size": [6.2, 1.0, 5.8], "checkpoint": true },
+        { "kind": "wood", "name": "F5_07_TowerFoot", "center": [1.0, 11.5, 43.2], "size": [4.2, 0.8, 4.0] },
+        { "kind": "pillar", "name": "F5_Pillar", "center": [4.8, 17.2, 43.2], "width": 3.4, "height": 19.0 },
+        { "kind": "wood", "name": "F5_08_LaunchBough", "center": [4.8, 17.6, 48.8], "size": [4.4, 0.8, 4.2] },
+        { "kind": "moss", "name": "F5_09_CrownLanding", "center": [0.0, 18.6, 56.0], "size": [5.6, 0.8, 5.2] },
+        { "kind": "stone", "name": "F5_10_SummitPad", "center": [0.0, 19.6, 68.4], "size": [4.2, 0.8, 4.0] }
+      ],
+      "extras": [
+        { "kind": "ladder", "name": "F5_Ladder", "center": [3.1, 11.9, 43.2], "height": 5.3, "dir": "+x" },
+        { "kind": "sawblade", "name": "F5_Saw_1", "center": [0.0, 19.4, 56.8], "size": [1.5, 1.5, 1.5], "patrolAxis": [1.0, 0.0, 0.0], "patrolDistance": 1.8, "speed": 2.25, "spinSpeed": 540.0 },
+        { "kind": "snapTrap", "name": "F5_Snap_1", "center": [-1.5, 19.0, 55.2], "detectRadius": 2.0, "warningSeconds": 0.72, "activeSeconds": 0.55 },
+        { "kind": "sporeVent", "name": "F5_Spore_1", "center": [1.5, 19.0, 56.0], "idleSeconds": 1.8, "warningSeconds": 0.76, "activeSeconds": 1.2 },
+        { "kind": "windGust", "name": "F5_Wind_1", "center": [-1.65, 20.0, 68.4], "direction": [1.0, 0.0, 0.0], "pushSpeed": 5.5, "rangeLength": 5.0, "laneWidth": 3.4, "idleSeconds": 1.5, "warningSeconds": 0.72, "activeSeconds": 1.4 }
+      ]
+    }
+  ]
+}

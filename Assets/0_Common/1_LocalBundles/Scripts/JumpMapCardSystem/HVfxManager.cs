@@ -39,6 +39,23 @@ public class HVfxManager : MonoBehaviour
     private static Mesh _spiralVortexMesh;
     private static Mesh _lightPillarMesh;
 
+    private static MaterialPropertyBlock _meshPropBlock;
+    private static readonly int BaseColorPropId = Shader.PropertyToID("_BaseColor");
+    private static readonly int ColorPropId = Shader.PropertyToID("_Color");
+    private static readonly ParticleSystem.Burst[] _burstBuffer = new ParticleSystem.Burst[1];
+    private static AnimationCurve _cachedCometWidthCurve;
+    private static AnimationCurve _cachedBurstSizeCurve;
+    private static Gradient _cachedBurstAlphaGradient;
+    private static AnimationCurve _cachedSparkSizeCurve;
+    private static WaitForSeconds _cachedCometWait085;
+
+    private const int BurstPoolSize = 6;
+    private const int SparkPoolSize = 4;
+    private ParticleSystem[] _burstPool;
+    private int _burstPoolIndex;
+    private ParticleSystem[] _sparkPool;
+    private int _sparkPoolIndex;
+
     private void Awake()
     {
         if (_instance != null && _instance != this)
@@ -67,6 +84,63 @@ public class HVfxManager : MonoBehaviour
         if (_shockwaveRingMesh == null) _shockwaveRingMesh = BuildHollowRingMesh(32, 0.62f, 1.0f);
         if (_spiralVortexMesh == null) _spiralVortexMesh = BuildSpiralVortexMesh(36, 1.8f, 0.95f, 1.35f);
         if (_lightPillarMesh == null) _lightPillarMesh = BuildOpenCylinderMesh(24, 1.0f, 0.65f, 3.2f);
+
+        if (_cachedCometWidthCurve == null)
+        {
+            _cachedCometWidthCurve = new AnimationCurve(
+                new Keyframe(0f, 0.55f),
+                new Keyframe(0.4f, 0.28f),
+                new Keyframe(1f, 0.0f));
+        }
+        if (_cachedBurstSizeCurve == null)
+        {
+            _cachedBurstSizeCurve = new AnimationCurve(
+                new Keyframe(0f, 0.35f),
+                new Keyframe(0.18f, 1.15f),
+                new Keyframe(1f, 0.0f));
+        }
+        if (_cachedBurstAlphaGradient == null)
+        {
+            _cachedBurstAlphaGradient = new Gradient();
+            _cachedBurstAlphaGradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.85f, 0.45f), new GradientAlphaKey(0f, 1f) }
+            );
+        }
+        if (_cachedSparkSizeCurve == null)
+        {
+            _cachedSparkSizeCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_instance == this)
+        {
+            StopAllCoroutines();
+            DestroyPool(ref _burstPool);
+            DestroyPool(ref _sparkPool);
+            _instance = null;
+            DestroyStaticResource(ref _starTexture);
+            DestroyStaticResource(ref _glowTexture);
+            DestroyStaticResource(ref _ringTexture);
+            DestroyStaticResource(ref _streakTexture);
+            DestroyStaticResource(ref _starAdditiveMat);
+            DestroyStaticResource(ref _glowAdditiveMat);
+            DestroyStaticResource(ref _ringAdditiveMat);
+            DestroyStaticResource(ref _streakAdditiveMat);
+            DestroyStaticResource(ref _meshAdditiveMat);
+            DestroyStaticResource(ref _shockwaveRingMesh);
+            DestroyStaticResource(ref _spiralVortexMesh);
+            DestroyStaticResource(ref _lightPillarMesh);
+        }
+    }
+
+    private static void DestroyStaticResource<T>(ref T resource) where T : UnityEngine.Object
+    {
+        if (resource == null) return;
+        Destroy(resource);
+        resource = null;
     }
 
     public static Material GetStarMaterial() { EnsureResources(); return _starAdditiveMat; }
@@ -393,6 +467,11 @@ public class HVfxManager : MonoBehaviour
             E_CardEffect.Float => new Color(0.35f, 0.92f, 1.0f, 1f),
             E_CardEffect.Scale => new Color(1.0f, 0.82f, 0.20f, 1f),
             E_CardEffect.Bridge => new Color(0.95f, 0.72f, 0.25f, 1f),
+            E_CardEffect.VineZip => new Color(0.38f, 0.82f, 0.46f, 1f),
+            E_CardEffect.SporeFloat => new Color(0.56f, 0.86f, 0.88f, 1f),
+            E_CardEffect.PurifyWind => new Color(0.70f, 0.94f, 0.78f, 1f),
+            E_CardEffect.VineLadder => new Color(0.48f, 0.72f, 0.34f, 1f),
+            E_CardEffect.AmberShield => new Color(0.92f, 0.74f, 0.34f, 1f),
             _ => new Color(1.0f, 0.85f, 0.28f, 1f)
         };
     }
@@ -613,10 +692,10 @@ public class HVfxManager : MonoBehaviour
         mf.sharedMesh = mesh;
 
         var mr = go.AddComponent<MeshRenderer>();
-        var matInst = new Material(baseMat);
-        mr.sharedMaterial = matInst;
+        mr.sharedMaterial = baseMat;
         mr.shadowCastingMode = ShadowCastingMode.Off;
         mr.receiveShadows = false;
+        if (_meshPropBlock == null) _meshPropBlock = new MaterialPropertyBlock();
 
         float elapsed = 0f;
         while (elapsed < duration)
@@ -636,14 +715,15 @@ public class HVfxManager : MonoBehaviour
                 float alpha = Mathf.Sin(t * Mathf.PI);
                 if (t > 0.3f) alpha = Mathf.Pow(1f - (t - 0.3f) / 0.7f, 1.6f);
                 Color c = new Color(color.r, color.g, color.b, color.a * alpha);
-                matInst.SetColor("_BaseColor", c);
-                matInst.SetColor("_Color", c);
+                mr.GetPropertyBlock(_meshPropBlock);
+                _meshPropBlock.SetColor(BaseColorPropId, c);
+                _meshPropBlock.SetColor(ColorPropId, c);
+                mr.SetPropertyBlock(_meshPropBlock);
             }
             yield return null;
         }
 
         if (go != null) Destroy(go);
-        if (matInst != null) Destroy(matInst);
     }
 
     private IEnumerator AttachTemporaryCometTrail(Transform target, Color startCol, Color endCol, float duration)
@@ -661,11 +741,7 @@ public class HVfxManager : MonoBehaviour
         tr.shadowCastingMode = ShadowCastingMode.Off;
         tr.receiveShadows = false;
 
-        var widthCurve = new AnimationCurve(
-            new Keyframe(0f, 0.55f),
-            new Keyframe(0.4f, 0.28f),
-            new Keyframe(1f, 0.0f));
-        tr.widthCurve = widthCurve;
+        tr.widthCurve = _cachedCometWidthCurve;
 
         var grad = new Gradient();
         grad.SetKeys(
@@ -674,12 +750,26 @@ public class HVfxManager : MonoBehaviour
         );
         tr.colorGradient = grad;
 
-        yield return new WaitForSeconds(duration);
+        if (Mathf.Approximately(duration, 0.85f))
+        {
+            if (_cachedCometWait085 == null) _cachedCometWait085 = new WaitForSeconds(0.85f);
+            yield return _cachedCometWait085;
+        }
+        else
+        {
+            yield return new WaitForSeconds(duration);
+        }
 
         if (trailGo != null)
         {
             trailGo.transform.SetParent(null, true);
-            Destroy(trailGo, 0.35f);
+            float detachElapsed = 0f;
+            while (detachElapsed < 0.35f && trailGo != null)
+            {
+                detachElapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            if (trailGo != null) Destroy(trailGo);
         }
     }
 
@@ -724,71 +814,116 @@ public class HVfxManager : MonoBehaviour
         if (arcGo != null) Destroy(arcGo);
     }
 
+    private static void DestroyPool(ref ParticleSystem[] pool)
+    {
+        if (pool == null) return;
+        for (int i = 0; i < pool.Length; i++)
+        {
+            if (pool[i] != null)
+                Destroy(pool[i].gameObject);
+        }
+        pool = null;
+    }
+
+    private ParticleSystem AcquirePooledParticleSystem(
+        ref ParticleSystem[] pool, ref int nextIndex, int capacity, string childPrefix,
+        System.Action<ParticleSystem, ParticleSystemRenderer> configureOnce)
+    {
+        if (pool == null || pool.Length != capacity)
+            pool = new ParticleSystem[capacity];
+
+        int slot = nextIndex;
+        nextIndex = (nextIndex + 1) % capacity;
+
+        ParticleSystem ps = pool[slot];
+        if (ps == null)
+        {
+            var go = new GameObject(childPrefix + "_" + slot);
+            go.transform.SetParent(transform, false);
+            ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.8f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.stopAction = ParticleSystemStopAction.Disable;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.shadowCastingMode = ShadowCastingMode.Off;
+                psr.receiveShadows = false;
+            }
+
+            configureOnce?.Invoke(ps, psr);
+            pool[slot] = ps;
+        }
+        else
+        {
+            if (!ps.gameObject.activeSelf)
+                ps.gameObject.SetActive(true);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        return ps;
+    }
+
     public static void SpawnParticleBurst(
         Vector3 pos, Color colorA, Color colorB,
         int count, float speedMin, float speedMax,
         float sizeMin, float sizeMax, float gravity, bool useStar)
     {
         EnsureResources();
-        var go = new GameObject("VfxParticleBurst");
-        go.transform.position = pos;
+        var mgr = I;
+        ParticleSystem ps = mgr.AcquirePooledParticleSystem(
+            ref mgr._burstPool, ref mgr._burstPoolIndex, BurstPoolSize, "VfxParticleBurst",
+            (p, psr) =>
+            {
+                var pMain = p.main;
+                pMain.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.72f);
+                pMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
 
-        var ps = go.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var shape = p.shape;
+                shape.enabled = true;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 0.25f;
+
+                var limitVel = p.limitVelocityOverLifetime;
+                limitVel.enabled = true;
+                limitVel.limit = 1.2f;
+                limitVel.dampen = 0.22f;
+
+                var sizeOverLife = p.sizeOverLifetime;
+                sizeOverLife.enabled = true;
+                sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, _cachedBurstSizeCurve);
+
+                var colOverLife = p.colorOverLifetime;
+                colOverLife.enabled = true;
+                colOverLife.color = new ParticleSystem.MinMaxGradient(_cachedBurstAlphaGradient);
+            });
+
+        ps.transform.position = pos;
 
         var main = ps.main;
-        main.playOnAwake = false;
-        main.loop = false;
-        main.duration = 0.8f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.72f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
         main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
-        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.gravityModifier = gravity;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.startColor = new ParticleSystem.MinMaxGradient(colorA, colorB);
 
         var emission = ps.emission;
-        emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+        _burstBuffer[0] = new ParticleSystem.Burst(0f, (short)count);
+        emission.SetBursts(_burstBuffer);
 
-        var shape = ps.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.25f;
-
-        var limitVel = ps.limitVelocityOverLifetime;
-        limitVel.enabled = true;
-        limitVel.limit = 1.2f;
-        limitVel.dampen = 0.22f;
-
-        var sizeOverLife = ps.sizeOverLifetime;
-        sizeOverLife.enabled = true;
-        var curve = new AnimationCurve(
-            new Keyframe(0f, 0.35f),
-            new Keyframe(0.18f, 1.15f),
-            new Keyframe(1f, 0.0f));
-        sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, curve);
-
-        var colOverLife = ps.colorOverLifetime;
-        colOverLife.enabled = true;
-        var grad = new Gradient();
-        grad.SetKeys(
-            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.85f, 0.45f), new GradientAlphaKey(0f, 1f) }
-        );
-        colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
-
-        var psr = go.GetComponent<ParticleSystemRenderer>();
-        if (psr != null)
-        {
-            psr.sharedMaterial = useStar ? _starAdditiveMat : _glowAdditiveMat;
-            psr.shadowCastingMode = ShadowCastingMode.Off;
-            psr.receiveShadows = false;
-        }
+        var renderer = ps.GetComponent<ParticleSystemRenderer>();
+        if (renderer != null)
+            renderer.sharedMaterial = useStar ? _starAdditiveMat : _glowAdditiveMat;
 
         ps.Play();
-        Destroy(go, 1.0f);
     }
 
     public static void SpawnDirectionalSparkBurst(
@@ -797,51 +932,50 @@ public class HVfxManager : MonoBehaviour
         float speedMin, float speedMax, float sizeMin, float sizeMax)
     {
         EnsureResources();
-        var go = new GameObject("VfxDirectionalSparks");
-        go.transform.position = pos;
-        if (direction.sqrMagnitude > 0.001f)
-            go.transform.rotation = Quaternion.LookRotation(direction.normalized);
+        var mgr = I;
+        ParticleSystem ps = mgr.AcquirePooledParticleSystem(
+            ref mgr._sparkPool, ref mgr._sparkPoolIndex, SparkPoolSize, "VfxDirectionalSparks",
+            (p, psr) =>
+            {
+                var pMain = p.main;
+                pMain.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.65f);
+                pMain.gravityModifier = 0.45f;
 
-        var ps = go.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var shape = p.shape;
+                shape.enabled = true;
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.radius = 0.22f;
+
+                var sizeOverLife = p.sizeOverLifetime;
+                sizeOverLife.enabled = true;
+                sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, _cachedSparkSizeCurve);
+
+                if (psr != null)
+                {
+                    psr.renderMode = ParticleSystemRenderMode.Stretch;
+                    psr.velocityScale = 0.06f;
+                    psr.lengthScale = 1.6f;
+                    psr.sharedMaterial = _starAdditiveMat;
+                }
+            });
+
+        ps.transform.position = pos;
+        ps.transform.rotation = direction.sqrMagnitude > 0.001f
+            ? Quaternion.LookRotation(direction.normalized)
+            : Quaternion.identity;
 
         var main = ps.main;
-        main.playOnAwake = false;
-        main.loop = false;
-        main.duration = 0.8f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.65f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
         main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
-        main.gravityModifier = 0.45f;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.startColor = new ParticleSystem.MinMaxGradient(colorA, colorB);
 
         var emission = ps.emission;
-        emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+        _burstBuffer[0] = new ParticleSystem.Burst(0f, (short)count);
+        emission.SetBursts(_burstBuffer);
 
-        var shape = ps.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = coneAngle;
-        shape.radius = 0.22f;
-
-        var sizeOverLife = ps.sizeOverLifetime;
-        sizeOverLife.enabled = true;
-        sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
-
-        var psr = go.GetComponent<ParticleSystemRenderer>();
-        if (psr != null)
-        {
-            psr.renderMode = ParticleSystemRenderMode.Stretch;
-            psr.velocityScale = 0.06f;
-            psr.lengthScale = 1.6f;
-            psr.sharedMaterial = _starAdditiveMat;
-            psr.shadowCastingMode = ShadowCastingMode.Off;
-            psr.receiveShadows = false;
-        }
+        var shapeModule = ps.shape;
+        shapeModule.angle = coneAngle;
 
         ps.Play();
-        Destroy(go, 0.95f);
     }
 }

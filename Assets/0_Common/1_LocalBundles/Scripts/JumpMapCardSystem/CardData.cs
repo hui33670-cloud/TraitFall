@@ -27,6 +27,11 @@ public enum E_CardEffect
     CreatePlatform, // (호환성)
     LowGravity,     // (호환성)
     SlowMovingBlock, // 감속: 항상 움직이는 블록(HMovingBlock) 전용 — 이동 속도를 늦춤
+    VineZip,        // 덩굴 매달리기: 발판 위 공중 덩굴을 점프해 잡고 대기하다 재점프로 전방 스윙 도약
+    SporeFloat,     // 포자 활공: 빛나는 포자를 뿜어 공중 낙하 감속 및 추가 포자 도약 부여
+    PurifyWind,     // 순풍 정화: 발판 위/인접 독포자·식충식물·돌풍·가시를 정화하고 순풍 가속 도약
+    VineLadder,     // (미사용) 과거 고대 덩굴 사다리 — 카드 풀에서 제거됨. 직렬화 호환을 위해 자리만 보존
+    AmberShield,    // 고대 호박 수호막: 함정·가시·톱날·몬스터 1회 방어 및 민첩 가속 부여
 }
 
 /// <summary>
@@ -160,6 +165,11 @@ public class CardData
         else if (cardId.Contains("징검다리") || cardId.Contains("브릿지") || cardId.Contains("다리") || cardId.Contains("정령")) mapped = "bridge";
         else if (cardId.Contains("기류") || cardId.Contains("돌개바람") || cardId.Contains("상승") || cardId.Contains("하피")) mapped = "updraft";
         else if (cardId.Contains("안전") || cardId.Contains("세이프티") || cardId.Contains("그물") || cardId.Contains("구원")) mapped = "safetynet";
+        else if (cardId.Contains("덩굴사다리") || cardId.Contains("덩굴 사다리") || cardId.Contains("vineladder")) mapped = "vineladder";
+        else if (cardId.Contains("호박") || cardId.Contains("수호막") || cardId.Contains("ambershield")) mapped = "ambershield";
+        else if (cardId.Contains("덩굴") || cardId.Contains("매달") || cardId.Contains("짚라인") || cardId.Contains("vinezip")) mapped = "vinezip";
+        else if (cardId.Contains("포자") || cardId.Contains("활공") || cardId.Contains("sporefloat")) mapped = "sporefloat";
+        else if (cardId.Contains("순풍") || cardId.Contains("정화") || cardId.Contains("purifywind")) mapped = "purifywind";
 
         if (!string.IsNullOrEmpty(mapped))
         {
@@ -250,19 +260,19 @@ public class CardData
     {
         return new List<CardData>
         {
-            new CardData("Jump", "슬라임의 튕겨내기", "발판이 통통 튀며, 밟았을 때 높이 튕겨냅니다.", E_CardEffect.Jump, icon: LoadCardIcon("Jump")),
-            new CardData("SlowDown", "맹독 거미의 끈적한 감속", "항상 움직이는 블록의 이동 속도를 늦춥니다.", E_CardEffect.SlowMovingBlock, icon: LoadCardIcon("SlowDown")),
-            new CardData("Scale", "바위 골렘의 거대화", "발판이 2.5배로 거대해져 넓은 다리가 됩니다.", E_CardEffect.Scale, icon: LoadCardIcon("Scale")),
-            new CardData("Rotate", "톱니 마귀의 회전 선회", "발판이 360도 회전하며 타이밍 다리가 됩니다.", E_CardEffect.Rotate, icon: LoadCardIcon("Rotate")),
-            new CardData("Conveyor", "고블린의 돌진 가속", "발판에 서면 전방으로 맹렬히 밀어내어 도약합니다.", E_CardEffect.Conveyor, icon: LoadCardIcon("Conveyor")),
+            new CardData("Jump", "슬라임의 튕겨내기", "밟으면 수직 상공으로 높이 튕겨 올라 원하는 방향으로 조종합니다.", E_CardEffect.Jump, icon: LoadCardIcon("Jump")),
+            new CardData("Scale", "바위 골렘의 거대화", "발판이 사방으로 크게 확장되어 넓은 다리가 됩니다.", E_CardEffect.Scale, icon: LoadCardIcon("Scale")),
+            new CardData("Conveyor", "고블린의 돌진 가속", "발판 위에서 전방으로 빠르게 가속하며 달림 도약 거리를 늘립니다.", E_CardEffect.Conveyor, icon: LoadCardIcon("Conveyor")),
             new CardData("Float", "유령의 공중 부유", "발판이 공중으로 떠올라 높은 곳으로 인도합니다.", E_CardEffect.Float, icon: LoadCardIcon("Float")),
             new CardData("Teleport", "그림자 마귀의 공간 도약", "밟는 순간 다음 발판으로 즉시 순간이동합니다.", E_CardEffect.Teleport, icon: LoadCardIcon("Teleport")),
-            new CardData("SuperBounce", "킹 슬라임의 대도약", "밟는 순간 로켓 점프로 높은 절벽을 뛰어넘습니다.", E_CardEffect.SuperBounce, icon: LoadCardIcon("SuperBounce")),
-            new CardData("Catapult", "오우거의 투석 내던지기", "밟는 순간 45도 탄도로 상공을 향해 시원하게 쏩니다.", E_CardEffect.Catapult, icon: LoadCardIcon("Catapult")),
-            new CardData("Magnet", "블랙홀 마귀의 중력 인력", "허공으로 추락하는 플레이어를 발판 중심 상단으로 당깁니다.", E_CardEffect.Magnet, icon: LoadCardIcon("Magnet")),
-            new CardData("Bridge", "대지 정령의 징검다리", "다음 발판 방향으로 3개의 디딤돌을 생성합니다.", E_CardEffect.Bridge, icon: LoadCardIcon("Bridge")),
-            new CardData("Updraft", "하피의 돌개바람 기류", "상공에 부드러운 바람 기둥을 뿜어 활공을 돕습니다.", E_CardEffect.Updraft, icon: LoadCardIcon("Updraft")),
-            new CardData("SafetyNet", "수호 거미의 안전 그물망", "발판 아래에 거대 안전망을 설치해 1회 추락을 막습니다.", E_CardEffect.SafetyNet, icon: LoadCardIcon("SafetyNet"))
+            new CardData("SuperBounce", "킹 슬라임의 대도약", "밟으면 초고공으로 로켓 점프해 높은 절벽을 직접 조종해 넘습니다.", E_CardEffect.SuperBounce, icon: LoadCardIcon("SuperBounce")),
+            new CardData("Catapult", "오우거의 투석 내던지기", "발판이 가리키는 전방 대각선으로 시원한 사선 포물선 발사를 가합니다.", E_CardEffect.Catapult, icon: LoadCardIcon("Catapult")),
+            new CardData("Bridge", "대지 정령의 징검다리", "다음 발판 방향 간격과 높이에 맞춰 디딤돌 계단을 생성합니다.", E_CardEffect.Bridge, icon: LoadCardIcon("Bridge")),
+            new CardData("Updraft", "하피의 돌개바람 기류", "바람 기둥으로 솟구친 뒤 공중 활공 바람을 타고 멀리 날아갑니다.", E_CardEffect.Updraft, icon: LoadCardIcon("Updraft")),
+            new CardData("VineZip", "요정의 덩굴 매달리기", "점프해 덩굴을 잡고 앞뒤로 흔들어 반동을 모은 뒤, 점프 타이밍에 맞춰 날아갑니다.", E_CardEffect.VineZip, icon: LoadCardIcon("VineZip")),
+            new CardData("SporeFloat", "빛버섯의 포자 계단", "높은 곳 방향으로 밟고 올라갈 수 있는 빛버섯 발판 3개를 공중에 피워 올립니다.", E_CardEffect.SporeFloat, icon: LoadCardIcon("SporeFloat")),
+            new CardData("PurifyWind", "숲정령의 정화 순풍", "주변 함정·가시·돌풍을 정화하고 순풍 버프로 이동 속도·도약력을 높입니다.", E_CardEffect.PurifyWind, icon: LoadCardIcon("PurifyWind")),
+            new CardData("AmberShield", "고대 호박 돌진방패", "호박 방패로 피격 1회를 방어하며 이동 속도와 도약력이 크게 증가합니다.", E_CardEffect.AmberShield, icon: LoadCardIcon("AmberShield"))
         };
     }
 }

@@ -4,9 +4,9 @@ using UnityEngine;
 
 /// <summary>
 /// 튜토리얼 예시 시연용 독립 3D 던전 스테이지.
-/// 실제 플레이어나 본 게임 코스를 전혀 건드리지 않고 격리된 공간(2500, 600, 2500)에
-/// 실제 1스테이지 던전 성벽·용암 배경 클론과 깔끔한 던전 벽돌 발판(M_DungeonBrickPlatform),
-/// 그리고 플레이어 캐릭터의 클론(TutorialGhostPuppet)을 생성하여 실시간 RenderTexture로 송출합니다.
+/// 실제 플레이어나 본 게임 코스를 건드리지 않고 격리된 공간(2500, 600, 2500)에
+/// 성벽 기둥·촛불·수정·용암 심연과 석재 단차·이동 발판·슬라임 도약 발판·깃발 목표 지점을 배치해
+/// 1600x900 고해상도 RenderTexture로 선명한 실시간 3D 데모 영상을 송출합니다.
 /// </summary>
 public class HTutorialVideoStage : MonoBehaviour
 {
@@ -22,37 +22,67 @@ public class HTutorialVideoStage : MonoBehaviour
     /// <summary>챕터 3 특성 카드 장착 대상 발판의 월드 중심 좌표 (UI 카드 드래그 목표점 계산용)</summary>
     public Vector3 CardPadWorldPos => _cardPadPlatform != null
         ? _cardPadPlatform.transform.position + Vector3.up * 0.55f
-        : StageRootPos + new Vector3(0f, 0.5f, 3.0f);
+        : StageRootPos + new Vector3(-0.9f, 0.5f, 3.0f);
 
-    // 챕터별 발판 오브젝트
+    /// <summary>챕터 3 움직이는 발판(배치 불가 시연용)의 현재 월드 중심 좌표</summary>
+    public Vector3 MovingPadWorldPos => _movingDemoPlatform != null
+        ? _movingDemoPlatform.transform.position + Vector3.up * 0.45f
+        : StageRootPos + new Vector3(2.8f, 0.65f, 2.0f);
+
+    // 챕터별 발판 및 장식 오브젝트
     private GameObject _startPlatform;
     private GameObject _nextPlatform;
     private GameObject _wallPlatform;
     private GameObject _ledgePromptObj;
     private GameObject _cardPadPlatform;
     private Renderer _cardPadRenderer;
+    private Renderer[] _cardPadRuneRenderers;
     private TextMeshPro _cardPadLabel3D;
+    private GameObject _movingDemoRoot;
+    private GameObject _movingDemoPlatform;
+    private Renderer _movingDemoRenderer;
+    private TextMeshPro _movingDenyLabel3D;
     private GameObject _highGoalPlatform;
 
-    // 머티리얼 캐시 (실제 인게임 던전 벽돌 & 슬라임 머티리얼)
+    // 캐릭터 접지 그림자 디스크
+    private GameObject _puppetShadowQuad;
+    private Renderer _puppetShadowRenderer;
+    private Material _puppetShadowMat;
+    private Texture2D _puppetShadowTex;
+
+    // 머티리얼 캐시
     private Material _dungeonBrickMat;
+    private Material _trimStoneMat;
+    private Material _ironTrimMat;
     private Material _cardPadDefaultMat;
     private Material _cardPadHoverMat;
+    private Material _cardPadRuneMat;
     private Material _slimeMat;
+    private Material _movingDefaultMat;
+    private Material _movingDenyMat;
     private Material _lavaMat;
 
     // 쿼터뷰 카메라 팔로우 파라미터
     private int _currentChapter = 1;
     private Vector3 _camFocusPos;
-    private float _camYaw = 28f;
-    private float _camPitch = 25f;
-    private float _camDist = 7.6f;
+    private float _camYaw = 26f;
+    private float _camPitch = 24f;
+    private float _camDist = 8.0f;
 
     private Coroutine _padSquashRoutine;
+    private float _movingDemoTime = 0f;
+    private bool _isMovingDenied = false;
     private readonly Vector3 _cardPadBaseScale = new Vector3(3.4f, 1.0f, 3.4f);
+    private readonly Vector3 _movingBaseLocalPos = new Vector3(3.8f, 0.25f, 2.8f);
 
     public static HTutorialVideoStage CreateStage()
     {
+        // 혹시 남은 이전 시연 스테이지가 있으면 제거해 동일 좌표 중복 겹침 방지
+        foreach (var existing in FindObjectsByType<HTutorialVideoStage>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (existing != null) existing.Cleanup();
+        }
+
         var root = new GameObject("[TutorialDemoStage]");
         root.transform.position = StageOrigin;
 
@@ -68,15 +98,21 @@ public class HTutorialVideoStage : MonoBehaviour
         CloneOrBuildDungeonBackdrop();
         CreateDungeonPlatforms();
         CreateCameraAndRenderTexture();
+        CreatePuppetDropShadow();
         SpawnDemoPuppet();
     }
 
     private void LoadRealDungeonMaterials()
     {
-        var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-        var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+        var fallbackLitShader = Shader.Find("TraitFall/ToonWorldTexture")
+            ?? Shader.Find("Universal Render Pipeline/Lit")
+            ?? Shader.Find("Standard")
+            ?? Shader.Find("Diffuse");
+        var fallbackUnlitShader = Shader.Find("TraitFall/ToonTextured")
+            ?? Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Unlit/Color");
 
-        // 1. 실제 인게임 던전 벽돌 발판 머티리얼(M_DungeonBrickPlatform) 로드
+        // 1. 실제 인게임 던전 벽돌 발판 머티리얼 (Resources 경유로 PC·모바일 빌드 동일 동작)
         Material brickSrc = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
 #if UNITY_EDITOR
         if (brickSrc == null)
@@ -84,64 +120,108 @@ public class HTutorialVideoStage : MonoBehaviour
             brickSrc = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/M_DungeonBrickPlatform.mat");
         }
 #endif
-        if (brickSrc != null)
+        _dungeonBrickMat = brickSrc != null
+            ? new Material(brickSrc)
+            : new Material(fallbackLitShader) { color = new Color(0.32f, 0.30f, 0.28f) };
+
+        // 2. 석재 테두리·기둥용 다크 스톤 벽돌 머티리얼 (Resources 공용 에셋 사용 — 모바일 빌드 누락 방지)
+        Material backdropBrickSrc = Resources.Load<Material>("Materials/Lobby3D/M_Lobby_BrickBackdrop");
+        if (backdropBrickSrc != null)
         {
-            _dungeonBrickMat = new Material(brickSrc);
+            _trimStoneMat = new Material(backdropBrickSrc);
         }
         else
         {
-            _dungeonBrickMat = new Material(litShader) { color = new Color(0.32f, 0.30f, 0.28f) };
+            _trimStoneMat = new Material(_dungeonBrickMat);
+            SetMaterialTint(_trimStoneMat, new Color(0.45f, 0.42f, 0.52f, 1f));
         }
 
-        // 2. 카드 설치 전 기본 석재 발판 머티리얼 & 드래그 호버 하이라이트 머티리얼
+        // 철제 레일·테두리는 URP/Lit 런타임 생성 대신 Resources의 TraitFall/ToonTextured 에셋 기반 사용
+        Material ironSrc = Resources.Load<Material>("Materials/Lobby3D/M_Carousel_AbyssPillar");
+        _ironTrimMat = ironSrc != null
+            ? new Material(ironSrc)
+            : new Material(fallbackUnlitShader);
+        SetMaterialTint(_ironTrimMat, new Color(0.18f, 0.19f, 0.24f, 1f));
+        if (_ironTrimMat.HasProperty("_ShadowColor")) _ironTrimMat.SetColor("_ShadowColor", new Color(0.10f, 0.10f, 0.16f, 1f));
+        if (_ironTrimMat.HasProperty("_RimColor")) _ironTrimMat.SetColor("_RimColor", new Color(0.28f, 0.32f, 0.42f, 1f));
+
+        // 3. 카드 설치 전 석재 발판 & 드래그 호버 하이라이트 머티리얼
         _cardPadDefaultMat = CreateTiledBrickMaterial(_dungeonBrickMat, 1.4f, 1.4f);
         _cardPadHoverMat = CreateTiledBrickMaterial(_dungeonBrickMat, 1.4f, 1.4f);
-        Color hoverTint = new Color(1.0f, 0.92f, 0.35f, 1f);
-        _cardPadHoverMat.color = hoverTint;
-        if (_cardPadHoverMat.HasProperty("_BaseColor"))
-            _cardPadHoverMat.SetColor("_BaseColor", hoverTint);
+        SetMaterialTint(_cardPadHoverMat, new Color(1.08f, 0.94f, 0.38f, 1f));
+        if (_cardPadHoverMat.HasProperty("_RimColor")) _cardPadHoverMat.SetColor("_RimColor", new Color(0.95f, 0.80f, 0.20f, 1f));
 
-        // 3. 실제 슬라임 도약 머티리얼(M_Passive_Slime) 로드
-        Material slimeSrc = PuzzleInteractableObject.GetPassiveMaterial(E_CardEffect.Jump);
-        if (slimeSrc == null) slimeSrc = Resources.Load<Material>("Materials/PassivePlatforms/M_Passive_Slime");
+        Material runeSrc = Resources.Load<Material>("Materials/Lobby3D/M_Lobby_RuneGlow");
+        _cardPadRuneMat = runeSrc != null
+            ? new Material(runeSrc)
+            : new Material(fallbackUnlitShader);
+        SetRuneGlowColor(new Color(0.95f, 0.78f, 0.28f, 1f));
+
+        // 4. 실제 슬라임 도약 머티리얼 (M_Passive_Slime)
+        Material slimeSrc = PuzzleInteractableObject.GetPassiveMaterial(E_CardEffect.Jump)
+            ?? Resources.Load<Material>("Materials/PassivePlatforms/M_Passive_Slime");
 #if UNITY_EDITOR
         if (slimeSrc == null)
         {
             slimeSrc = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/0_Common/1_LocalBundles/Materials/PassivePlatforms/M_Passive_Slime.mat");
         }
 #endif
-        if (slimeSrc != null)
-        {
-            _slimeMat = new Material(slimeSrc);
-        }
-        else
-        {
-            _slimeMat = new Material(litShader) { color = new Color(0.25f, 0.92f, 0.45f) };
-        }
+        _slimeMat = slimeSrc != null
+            ? new Material(slimeSrc)
+            : new Material(fallbackLitShader) { color = new Color(0.25f, 0.92f, 0.45f) };
 
-        // 4. 용암 바다 머티리얼 로드
+        // 5. 움직이는 발판 머티리얼: 인게임 HMovingBlock과 동일한 TraitFall/ToonWorldTexture 기반
+        // (기존 MT_JumpPlatform은 Resources에 없어 모바일 빌드 시 URP/Lit 폴백으로 깨지던 문제 수정)
+        _movingDefaultMat = CreateTiledBrickMaterial(_dungeonBrickMat, 1.4f, 1.4f);
+        SetMaterialTint(_movingDefaultMat, new Color(0.62f, 0.86f, 1.05f, 1f));
+        if (_movingDefaultMat.HasProperty("_ShadowColor")) _movingDefaultMat.SetColor("_ShadowColor", new Color(0.28f, 0.42f, 0.66f, 1f));
+        if (_movingDefaultMat.HasProperty("_RimColor")) _movingDefaultMat.SetColor("_RimColor", new Color(0.32f, 0.65f, 0.90f, 1f));
+
+        _movingDenyMat = CreateTiledBrickMaterial(_dungeonBrickMat, 1.4f, 1.4f);
+        SetMaterialTint(_movingDenyMat, new Color(1.15f, 0.32f, 0.28f, 1f));
+        if (_movingDenyMat.HasProperty("_ShadowColor")) _movingDenyMat.SetColor("_ShadowColor", new Color(0.55f, 0.14f, 0.16f, 1f));
+        if (_movingDenyMat.HasProperty("_RimColor")) _movingDenyMat.SetColor("_RimColor", new Color(1.0f, 0.28f, 0.24f, 1f));
+
+        // 6. 용암 바닥 머티리얼 (실제 1스테이지 Lava_DeathZone_Stage1 또는 Resources 공용 용암 머티리얼)
         Material lavaSrc = null;
-#if UNITY_EDITOR
-        lavaSrc = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Stylized Lava Materials/Lava01/M_Lava01.mat");
-#endif
-        if (lavaSrc != null)
+        var realDungeon = GameObject.Find("[Stage_1_DungeonMap]");
+        if (realDungeon != null)
         {
-            _lavaMat = new Material(lavaSrc);
-        }
-        else
-        {
-            _lavaMat = new Material(unlitShader)
+            var lavaTr = realDungeon.transform.Find("Lava_DeathZone_Stage1");
+            if (lavaTr != null && lavaTr.TryGetComponent<Renderer>(out var lavaRen) && lavaRen.sharedMaterial != null)
             {
-                color = new Color(0.95f, 0.32f, 0.06f, 1f)
-            };
+                lavaSrc = lavaRen.sharedMaterial;
+            }
         }
+        if (lavaSrc == null)
+        {
+            lavaSrc = Resources.Load<Material>("Materials/Lobby3D/M_Lobby_LavaAccent");
+        }
+#if UNITY_EDITOR
+        if (lavaSrc == null)
+        {
+            lavaSrc = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/5_Renew/Materials/M_R_LavaTexture.mat")
+                ?? UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Stylized Lava Materials/Lava01/M_Lava01.mat");
+        }
+#endif
+        _lavaMat = lavaSrc != null
+            ? new Material(lavaSrc)
+            : new Material(fallbackUnlitShader) { color = new Color(0.95f, 0.34f, 0.07f, 1f) };
+    }
+
+    private static void SetMaterialTint(Material mat, Color tint)
+    {
+        if (mat == null) return;
+        if (mat.HasProperty("_Color")) mat.color = tint;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+        if (mat.HasProperty("_Tint")) mat.SetColor("_Tint", tint);
     }
 
     private Material CreateTiledBrickMaterial(Material baseBrick, float tileX, float tileY)
     {
         var mat = new Material(baseBrick);
         Vector2 scale = new Vector2(tileX, tileY);
-        mat.mainTextureScale = scale;
+        if (mat.HasProperty("_MainTex")) mat.mainTextureScale = scale;
         if (mat.HasProperty("_BaseMap")) mat.SetTextureScale("_BaseMap", scale);
         if (mat.HasProperty("_BumpMap")) mat.SetTextureScale("_BumpMap", scale);
         return mat;
@@ -149,147 +229,175 @@ public class HTutorialVideoStage : MonoBehaviour
 
     private void CreateLighting()
     {
-        // 캐릭터와 던전 벽돌 질감이 선명하게 살아나는 3점 조명 + 횃불 포인트 라이트
+        // URP 단일 메인 섀도우 제약을 지키기 위해 튜토리얼 라이트는 shadows=None으로 두고
+        // 부드러운 접지 그림자는 전용 DropShadow 디스크로 선명하게 표현합니다.
         var keyLightObj = new GameObject("DemoKeyLight", typeof(Light));
         keyLightObj.transform.SetParent(transform, false);
-        keyLightObj.transform.localPosition = new Vector3(-4f, 8f, -4f);
-        keyLightObj.transform.rotation = Quaternion.Euler(46f, 32f, 0f);
+        keyLightObj.transform.localPosition = new Vector3(-4f, 9f, -5f);
+        keyLightObj.transform.rotation = Quaternion.Euler(44f, 30f, 0f);
         var kl = keyLightObj.GetComponent<Light>();
         kl.type = LightType.Directional;
-        kl.color = new Color(1.0f, 0.95f, 0.86f);
-        kl.intensity = 1.25f;
+        kl.color = new Color(1.0f, 0.94f, 0.84f);
+        kl.intensity = 1.32f;
+        kl.shadows = LightShadows.None;
 
-        var fillLightObj = new GameObject("DemoFillLight", typeof(Light));
+        var fillLightObj = new GameObject("DemoCoolRimLight", typeof(Light));
         fillLightObj.transform.SetParent(transform, false);
-        fillLightObj.transform.localPosition = new Vector3(4f, 5f, -3f);
-        fillLightObj.transform.rotation = Quaternion.Euler(30f, -140f, 0f);
+        fillLightObj.transform.localPosition = new Vector3(5f, 5f, 8f);
+        fillLightObj.transform.rotation = Quaternion.Euler(26f, -145f, 0f);
         var fl = fillLightObj.GetComponent<Light>();
         fl.type = LightType.Directional;
-        fl.color = new Color(0.55f, 0.68f, 0.88f);
-        fl.intensity = 0.65f;
+        fl.color = new Color(0.48f, 0.65f, 0.95f);
+        fl.intensity = 0.62f;
+        fl.shadows = LightShadows.None;
 
-        var torchLight1 = new GameObject("DungeonWarmPointLight_1", typeof(Light));
-        torchLight1.transform.SetParent(transform, false);
-        torchLight1.transform.localPosition = new Vector3(-4.0f, 3.5f, 1.5f);
-        var pl1 = torchLight1.GetComponent<Light>();
-        pl1.type = LightType.Point;
-        pl1.range = 18f;
-        pl1.color = new Color(1.0f, 0.68f, 0.32f);
-        pl1.intensity = 2.0f;
+        var lavaBounceObj = new GameObject("DemoLavaUnderLight", typeof(Light));
+        lavaBounceObj.transform.SetParent(transform, false);
+        lavaBounceObj.transform.localPosition = new Vector3(0f, -3.0f, 3f);
+        lavaBounceObj.transform.rotation = Quaternion.Euler(-75f, 0f, 0f);
+        var ul = lavaBounceObj.GetComponent<Light>();
+        ul.type = LightType.Directional;
+        ul.color = new Color(1.0f, 0.44f, 0.14f);
+        ul.intensity = 0.48f;
+        ul.shadows = LightShadows.None;
 
-        var torchLight2 = new GameObject("DungeonWarmPointLight_2", typeof(Light));
-        torchLight2.transform.SetParent(transform, false);
-        torchLight2.transform.localPosition = new Vector3(4.0f, 4.5f, 7.0f);
-        var pl2 = torchLight2.GetComponent<Light>();
-        pl2.type = LightType.Point;
-        pl2.range = 18f;
-        pl2.color = new Color(1.0f, 0.62f, 0.28f);
-        pl2.intensity = 2.0f;
+        CreateWarmPointLight("DungeonTorchLight_Left", new Vector3(-4.5f, 3.6f, 2.2f), 20f, new Color(1.0f, 0.66f, 0.28f), 2.4f);
+        CreateWarmPointLight("DungeonTorchLight_Right", new Vector3(4.5f, 3.6f, 3.5f), 20f, new Color(1.0f, 0.62f, 0.26f), 2.3f);
+        CreateWarmPointLight("DungeonTorchLight_Goal", new Vector3(-0.9f, 6.2f, 10.2f), 18f, new Color(1.0f, 0.72f, 0.34f), 2.0f);
     }
 
-    /// <summary>
-    /// 씬에 [Stage_1_DungeonMap]이 있으면 외곽 성벽(OuterCastleWalls)과 용암 바닥(Lava_DeathZone_Stage1)을
-    /// 데모 스테이지로 복제(Clone)하여 실제 1스테이지 던전과 100% 동일한 배경을 구성합니다.
-    /// 로비 등 [Stage_1_DungeonMap]이 없는 씬에서는 던전 프리팹과 벽돌 성벽으로 동일한 던전 홀을 구축합니다.
-    /// </summary>
+    private void CreateWarmPointLight(string name, Vector3 localPos, float range, Color color, float intensity)
+    {
+        var obj = new GameObject(name, typeof(Light));
+        obj.transform.SetParent(transform, false);
+        obj.transform.localPosition = localPos;
+        var l = obj.GetComponent<Light>();
+        l.type = LightType.Point;
+        l.range = range;
+        l.color = color;
+        l.intensity = intensity;
+        l.shadows = LightShadows.None;
+    }
+
     private void CloneOrBuildDungeonBackdrop()
     {
-        var backdropRoot = new GameObject("DungeonBackdropClone");
+        var backdropRoot = new GameObject("DungeonBackdropStage");
         backdropRoot.transform.SetParent(transform, false);
         backdropRoot.transform.localPosition = Vector3.zero;
 
-        bool clonedFromStage1 = false;
-        var realDungeon = GameObject.Find("[Stage_1_DungeonMap]");
-        if (realDungeon != null)
+        // 1. 시연 스테이지 바로 아래 심연 전체를 채우는 생동감 있는 용암 바닥 (모든 씬 공통)
+        var lavaFloor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        lavaFloor.name = "TutorialLavaAbyss";
+        lavaFloor.transform.SetParent(backdropRoot.transform, false);
+        lavaFloor.transform.localPosition = new Vector3(0.5f, -3.95f, 5.5f);
+        lavaFloor.transform.localScale = new Vector3(54f, 0.5f, 58f);
+        Destroy(lavaFloor.GetComponent<Collider>());
+        lavaFloor.GetComponent<Renderer>().sharedMaterial = _lavaMat;
+
+        // 2. 가까이서 프레임의 완성도를 잡아주는 뒷 성벽 & 좌우 대칭 기둥 회랑
+        CreateCleanBlock(backdropRoot.transform, "BackdropWall_Back", new Vector3(0.5f, 3.2f, 17.5f), new Vector3(32f, 18f, 1.6f), _trimStoneMat);
+        CreateCleanBlock(backdropRoot.transform, "BackdropWall_Left", new Vector3(-11.5f, 2.5f, 4.5f), new Vector3(1.8f, 17f, 30f), _trimStoneMat);
+        CreateCleanBlock(backdropRoot.transform, "BackdropWall_Right", new Vector3(12.5f, 2.5f, 4.5f), new Vector3(1.8f, 17f, 30f), _trimStoneMat);
+        CreateCleanBlock(backdropRoot.transform, "BackdropCornice_Back", new Vector3(0.5f, 6.2f, 16.5f), new Vector3(26f, 0.55f, 0.9f), _ironTrimMat);
+
+        // 3. 실제 던전 기둥, 횃불 프리팹 배치 (Resources 경유로 빌드에서도 동일 동작)
+        var colPrefab = Resources.Load<GameObject>("Prefabs/DungeonDiorama/Column_Half");
+        var torchPrefab = Resources.Load<GameObject>("Prefabs/DungeonDiorama/Torch.001");
+        var torchFxPrefab = Resources.Load<GameObject>("Prefabs/PF_VFX_TorchFire_Red");
+
+        Vector3[] pillarPositions =
         {
-            // 리뉴얼 던전(통짜 모델 프리팹)이 켜져 있으면 그것을 우선 복제하고, 없으면 기존 OuterCastleWalls를 사용
-            var outerWalls = FindActiveRenewDungeon(realDungeon.transform) ?? realDungeon.transform.Find("OuterCastleWalls");
-            if (outerWalls != null)
+            new Vector3(-9.6f, -3.7f, 2.0f),
+            new Vector3(11.0f, -3.7f, 2.0f),
+            new Vector3(-9.6f, -3.7f, 8.2f),
+            new Vector3(11.0f, -3.7f, 8.2f),
+            new Vector3(-9.6f, -3.7f, 14.4f),
+            new Vector3(11.0f, -3.7f, 14.4f),
+        };
+
+        for (int i = 0; i < pillarPositions.Length; i++)
+        {
+            Vector3 pPos = pillarPositions[i];
+            if (colPrefab != null)
             {
-                var wallsClone = Instantiate(outerWalls.gameObject, backdropRoot.transform);
-                wallsClone.name = "OuterCastleWalls_Clone";
-                wallsClone.transform.localPosition = outerWalls.localPosition;
-                wallsClone.transform.localRotation = outerWalls.localRotation;
-                wallsClone.transform.localScale = outerWalls.localScale;
-                wallsClone.SetActive(true);
-                StripPhysicsAndHazards(wallsClone);
-                clonedFromStage1 = true;
+                var col = Instantiate(colPrefab, backdropRoot.transform);
+                col.transform.localPosition = pPos;
+                col.transform.localScale = new Vector3(1.55f, 2.45f, 1.55f);
+                PrepareDecorHierarchy(col);
+            }
+            else
+            {
+                CreateCleanBlock(backdropRoot.transform, $"StoneColumn_{i}", pPos + Vector3.up * 4.2f, new Vector3(1.3f, 9.0f, 1.3f), _trimStoneMat);
             }
 
-            var lavaZone = realDungeon.transform.Find("Lava_DeathZone_Stage1");
-            if (lavaZone != null)
+            if (torchPrefab != null)
             {
-                var lavaClone = Instantiate(lavaZone.gameObject, backdropRoot.transform);
-                lavaClone.name = "Lava_DeathZone_Clone";
-                lavaClone.transform.localPosition = lavaZone.localPosition;
-                lavaClone.transform.localRotation = lavaZone.localRotation;
-                lavaClone.transform.localScale = lavaZone.localScale;
-                lavaClone.SetActive(true);
-                StripPhysicsAndHazards(lavaClone);
-            }
-        }
+                var torch = Instantiate(torchPrefab, backdropRoot.transform);
+                float facingYaw = pPos.x < 0f ? 90f : -90f;
+                torch.transform.localPosition = pPos + new Vector3(pPos.x < 0f ? 0.8f : -0.8f, 5.2f, 0f);
+                torch.transform.localRotation = Quaternion.Euler(0f, facingYaw, 0f);
+                torch.transform.localScale = Vector3.one * 1.45f;
+                PrepareDecorHierarchy(torch);
 
-        if (!clonedFromStage1)
-        {
-            // 폴백: 용암 바다 + 깔끔한 던전 벽돌 성벽 & 기둥 & 횃불 프리팹 배치
-            var lava = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            lava.name = "DungeonLavaFloor";
-            lava.transform.SetParent(backdropRoot.transform, false);
-            lava.transform.localPosition = new Vector3(0f, -4.0f, 5f);
-            lava.transform.localScale = new Vector3(48f, 0.6f, 60f);
-            Destroy(lava.GetComponent<Collider>());
-            lava.GetComponent<Renderer>().sharedMaterial = _lavaMat;
-
-            var wallMat = CreateTiledBrickMaterial(_dungeonBrickMat, 6f, 3f);
-            CreateCleanBrickBlock(backdropRoot.transform, "DungeonWall_North", new Vector3(0f, 2f, 20f), new Vector3(36f, 16f, 2f), wallMat);
-            CreateCleanBrickBlock(backdropRoot.transform, "DungeonWall_East", new Vector3(12f, 2f, 5f), new Vector3(2f, 16f, 36f), wallMat);
-            CreateCleanBrickBlock(backdropRoot.transform, "DungeonWall_West", new Vector3(-12f, 2f, 5f), new Vector3(2f, 16f, 36f), wallMat);
-
-            // 3D 던전 기둥 & 횃불 프리팹 장식
-            var colPrefab = Resources.Load<GameObject>("Prefabs/DungeonDiorama/Column_Half");
-            var torchPrefab = Resources.Load<GameObject>("Prefabs/DungeonDiorama/Torch.001");
-            Vector3[] pillarPositions =
-            {
-                new Vector3(-6.2f, -3.5f, -1.0f),
-                new Vector3(6.2f, -3.5f, -1.0f),
-                new Vector3(-6.2f, -3.5f, 5.5f),
-                new Vector3(6.2f, -3.5f, 5.5f),
-                new Vector3(-6.2f, -3.5f, 12.0f),
-                new Vector3(6.2f, -3.5f, 12.0f)
-            };
-
-            foreach (var pPos in pillarPositions)
-            {
-                if (colPrefab != null)
+                if (torchFxPrefab != null)
                 {
-                    var col = Instantiate(colPrefab, backdropRoot.transform);
-                    col.transform.localPosition = pPos;
-                    col.transform.localScale = new Vector3(1.4f, 2.2f, 1.4f);
-                    StripPhysicsAndHazards(col);
-                }
-                if (torchPrefab != null)
-                {
-                    var torch = Instantiate(torchPrefab, backdropRoot.transform);
-                    torch.transform.localPosition = pPos + new Vector3(0f, 5.2f, 0f);
-                    torch.transform.localScale = Vector3.one * 1.5f;
-                    StripPhysicsAndHazards(torch);
+                    var fx = Instantiate(torchFxPrefab, torch.transform);
+                    fx.transform.localPosition = new Vector3(0f, 0.55f, 0.22f);
+                    fx.transform.localScale = Vector3.one * 0.72f;
+                    PrepareDecorHierarchy(fx);
                 }
             }
         }
+
+        // BackdropWall_Back이 연속된 던전 벽돌 배경을 제공하므로 틈이 생기는 Wall_Chiseled와 큐브형 PF_Env_Crystal은 배치하지 않음
+        CreateAmbientEmberParticles(backdropRoot.transform);
     }
 
-    /// <summary>던전 맵 루트 아래에서 켜져 있는 리뉴얼 던전 모델(이름에 "DungeonRenew" 포함)을 찾습니다. 없으면 null.</summary>
-    private static Transform FindActiveRenewDungeon(Transform dungeonRoot)
+    private void CreateAmbientEmberParticles(Transform parent)
     {
-        foreach (Transform child in dungeonRoot)
+        var emberObj = new GameObject("TutorialLavaEmbers", typeof(ParticleSystem));
+        emberObj.transform.SetParent(parent, false);
+        emberObj.transform.localPosition = new Vector3(0f, -2.5f, 4.5f);
+
+        var ps = emberObj.GetComponent<ParticleSystem>();
+        var main = ps.main;
+        main.useUnscaledTime = true;
+        main.loop = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 1.25f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+        main.maxParticles = 45;
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(1.0f, 0.72f, 0.22f, 0.9f),
+            new Color(1.0f, 0.36f, 0.08f, 0.75f));
+
+        var emission = ps.emission;
+        emission.rateOverTime = 11f;
+
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(13f, 0.5f, 16f);
+
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.y = new ParticleSystem.MinMaxCurve(0.75f, 1.35f);
+        vel.x = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+
+        var renderer = emberObj.GetComponent<ParticleSystemRenderer>();
+        var emberMat = Resources.Load<Material>("Materials/Lobby3D/M_Lobby_TorchSpark");
+#if UNITY_EDITOR
+        if (emberMat == null)
         {
-            if (child.gameObject.activeSelf && child.name.Contains("DungeonRenew"))
-                return child;
+            emberMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/5_Renew/Materials/FX/M_R_FX_Ember.mat");
         }
-        return null;
+#endif
+        if (emberMat != null)
+        {
+            renderer.sharedMaterial = emberMat;
+        }
     }
 
-    private void StripPhysicsAndHazards(GameObject root)
+    private static void PrepareDecorHierarchy(GameObject root)
     {
         if (root == null) return;
         foreach (var h in root.GetComponentsInChildren<HJumpMapHazard>(true))
@@ -300,9 +408,19 @@ public class HTutorialVideoStage : MonoBehaviour
         {
             if (c != null) Destroy(c);
         }
+        foreach (var a in root.GetComponentsInChildren<AudioSource>(true))
+        {
+            if (a != null) Destroy(a);
+        }
+        foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            if (ps == null) continue;
+            var main = ps.main;
+            main.useUnscaledTime = true;
+        }
     }
 
-    private GameObject CreateCleanBrickBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
+    private GameObject CreateCleanBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
     {
         var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cube.name = name;
@@ -310,39 +428,143 @@ public class HTutorialVideoStage : MonoBehaviour
         cube.transform.localPosition = localPos;
         cube.transform.localScale = scale;
 
-        var col = cube.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-
-        var r = cube.GetComponent<Renderer>();
-        r.sharedMaterial = mat;
+        if (cube.TryGetComponent<Collider>(out var col)) Destroy(col);
+        cube.GetComponent<Renderer>().sharedMaterial = mat;
         return cube;
+    }
+
+    /// <summary>
+    /// 윗면 석재 데크 + 하단 성곽 띠 장식 + 심연까지 뻗은 받침 기둥을 함께 세워
+    /// 공중에 뜬 단조로운 박스 대신 입체적인 던전 발판 구조를 만듭니다.
+    /// </summary>
+    private GameObject BuildFramedPlatform(
+        string name, Vector3 localPos, Vector3 deckSize,
+        Material deckMat, bool addSupportPillar = true, Material pillarMat = null)
+    {
+        var root = new GameObject(name);
+        root.transform.SetParent(transform, false);
+        root.transform.localPosition = localPos;
+
+        CreateCleanBlock(root.transform, "Deck", Vector3.zero, deckSize, deckMat);
+
+        // 하부 코니스 석재 테두리 (Deck 바로 아래에 겹침 없이 맞물리도록 배치)
+        Vector3 trimPos = new Vector3(0f, -deckSize.y * 0.5f - 0.11f, 0f);
+        Vector3 trimScale = new Vector3(deckSize.x - 0.16f, 0.22f, deckSize.z - 0.16f);
+        CreateCleanBlock(root.transform, "Trim", trimPos, trimScale, _trimStoneMat);
+
+        if (addSupportPillar)
+        {
+            float pillarTopY = -deckSize.y * 0.5f - 0.22f;
+            float pillarHeight = Mathf.Max(5.6f, (localPos.y + pillarTopY) - (-4.35f));
+            Vector3 pillarPos = new Vector3(0f, pillarTopY - pillarHeight * 0.5f, 0f);
+            Vector3 pillarScale = new Vector3(
+                Mathf.Max(1.4f, deckSize.x * 0.52f),
+                pillarHeight,
+                Mathf.Max(1.4f, deckSize.z * 0.52f));
+            CreateCleanBlock(root.transform, "BasePillar", pillarPos, pillarScale, pillarMat != null ? pillarMat : _trimStoneMat);
+        }
+
+        return root;
     }
 
     private void CreateDungeonPlatforms()
     {
-        // 겹침(Z-fighting)이나 아틀라스 깨짐을 유발하던 StoneTrim을 제거하고,
-        // 실제 1스테이지 발판(Plat_0_Start 등)과 동일하게 깔끔한 M_DungeonBrickPlatform 단일 블록으로 생성합니다.
         Material startBrickMat = CreateTiledBrickMaterial(_dungeonBrickMat, 2.2f, 2.2f);
         Material nextBrickMat = CreateTiledBrickMaterial(_dungeonBrickMat, 1.8f, 1.8f);
         Material wallBrickMat = CreateTiledBrickMaterial(_dungeonBrickMat, 2.0f, 1.6f);
 
-        // 1. 시작 석재 발판 (모든 챕터 공통 사용)
-        _startPlatform = CreateCleanBrickBlock(transform, "Plat_Tutorial_Start", new Vector3(0f, 0f, 0f), new Vector3(5.5f, 1.0f, 6.0f), startBrickMat);
+        // 1. 시작 석재 발판
+        _startPlatform = BuildFramedPlatform("Plat_Tutorial_Start", Vector3.zero, new Vector3(5.5f, 1.0f, 6.0f), startBrickMat);
 
-        // 2. 챕터 1 전용: 점프로 건너가는 다음 석재 발판
-        _nextPlatform = CreateCleanBrickBlock(transform, "Plat_Tutorial_Next", new Vector3(0f, 0f, 6.8f), new Vector3(4.8f, 1.0f, 4.8f), nextBrickMat);
+        // 2. 챕터 1 전용: 점프로 건너가는 다음 석재 발판 + 장식 깃발
+        _nextPlatform = BuildFramedPlatform("Plat_Tutorial_Next", new Vector3(0f, 0f, 6.8f), new Vector3(4.8f, 1.0f, 4.8f), nextBrickMat);
 
-        // 3. 챕터 2 전용: 파쿠르 벽 오르기용 높은 성벽 단차 (전면 Z = 2.95, 상단 표면 Y = 2.80)
-        _wallPlatform = CreateCleanBrickBlock(transform, "Plat_Tutorial_HighWall", new Vector3(0f, 0.9f, 4.75f), new Vector3(5.2f, 3.8f, 3.6f), wallBrickMat);
+        // 3. 챕터 2 전용: 파쿠르 벽 오르기용 높은 성벽 단차 + 양끝 흉벽 보루 (전면 Z = 2.95, 상단 Y = 2.80)
+        _wallPlatform = BuildFramedPlatform("Plat_Tutorial_HighWall", new Vector3(0f, 0.9f, 4.75f), new Vector3(5.2f, 3.8f, 3.6f), wallBrickMat, addSupportPillar: false);
+        CreateCleanBlock(_wallPlatform.transform, "WallBattlement_L", new Vector3(-2.15f, 2.225f, 1.15f), new Vector3(0.75f, 0.65f, 0.75f), _trimStoneMat);
+        CreateCleanBlock(_wallPlatform.transform, "WallBattlement_R", new Vector3(2.15f, 2.225f, 1.15f), new Vector3(0.75f, 0.65f, 0.75f), _trimStoneMat);
+        CreateCleanBlock(_wallPlatform.transform, "WallLedgeLip", new Vector3(0f, 1.83f, -1.88f), new Vector3(5.20f, 0.14f, 0.16f), _ironTrimMat);
         CreateLedgeClimbWorldPrompt();
 
-        // 4. 챕터 3 전용: 특성 카드 장착 대상 발판 (상단 표면 Y = 0.45, 중심 Z = 3.0)
-        _cardPadPlatform = CreateCleanBrickBlock(transform, "Plat_Tutorial_CardTarget", new Vector3(0f, -0.05f, 3.0f), _cardPadBaseScale, _cardPadDefaultMat);
+        // 4. 챕터 3 전용: 카드 설치 대상 석재 발판 (왼쪽 중앙, 상단 Y = 0.45)
+        var cardPadRoot = new GameObject("Plat_Tutorial_CardTargetRoot");
+        cardPadRoot.transform.SetParent(transform, false);
+        cardPadRoot.transform.localPosition = new Vector3(-0.9f, -0.05f, 3.0f);
+
+        _cardPadPlatform = CreateCleanBlock(cardPadRoot.transform, "Plat_Tutorial_CardTarget", Vector3.zero, _cardPadBaseScale, _cardPadDefaultMat);
         _cardPadRenderer = _cardPadPlatform.GetComponent<Renderer>();
+
+        CreateCleanBlock(cardPadRoot.transform, "CardPadPillar", new Vector3(0f, -3.42f, 0f), new Vector3(2.0f, 5.4f, 2.0f), _trimStoneMat);
+        CreateCleanBlock(cardPadRoot.transform, "CardPadBaseCollar", new Vector3(0f, -0.61f, 0f), new Vector3(3.0f, 0.22f, 3.0f), _ironTrimMat);
+
+        // 네 모서리 룬 기둥(호버/설치 시 함께 빛남)
+        _cardPadRuneRenderers = new Renderer[4];
+        Vector3[] runeOffsets =
+        {
+            new Vector3(-1.48f, 0.58f, -1.48f),
+            new Vector3(1.48f, 0.58f, -1.48f),
+            new Vector3(-1.48f, 0.58f, 1.48f),
+            new Vector3(1.48f, 0.58f, 1.48f),
+        };
+        for (int i = 0; i < 4; i++)
+        {
+            var rune = CreateCleanBlock(cardPadRoot.transform, $"RuneBollard_{i}", runeOffsets[i], new Vector3(0.24f, 0.16f, 0.24f), _cardPadRuneMat);
+            _cardPadRuneRenderers[i] = rune.GetComponent<Renderer>();
+        }
         CreateCardPadFloatingLabel();
 
-        // 5. 챕터 3 전용: 슬라임 슈퍼 도약으로 올라가는 고공 성벽 발판 (상단 표면 Y = 4.5, 중심 Z = 10.2)
-        _highGoalPlatform = CreateCleanBrickBlock(transform, "Plat_Tutorial_HighGoal", new Vector3(0f, 4.0f, 10.2f), new Vector3(5.0f, 1.0f, 4.8f), nextBrickMat);
+        // 5. 챕터 3 전용: 움직이는 발판 (배치 불가 비교 시연용 — 오른쪽)
+        CreateMovingDemoPlatform();
+
+        // 6. 챕터 3 전용: 슬라임 슈퍼 도약으로 올라가는 고공 성벽 발판 + 흉벽 보루
+        _highGoalPlatform = BuildFramedPlatform("Plat_Tutorial_HighGoal", new Vector3(-0.9f, 4.0f, 10.2f), new Vector3(5.0f, 1.0f, 4.8f), nextBrickMat, pillarMat: wallBrickMat);
+        CreateCleanBlock(_highGoalPlatform.transform, "GoalBattlement_L", new Vector3(-2.05f, 0.825f, 1.95f), new Vector3(0.75f, 0.65f, 0.75f), _trimStoneMat);
+        CreateCleanBlock(_highGoalPlatform.transform, "GoalBattlement_R", new Vector3(2.05f, 0.825f, 1.95f), new Vector3(0.75f, 0.65f, 0.75f), _trimStoneMat);
+    }
+
+    private void CreateMovingDemoPlatform()
+    {
+        _movingDemoRoot = new GameObject("Plat_Tutorial_MovingDemoGroup");
+        _movingDemoRoot.transform.SetParent(transform, false);
+        _movingDemoRoot.transform.localPosition = Vector3.zero;
+
+        // 왕복 궤적을 한눈에 보여주는 철제 레일 (블록 하단과 0.045m 간격 유지)
+        CreateCleanBlock(
+            _movingDemoRoot.transform,
+            "MovingRailBar",
+            _movingBaseLocalPos + new Vector3(0f, -0.44f, 0f),
+            new Vector3(4.0f, 0.14f, 0.26f),
+            _ironTrimMat);
+
+        // 실제 이동 발판 본체 (측면 트림과 겹침/Z-fighting 없도록 좌우 X=±1.30 바깥에 밀착 배치)
+        _movingDemoPlatform = new GameObject("Plat_Tutorial_MovingBlock");
+        _movingDemoPlatform.transform.SetParent(_movingDemoRoot.transform, false);
+        _movingDemoPlatform.transform.localPosition = _movingBaseLocalPos;
+
+        var blockMesh = CreateCleanBlock(
+            _movingDemoPlatform.transform,
+            "MovingBlockBody",
+            Vector3.zero,
+            new Vector3(2.6f, 0.65f, 2.6f),
+            _movingDefaultMat);
+        _movingDemoRenderer = blockMesh.GetComponent<Renderer>();
+
+        CreateCleanBlock(_movingDemoPlatform.transform, "MovingSideTrim_L", new Vector3(-1.35f, 0f, 0f), new Vector3(0.10f, 0.48f, 2.46f), _ironTrimMat);
+        CreateCleanBlock(_movingDemoPlatform.transform, "MovingSideTrim_R", new Vector3(1.35f, 0f, 0f), new Vector3(0.10f, 0.48f, 2.46f), _ironTrimMat);
+
+        var denyObj = new GameObject("MovingDenyLabel3D");
+        denyObj.transform.SetParent(_movingDemoRoot.transform, false);
+        denyObj.transform.localPosition = _movingBaseLocalPos + new Vector3(0f, 1.25f, 0f);
+
+        _movingDenyLabel3D = denyObj.AddComponent<TextMeshPro>();
+        _movingDenyLabel3D.text = "<color=#E0F7FF><b>[이동 발판]</b></color>";
+        _movingDenyLabel3D.fontSize = 2.15f;
+        _movingDenyLabel3D.alignment = TextAlignmentOptions.Center;
+        _movingDenyLabel3D.outlineWidth = 0.32f;
+        _movingDenyLabel3D.outlineColor = new Color32(12, 12, 18, 245);
+
+        var font = Resources.Load<TMP_FontAsset>("Fonts/Malgun_Clean_SDF");
+        if (font != null) _movingDenyLabel3D.font = font;
     }
 
     private void CreateLedgeClimbWorldPrompt()
@@ -366,10 +588,9 @@ public class HTutorialVideoStage : MonoBehaviour
 
     private void CreateCardPadFloatingLabel()
     {
-        // 실제 인게임 PuzzleInteractableObject._guideMarkerObj와 동일한 "[배치 가능]" 바운싱 마커
         var labelObj = new GameObject("CardPadGuideLabel3D");
         labelObj.transform.SetParent(transform, false);
-        labelObj.transform.localPosition = new Vector3(0f, 1.35f, 3.0f);
+        labelObj.transform.localPosition = new Vector3(-0.9f, 1.35f, 3.0f);
 
         _cardPadLabel3D = labelObj.AddComponent<TextMeshPro>();
         _cardPadLabel3D.text = "<color=#FFEE00><b>[배치 가능]</b></color>";
@@ -384,35 +605,146 @@ public class HTutorialVideoStage : MonoBehaviour
         labelObj.SetActive(false);
     }
 
-    /// <summary>
-    /// [빌드 수정] 시연 화면용 렌더 텍스처를 만듭니다.
-    /// 예전에는 MSAA 2배(antiAliasing = 2) 텍스처를 확인 없이 만들었는데, 안드로이드(Vulkan) 일부 기기에서
-    /// 생성이 실패하거나 UI에 비어 보여 빌드에서 시연 화면이 나오지 않았습니다.
-    /// MSAA 없이, 기기가 지원하는 형식과 깊이로 만들고, 실패하면 낮은 사양으로 다시 시도합니다.
-    /// </summary>
+    private void CreatePuppetDropShadow()
+    {
+        const int texSize = 64;
+        _puppetShadowTex = new Texture2D(texSize, texSize, TextureFormat.RGBA32, false)
+        {
+            name = "TutorialDropShadowTex",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+
+        float half = (texSize - 1) * 0.5f;
+        for (int y = 0; y < texSize; y++)
+        {
+            for (int x = 0; x < texSize; x++)
+            {
+                float dx = (x - half) / half;
+                float dy = (y - half) / half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp01(1f - d);
+                alpha = alpha * alpha * 0.62f;
+                _puppetShadowTex.SetPixel(x, y, new Color(0.03f, 0.02f, 0.05f, alpha));
+            }
+        }
+        _puppetShadowTex.Apply(false, true);
+
+        Shader shadowShader = Shader.Find("Sprites/Default")
+            ?? Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Unlit/Transparent");
+        _puppetShadowMat = new Material(shadowShader);
+        _puppetShadowMat.mainTexture = _puppetShadowTex;
+        _puppetShadowMat.color = Color.white;
+        if (_puppetShadowMat.HasProperty("_BaseMap")) _puppetShadowMat.SetTexture("_BaseMap", _puppetShadowTex);
+        if (_puppetShadowMat.HasProperty("_BaseColor")) _puppetShadowMat.SetColor("_BaseColor", Color.white);
+        if (_puppetShadowMat.HasProperty("_Surface"))
+        {
+            _puppetShadowMat.SetFloat("_Surface", 1f);
+            _puppetShadowMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            _puppetShadowMat.SetOverrideTag("RenderType", "Transparent");
+        }
+        if (_puppetShadowMat.HasProperty("_SrcBlend")) _puppetShadowMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (_puppetShadowMat.HasProperty("_DstBlend")) _puppetShadowMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        if (_puppetShadowMat.HasProperty("_ZWrite")) _puppetShadowMat.SetFloat("_ZWrite", 0f);
+        _puppetShadowMat.renderQueue = 3000;
+
+        _puppetShadowQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        _puppetShadowQuad.name = "PuppetDropShadow";
+        _puppetShadowQuad.transform.SetParent(transform, false);
+        _puppetShadowQuad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        if (_puppetShadowQuad.TryGetComponent<Collider>(out var col)) Destroy(col);
+        _puppetShadowRenderer = _puppetShadowQuad.GetComponent<Renderer>();
+        _puppetShadowRenderer.sharedMaterial = _puppetShadowMat;
+    }
+
+    private void UpdatePuppetDropShadow()
+    {
+        if (_puppetShadowQuad == null || puppet == null) return;
+
+        Vector3 localPos = puppet.transform.position - StageRootPos;
+        float groundY = ResolveSurfaceY(localPos.x, localPos.z, out bool hasSurface);
+        if (!hasSurface)
+        {
+            _puppetShadowQuad.SetActive(false);
+            return;
+        }
+
+        float footY = localPos.y - 1.0f;
+        float height = Mathf.Max(0f, footY - groundY);
+        if (height > 6.5f)
+        {
+            _puppetShadowQuad.SetActive(false);
+            return;
+        }
+
+        _puppetShadowQuad.SetActive(true);
+        _puppetShadowQuad.transform.position = StageRootPos + new Vector3(localPos.x, groundY + 0.025f, localPos.z);
+        float scale = Mathf.Lerp(1.18f, 0.52f, Mathf.Clamp01(height / 4.2f));
+        _puppetShadowQuad.transform.localScale = new Vector3(scale, scale, 1f);
+
+        float alpha = Mathf.Lerp(0.88f, 0.24f, Mathf.Clamp01(height / 4.2f));
+        if (_puppetShadowMat != null)
+        {
+            Color col = new Color(1f, 1f, 1f, alpha);
+            if (_puppetShadowMat.HasProperty("_BaseColor")) _puppetShadowMat.SetColor("_BaseColor", col);
+            else if (_puppetShadowMat.HasProperty("_Color")) _puppetShadowMat.color = col;
+        }
+    }
+
+    private float ResolveSurfaceY(float lx, float lz, out bool hasSurface)
+    {
+        hasSurface = true;
+        if (_currentChapter == 1)
+        {
+            if (Mathf.Abs(lx) <= 2.75f && lz >= -3.0f && lz <= 3.0f) return 0.50f;
+            if (Mathf.Abs(lx) <= 2.4f && lz >= 4.4f && lz <= 9.2f) return 0.50f;
+        }
+        else if (_currentChapter == 2)
+        {
+            if (Mathf.Abs(lx) <= 2.6f && lz >= 2.95f && lz <= 6.55f) return 2.80f;
+            if (Mathf.Abs(lx) <= 2.75f && lz >= -3.4f && lz <= 2.6f) return 0.50f;
+        }
+        else
+        {
+            if (Mathf.Abs(lx + 0.9f) <= 2.5f && lz >= 7.8f && lz <= 12.6f) return 4.50f;
+            if (Mathf.Abs(lx + 0.9f) <= 1.7f && lz >= 1.3f && lz <= 4.7f) return 0.45f;
+            if (Mathf.Abs(lx + 0.9f) <= 2.75f && lz >= -5.4f && lz <= 0.6f) return 0.50f;
+        }
+
+        hasSurface = false;
+        return -99f;
+    }
+
     private static RenderTexture CreateDemoRenderTexture()
     {
         RenderTextureFormat colorFormat = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32)
             ? RenderTextureFormat.ARGB32
             : RenderTextureFormat.Default;
+
+        (int w, int h)[] resCandidates = Application.isMobilePlatform
+            ? new[] { (1280, 720), (1024, 576) }
+            : new[] { (1600, 900), (1280, 720), (1024, 576) };
         int[] depthCandidates = { 24, 16 };
 
-        foreach (int depth in depthCandidates)
+        foreach (var (w, h) in resCandidates)
         {
-            var texture = new RenderTexture(1024, 576, depth, colorFormat)
+            foreach (int depth in depthCandidates)
             {
-                name = "TutorialDemoRenderTexture",
-                antiAliasing = 1,
-                useMipMap = false,
-                autoGenerateMips = false,
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp
-            };
-            if (texture.Create()) return texture;
+                var texture = new RenderTexture(w, h, depth, colorFormat)
+                {
+                    name = $"TutorialDemoRT_{w}x{h}",
+                    antiAliasing = 1, // Android Vulkan 검은 화면 방지
+                    useMipMap = false,
+                    autoGenerateMips = false,
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+                if (texture.Create()) return texture;
 
-            Debug.LogWarning($"[HTutorialVideoStage] 렌더 텍스처 생성 실패 (format={colorFormat}, depth={depth}). 낮은 사양으로 다시 시도합니다.");
-            texture.Release();
-            Destroy(texture);
+                texture.Release();
+                Destroy(texture);
+            }
         }
 
         Debug.LogError("[HTutorialVideoStage] 시연 화면 렌더 텍스처를 만들 수 없습니다.");
@@ -428,47 +760,32 @@ public class HTutorialVideoStage : MonoBehaviour
         var camObj = new GameObject("DemoDungeonCamera", typeof(Camera));
         camObj.transform.SetParent(transform, false);
         demoCamera = camObj.GetComponent<Camera>();
-        // [빌드 수정] 일부 안드로이드(Vulkan) 기기는 MSAA 렌더 텍스처를 UI에 그리면 비어 보이므로 MSAA/HDR을 끈다
         demoCamera.allowMSAA = false;
         demoCamera.allowHDR = false;
         demoCamera.targetTexture = renderTexture;
         demoCamera.aspect = 16f / 9f;
-        demoCamera.fieldOfView = 40f;
-        demoCamera.nearClipPlane = 0.3f;
-        demoCamera.farClipPlane = 140f;
-        demoCamera.cullingMask = ~(1 << 5); // UI 레이어 제외
+        demoCamera.fieldOfView = 36f;
+        demoCamera.nearClipPlane = 0.5f;
+        demoCamera.farClipPlane = 80f;
+        demoCamera.cullingMask = ~(1 << 5);
 
         HQuarterViewCamera.ApplyDarkAbyssBackground(demoCamera);
     }
 
-    /// <summary>
-    /// 본체 캐릭터(HPlatformerPlayer.I)는 전혀 건드리지 않고 그대로 둔 채,
-    /// 캐릭터의 시각 모델("ch")을 새로 복제(Clone)하여 데모 스테이지 위에 생성합니다.
-    /// </summary>
     private void SpawnDemoPuppet()
     {
         GameObject puppetObj = new GameObject("TutorialGhostPuppet");
         puppetObj.transform.SetParent(transform, false);
 
         GameObject chSource = null;
-
-        // 1. 인게임 플레이어의 'ch' 모델을 원본 훼손 없이 복제 소스로 참조
         if (HPlatformerPlayer.I != null)
         {
             var chTr = HPlatformerPlayer.I.transform.Find("ch");
             if (chTr != null) chSource = chTr.gameObject;
         }
-
-        // 2. 로비 등 플레이어 오브젝트가 없는 씬일 경우 에셋에서 직접 로드
-        if (chSource == null)
-        {
-            chSource = Resources.Load<GameObject>("Characters/ch");
-        }
+        if (chSource == null) chSource = Resources.Load<GameObject>("Characters/ch");
 #if UNITY_EDITOR
-        if (chSource == null)
-        {
-            chSource = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Jong/ch.fbx");
-        }
+        if (chSource == null) chSource = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Jong/ch.fbx");
 #endif
 
         if (chSource != null)
@@ -482,8 +799,7 @@ public class HTutorialVideoStage : MonoBehaviour
             var fallback = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             fallback.name = "ch";
             fallback.transform.SetParent(puppetObj.transform, false);
-            var col = fallback.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            if (fallback.TryGetComponent<Collider>(out var col)) Destroy(col);
         }
 
         puppet = puppetObj.AddComponent<HTutorialGhostPuppet>();
@@ -492,37 +808,51 @@ public class HTutorialVideoStage : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (demoCamera == null || puppet == null) return;
-
         float dt = Time.unscaledDeltaTime;
         if (dt <= 0f || dt > 0.1f) dt = 0.016f;
 
-        // 캐릭터를 중심으로 부드럽게 추적하는 쿼터뷰 카메라
-        Vector3 targetFocus = puppet.transform.position + new Vector3(0f, 0.25f, 0.35f);
-        if (_currentChapter == 2)
+        // 챕터 3 움직이는 발판 왕복 애니메이션 (좌우 최대 이동 시에도 시작/카드 발판과 충분한 간격 유지)
+        if (_currentChapter == 3 && _movingDemoPlatform != null)
         {
-            // 벽 오르기 시연 시 모서리와 캐릭터 전신이 한눈에 들어오도록 포커스 보정
-            targetFocus = Vector3.Lerp(puppet.transform.position, StageRootPos + new Vector3(0f, 2.2f, 2.6f), 0.3f);
-        }
-        else if (_currentChapter == 3)
-        {
-            // 카드 드래그 구간에는 시작 위치의 캐릭터와 앞쪽 발판이 함께 보이도록 유지
-            if (puppet.activeKey == HTutorialGhostPuppet.EDemoKey.CardDrag ||
-                puppet.activeKey == HTutorialGhostPuppet.EDemoKey.CardDrop)
+            _movingDemoTime += dt;
+            float offsetX = Mathf.Sin(_movingDemoTime * 1.9f) * 0.85f;
+            _movingDemoPlatform.transform.localPosition = _movingBaseLocalPos + new Vector3(offsetX, 0f, 0f);
+
+            if (_movingDenyLabel3D != null && demoCamera != null)
             {
-                targetFocus = StageRootPos + new Vector3(0f, 1.2f, 1.2f);
+                _movingDenyLabel3D.transform.rotation = demoCamera.transform.rotation;
+                float extraBob = _isMovingDenied ? Mathf.Sin(Time.unscaledTime * 8f) * 0.10f : 0f;
+                _movingDenyLabel3D.transform.position = MovingPadWorldPos + new Vector3(0f, 0.85f + extraBob, 0f);
             }
         }
 
-        _camFocusPos = Vector3.Lerp(_camFocusPos, targetFocus, dt * 8.5f);
+        if (demoCamera == null || puppet == null) return;
+
+        Vector3 targetFocus = puppet.transform.position + new Vector3(0f, 0.25f, 0.35f);
+        if (_currentChapter == 2)
+        {
+            targetFocus = Vector3.Lerp(puppet.transform.position, StageRootPos + new Vector3(0f, 2.25f, 2.6f), 0.32f);
+        }
+        else if (_currentChapter == 3)
+        {
+            bool isUpperGoalPhase =
+                puppet.transform.position.y >= StageRootPos.y + 2.4f ||
+                puppet.transform.position.z >= StageRootPos.z + 5.2f;
+            // 카드 시연~슬라임 도약 직전까지는 3개 발판과 상단 UI 라벨이 하단 카드 UI 위로 깔끔히 보이도록 고정 프레이밍
+            targetFocus = isUpperGoalPhase
+                ? Vector3.Lerp(puppet.transform.position, StageRootPos + new Vector3(0f, 3.6f, 8.2f), 0.35f)
+                : StageRootPos + new Vector3(1.05f, -0.55f, 1.95f);
+        }
+
+        _camFocusPos = Vector3.Lerp(_camFocusPos, targetFocus, dt * 8.0f);
 
         Quaternion camRot = Quaternion.Euler(_camPitch, _camYaw, 0f);
         Vector3 camPos = _camFocusPos - (camRot * Vector3.forward * _camDist);
-
         demoCamera.transform.position = camPos;
         demoCamera.transform.rotation = camRot;
 
-        // 3D 월드 텍스트 라벨 빌보드 회전 및 위아래 바운스 애니메이션 (실제 PuzzleInteractableObject와 동일)
+        UpdatePuppetDropShadow();
+
         if (_ledgePromptObj != null && _ledgePromptObj.activeSelf)
         {
             _ledgePromptObj.transform.rotation = demoCamera.transform.rotation;
@@ -531,7 +861,7 @@ public class HTutorialVideoStage : MonoBehaviour
         {
             _cardPadLabel3D.transform.rotation = demoCamera.transform.rotation;
             float bob = Mathf.Sin(Time.unscaledTime * 5.5f) * 0.14f;
-            _cardPadLabel3D.transform.localPosition = new Vector3(0f, 1.35f + bob, 3.0f);
+            _cardPadLabel3D.transform.localPosition = new Vector3(-0.9f, 1.35f + bob, 3.0f);
         }
     }
 
@@ -541,83 +871,100 @@ public class HTutorialVideoStage : MonoBehaviour
 
         if (_currentChapter == 1)
         {
-            if (_startPlatform != null)
-            {
-                _startPlatform.SetActive(true);
-                _startPlatform.transform.localPosition = new Vector3(0f, 0f, 0f);
-                _startPlatform.transform.localScale = new Vector3(5.5f, 1.0f, 6.0f);
-            }
+            SetPlatformPosition(_startPlatform, new Vector3(0f, 0f, 0f));
             if (_nextPlatform != null) _nextPlatform.SetActive(true);
             if (_wallPlatform != null) _wallPlatform.SetActive(false);
             if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
-            if (_cardPadPlatform != null) _cardPadPlatform.SetActive(false);
+            if (_cardPadPlatform != null && _cardPadPlatform.transform.parent != null)
+            {
+                _cardPadPlatform.transform.parent.gameObject.SetActive(false);
+            }
             if (_cardPadLabel3D != null) _cardPadLabel3D.gameObject.SetActive(false);
+            if (_movingDemoRoot != null) _movingDemoRoot.SetActive(false);
             if (_highGoalPlatform != null) _highGoalPlatform.SetActive(false);
 
             _camYaw = 26f;
-            _camPitch = 25f;
-            _camDist = 7.4f;
-            _camFocusPos = StageRootPos + new Vector3(0f, 1.5f, -1.0f);
+            _camPitch = 24f;
+            _camDist = 8.0f;
+            _camFocusPos = StageRootPos + new Vector3(0f, 1.4f, -0.8f);
         }
         else if (_currentChapter == 2)
         {
-            if (_startPlatform != null)
-            {
-                _startPlatform.SetActive(true);
-                _startPlatform.transform.localPosition = new Vector3(0f, 0f, 0f);
-                _startPlatform.transform.localScale = new Vector3(5.5f, 1.0f, 5.2f);
-            }
+            SetPlatformPosition(_startPlatform, new Vector3(0f, 0f, -0.4f));
             if (_nextPlatform != null) _nextPlatform.SetActive(false);
             if (_wallPlatform != null) _wallPlatform.SetActive(true);
             if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
-            if (_cardPadPlatform != null) _cardPadPlatform.SetActive(false);
+            if (_cardPadPlatform != null && _cardPadPlatform.transform.parent != null)
+            {
+                _cardPadPlatform.transform.parent.gameObject.SetActive(false);
+            }
             if (_cardPadLabel3D != null) _cardPadLabel3D.gameObject.SetActive(false);
+            if (_movingDemoRoot != null) _movingDemoRoot.SetActive(false);
             if (_highGoalPlatform != null) _highGoalPlatform.SetActive(false);
 
-            _camYaw = 38f;
+            _camYaw = 36f;
             _camPitch = 22f;
-            _camDist = 7.0f;
-            _camFocusPos = StageRootPos + new Vector3(0f, 1.8f, 1.5f);
+            _camDist = 7.8f;
+            _camFocusPos = StageRootPos + new Vector3(0f, 1.85f, 1.5f);
         }
         else if (_currentChapter == 3)
         {
-            if (_startPlatform != null)
-            {
-                _startPlatform.SetActive(true);
-                _startPlatform.transform.localPosition = new Vector3(0f, 0f, -1.2f);
-                _startPlatform.transform.localScale = new Vector3(4.8f, 1.0f, 4.0f);
-            }
+            SetPlatformPosition(_startPlatform, new Vector3(-0.9f, 0f, -2.4f));
             if (_nextPlatform != null) _nextPlatform.SetActive(false);
             if (_wallPlatform != null) _wallPlatform.SetActive(false);
             if (_ledgePromptObj != null) _ledgePromptObj.SetActive(false);
             if (_cardPadPlatform != null)
             {
+                if (_cardPadPlatform.transform.parent != null)
+                {
+                    _cardPadPlatform.transform.parent.gameObject.SetActive(true);
+                }
                 _cardPadPlatform.SetActive(true);
                 _cardPadPlatform.transform.localScale = _cardPadBaseScale;
             }
             if (_cardPadLabel3D != null) _cardPadLabel3D.gameObject.SetActive(false);
+            if (_movingDemoRoot != null) _movingDemoRoot.SetActive(true);
             if (_highGoalPlatform != null) _highGoalPlatform.SetActive(true);
 
+            _movingDemoTime = 0f;
+            SetMovingPadDenyState(false);
             SetCardHoverState(false);
             SetCardInstalled(false);
 
-            _camYaw = 32f;
-            _camPitch = 24f;
-            _camDist = 8.4f;
-            _camFocusPos = StageRootPos + new Vector3(0f, 1.5f, 1.2f);
+            _camYaw = 24f;
+            _camPitch = 25f;
+            _camDist = 12.2f;
+            _camFocusPos = StageRootPos + new Vector3(1.05f, -0.55f, 1.95f);
         }
 
-        if (puppet != null)
-        {
-            puppet.PlayChapter(_currentChapter);
-        }
+        if (puppet != null) puppet.PlayChapter(_currentChapter);
+    }
+
+    private static void SetPlatformPosition(GameObject platformRoot, Vector3 localPos)
+    {
+        if (platformRoot == null) return;
+        platformRoot.SetActive(true);
+        platformRoot.transform.localPosition = localPos;
     }
 
     public void SetLedgePromptVisible(bool visible)
     {
-        if (_ledgePromptObj != null)
+        if (_ledgePromptObj != null) _ledgePromptObj.SetActive(visible);
+    }
+
+    public void SetMovingPadDenyState(bool denying)
+    {
+        _isMovingDenied = denying;
+        if (_movingDemoRenderer != null)
         {
-            _ledgePromptObj.SetActive(visible);
+            _movingDemoRenderer.sharedMaterial = denying ? _movingDenyMat : _movingDefaultMat;
+        }
+        if (_movingDenyLabel3D != null)
+        {
+            _movingDenyLabel3D.text = denying
+                ? "<color=#FF6259><b>[배치 불가]</b></color>"
+                : "<color=#E0F7FF><b>[이동 발판]</b></color>";
+            _movingDenyLabel3D.fontSize = denying ? 2.55f : 2.15f;
         }
     }
 
@@ -628,18 +975,16 @@ public class HTutorialVideoStage : MonoBehaviour
         if (hovering)
         {
             _cardPadRenderer.sharedMaterial = _cardPadHoverMat;
+            SetRuneGlowColor(new Color(1.0f, 0.92f, 0.25f, 1f));
             if (_cardPadLabel3D != null)
             {
                 _cardPadLabel3D.gameObject.SetActive(true);
                 _cardPadLabel3D.text = "<color=#FFEE00><b>[배치 가능]</b></color>";
             }
         }
-        else
+        else if (_cardPadLabel3D != null)
         {
-            if (_cardPadLabel3D != null)
-            {
-                _cardPadLabel3D.gameObject.SetActive(false);
-            }
+            _cardPadLabel3D.gameObject.SetActive(false);
         }
     }
 
@@ -650,15 +995,11 @@ public class HTutorialVideoStage : MonoBehaviour
         if (installed)
         {
             _cardPadRenderer.sharedMaterial = _slimeMat;
-            if (_cardPadLabel3D != null)
-            {
-                // 실제 인게임 카드 설치 시와 동일하게 배치 가이드 마커는 숨기고 발판 자체가 슬라임 패드로 변함
-                _cardPadLabel3D.gameObject.SetActive(false);
-            }
+            SetRuneGlowColor(new Color(0.28f, 0.96f, 0.48f, 1f));
+            if (_cardPadLabel3D != null) _cardPadLabel3D.gameObject.SetActive(false);
 
-            Vector3 fxPos = CardPadWorldPos;
             HVfxManager.SpawnParticleBurst(
-                fxPos,
+                CardPadWorldPos,
                 new Color(0.25f, 0.98f, 0.50f, 1f),
                 new Color(0.80f, 1.0f, 0.45f, 1f),
                 count: 18, speedMin: 1.5f, speedMax: 4.2f, sizeMin: 0.18f, sizeMax: 0.34f, gravity: 0.25f, useStar: true);
@@ -668,17 +1009,22 @@ public class HTutorialVideoStage : MonoBehaviour
         else
         {
             _cardPadRenderer.sharedMaterial = _cardPadDefaultMat;
-            if (_cardPadLabel3D != null)
-            {
-                _cardPadLabel3D.gameObject.SetActive(false);
-            }
+            SetRuneGlowColor(new Color(0.75f, 0.60f, 0.25f, 1f));
+            if (_cardPadLabel3D != null) _cardPadLabel3D.gameObject.SetActive(false);
         }
+    }
+
+    private void SetRuneGlowColor(Color col)
+    {
+        if (_cardPadRuneMat == null) return;
+        _cardPadRuneMat.color = col;
+        if (_cardPadRuneMat.HasProperty("_BaseColor")) _cardPadRuneMat.SetColor("_BaseColor", col);
+        if (_cardPadRuneMat.HasProperty("_EmissionColor")) _cardPadRuneMat.SetColor("_EmissionColor", col * 1.4f);
     }
 
     public void TriggerSuperBounceFx()
     {
-        Vector3 fxPos = CardPadWorldPos;
-        HVfxManager.PlayBounceVfx(fxPos, true);
+        HVfxManager.PlayBounceVfx(CardPadWorldPos, true);
         TriggerCardPadSquash(0.32f);
     }
 
@@ -691,7 +1037,7 @@ public class HTutorialVideoStage : MonoBehaviour
 
     private IEnumerator RoutinePadSquash(float intensity)
     {
-        float dur = 0.36f;
+        const float dur = 0.36f;
         float t = 0f;
         while (t < dur)
         {
@@ -707,41 +1053,66 @@ public class HTutorialVideoStage : MonoBehaviour
             }
             yield return null;
         }
-        if (_cardPadPlatform != null)
+        if (_cardPadPlatform != null) _cardPadPlatform.transform.localScale = _cardPadBaseScale;
+    }
+
+    private void ReleaseTemporaryResources()
+    {
+        if (demoCamera != null) demoCamera.targetTexture = null;
+        if (renderTexture != null)
         {
-            _cardPadPlatform.transform.localScale = _cardPadBaseScale;
+            if (RenderTexture.active == renderTexture) RenderTexture.active = null;
+            renderTexture.Release();
+            DestroyObjectSafe(renderTexture);
+            renderTexture = null;
         }
+        if (_puppetShadowTex != null)
+        {
+            DestroyObjectSafe(_puppetShadowTex);
+            _puppetShadowTex = null;
+        }
+        if (_puppetShadowMat != null)
+        {
+            DestroyObjectSafe(_puppetShadowMat);
+            _puppetShadowMat = null;
+        }
+        DestroyMaterialRef(ref _dungeonBrickMat);
+        DestroyMaterialRef(ref _trimStoneMat);
+        DestroyMaterialRef(ref _ironTrimMat);
+        DestroyMaterialRef(ref _cardPadDefaultMat);
+        DestroyMaterialRef(ref _cardPadHoverMat);
+        DestroyMaterialRef(ref _cardPadRuneMat);
+        DestroyMaterialRef(ref _slimeMat);
+        DestroyMaterialRef(ref _movingDefaultMat);
+        DestroyMaterialRef(ref _movingDenyMat);
+        DestroyMaterialRef(ref _lavaMat);
+    }
+
+    private static void DestroyMaterialRef(ref Material mat)
+    {
+        if (mat != null)
+        {
+            DestroyObjectSafe(mat);
+            mat = null;
+        }
+    }
+
+    private static void DestroyObjectSafe(Object obj)
+    {
+        if (obj == null) return;
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
     }
 
     private void OnDestroy()
     {
-        if (demoCamera != null)
-        {
-            demoCamera.targetTexture = null;
-        }
-        if (renderTexture != null)
-        {
-            if (RenderTexture.active == renderTexture) RenderTexture.active = null;
-            renderTexture.Release();
-            Destroy(renderTexture);
-            renderTexture = null;
-        }
+        ReleaseTemporaryResources();
     }
 
     public void Cleanup()
     {
-        if (demoCamera != null)
-        {
-            demoCamera.targetTexture = null;
-        }
-        if (renderTexture != null)
-        {
-            if (RenderTexture.active == renderTexture) RenderTexture.active = null;
-            renderTexture.Release();
-            Destroy(renderTexture);
-            renderTexture = null;
-        }
-
-        Destroy(gameObject);
+        gameObject.SetActive(false);
+        ReleaseTemporaryResources();
+        DestroyObjectSafe(gameObject);
     }
 }

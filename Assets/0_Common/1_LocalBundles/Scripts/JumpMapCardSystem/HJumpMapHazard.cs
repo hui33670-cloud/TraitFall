@@ -29,7 +29,7 @@ public class HJumpMapHazard : MonoBehaviour
         if (_hazardCollider != null && Time.time - _lastTriggerTime > 0.25f)
         {
             if (_cachedPlayer == null)
-                _cachedPlayer = FindObjectOfType<HPlatformerPlayer>();
+                _cachedPlayer = HPlatformerPlayer.I != null ? HPlatformerPlayer.I : FindObjectOfType<HPlatformerPlayer>();
 
             if (_cachedPlayer != null && _cachedPlayer.gameObject.activeInHierarchy)
             {
@@ -84,12 +84,23 @@ public class HJumpMapHazard : MonoBehaviour
     {
         if (player == null || player.IsDying) return;
         _lastTriggerTime = Time.time;
-        bool isLava = gameObject.name.IndexOf("Lava", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                      gameObject.name.IndexOf("Fire", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+        bool isForest = HChapterContext.GetActiveSceneChapter() == HChapterContext.ChapterForest;
+        bool isSwamp = gameObject.name.IndexOf("Swamp", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isFall = gameObject.name.IndexOf("Fall", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isLava = !isForest && (gameObject.name.IndexOf("Lava", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                       gameObject.name.IndexOf("SpikeFloor", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                      gameObject.name.IndexOf("Fall", System.StringComparison.OrdinalIgnoreCase) >= 0;
-        HPlatformerPlayer.EDeathCause cause = isLava ? HPlatformerPlayer.EDeathCause.Lava : HPlatformerPlayer.EDeathCause.Spike;
-        string reason = isLava ? "용암/낙하 구역에 빠졌습니다" : "위험 지대에 닿았습니다";
+                      isFall);
+        bool isFire = !isLava && gameObject.name.IndexOf("Fire", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isWater = isForest && (isSwamp || isFall);
+
+        HPlatformerPlayer.EDeathCause cause = isFire
+            ? HPlatformerPlayer.EDeathCause.Fire
+            : (isWater
+                ? HPlatformerPlayer.EDeathCause.Water
+                : (isLava ? HPlatformerPlayer.EDeathCause.Lava : HPlatformerPlayer.EDeathCause.Spike));
+        string reason = isFire
+            ? "불길에 휩싸였습니다"
+            : (isSwamp ? "깊은 숲 늪에 빠졌습니다" : (isWater ? "숲 협곡 수면에 빠졌습니다" : (isLava ? "용암/낙하 구역에 빠졌습니다" : "위험 지대에 닿았습니다")));
         Debug.Log($"<color=red>[데스존 발동]</color> 플레이어가 '{gameObject.name}'에 닿아 사망합니다 ({cause}).");
         player.Die(cause, reason, transform.position);
     }

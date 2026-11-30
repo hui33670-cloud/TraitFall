@@ -35,6 +35,7 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
     private readonly List<Light> _disabledSceneLights = new List<Light>();
     private readonly List<Transform> _swayingBanners = new List<Transform>();
     private readonly List<ParticleSystem> _particleSystems = new List<ParticleSystem>();
+    private readonly List<Material> _runtimeAllocatedMaterials = new List<Material>();
 
     private Light _leftPointLight;
     private Light _rightPointLight;
@@ -200,7 +201,7 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
                     return m;
                 }
                 return CreateSolidToonMaterial(worldTexShader, new Color(0.24f, 0.21f, 0.28f));
-            });
+            }, _runtimeAllocatedMaterials);
         }
 
         if (_matLavaAccent == null)
@@ -216,19 +217,19 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
                 if (m.HasProperty("_MidColor")) m.SetColor("_MidColor", new Color(0.95f, 0.30f, 0.05f, 1f));
                 if (m.HasProperty("_HotColor")) m.SetColor("_HotColor", new Color(1.0f, 0.78f, 0.24f, 1f));
                 return m;
-            });
+            }, _runtimeAllocatedMaterials);
         }
 
         if (_matRuneGlow == null)
         {
             _matRuneGlow = LoadOrCreateLobbyMaterial("M_Lobby_RuneGlow", () =>
-                CreateSolidToonMaterial(litTextured, new Color(0.96f, 0.78f, 0.36f, 1f), new Color(1.35f, 0.75f, 0.18f, 1f)));
+                CreateSolidToonMaterial(litTextured, new Color(0.96f, 0.78f, 0.36f, 1f), new Color(1.35f, 0.75f, 0.18f, 1f)), _runtimeAllocatedMaterials);
         }
     }
 
     private const string LobbyMaterialResourceDir = "Materials/Lobby3D/";
 
-    private static Material LoadOrCreateLobbyMaterial(string assetName, System.Func<Material> factory)
+    private static Material LoadOrCreateLobbyMaterial(string assetName, System.Func<Material> factory, List<Material> runtimeTracker = null)
     {
         var loaded = Resources.Load<Material>(LobbyMaterialResourceDir + assetName);
         if (loaded != null) return loaded;
@@ -247,6 +248,8 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
             return AssetDatabase.LoadAssetAtPath<Material>(path) ?? mat;
         }
 #endif
+        if (Application.isPlaying && runtimeTracker != null)
+            runtimeTracker.Add(mat);
         return mat;
     }
 
@@ -706,10 +709,17 @@ public class HDungeonTitle3DTorchRenderer : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_instance == this) _instance = null;
         SetStraySceneLightsSuppressed(false);
         if (_worldRoot != null && Application.isPlaying)
         {
             Destroy(_worldRoot);
         }
+        for (int i = 0; i < _runtimeAllocatedMaterials.Count; i++)
+        {
+            if (_runtimeAllocatedMaterials[i] != null)
+                Destroy(_runtimeAllocatedMaterials[i]);
+        }
+        _runtimeAllocatedMaterials.Clear();
     }
 }

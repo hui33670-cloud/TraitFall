@@ -43,7 +43,9 @@ public abstract class UIPopupBase : MonoBehaviour
         Apply(request);
         if (UsesLegacyTheme) HDungeonUITheme.ApplyToPopup(transform);
         else HDungeonUITheme.EnsurePopupSorting(transform);
-        Canvas.ForceUpdateCanvases();
+        // 씬 전체 캔버스 강제 갱신 대신 현재 팝업 레이아웃만 즉시 재계산
+        if (transform is RectTransform popupRect)
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(popupRect);
         StartCoroutine(EnterNextFrame());
     }
 
@@ -71,8 +73,8 @@ public abstract class UIPopupBase : MonoBehaviour
         transform.DOKill();
         _canvasGroup.DOKill();
 
-        transform.DOScale(1f, _enterDuration).SetEase(Ease.OutBack);
-        _canvasGroup.DOFade(1f, _enterDuration).OnComplete(() => _canvasGroup.interactable = true);
+        transform.DOScale(1f, _enterDuration).SetEase(Ease.OutBack).SetUpdate(true);
+        _canvasGroup.DOFade(1f, _enterDuration).SetUpdate(true).OnComplete(() => _canvasGroup.interactable = true);
     }
 
     /// <summary>소멸 애니메이션을 재생하고 끝나면 onComplete를 호출한다(UIMng이 SetActive(false)를 여기서).</summary>
@@ -84,8 +86,8 @@ public abstract class UIPopupBase : MonoBehaviour
         transform.DOKill();
         _canvasGroup.DOKill();
 
-        transform.DOScale(0.85f, _exitDuration).SetEase(Ease.InBack);
-        _canvasGroup.DOFade(0f, _exitDuration).OnComplete(() => onComplete?.Invoke());
+        transform.DOScale(0.85f, _exitDuration).SetEase(Ease.InBack).SetUpdate(true);
+        _canvasGroup.DOFade(0f, _exitDuration).SetUpdate(true).OnComplete(() => onComplete?.Invoke());
     }
 
     // ── 서브클래스 공용 헬퍼 ─────────────────────────────────────────

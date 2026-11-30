@@ -113,6 +113,7 @@ public class UIPopupResult : UIPopupBase
             ApplyStats(r);
             ApplyGoals(r);
             ApplyRanking(r.ranking);
+            RebuildDetailsLayout();
         }
 
         if (_starsRoot != null) _starsRoot.SetActive(r.showStarsAnimation);
@@ -247,6 +248,17 @@ public class UIPopupResult : UIPopupBase
             row.timeText.text = time ?? string.Empty;
             row.timeText.color = color;
         }
+    }
+
+    private void RebuildDetailsLayout()
+    {
+        // 순위표 유무에 따라 LeftColumn·StatsRow 폭이 달라지므로 바깥(Details) → 안쪽(StatsRow) 순으로 즉시 재계산
+        if (_detailsRoot != null && _detailsRoot.transform is RectTransform detailsRect)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(detailsRect);
+
+        if (_statCells != null && _statCells.Length > 0 && _statCells[0]?.root != null &&
+            _statCells[0].root.transform.parent is RectTransform statsRowRect)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(statsRowRect);
     }
 
     // ------------------------------------------------------------------ stars
