@@ -21,8 +21,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - Locale
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a172470f894d430429c4efe2143f3ef4
+    m_Address: Japanese
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ac4b4e17d945c534485719b46a38913f
     m_Address: English (en)
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ad963684c00b0c44bb89d7d66b136cbc
+    m_Address: Chinese (Simplified)
     m_ReadOnly: 1
     m_SerializedLabels:
     - Locale

@@ -15,7 +15,7 @@ MonoBehaviour:
   m_DefaultGroup: 12bf43973b6e0bd44bce7e8898990b78
   m_currentHash:
     serializedVersion: 2
-    Hash: bddb90aba0a70feafde704d674522042
+    Hash: 81cce5d85a3563d94bb4a9dee470d15e
   m_OptimizeCatalogSize: 0
   m_BuildRemoteCatalog: 0
   m_CatalogRequestsTimeout: 0
@@ -67,6 +67,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cf6eb50035165f4439c7cfff254f64b1, type: 2}
   - {fileID: 11400000, guid: 2511e8dd97887db49b8e331d2f49170f, type: 2}
   - {fileID: 11400000, guid: fcf683587d8e0b14e868205b1ceba381, type: 2}
+  - {fileID: 11400000, guid: 466588e8ea13241419899ec293feebcb, type: 2}
+  - {fileID: 11400000, guid: 3294d373cf7327c4483ca3546b2c2ad2, type: 2}
   m_BuildSettings:
     m_LogResourceManagerExceptions: 1
     m_BundleBuildPath: Temp/com.unity.addressables/AssetBundles
@@ -109,6 +111,8 @@ MonoBehaviour:
     - Locale
     - Locale-en
     - Locale-ko-KR
+    - Locale-zh-Hans
+    - Locale-ja
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: a52a03bbac85f0b4389f778fef85f88c, type: 2}

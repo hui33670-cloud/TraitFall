@@ -1,0 +1,140 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: Cards_en
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: f53b648428e92004082d075109f976dc, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1748123648
+    m_Localized: Slime's Elastic Charge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1815232512
+    m_Localized: Jump just as the platform compresses to amplify its spring and leap
+      higher.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426816
+    m_Localized: Rock Golem's Upheaval
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426817
+    m_Localized: Each landing pushes out a stone bridge in your moving direction,
+      and a shockwave knocks nearby traps away.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426818
+    m_Localized: Goblin's Rush Boost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426819
+    m_Localized: Slide along the rail and press [Jump] at the end to carry the speed
+      into a big leap.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426820
+    m_Localized: Ghost's Soul Lantern
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426821
+    m_Localized: Stand on the platform to steer the ghostly platform through the
+      air with your movement input.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426822
+    m_Localized: Shadow Fiend's Swap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426823
+    m_Localized: Send a shadow clone forward, then press Jump whenever you like to
+      swap places with it.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426824
+    m_Localized: King Slime's Sling
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426825
+    m_Localized: Launch diagonally in your moving direction, then press Jump again
+      in mid-air to dive and bounce.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426826
+    m_Localized: Ogre's Catapult Aim
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426827
+    m_Localized: Aim left and right, then press Jump at the right moment of the swinging
+      angle to launch.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426828
+    m_Localized: Earth Spirit's Wave Steps
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426829
+    m_Localized: Each stone you step on raises the next one, and stepped stones sink
+      shortly after.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426830
+    m_Localized: Harpy's Wind Ring Glide
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426831
+    m_Localized: Rise on the wind column, hold Jump to glide, and fly through wind
+      rings to speed up.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426832
+    m_Localized: Fairy's Vine Swing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426833
+    m_Localized: Jump to grab the vine, swing back and forth to build momentum, then
+      time your Jump to fly off.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621120
+    m_Localized: Glowshroom Spore Relay
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621121
+    m_Localized: Step on a mushroom to bounce to the next one; the last one launches
+      you to the next platform. Steer to shift the next mushroom slightly.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621122
+    m_Localized: Forest Spirit's Cleansing Breeze
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621123
+    m_Localized: Stepping on it purifies nearby traps; press [Jump] in mid-air to
+      air-dash forward and purify traps.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621124
+    m_Localized: Ancient Amber Charge Shield
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621125
+    m_Localized: The amber shield blocks one hit; press [Jump] in mid-air to charge,
+      and hitting a trap while charging triggers a parry leap.
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

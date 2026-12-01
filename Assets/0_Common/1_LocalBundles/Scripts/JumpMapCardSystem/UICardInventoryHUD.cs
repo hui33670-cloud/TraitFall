@@ -1098,7 +1098,7 @@ public class UICardInventoryHUD : MonoBehaviour
 
             if (fontAsset != null) slot.descText.font = fontAsset;
 
-            if (slot.cardData != null) slot.descText.text = slot.cardData.description;
+            if (slot.cardData != null) slot.descText.text = slot.cardData.GetDisplayDescription();
 
             var descRect = slot.descText.rectTransform;
 
@@ -2199,13 +2199,13 @@ public class UICardInventoryHUD : MonoBehaviour
 
         if (slot.nameText != null)
 
-            slot.nameText.text = slot.cardData.cardName;
+            slot.nameText.text = slot.cardData.GetDisplayName();
 
 
 
         if (slot.descText != null)
 
-            slot.descText.text = slot.cardData.description;
+            slot.descText.text = slot.cardData.GetDisplayDescription();
 
 
 
@@ -3172,11 +3172,11 @@ private void OnDestroy()
             Vector3 startPos = HPlatformerPlayer.I != null ? HPlatformerPlayer.I.transform.position + Vector3.up * 1.0f : Camera.main.transform.position;
             SpawnCardProjectileVisual(startPos, target.transform.position + Vector3.up * 0.5f, new Color(0.2f, 0.85f, 0.35f, 1f));
 
-            ShowWarningNotice($"<b><color=#FFB35C>[원터치 투척!]</color></b> {card.cardName} 적용!");
+            ShowWarningNotice($"<b><color=#FFB35C>[원터치 투척!]</color></b> {card.GetDisplayName()} 적용!");
 
             if (HPlatformerPlayer.I != null)
             {
-                HPlatformerPlayer.I.TriggerFloatingBonusText($"<b>{card.cardName} 투척!</b>");
+                HPlatformerPlayer.I.TriggerFloatingBonusText($"<b>{card.GetDisplayName()} 투척!</b>");
             }
         }
     }

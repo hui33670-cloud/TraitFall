@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Localization.Settings;
 
 /// <summary>
 /// 퍼즐 오브젝트에 부여하는 카드 능력(Trait) 유형
@@ -52,6 +53,30 @@ public class CardData
     /// 등급 체제 제거: 기존 UI와의 호환성을 위해 단일 기본 등급(Common) 반환
     /// </summary>
     public ChoiceRarity rarity => ChoiceRarity.Common;
+
+    /// <summary>카드 이름·설명 String Table (키: card_{cardId}_name / card_{cardId}_desc)</summary>
+    public const string LocalizationTable = "Cards";
+
+    /// <summary>현재 언어의 카드 이름 (키가 없으면 cardName)</summary>
+    public string GetDisplayName() => GetLocalizedOrFallback($"card_{cardId}_name", cardName);
+
+    /// <summary>현재 언어의 카드 설명 (키가 없으면 description)</summary>
+    public string GetDisplayDescription() => GetLocalizedOrFallback($"card_{cardId}_desc", description);
+
+    private static string GetLocalizedOrFallback(string key, string fallback)
+    {
+        try
+        {
+            var entry = LocalizationSettings.StringDatabase.GetTableEntryAsync(LocalizationTable, key).WaitForCompletion().Entry;
+            string value = entry != null ? entry.GetLocalizedString() : null;
+            return string.IsNullOrEmpty(value) ? fallback : value;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[CardData] '{key}' 로컬라이즈 조회 실패, 기본 문자열 사용: {e.Message}");
+            return fallback;
+        }
+    }
 
     public CardData() { }
 

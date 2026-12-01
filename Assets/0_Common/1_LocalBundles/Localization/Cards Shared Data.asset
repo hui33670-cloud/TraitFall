@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: Cards Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Cards
+  m_TableCollectionNameGuidString: f53b648428e92004082d075109f976dc
+  m_Entries:
+  - m_Id: 1748123648
+    m_Key: card_Jump_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1815232512
+    m_Key: card_Jump_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426816
+    m_Key: card_Scale_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426817
+    m_Key: card_Scale_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426818
+    m_Key: card_Conveyor_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426819
+    m_Key: card_Conveyor_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426820
+    m_Key: card_Float_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426821
+    m_Key: card_Float_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426822
+    m_Key: card_Teleport_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426823
+    m_Key: card_Teleport_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426824
+    m_Key: card_SuperBounce_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426825
+    m_Key: card_SuperBounce_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426826
+    m_Key: card_Catapult_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426827
+    m_Key: card_Catapult_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426828
+    m_Key: card_Bridge_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426829
+    m_Key: card_Bridge_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426830
+    m_Key: card_Updraft_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426831
+    m_Key: card_Updraft_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426832
+    m_Key: card_VineZip_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1819426833
+    m_Key: card_VineZip_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621120
+    m_Key: card_SporeFloat_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621121
+    m_Key: card_SporeFloat_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621122
+    m_Key: card_PurifyWind_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621123
+    m_Key: card_PurifyWind_desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621124
+    m_Key: card_AmberShield_name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1823621125
+    m_Key: card_AmberShield_desc
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 1471441262057357398
+  references:
+    version: 2
+    RefIds:
+    - rid: 1471441262057357398
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1796133538280

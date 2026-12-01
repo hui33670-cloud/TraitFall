@@ -15,6 +15,12 @@ MonoBehaviour:
   m_GroupName: Localization-String-Tables-Korean (South Korea) (ko-KR)
   m_GUID: e6d33b9f4ec44d64d8c7e2cd35cb4bff
   m_SerializeEntries:
+  - m_GUID: 3ca0f76d0357d4c45acd1c6d984d70ed
+    m_Address: Cards_ko-KR
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale-ko-KR
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fa306334ff70aea47bd5143f6f0076f5
     m_Address: Localize_ko-KR
     m_ReadOnly: 1
