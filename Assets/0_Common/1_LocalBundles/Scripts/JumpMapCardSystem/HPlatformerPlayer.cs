@@ -468,6 +468,17 @@ public class HPlatformerPlayer : HRoot
     private GameObject _amberShieldVisual = null;
     private float _purifyWindTimer = 0f;
     private GameObject _purifyWindVisual = null;
+
+    // Phase 3: PurifyWind 에어 대시 / AmberShield 돌진·패링 도약
+    private int _airDashCharges = 0;
+    private float _airDashChargeTimer = 0f;
+    private PuzzleInteractableObject _airDashSource = null;
+    private int _amberChargesLeft = 0;
+    private float _amberChargeReadyTimer = 0f;
+    private float _amberChargeTimer = 0f;
+    private Vector3 _amberChargeDir = Vector3.forward;
+    // 대시·돌진이 끝나면 공중 속도를 moveSpeed로 되돌림 (그대로 두면 공중 조향이 빠른 속도를 착지까지 보존함)
+    private float _airBurstTimer = 0f;
     private float _updraftWindGlideTimer = 0f;
 
     public bool IsUpdraftJumpSuppressed => _updraftJumpSuppressedTimer > 0f;
@@ -504,6 +515,13 @@ public class HPlatformerPlayer : HRoot
     private bool _isBounceJump = false;
 
     private bool _isCatapultLaunch = false;
+
+    private bool _canSlimeDive = false;
+
+    private bool _isSlimeDiving = false;
+
+    public float LastJumpPressAge => Time.time - _lastJumpPressTime;
+    public float CurrentVerticalVelocity => _velocity.y;
 
     private float _conveyorBoostTimer = 0f;
 
@@ -3703,6 +3721,22 @@ public class HPlatformerPlayer : HRoot
 
             _updraftWindGlideTimer = 0f;
 
+            if (_isSlimeDiving && _respawnImmunityTimer <= 0f)
+            {
+                _isSlimeDiving = false;
+                _canSlimeDive = false;
+                Vector3 diveDir = GetInputMoveDirection();
+                if (diveDir.sqrMagnitude > 0.05f)
+                    _horizontalVelocity = Vector3.Lerp(_horizontalVelocity, diveDir.normalized * Mathf.Max(moveSpeed * 0.85f, _horizontalVelocity.magnitude), 0.7f);
+                if (HSoundMng.HasClip("Platform_Bounce"))
+                    HSoundMng.PlayEffect("Platform_Bounce");
+                HVfxManager.PlayBounceVfx(GetFootPosition(), isSuper: false);
+                LaunchUpward(12.4f);
+                return;
+            }
+            _canSlimeDive = false;
+            _isSlimeDiving = false;
+
 
 
             if (_velocity.y < 0f && _respawnImmunityTimer <= 0f)
@@ -3750,6 +3784,24 @@ public class HPlatformerPlayer : HRoot
             _amberHitInvulnTimer = Mathf.Max(0f, _amberHitInvulnTimer - Time.deltaTime);
         TickBuffVisual(ref _amberShieldTimer, _amberShieldVisual, 70f, Time.deltaTime);
         TickBuffVisual(ref _purifyWindTimer, _purifyWindVisual, 115f, Time.deltaTime);
+        if (_airDashChargeTimer > 0f)
+        {
+            _airDashChargeTimer -= Time.deltaTime;
+            if (_airDashChargeTimer <= 0f) _airDashCharges = 0;
+        }
+        if (_amberChargeReadyTimer > 0f)
+        {
+            _amberChargeReadyTimer -= Time.deltaTime;
+            if (_amberChargeReadyTimer <= 0f) _amberChargesLeft = 0;
+        }
+        if (_amberChargeTimer > 0f)
+            _amberChargeTimer = Mathf.Max(0f, _amberChargeTimer - Time.deltaTime);
+        if (_airBurstTimer > 0f)
+        {
+            _airBurstTimer -= Time.deltaTime;
+            if (_airBurstTimer <= 0f && !_isGrounded)
+                _horizontalVelocity = Vector3.ClampMagnitude(_horizontalVelocity, moveSpeed);
+        }
 
     }
 
@@ -3936,6 +3988,26 @@ public class HPlatformerPlayer : HRoot
             _lastJumpPressTime = Time.time;
 
             _jumpBufferTimer = jumpBufferTime;
+
+            if (PuzzleInteractableObject.TryHandleActiveTraitJumpInput(this))
+            {
+                _jumpBufferTimer = 0f;
+                return;
+            }
+
+            bool nearVine = CanGrabVine && HForestVineGrip.IsGrabbableVineNear(transform.position + Vector3.up * 1.45f, 3.1f);
+            if (_canSlimeDive && !_isGrounded && !_isLedgeClimbing && !_isHangingOnVine && !nearVine)
+            {
+                TriggerSlimeDive();
+                _jumpBufferTimer = 0f;
+                return;
+            }
+
+            if (!nearVine && (TryAmberCharge() || TryAirDash()))
+            {
+                _jumpBufferTimer = 0f;
+                return;
+            }
 
         }
 
@@ -5056,11 +5128,6 @@ public class HPlatformerPlayer : HRoot
         _isBounceJump = false;
 
         float effectiveHeight = targetHeight;
-        if (!isDoubleJump)
-        {
-            if (_amberShieldTimer > 0f) effectiveHeight *= 1.28f;
-            else if (_purifyWindTimer > 0f) effectiveHeight *= 1.25f;
-        }
 
         float targetJumpVelocity = Mathf.Sqrt(effectiveHeight * -2f * gravity);
 
@@ -5472,17 +5539,21 @@ public class HPlatformerPlayer : HRoot
 
                 else if (_velocity.y < -2.5f)
                 {
-                    // 2) 일반 점프 하강(Fall): 기류 활공 상태면 부드럽게 감속 활공
-                    float glideGravityMult = _updraftWindGlideTimer > 0f ? 0.42f : fallGravityMultiplier;
+                    // 2) 일반 점프 하강(Fall): 기류 활공 상태면 부드럽게 감속 활공 (점프 홀드 시 더 완만한 글라이딩)
+                    bool isGlideHeld = _mobileJumpHeld || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed);
+                    float glideGravityMult = _updraftWindGlideTimer > 0f ? (isGlideHeld ? 0.24f : 0.42f) : fallGravityMultiplier;
                     appliedGravity *= glideGravityMult;
                 }
             }
         }
 
         _velocity.y += appliedGravity * Time.deltaTime;
-        if (!_isGrounded && _updraftWindGlideTimer > 0f && _velocity.y < -5.2f)
+        if (!_isGrounded && _updraftWindGlideTimer > 0f)
         {
-            _velocity.y = Mathf.MoveTowards(_velocity.y, -5.2f, 24f * Time.deltaTime);
+            bool isGlideHeld = _mobileJumpHeld || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed);
+            float maxGlideFall = isGlideHeld ? -2.6f : -5.2f;
+            if (_velocity.y < maxGlideFall)
+                _velocity.y = Mathf.MoveTowards(_velocity.y, maxGlideFall, 24f * Time.deltaTime);
         }
 
         if (_velocity.y < terminalVelocity)
@@ -5659,6 +5730,11 @@ public class HPlatformerPlayer : HRoot
         if (cause != EDeathCause.Lava && cause != EDeathCause.Water)
         {
             if (_amberHitInvulnTimer > 0f) return;
+            if (_amberChargeTimer > 0f)
+            {
+                TriggerAmberParry();
+                return;
+            }
             if (_amberShieldTimer > 0f)
             {
                 _amberShieldTimer = 0f;
@@ -6744,13 +6820,16 @@ public class HPlatformerPlayer : HRoot
 
     /// </summary>
 
-    public void TeleportTo(Vector3 destination)
+    public void TeleportTo(Vector3 destination, bool preserveAirGrace = false)
 
     {
 
         ForceExitLadder();
 
         CancelLedgeClimb();
+
+        _canSlimeDive = false;
+        _isSlimeDiving = false;
 
         if (_characterController != null)
 
@@ -6760,13 +6839,13 @@ public class HPlatformerPlayer : HRoot
 
             transform.position = destination;
 
-            _velocity = Vector3.zero;
+            _velocity = preserveAirGrace ? new Vector3(0f, 4.2f, 0f) : Vector3.zero;
 
             _horizontalVelocity = Vector3.zero;
 
             _externalVelocity = Vector3.zero;
 
-            _isJumping = false;
+            _isJumping = preserveAirGrace;
 
             _isLaunched = false;
 
@@ -6798,6 +6877,48 @@ public class HPlatformerPlayer : HRoot
 
         }
 
+    }
+
+    public void EnableSlimeDive()
+    {
+        _canSlimeDive = true;
+        _isSlimeDiving = false;
+    }
+
+    public void TriggerSlimeDive()
+    {
+        if (!_canSlimeDive || _isGrounded) return;
+        _canSlimeDive = false;
+        _isSlimeDiving = true;
+        _velocity.y = -26.0f;
+        _horizontalVelocity *= 0.45f;
+        _canJumpCut = false;
+        if (HSoundMng.HasClip(SoundClipNames.PlayerJump))
+            HSoundMng.PlayEffect(SoundClipNames.PlayerJump);
+        HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.5f, E_CardEffect.SuperBounce);
+    }
+
+    public void LaunchSlimeSling(Vector3 horizontalDirection, float horizontalSpeed, float upwardForce)
+    {
+        horizontalDirection.y = 0f;
+        if (horizontalDirection.sqrMagnitude < 0.01f)
+            horizontalDirection = transform.forward;
+        horizontalDirection.Normalize();
+
+        _jumpBufferTimer = 0f;
+        _coyoteTimer = 0f;
+        _isGrounded = false;
+        _isJumping = false;
+        _isLaunched = true;
+        _isBounceJump = true;
+        _isCatapultLaunch = false;
+        _canJumpCut = false;
+        _externalVelocity = Vector3.zero;
+        _launchedDurationTimer = 0.25f;
+        _horizontalVelocity = horizontalDirection * Mathf.Max(0f, horizontalSpeed);
+        _velocity.y = upwardForce;
+        EnableSlimeDive();
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.25f);
     }
 
 
@@ -7005,6 +7126,13 @@ public class HPlatformerPlayer : HRoot
         _vinePumpInput = 0f;
         _amberShieldTimer = 0f;
         _amberHitInvulnTimer = 0f;
+        _airDashCharges = 0;
+        _airDashChargeTimer = 0f;
+        _airDashSource = null;
+        _amberChargesLeft = 0;
+        _amberChargeReadyTimer = 0f;
+        _amberChargeTimer = 0f;
+        _airBurstTimer = 0f;
         if (_amberShieldVisual != null) _amberShieldVisual.SetActive(false);
         _purifyWindTimer = 0f;
         if (_purifyWindVisual != null) _purifyWindVisual.SetActive(false);
@@ -7020,8 +7148,6 @@ public class HPlatformerPlayer : HRoot
     private float GetActiveHorizontalSpeedMultiplier()
     {
         float mult = 1f;
-        if (_amberShieldTimer > 0f || _purifyWindTimer > 0f)
-            mult = Mathf.Max(mult, 1.38f);
         if (_updraftWindGlideTimer > 0f && !_isGrounded)
             mult = Mathf.Max(mult, 1.32f);
         return mult;
@@ -7084,7 +7210,7 @@ public class HPlatformerPlayer : HRoot
     }
 
     /// <summary>
-    /// 고대 호박 수호막(AmberShield) 버프를 부여해 1회 피격 방어 및 민첩 가속·도약 강화를 제공합니다.
+    /// 고대 호박 수호막(AmberShield) 버프를 부여해 1회 피격 방어를 제공합니다.
     /// </summary>
     public void ActivateAmberShield(float duration = 10.0f)
     {
@@ -7098,7 +7224,7 @@ public class HPlatformerPlayer : HRoot
     }
 
     /// <summary>
-    /// 숲정령의 정화 순풍(PurifyWind) 버프를 부여해 이동 속도·점프 높이를 높입니다.
+    /// 숲정령의 정화 순풍(PurifyWind) 오라를 표시합니다 (에어 대시 준비 표시용, 속도·점프 보정 없음).
     /// </summary>
     public void ActivatePurifyWindBuff(float duration = 6.5f)
     {
@@ -7115,6 +7241,137 @@ public class HPlatformerPlayer : HRoot
     public void ActivateUpdraftWindGlideBuff(float duration = 1.65f)
     {
         _updraftWindGlideTimer = Mathf.Max(_updraftWindGlideTimer, duration);
+    }
+
+    public void BoostUpdraftRing(Vector3 forwardDir)
+    {
+        forwardDir.y = 0f;
+        Vector3 dir = forwardDir.sqrMagnitude > 0.01f ? forwardDir.normalized : transform.forward;
+        _updraftWindGlideTimer = Mathf.Max(_updraftWindGlideTimer, 2.2f);
+        _velocity.y = Mathf.Max(_velocity.y, 7.2f);
+        Vector3 targetHoriz = dir * moveSpeed;
+        if (_horizontalVelocity.magnitude < moveSpeed)
+            _horizontalVelocity = Vector3.Lerp(_horizontalVelocity, targetHoriz, 0.65f);
+        TriggerFloatingBonusText("<color=#67E8F9>바람 고리 가속!</color>");
+    }
+
+    /// <summary>PurifyWind 발판을 밟으면 공중 [점프]로 쓸 수 있는 에어 대시 1회를 부여합니다.</summary>
+    public void GrantAirDash(float duration, PuzzleInteractableObject source)
+    {
+        _airDashCharges = 1;
+        _airDashChargeTimer = duration;
+        _airDashSource = source;
+    }
+
+    /// <summary>AmberShield 발판을 밟으면 공중 [점프]로 쓸 수 있는 돌진 1회를 부여합니다.</summary>
+    public void GrantAmberCharge(float duration)
+    {
+        _amberChargesLeft = 1;
+        _amberChargeReadyTimer = duration;
+    }
+
+    /// <summary>점프 높이(jumpHeight)의 배수에 해당하는 초기 상승 속도를 반환합니다.</summary>
+    public float GetJumpLaunchSpeed(float heightMultiplier)
+    {
+        float gAbs = Mathf.Max(1f, Mathf.Abs(gravity));
+        return Mathf.Sqrt(2f * gAbs * jumpHeight * heightMultiplier);
+    }
+
+    /// <summary>슬라임 급강하를 켜지 않는 방향 도약 (컨베이어 끝단 점프·에어 대시·돌진 공용).</summary>
+    public void LaunchDirectional(Vector3 horizontalDirection, float horizontalSpeed, float upwardSpeed, float protectSeconds)
+    {
+        horizontalDirection.y = 0f;
+        if (horizontalDirection.sqrMagnitude < 0.01f)
+            horizontalDirection = transform.forward;
+        horizontalDirection.Normalize();
+
+        _jumpBufferTimer = 0f;
+        _coyoteTimer = 0f;
+        _isGrounded = false;
+        _isJumping = false;
+        _isLaunched = true;
+        _isBounceJump = true;
+        _isCatapultLaunch = false;
+        _canJumpCut = false;
+        _externalVelocity = Vector3.zero;
+        ResetConveyorHopState(clearBoostTimer: true);
+        _launchedDurationTimer = protectSeconds;
+        _horizontalVelocity = horizontalDirection * Mathf.Max(0f, horizontalSpeed);
+        _velocity.y = upwardSpeed;
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 1.25f);
+    }
+
+    private bool CanUseAirAbility()
+    {
+        return !_isGrounded && _coyoteTimer <= 0f && !_hasLedgeTarget
+            && !_isHangingOnVine && !_isVineZipping && !_isLedgeClimbing
+            && !_isDying && !_isFrozen && _activeLadder == null;
+    }
+
+    private Vector3 GetAirAbilityDirection()
+    {
+        Vector3 dir = GetInputMoveDirection();
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.04f)
+        {
+            dir = _horizontalVelocity;
+            dir.y = 0f;
+        }
+        if (dir.sqrMagnitude < 0.04f)
+            dir = transform.forward;
+        return dir.normalized;
+    }
+
+    /// <summary>공중에서 [점프]: 입력 방향으로 짧게 대시하며 주변 함정을 정화합니다 (PurifyWind).</summary>
+    private bool TryAirDash()
+    {
+        if (_airDashCharges <= 0 || !CanUseAirAbility()) return false;
+
+        _airDashCharges = 0;
+        _airDashChargeTimer = 0f;
+        _purifyWindTimer = 0f; // 대시 준비 오라 해제
+        LaunchDirectional(GetAirAbilityDirection(), 14.5f, 2.5f, 0.22f);
+        _airBurstTimer = 0.22f;
+
+        if (_airDashSource != null)
+            _airDashSource.PurifyHazardsAround(transform.position, 6.5f);
+        if (HSoundMng.HasClip(SoundClipNames.PlayerJump))
+            HSoundMng.PlayEffect(SoundClipNames.PlayerJump);
+        HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.6f, E_CardEffect.PurifyWind);
+        TriggerFloatingBonusText("<color=#86EFAC>에어 대시!</color>");
+        return true;
+    }
+
+    /// <summary>공중에서 [점프]: 호박 방패로 돌진합니다. 돌진 중 함정·몬스터에 닿으면 패링 도약이 발동됩니다 (AmberShield).</summary>
+    private bool TryAmberCharge()
+    {
+        if (_amberShieldTimer <= 0f || _amberChargesLeft <= 0 || !CanUseAirAbility()) return false;
+
+        _amberChargesLeft = 0;
+        _amberChargeReadyTimer = 0f;
+        _amberChargeDir = GetAirAbilityDirection();
+        _amberChargeTimer = 0.45f;
+        LaunchDirectional(_amberChargeDir, 16.5f, 1.8f, 0.45f);
+        _airBurstTimer = 0.45f;
+
+        if (HSoundMng.HasClip(SoundClipNames.CatapultLaunch))
+            HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
+        HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.8f, E_CardEffect.AmberShield);
+        TriggerFloatingBonusText("<color=#FBBF24>호박 돌진!</color>");
+        return true;
+    }
+
+    /// <summary>돌진 중 피격을 막아내고 위·앞으로 도약하며 돌진 1회를 돌려받습니다.</summary>
+    private void TriggerAmberParry()
+    {
+        _amberChargeTimer = 0f;
+        _amberHitInvulnTimer = 0.7f;
+        _amberChargesLeft = 1;
+        _amberChargeReadyTimer = Mathf.Max(_amberChargeReadyTimer, 4f);
+        _amberShieldTimer = Mathf.Max(_amberShieldTimer, 4f);
+        LaunchDirectional(_amberChargeDir, 7.5f, GetJumpLaunchSpeed(1.5f), 0.6f);
+        HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.8f, E_CardEffect.AmberShield);
+        TriggerFloatingBonusText("<color=#FBBF24>패링 도약!</color>");
     }
 
     /// <summary>돌진 중 톱날/포자 피해를 소모 없이 돌파하도록 짧은 무적을 부여합니다.</summary>
@@ -7170,7 +7427,10 @@ public class HPlatformerPlayer : HRoot
         if (HSoundMng.HasClip(SoundClipNames.PlayerClimb))
             HSoundMng.PlayEffect(SoundClipNames.PlayerClimb);
         HVfxManager.PlayCardInstallVfx(gripNode.position, E_CardEffect.VineZip);
-        TriggerFloatingBonusText("<color=#6EE7B7>덩굴 잡기! 방향키로 흔들어 [점프] 타이밍 도약</color>");
+        if (_activeVineGrip != null && _activeVineGrip.HasClimbElevation)
+            TriggerFloatingBonusText("<color=#6EE7B7>덩굴 등반 중! 위로 올라가 흔들어 [점프] 도약</color>");
+        else
+            TriggerFloatingBonusText("<color=#6EE7B7>덩굴 잡기! 방향키로 흔들어 [점프] 타이밍 도약</color>");
     }
 
     private void SyncBodyToVineGripTransform()
@@ -7278,18 +7538,36 @@ public class HPlatformerPlayer : HRoot
         _vineGripNode = null;
 
         float horizSpeed = releaseHorizVel.magnitude;
+        float cappedSpeed = Mathf.Min(horizSpeed, moveSpeed);
         Vector3 dir = horizSpeed > 0.05f ? releaseHorizVel / horizSpeed : swingForward;
 
         HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.7f, E_CardEffect.VineZip);
         if (!isForwardSwing)
             TriggerFloatingBonusText("<color=#F87171>뒤쪽 스윙 이탈! 앞으로 흔들릴 때 뛰세요</color>");
         else if (isStrongRebound)
-            TriggerFloatingBonusText("<color=#6EE7B7>덩굴 반동 도약!</color>");
+            TriggerFloatingBonusText("<color=#6EE7B7>덩굴 도약!</color>");
         else
             TriggerFloatingBonusText("<color=#FCD34D>반동 약함! 크게 흔든 뒤 뛰세요</color>");
 
-        LaunchInDirection(dir, horizSpeed, releaseUpVel, 0.08f);
-        _isCatapultLaunch = false; // 공중 좌우/브레이크 조향 100% 개방
+        _jumpBufferTimer = 0f;
+        _coyoteTimer = 0f;
+        _respawnImmunityTimer = 0f;
+        _horizontalVelocity = dir * cappedSpeed;
+        _externalVelocity = Vector3.zero;
+        _velocity.y = releaseUpVel;
+        _isGrounded = false;
+        _isJumping = true;
+        _isLaunched = false;
+        _isBounceJump = false;
+        _isCatapultLaunch = false;
+        _canJumpCut = false;
+        _launchedDurationTimer = 0f;
+
+        if (HSoundMng.HasClip(SoundClipNames.PlayerJump))
+            HSoundMng.PlayEffect(SoundClipNames.PlayerJump);
+        if (HQuarterViewCamera.I != null)
+            HQuarterViewCamera.I.TriggerJumpImpulse(jumpHeight, isDoubleJump: false);
+        EmitJumpLandDustBurst(isLanding: false, impactIntensity: 0.9f);
     }
 
     private void UpdateVineHangBoneAnimation(float dt)

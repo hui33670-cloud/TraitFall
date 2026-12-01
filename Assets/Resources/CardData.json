@@ -2,16 +2,16 @@
   "cards": [
     {
       "cardId": "Jump",
-      "cardName": "슬라임의 튕겨내기",
-      "description": "밟으면 수직 상공으로 높이 튕겨 올라 원하는 방향으로 조종합니다.",
+      "cardName": "슬라임의 탄성 차지",
+      "description": "발판이 눌리는 타이밍에 맞춰 점프하면 탄성이 증폭되어 더 높이 뛰어오릅니다.",
       "effectType": "Jump",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Scale",
-      "cardName": "바위 골렘의 거대화",
-      "description": "발판이 사방으로 크게 확장되어 넓은 다리가 됩니다.",
+      "cardName": "바위 골렘의 지각 융기",
+      "description": "착지할 때마다 이동 방향으로 바위 다리가 밀려 나오며 주변 함정을 충격파로 밀어냅니다.",
       "effectType": "Scale",
       "maxUses": 1,
       "cooldown": 0.5
@@ -19,55 +19,55 @@
     {
       "cardId": "Conveyor",
       "cardName": "고블린의 돌진 가속",
-      "description": "발판 위에서 전방으로 빠르게 가속하며 달림 도약 거리를 늘립니다.",
+      "description": "레일 위를 미끄러져 가다 끝단에서 [점프]하면 속도를 이어받아 크게 도약합니다.",
       "effectType": "Conveyor",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Float",
-      "cardName": "유령의 공중 부유",
-      "description": "발판이 공중으로 떠올라 높은 곳으로 인도합니다.",
+      "cardName": "유령의 영혼 등불",
+      "description": "발판 위에 올라서면 이동 입력 방향으로 유령 발판을 직접 공중 조종합니다.",
       "effectType": "Float",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Teleport",
-      "cardName": "그림자 마귀의 공간 도약",
-      "description": "밟는 순간 다음 발판으로 즉시 순간이동합니다.",
+      "cardName": "그림자 마귀의 그림자 치환",
+      "description": "전방으로 그림자 분신을 날린 뒤, 원하는 타이밍에 점프를 눌러 위치를 치환합니다.",
       "effectType": "Teleport",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "SuperBounce",
-      "cardName": "킹 슬라임의 대도약",
-      "description": "밟으면 초고공으로 로켓 점프해 높은 절벽을 직접 조종해 넘습니다.",
+      "cardName": "킹 슬라임의 방향 슬링",
+      "description": "이동 방향으로 대각 슬라임 도약 후, 공중에서 점프를 다시 눌러 급강하 바운스합니다.",
       "effectType": "SuperBounce",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Catapult",
-      "cardName": "오우거의 투석 내던지기",
-      "description": "발판이 가리키는 전방 대각선으로 시원한 사선 포물선 발사를 가합니다.",
+      "cardName": "오우거의 투석기 조준 발사",
+      "description": "좌우로 발사 방향을 조준하고 움직이는 각도 타이밍에 맞춰 점프로 발사합니다.",
       "effectType": "Catapult",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Bridge",
-      "cardName": "대지 정령의 징검다리",
-      "description": "다음 발판 방향 간격과 높이에 맞춰 디딤돌 계단을 생성합니다.",
+      "cardName": "대지 정령의 파동 징검다리",
+      "description": "돌다리를 밟을 때마다 다음 디딤돌이 연쇄 솟아오르며 밟은 돌은 잠시 후 가라앉습니다.",
       "effectType": "Bridge",
       "maxUses": 1,
       "cooldown": 0.5
     },
     {
       "cardId": "Updraft",
-      "cardName": "하피의 돌개바람 기류",
-      "description": "바람 기둥으로 솟구친 뒤 공중 활공 바람을 타고 멀리 날아갑니다.",
+      "cardName": "하피의 바람 고리 활공",
+      "description": "바람 기둥 상승 후 점프 홀드로 활공하며 공중 바람 고리를 통과해 가속합니다.",
       "effectType": "Updraft",
       "maxUses": 1,
       "cooldown": 0.5
@@ -82,8 +82,8 @@
     },
     {
       "cardId": "SporeFloat",
-      "cardName": "빛버섯의 포자 계단",
-      "description": "높은 곳 방향으로 밟고 올라갈 수 있는 빛버섯 발판 3개를 공중에 피워 올립니다.",
+      "cardName": "빛버섯의 포자 릴레이",
+      "description": "버섯을 밟으면 다음 빛버섯으로 튕겨 오르고, 마지막 버섯에서 다음 발판까지 도약합니다. 이동 방향으로 다음 버섯 위치를 조금 옮길 수 있습니다.",
       "effectType": "SporeFloat",
       "maxUses": 1,
       "cooldown": 0.5
@@ -91,7 +91,7 @@
     {
       "cardId": "PurifyWind",
       "cardName": "숲정령의 정화 순풍",
-      "description": "주변 함정·가시·돌풍을 정화하고 순풍 버프로 이동 속도·도약력을 높입니다.",
+      "description": "밟으면 주변 함정을 정화하고, 공중에서 [점프]를 누르면 에어 대시로 나아가며 함정을 정화합니다.",
       "effectType": "PurifyWind",
       "maxUses": 1,
       "cooldown": 0.5
@@ -99,7 +99,7 @@
     {
       "cardId": "AmberShield",
       "cardName": "고대 호박 돌진방패",
-      "description": "호박 방패로 피격 1회를 방어하며 이동 속도와 도약력이 크게 증가합니다.",
+      "description": "호박 방패로 피격 1회를 막고, 공중에서 [점프]로 돌진하다 함정에 부딪치면 패링 도약합니다.",
       "effectType": "AmberShield",
       "maxUses": 1,
       "cooldown": 0.5

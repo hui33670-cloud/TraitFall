@@ -67,6 +67,15 @@ public class HRenewCardSkin : MonoBehaviour
     [SerializeField] private Color _usesColor = new Color32(60, 22, 30, 255);
     [SerializeField] private Color _textOutlineColor = new Color32(27, 12, 34, 255);
 
+    [Header("숲 챕터 테마 (2장에서만 적용, 스프라이트는 그대로 두고 색조만 입힘)")]
+    [SerializeField] private Color _forestFrameTint = new Color32(176, 214, 150, 255);
+    [SerializeField] private Color _forestDecorTint = new Color32(196, 232, 168, 255);
+    [SerializeField] private Color _forestNameColor = new Color32(244, 255, 222, 255);
+    [SerializeField] private Color _forestNameOutlineColor = new Color32(28, 58, 34, 255);
+    [SerializeField] private Color _forestDescColor = new Color32(228, 244, 210, 255);
+    [SerializeField] private Color _forestUsesColor = new Color32(30, 62, 36, 255);
+    [SerializeField] private Color _forestGlowTint = new Color32(150, 255, 170, 255);
+
     [Header("호버 빛")]
     [Tooltip("UICardInventoryHUD의 hoverScale과 같은 값. 카드 크기가 이만큼 커지면 빛이 최대")]
     [SerializeField] private float _hoverScale = 1.15f;
@@ -99,6 +108,9 @@ public class HRenewCardSkin : MonoBehaviour
             slot.frameImage.pixelsPerUnitMultiplier = _framePixelsPerUnitMultiplier;
             slot.frameImage.color = Color.white;
         }
+
+        if (HChapterContext.IsForestScene())
+            ApplyForestTheme(slot);
 
         if (_preserveInspectorLayout)
         {
@@ -165,6 +177,41 @@ public class HRenewCardSkin : MonoBehaviour
         }
 
         if (slot.keyText != null) slot.keyText.gameObject.SetActive(false);
+
+        // StyleText가 글자색을 덮어쓴 뒤 숲 테마 글자색을 다시 입힘
+        if (HChapterContext.IsForestScene())
+            ApplyForestTheme(slot);
+    }
+
+    // 숲(2장) 카드: 던전 석벽 스프라이트에 초록 색조와 이끼빛 글자색을 입힘. 던전(1장)은 기존 그대로.
+    private void ApplyForestTheme(CardSkinSlot slot)
+    {
+        if (slot.frameImage != null) slot.frameImage.color = _forestFrameTint;
+        TintImage(slot.medallionImage, _forestDecorTint);
+        TintImage(slot.ribbonImage, _forestDecorTint);
+        TintImage(slot.descPlateImage, _forestDecorTint);
+        TintImage(slot.usesPillImage, _forestDecorTint);
+        TintImage(slot.keyBadgeImage, _forestDecorTint);
+
+        if (slot.hoverGlowImage != null)
+        {
+            // 알파는 UpdateHoverGlow가 관리하므로 RGB만 바꿈
+            var glow = slot.hoverGlowImage.color;
+            slot.hoverGlowImage.color = new Color(_forestGlowTint.r, _forestGlowTint.g, _forestGlowTint.b, glow.a);
+        }
+
+        if (slot.nameText != null)
+        {
+            slot.nameText.color = _forestNameColor;
+            slot.nameText.outlineColor = _forestNameOutlineColor;
+        }
+        if (slot.descText != null) slot.descText.color = _forestDescColor;
+        if (slot.usesText != null) slot.usesText.color = _forestUsesColor;
+    }
+
+    private static void TintImage(Image image, Color tint)
+    {
+        if (image != null) image.color = tint;
     }
 
     private void UpdateHoverGlow(CardSkinSlot slot)

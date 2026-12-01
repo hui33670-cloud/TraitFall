@@ -191,6 +191,15 @@ public class HStageMarker : MonoBehaviour
         if (player == null) player = other.GetComponentInParent<HPlatformerPlayer>();
         if (player == null) return;
 
+        // 덩굴에 매달려 스윙 중이거나 공중에서 스쳐 지나갈 때 다음 체크포인트가 미리 찍히지 않도록,
+        // 반드시 체크포인트 발판 높이에 실제 착지(IsGrounded)한 경우에만 활성화합니다.
+        if (player.IsDying || player.IsHangingOnVine || player.IsVineZipping || !player.IsGrounded)
+            return;
+
+        float footDeltaY = player.GetFootPosition().y - transform.position.y;
+        if (footDeltaY < -0.65f || footDeltaY > 1.35f)
+            return;
+
         _isActivated = true;
         player.SetStageCheckpoint(transform.position + Vector3.up * 0.15f);
 

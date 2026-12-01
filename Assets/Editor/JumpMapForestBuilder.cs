@@ -128,6 +128,8 @@ public static class JumpMapForestBuilder
             report.Insert(0, saved
                 ? "[JumpMapForestBuilder] 4_ForestGameScene 구축 및 저장 완료\n"
                 : "[JumpMapForestBuilder] 4_ForestGameScene 구축 후 저장 실패\n");
+
+            CaptureForestVerifyShotsFromArgs(scene, report);
         }
         finally
         {
@@ -189,17 +191,17 @@ public static class JumpMapForestBuilder
         var skyMat = LoadMat("M_ForestCanopySkybox.mat");
         if (skyMat != null) RenderSettings.skybox = skyMat;
 
-        Color fogCol = new Color(0.42f, 0.56f, 0.49f, 1f);
+        Color fogCol = new Color(0.58f, 0.76f, 0.74f, 1f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = fogCol;
-        RenderSettings.fogDensity = 0.0102f;
+        RenderSettings.fogDensity = 0.0075f;
 
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.64f, 0.72f, 0.65f, 1f);
-        RenderSettings.ambientEquatorColor = new Color(0.45f, 0.52f, 0.44f, 1f);
-        RenderSettings.ambientGroundColor = new Color(0.28f, 0.33f, 0.27f, 1f);
-        RenderSettings.ambientIntensity = 0.86f;
+        RenderSettings.ambientSkyColor = new Color(0.62f, 0.78f, 0.88f, 1f);
+        RenderSettings.ambientEquatorColor = new Color(0.50f, 0.62f, 0.46f, 1f);
+        RenderSettings.ambientGroundColor = new Color(0.30f, 0.34f, 0.24f, 1f);
+        RenderSettings.ambientIntensity = 0.95f;
 
         var forestProfile = EnsureForestVolumeProfile();
 
@@ -211,8 +213,8 @@ public static class JumpMapForestBuilder
                 var light = go.GetComponent<Light>();
                 if (light != null)
                 {
-                    light.color = new Color(1.0f, 0.96f, 0.87f, 1f);
-                    light.intensity = 1.12f;
+                    light.color = new Color(1.0f, 0.93f, 0.78f, 1f);
+                    light.intensity = 1.30f;
                     light.shadows = LightShadows.Soft;
                     EditorUtility.SetDirty(light);
                 }
@@ -257,26 +259,26 @@ public static class JumpMapForestBuilder
         {
             if (comp is UnityEngine.Rendering.Universal.Bloom bloom)
             {
-                bloom.threshold.value = 0.98f;
-                bloom.intensity.value = 0.22f;
-                bloom.tint.value = new Color(1.0f, 0.95f, 0.85f, 1f);
+                bloom.threshold.value = 0.92f;
+                bloom.intensity.value = 0.38f;
+                bloom.tint.value = new Color(1.0f, 0.93f, 0.78f, 1f);
             }
             else if (comp is UnityEngine.Rendering.Universal.ColorAdjustments adj)
             {
-                adj.postExposure.value = 0.02f;
-                adj.contrast.value = 2f;
-                adj.saturation.value = -10f;
+                adj.postExposure.value = 0.10f;
+                adj.contrast.value = 14f;
+                adj.saturation.value = 16f;
             }
             else if (comp is UnityEngine.Rendering.Universal.SplitToning split)
             {
-                split.shadows.value = new Color(0.32f, 0.44f, 0.37f, 1f);
-                split.highlights.value = new Color(0.95f, 0.92f, 0.84f, 1f);
-                split.balance.value = 8f;
+                split.shadows.value = new Color(0.24f, 0.40f, 0.46f, 1f);
+                split.highlights.value = new Color(1.0f, 0.90f, 0.70f, 1f);
+                split.balance.value = 12f;
             }
             else if (comp is UnityEngine.Rendering.Universal.Vignette vig)
             {
                 vig.color.value = new Color(0.10f, 0.16f, 0.13f, 1f);
-                vig.intensity.value = 0.14f;
+                vig.intensity.value = 0.22f;
             }
             else if (comp is UnityEngine.Rendering.Universal.LiftGammaGain lgg)
             {
@@ -360,6 +362,20 @@ public static class JumpMapForestBuilder
         CreateForestPollenParticles(envRoot.transform);
     }
 
+    private struct FloraPlacementRequest
+    {
+        public GameObject supportRock;
+        public string modelName;
+        public float centerX;
+        public float centerZ;
+        public float fallbackTopY;
+        public float yawDeg;
+        public float uniformScale;
+        public float footprintRadius;
+        public float maxSlopeDiff;
+        public float sinkDepth;
+    }
+
     private static void BuildGroundedForestCanyonScenery(Scene scene, Transform envRoot, float waterTopY)
     {
         var cliffsRoot = new GameObject("ForestCanyonCliffs");
@@ -370,9 +386,11 @@ public static class JumpMapForestBuilder
         waterPropsRoot.transform.SetParent(envRoot, false);
 
         var boundsCache = new Dictionary<string, Bounds>();
+        var trunkOffsetCache = new Dictionary<string, Vector2>();
+        var floraRequests = new List<FloraPlacementRequest>();
         var rng = new System.Random(20261127);
 
-        // (A) 동쪽(+X) 완만한 수변 바위 단 + 2단 숲 언덕 & 원경 산등성이 (임시 MeshCollider 표면 샘플링으로 나무 부유 원천 방지)
+        // (A) 동쪽(+X) 완만한 수변 바위 단 + 2단 숲 언덕 & 원경 산등성이
         for (float z = -12f; z <= 102f; z += 7.5f)
         {
             float shoreX = BoundEast + 2.8f + (float)(rng.NextDouble() * 2.4f);
@@ -382,11 +400,21 @@ public static class JumpMapForestBuilder
             var shoreRock = SpawnGroundedSceneryProp(scene, cliffsRoot.transform, shoreModel, shoreX, waterTopY, shoreZ,
                 (float)(rng.NextDouble() * 360f), shoreScale, boundsCache, out float shoreTopY, sinkDepth: 0.65f, keepTempMeshCollider: true);
 
-            SpawnFloraOnSupportSurface(scene, floraRoot.transform, shoreRock, rng.Next(2) == 0 ? "plant_bushLarge" : "mushroom_redGroup",
-                shoreX - 0.6f, shoreZ + 0.5f, shoreTopY, (float)(rng.NextDouble() * 360f),
-                3.4f + (float)(rng.NextDouble() * 1.1f), boundsCache, footprintRadius: 0.7f, maxSlopeDiff: 2.2f, sinkDepth: 0.45f);
+            floraRequests.Add(new FloraPlacementRequest
+            {
+                supportRock = shoreRock,
+                modelName = rng.Next(2) == 0 ? "plant_bushLarge" : "mushroom_redGroup",
+                centerX = shoreX - 0.6f,
+                centerZ = shoreZ + 0.5f,
+                fallbackTopY = shoreTopY,
+                yawDeg = (float)(rng.NextDouble() * 360f),
+                uniformScale = 3.4f + (float)(rng.NextDouble() * 1.1f),
+                footprintRadius = 0.65f,
+                maxSlopeDiff = 0.75f,
+                sinkDepth = 0.55f
+            });
 
-            // 2열: 넓은 이끼 바위/언덕 위 울창한 나무 배치 (뾰족한 첨탑 위에는 가느다란 소나무만 안정 착지 체크 후 배치)
+            // 2열: 넓은 이끼 바위/언덕 위 울창한 나무 배치 (첨탑 위 소나무는 좁은 바닥 반경·완만 경사 조건을 통과할 때만 배치)
             float hillX = BoundEast + 10.5f + (float)(rng.NextDouble() * 3.8f);
             float hillZ = z + 3.2f + (float)(rng.NextDouble() * 2.2f - 1.1f);
             string hillModel = rng.Next(3) == 0 ? "rock_tallA" : "rock_largeB";
@@ -397,9 +425,19 @@ public static class JumpMapForestBuilder
             string mainTree = hillModel == "rock_tallA"
                 ? SlenderPinePrefabs[rng.Next(SlenderPinePrefabs.Length)]
                 : CanyonTreePrefabs[rng.Next(CanyonTreePrefabs.Length)];
-            SpawnFloraOnSupportSurface(scene, floraRoot.transform, hillRock, mainTree, hillX, hillZ, hillTopY,
-                (float)(rng.NextDouble() * 360f), 5.0f + (float)(rng.NextDouble() * 1.6f), boundsCache,
-                footprintRadius: 1.0f, maxSlopeDiff: 2.6f, sinkDepth: 1.25f);
+            floraRequests.Add(new FloraPlacementRequest
+            {
+                supportRock = hillRock,
+                modelName = mainTree,
+                centerX = hillX,
+                centerZ = hillZ,
+                fallbackTopY = hillTopY,
+                yawDeg = (float)(rng.NextDouble() * 360f),
+                uniformScale = 5.0f + (float)(rng.NextDouble() * 1.6f),
+                footprintRadius = hillModel == "rock_tallA" ? 0.65f : 0.85f,
+                maxSlopeDiff = 0.75f,
+                sinkDepth = 1.35f
+            });
 
             // 3열: 더 먼 배경 산능선(X=33~42)
             float ridgeX = hillX + 9.5f + (float)(rng.NextDouble() * 4.5f);
@@ -410,13 +448,22 @@ public static class JumpMapForestBuilder
             string ridgeTree = ridgeModel == "rock_tallA"
                 ? SlenderPinePrefabs[rng.Next(SlenderPinePrefabs.Length)]
                 : CanyonTreePrefabs[rng.Next(CanyonTreePrefabs.Length)];
-            SpawnFloraOnSupportSurface(scene, floraRoot.transform, ridgeRock, ridgeTree,
-                ridgeX, hillZ + 1.5f, ridgeTopY, (float)(rng.NextDouble() * 360f),
-                5.8f + (float)(rng.NextDouble() * 1.6f), boundsCache,
-                footprintRadius: 1.0f, maxSlopeDiff: 2.6f, sinkDepth: 1.35f);
+            floraRequests.Add(new FloraPlacementRequest
+            {
+                supportRock = ridgeRock,
+                modelName = ridgeTree,
+                centerX = ridgeX,
+                centerZ = hillZ + 1.5f,
+                fallbackTopY = ridgeTopY,
+                yawDeg = (float)(rng.NextDouble() * 360f),
+                uniformScale = 5.8f + (float)(rng.NextDouble() * 1.6f),
+                footprintRadius = ridgeModel == "rock_tallA" ? 0.65f : 0.85f,
+                maxSlopeDiff = 0.75f,
+                sinkDepth = 1.45f
+            });
         }
 
-        // (B) 서쪽(-X) 둥근 이끼 바위 수변 + 좌측 외곽 다층 숲 언덕 (카메라 전경 쪽 부유 나무 0건 보장)
+        // (B) 서쪽(-X) 둥근 이끼 바위 수변 + 좌측 외곽 다층 숲 언덕
         for (float z = -8f; z <= 98f; z += 8.8f)
         {
             float shoreX = BoundWest - 4.0f - (float)(rng.NextDouble() * 3.2f);
@@ -426,11 +473,21 @@ public static class JumpMapForestBuilder
             var wRock = SpawnGroundedSceneryProp(scene, cliffsRoot.transform, wModel, shoreX, waterTopY, sz,
                 (float)(rng.NextDouble() * 360f), wScale, boundsCache, out float lowTopY, sinkDepth: 0.65f, keepTempMeshCollider: true);
 
-            SpawnFloraOnSupportSurface(scene, floraRoot.transform, wRock, rng.Next(2) == 0 ? "plant_bushLarge" : "stump_roundDetailed",
-                shoreX, sz, lowTopY, (float)(rng.NextDouble() * 360f), 3.4f + (float)(rng.NextDouble() * 1.0f),
-                boundsCache, footprintRadius: 0.7f, maxSlopeDiff: 2.2f, sinkDepth: 0.45f);
+            floraRequests.Add(new FloraPlacementRequest
+            {
+                supportRock = wRock,
+                modelName = rng.Next(2) == 0 ? "plant_bushLarge" : "stump_roundDetailed",
+                centerX = shoreX,
+                centerZ = sz,
+                fallbackTopY = lowTopY,
+                yawDeg = (float)(rng.NextDouble() * 360f),
+                uniformScale = 3.4f + (float)(rng.NextDouble() * 1.0f),
+                footprintRadius = 0.65f,
+                maxSlopeDiff = 0.75f,
+                sinkDepth = 0.55f
+            });
 
-            // 카메라 좌측 시야 외곽 숲 언덕 (넓은 평탄 상면의 rock_largeB 위주로 교체 후 레이캐스트 안착)
+            // 카메라 좌측 시야 외곽 숲 언덕
             float outerX = BoundWest - 13.5f - (float)(rng.NextDouble() * 5.5f);
             string outerModel = rng.Next(3) == 0 ? "rock_tallA" : "rock_largeB";
             float outerScale = outerModel == "rock_largeB" ? (10.5f + (float)rng.NextDouble() * 2.5f) : (9.5f + (float)rng.NextDouble() * 2.5f);
@@ -439,19 +496,38 @@ public static class JumpMapForestBuilder
             string outerTree = outerModel == "rock_tallA"
                 ? SlenderPinePrefabs[rng.Next(SlenderPinePrefabs.Length)]
                 : CanyonTreePrefabs[rng.Next(CanyonTreePrefabs.Length)];
-            SpawnFloraOnSupportSurface(scene, floraRoot.transform, outerRock, outerTree,
-                outerX, sz + 3.0f, outerTopY, (float)(rng.NextDouble() * 360f),
-                4.6f + (float)(rng.NextDouble() * 1.5f), boundsCache,
-                footprintRadius: 1.0f, maxSlopeDiff: 2.4f, sinkDepth: 1.25f);
+            floraRequests.Add(new FloraPlacementRequest
+            {
+                supportRock = outerRock,
+                modelName = outerTree,
+                centerX = outerX,
+                centerZ = sz + 3.0f,
+                fallbackTopY = outerTopY,
+                yawDeg = (float)(rng.NextDouble() * 360f),
+                uniformScale = 4.6f + (float)(rng.NextDouble() * 1.5f),
+                footprintRadius = outerModel == "rock_tallA" ? 0.65f : 0.85f,
+                maxSlopeDiff = 0.75f,
+                sinkDepth = 1.35f
+            });
 
             if (rng.Next(2) == 0)
             {
                 float farX = outerX - 9.0f;
                 var farRock = SpawnGroundedSceneryProp(scene, cliffsRoot.transform, "rock_largeB", farX, waterTopY, sz + 5.0f,
                     (float)(rng.NextDouble() * 360f), 11.5f, boundsCache, out float farTopY, sinkDepth: 0.8f, keepTempMeshCollider: true);
-                SpawnFloraOnSupportSurface(scene, floraRoot.transform, farRock, "tree_oak", farX, sz + 5.0f, farTopY,
-                    (float)(rng.NextDouble() * 360f), 5.2f, boundsCache,
-                    footprintRadius: 1.15f, maxSlopeDiff: 2.4f, sinkDepth: 1.25f);
+                floraRequests.Add(new FloraPlacementRequest
+                {
+                    supportRock = farRock,
+                    modelName = "tree_oak",
+                    centerX = farX,
+                    centerZ = sz + 5.0f,
+                    fallbackTopY = farTopY,
+                    yawDeg = (float)(rng.NextDouble() * 360f),
+                    uniformScale = 5.2f,
+                    footprintRadius = 0.90f,
+                    maxSlopeDiff = 0.75f,
+                    sinkDepth = 1.35f
+                });
             }
         }
 
@@ -467,25 +543,65 @@ public static class JumpMapForestBuilder
             string ridgeProp = (Mathf.Abs(x - 4f) < 4.5f) && northModel != "rock_tallA"
                 ? "tree_oak"
                 : (northModel == "rock_tallA" ? SlenderPinePrefabs[rng.Next(SlenderPinePrefabs.Length)] : CanyonTreePrefabs[rng.Next(CanyonTreePrefabs.Length)]);
-            SpawnFloraOnSupportSurface(scene, floraRoot.transform, northRock, ridgeProp, x, nz, northTopY,
-                (float)(rng.NextDouble() * 360f), 5.4f + (float)(rng.NextDouble() * 1.6f),
-                boundsCache, footprintRadius: 1.05f, maxSlopeDiff: 2.5f, sinkDepth: 1.30f);
+            floraRequests.Add(new FloraPlacementRequest
+            {
+                supportRock = northRock,
+                modelName = ridgeProp,
+                centerX = x,
+                centerZ = nz,
+                fallbackTopY = northTopY,
+                yawDeg = (float)(rng.NextDouble() * 360f),
+                uniformScale = 5.4f + (float)(rng.NextDouble() * 1.6f),
+                footprintRadius = northModel == "rock_tallA" ? 0.65f : 0.90f,
+                maxSlopeDiff = 0.75f,
+                sinkDepth = 1.40f
+            });
 
             if (rng.Next(3) == 0)
             {
                 var obRock = SpawnGroundedSceneryProp(scene, cliffsRoot.transform, "rock_largeB",
                     x - 2.6f, waterTopY, nz - 4.2f, (float)(rng.NextDouble() * 360f), 7.5f, boundsCache, out float obBaseTopY, sinkDepth: 0.7f, keepTempMeshCollider: true);
-                SpawnFloraOnSupportSurface(scene, floraRoot.transform, obRock, "statue_obelisk",
-                    x - 2.6f, nz - 4.2f, obBaseTopY, 0f, 3.6f, boundsCache,
-                    footprintRadius: 0.65f, maxSlopeDiff: 2.0f, sinkDepth: 0.75f);
+                floraRequests.Add(new FloraPlacementRequest
+                {
+                    supportRock = obRock,
+                    modelName = "statue_obelisk",
+                    centerX = x - 2.6f,
+                    centerZ = nz - 4.2f,
+                    fallbackTopY = obBaseTopY,
+                    yawDeg = 0f,
+                    uniformScale = 3.6f,
+                    footprintRadius = 0.60f,
+                    maxSlopeDiff = 0.75f,
+                    sinkDepth = 0.85f
+                });
             }
         }
+
+        // 모든 협곡 암반이 배치된 뒤 전체 바위 메쉬 표면을 9점 샘플링해 나무/식생을 완전히 안착시키고 접지를 검증
+        Physics.SyncTransforms();
+        var allCliffCols = cliffsRoot.GetComponentsInChildren<Collider>(true);
+        int placedFlora = 0;
+        int skippedFlora = 0;
+        foreach (var req in floraRequests)
+        {
+            if (SpawnFloraOnSupportSurface(scene, floraRoot.transform, req.supportRock, allCliffCols,
+                req.modelName, req.centerX, req.centerZ, req.fallbackTopY, req.yawDeg, req.uniformScale,
+                boundsCache, trunkOffsetCache, req.footprintRadius, req.maxSlopeDiff, req.sinkDepth))
+            {
+                placedFlora++;
+            }
+            else
+            {
+                skippedFlora++;
+            }
+        }
+        Debug.Log($"[JumpMapForestBuilder] 숲 배경 식생 9점 접지 완료: 배치={placedFlora}개, 급경사/절벽 제외={skippedFlora}개");
 
         // 표면 측정용 임시 바위 콜라이더 일괄 제거 (실행 성능·렌더 최적화)
         StripAllColliders(cliffsRoot);
 
         // (D) 수면 위 크고 선명한 연꽃잎 & 징검 납작 돌 (콜라이더/그림자 없음)
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 48; i++)
         {
             float wx = (float)(rng.NextDouble() * 26.0 - 12.0);
             float wz = (float)(rng.NextDouble() * 94.0 - 4.0);
@@ -510,7 +626,8 @@ public static class JumpMapForestBuilder
         Dictionary<string, Bounds> boundsCache,
         out float topSurfaceY,
         float sinkDepth = 0.35f,
-        bool keepTempMeshCollider = false)
+        bool keepTempMeshCollider = false,
+        Vector2? localHorizontalAnchor = null)
     {
         topSurfaceY = supportTopY;
         string cleanName = modelName.StartsWith("PF_Forest_") ? modelName : "PF_Forest_" + modelName;
@@ -534,11 +651,12 @@ public static class JumpMapForestBuilder
         go.transform.SetParent(parent, false);
 
         Quaternion rot = Quaternion.Euler(0f, yawDeg, 0f);
-        Vector3 rotatedCenter = rot * (lb.center * uniformScale);
+        Vector2 anchor = localHorizontalAnchor ?? new Vector2(lb.center.x, lb.center.z);
+        Vector3 rotatedAnchor = rot * (new Vector3(anchor.x, 0f, anchor.y) * uniformScale);
         float worldY = supportTopY - lb.min.y * uniformScale - sinkDepth;
         go.transform.localRotation = rot;
         go.transform.localScale = Vector3.one * uniformScale;
-        go.transform.position = new Vector3(worldX - rotatedCenter.x, worldY, worldZ - rotatedCenter.z);
+        go.transform.position = new Vector3(worldX - rotatedAnchor.x, worldY, worldZ - rotatedAnchor.z);
 
         topSurfaceY = worldY + lb.max.y * uniformScale;
 
@@ -554,10 +672,77 @@ public static class JumpMapForestBuilder
         return go;
     }
 
-    private static void SpawnFloraOnSupportSurface(
+    private static Vector2 GetFloraTrunkBaseLocalOffset(
+        Scene scene,
+        string cleanName,
+        Bounds lb,
+        Dictionary<string, Vector2> cache)
+    {
+        if (cache.TryGetValue(cleanName, out Vector2 cached))
+            return cached;
+
+        Vector2 resolved = Vector2.zero;
+        string path = ForestPrefabDir + cleanName + ".prefab";
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab != null)
+        {
+            var probe = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            StripAllColliders(probe);
+            probe.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            probe.transform.localScale = Vector3.one;
+
+            var cols = new List<MeshCollider>();
+            foreach (var mf in probe.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                cols.Add(mc);
+            }
+            Physics.SyncTransforms();
+
+            float bottomCeilingY = lb.min.y + Mathf.Max(0.14f, lb.size.y * 0.14f);
+            float rayY = lb.min.y - 0.5f;
+            Vector3 sum = Vector3.zero;
+            int hits = 0;
+
+            const int grid = 9;
+            for (int ix = 0; ix < grid; ix++)
+            {
+                float tx = Mathf.Lerp(lb.min.x + 0.05f, lb.max.x - 0.05f, (ix + 0.5f) / grid);
+                for (int iz = 0; iz < grid; iz++)
+                {
+                    float tz = Mathf.Lerp(lb.min.z + 0.05f, lb.max.z - 0.05f, (iz + 0.5f) / grid);
+                    var ray = new Ray(new Vector3(tx, rayY, tz), Vector3.up);
+                    for (int k = 0; k < cols.Count; k++)
+                    {
+                        if (cols[k].Raycast(ray, out RaycastHit h, lb.size.y + 1.0f) && h.point.y <= bottomCeilingY)
+                        {
+                            sum += h.point;
+                            hits++;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (hits > 0)
+            {
+                Vector3 avg = sum / hits;
+                resolved = new Vector2(avg.x, avg.z);
+            }
+            Object.DestroyImmediate(probe);
+        }
+
+        cache[cleanName] = resolved;
+        return resolved;
+    }
+
+    private static bool SpawnFloraOnSupportSurface(
         Scene scene,
         Transform parent,
         GameObject supportRock,
+        Collider[] allCliffCols,
         string modelName,
         float centerX,
         float centerZ,
@@ -565,99 +750,221 @@ public static class JumpMapForestBuilder
         float yawDeg,
         float uniformScale,
         Dictionary<string, Bounds> boundsCache,
+        Dictionary<string, Vector2> trunkOffsetCache,
         float footprintRadius,
         float maxSlopeDiff,
         float sinkDepth)
     {
+        string cleanName = modelName.StartsWith("PF_Forest_") ? modelName : "PF_Forest_" + modelName;
+        if (!boundsCache.TryGetValue(cleanName, out Bounds lb))
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ForestPrefabDir + cleanName + ".prefab");
+            if (prefab == null) return false;
+            lb = ComputeHierarchyLocalBounds(prefab);
+            boundsCache[cleanName] = lb;
+        }
+
+        Vector2 trunkLocalAnchor = GetFloraTrunkBaseLocalOffset(scene, cleanName, lb, trunkOffsetCache);
         float targetX = centerX;
         float targetZ = centerZ;
         float surfaceY = fallbackTopY;
+        float effectiveSink = sinkDepth;
 
-        if (supportRock != null)
+        Collider[] primaryCols = supportRock != null ? supportRock.GetComponentsInChildren<Collider>(true) : allCliffCols;
+        if (primaryCols == null || primaryCols.Length == 0)
+            return false;
+
+        float rayStartY = fallbackTopY + 16f;
+        Vector2[] offsets =
         {
-            Physics.SyncTransforms();
-            var rockCols = supportRock.GetComponentsInChildren<Collider>(true);
-            float rayStartY = fallbackTopY + 12f;
+            Vector2.zero,
+            new Vector2(0.8f, 0f), new Vector2(-0.8f, 0f),
+            new Vector2(0f, 0.8f), new Vector2(0f, -0.8f),
+            new Vector2(1.4f, 1.4f), new Vector2(-1.4f, 1.4f),
+            new Vector2(1.4f, -1.4f), new Vector2(-1.4f, -1.4f),
+            new Vector2(2.2f, 0f), new Vector2(-2.2f, 0f),
+            new Vector2(0f, 2.2f), new Vector2(0f, -2.2f),
+            new Vector2(2.6f, 1.2f), new Vector2(-2.6f, -1.2f),
+            new Vector2(1.2f, -2.6f), new Vector2(-1.2f, 2.6f)
+        };
 
-            // 중심 및 반경 내 보정 후보 지점 중 5점 발밑 레이캐스트가 모두 안정적으로 바위 위에 닿는 위치를 찾음
-            Vector2[] offsets =
+        bool foundSolid = false;
+        float bestScore = float.MaxValue;
+        float bestMinHitY = float.MinValue;
+        float bestSlopeDiff = 0f;
+        Vector2 bestPos = new Vector2(centerX, centerZ);
+
+        for (int c = 0; c < offsets.Length; c++)
+        {
+            float px = centerX + offsets[c].x;
+            float pz = centerZ + offsets[c].y;
+            if (!SampleRockFootprint(allCliffCols ?? primaryCols, primaryCols, px, pz, rayStartY, footprintRadius, out float minY, out float maxY, out float minNormalY))
+                continue;
+
+            float slopeDiff = maxY - minY;
+            if (slopeDiff > maxSlopeDiff || minNormalY < 0.70f)
+                continue;
+
+            // 가장 평탄하면서도(slopeDiff 최소) 중심에서 가깝고 높은 안착면 우선
+            float distPenalty = offsets[c].magnitude * 0.12f;
+            float score = slopeDiff + distPenalty;
+            if (!foundSolid || score < bestScore - 0.001f || (Mathf.Abs(score - bestScore) <= 0.001f && minY > bestMinHitY))
             {
-                Vector2.zero,
-                new Vector2(0.8f, 0f), new Vector2(-0.8f, 0f),
-                new Vector2(0f, 0.8f), new Vector2(0f, -0.8f),
-                new Vector2(1.4f, 1.4f), new Vector2(-1.4f, -1.4f)
-            };
-
-            bool foundSolid = false;
-            float bestMinHitY = float.MinValue;
-            Vector2 bestPos = new Vector2(centerX, centerZ);
-
-            for (int c = 0; c < offsets.Length; c++)
-            {
-                float px = centerX + offsets[c].x;
-                float pz = centerZ + offsets[c].y;
-                if (SampleRockFootprint(rockCols, px, pz, rayStartY, footprintRadius, out float minY, out float maxY) &&
-                    (maxY - minY) <= maxSlopeDiff)
-                {
-                    // 경사가 완만하면서도 높은 안정 구간 선택
-                    if (!foundSolid || minY > bestMinHitY)
-                    {
-                        foundSolid = true;
-                        bestMinHitY = minY;
-                        bestPos = new Vector2(px, pz);
-                    }
-                }
+                foundSolid = true;
+                bestScore = score;
+                bestMinHitY = minY;
+                bestSlopeDiff = slopeDiff;
+                bestPos = new Vector2(px, pz);
             }
-
-            if (!foundSolid)
-            {
-                // 뾰족하거나 지나치게 가파른 바위 위에는 나무를 억지로 띄워 놓지 않고 생략
-                return;
-            }
-
-            targetX = bestPos.x;
-            targetZ = bestPos.y;
-            surfaceY = bestMinHitY;
         }
 
-        SpawnGroundedSceneryProp(scene, parent, modelName, targetX, surfaceY, targetZ, yawDeg, uniformScale, boundsCache, out _, sinkDepth);
+        if (!foundSolid)
+            return false;
+
+        targetX = bestPos.x;
+        targetZ = bestPos.y;
+        surfaceY = bestMinHitY;
+        effectiveSink = Mathf.Max(sinkDepth, bestSlopeDiff + 0.65f);
+
+        SpawnGroundedSceneryProp(scene, parent, modelName, targetX, surfaceY, targetZ, yawDeg, uniformScale, boundsCache, out _, effectiveSink, keepTempMeshCollider: false, localHorizontalAnchor: trunkLocalAnchor);
+        return true;
     }
 
-    private static bool SampleRockFootprint(Collider[] rockCols, float wx, float wz, float rayStartY, float r, out float minHitY, out float maxHitY)
+    private static bool SampleRockFootprint(
+        Collider[] allCliffCols,
+        Collider[] primaryCols,
+        float wx,
+        float wz,
+        float rayStartY,
+        float r,
+        out float minHitY,
+        out float maxHitY,
+        out float minNormalY)
     {
         minHitY = float.MaxValue;
         maxHitY = float.MinValue;
-        if (rockCols == null || rockCols.Length == 0) return false;
+        minNormalY = 1f;
+        if (allCliffCols == null || allCliffCols.Length == 0) return false;
 
+        float d = r * 0.7071f;
+        float rInner = r * 0.45f;
         Vector2[] samplePts =
         {
             new Vector2(wx, wz),
             new Vector2(wx + r, wz),
             new Vector2(wx - r, wz),
             new Vector2(wx, wz + r),
-            new Vector2(wx, wz - r)
+            new Vector2(wx, wz - r),
+            new Vector2(wx + d, wz + d),
+            new Vector2(wx - d, wz + d),
+            new Vector2(wx + d, wz - d),
+            new Vector2(wx - d, wz - d),
+            new Vector2(wx + rInner, wz),
+            new Vector2(wx - rInner, wz)
         };
+
+        // 중심점은 반드시 주 지지 바위(supportRock) 위에 있어야 함
+        var centerRay = new Ray(new Vector3(wx, rayStartY, wz), Vector3.down);
+        bool hitSupport = false;
+        if (primaryCols != null)
+        {
+            for (int k = 0; k < primaryCols.Length; k++)
+            {
+                if (primaryCols[k] != null && primaryCols[k].Raycast(centerRay, out _, 140f))
+                {
+                    hitSupport = true;
+                    break;
+                }
+            }
+        }
+        if (!hitSupport) return false;
 
         for (int i = 0; i < samplePts.Length; i++)
         {
             var ray = new Ray(new Vector3(samplePts[i].x, rayStartY, samplePts[i].y), Vector3.down);
             bool hitAny = false;
             float highestOnPoint = float.MinValue;
-            for (int k = 0; k < rockCols.Length; k++)
+            float normalAtHighest = 1f;
+            for (int k = 0; k < allCliffCols.Length; k++)
             {
-                if (rockCols[k] == null) continue;
-                if (rockCols[k].Raycast(ray, out RaycastHit hit, 120f))
+                if (allCliffCols[k] == null) continue;
+                if (allCliffCols[k].Raycast(ray, out RaycastHit hit, 140f))
                 {
                     hitAny = true;
-                    if (hit.point.y > highestOnPoint) highestOnPoint = hit.point.y;
+                    if (hit.point.y > highestOnPoint)
+                    {
+                        highestOnPoint = hit.point.y;
+                        normalAtHighest = hit.normal.y;
+                    }
                 }
             }
             if (!hitAny) return false;
             if (highestOnPoint < minHitY) minHitY = highestOnPoint;
             if (highestOnPoint > maxHitY) maxHitY = highestOnPoint;
+            if (normalAtHighest < minNormalY) minNormalY = normalAtHighest;
         }
 
         return minHitY <= maxHitY;
+    }
+
+    private static void CaptureForestVerifyShotsFromArgs(Scene scene, StringBuilder report)
+    {
+        string outDir = null;
+        foreach (string arg in System.Environment.GetCommandLineArgs())
+        {
+            if (arg.StartsWith("-forestVerifyShots="))
+            {
+                outDir = arg.Substring("-forestVerifyShots=".Length).Trim('"');
+                break;
+            }
+        }
+        if (string.IsNullOrEmpty(outDir)) return;
+
+        Directory.CreateDirectory(outDir);
+        Camera cam = Object.FindFirstObjectByType<Camera>();
+        if (cam == null) return;
+
+        Vector3 origPos = cam.transform.position;
+        Quaternion origRot = cam.transform.rotation;
+        float origFov = cam.fieldOfView;
+
+        var shots = new (string file, Vector3 pos, Vector3 lookAt, float fov)[]
+        {
+            ("forest_verify_start.png", new Vector3(-13f, 11f, -8f), new Vector3(4f, 2f, 18f), 58f),
+            ("forest_verify_east.png", new Vector3(2f, 10f, 10f), new Vector3(20f, 3f, 32f), 58f),
+            ("forest_verify_west.png", new Vector3(6f, 11f, 25f), new Vector3(-20f, 3f, 44f), 58f),
+            ("forest_verify_north.png", new Vector3(-12f, 16f, 45f), new Vector3(6f, 7f, 88f), 58f)
+        };
+
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+        var prevTarget = cam.targetTexture;
+        var prevActive = RenderTexture.active;
+        try
+        {
+            cam.targetTexture = rt;
+            RenderTexture.active = rt;
+            foreach (var s in shots)
+            {
+                cam.fieldOfView = s.fov;
+                cam.transform.position = s.pos;
+                cam.transform.LookAt(s.lookAt);
+                cam.Render();
+                var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(Path.Combine(outDir, s.file), tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+            }
+            report.AppendLine($"  [검증 스크린샷 저장] {outDir}");
+        }
+        finally
+        {
+            cam.targetTexture = prevTarget;
+            RenderTexture.active = prevActive;
+            cam.transform.SetPositionAndRotation(origPos, origRot);
+            cam.fieldOfView = origFov;
+            Object.DestroyImmediate(rt);
+        }
     }
 
     private static string BuildStageCourse(Scene scene, ForestStageLayout stage, Material mossMat, Material woodMat, Material stoneMat)
@@ -1194,13 +1501,13 @@ public static class JumpMapForestBuilder
         main.startLifetime = 6.5f;
         main.startSpeed = 0.45f;
         main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.24f);
-        main.maxParticles = 32;
+        main.maxParticles = 90;
         main.startColor = new ParticleSystem.MinMaxGradient(
             new Color(0.68f, 0.88f, 0.62f, 0.55f),
             new Color(0.92f, 0.88f, 0.62f, 0.60f));
 
         var emission = ps.emission;
-        emission.rateOverTime = 5f;
+        emission.rateOverTime = 13f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Box;

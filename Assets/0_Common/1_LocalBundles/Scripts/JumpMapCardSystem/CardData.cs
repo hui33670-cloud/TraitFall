@@ -28,10 +28,10 @@ public enum E_CardEffect
     LowGravity,     // (호환성)
     SlowMovingBlock, // 감속: 항상 움직이는 블록(HMovingBlock) 전용 — 이동 속도를 늦춤
     VineZip,        // 덩굴 매달리기: 발판 위 공중 덩굴을 점프해 잡고 대기하다 재점프로 전방 스윙 도약
-    SporeFloat,     // 포자 활공: 빛나는 포자를 뿜어 공중 낙하 감속 및 추가 포자 도약 부여
-    PurifyWind,     // 순풍 정화: 발판 위/인접 독포자·식충식물·돌풍·가시를 정화하고 순풍 가속 도약
+    SporeFloat,     // 포자 릴레이: 밟을 때마다 다음 버섯(마지막은 다음 발판)으로 포물선 도약
+    PurifyWind,     // 순풍 정화: 밟으면 주변 함정 정화 + 공중 [점프] 에어 대시 1회
     VineLadder,     // (미사용) 과거 고대 덩굴 사다리 — 카드 풀에서 제거됨. 직렬화 호환을 위해 자리만 보존
-    AmberShield,    // 고대 호박 수호막: 함정·가시·톱날·몬스터 1회 방어 및 민첩 가속 부여
+    AmberShield,    // 고대 호박 수호막: 피격 1회 방어 + 공중 [점프] 돌진·패링 도약
 }
 
 /// <summary>
@@ -262,7 +262,7 @@ public class CardData
         {
             new CardData("Jump", "슬라임의 튕겨내기", "밟으면 수직 상공으로 높이 튕겨 올라 원하는 방향으로 조종합니다.", E_CardEffect.Jump, icon: LoadCardIcon("Jump")),
             new CardData("Scale", "바위 골렘의 거대화", "발판이 사방으로 크게 확장되어 넓은 다리가 됩니다.", E_CardEffect.Scale, icon: LoadCardIcon("Scale")),
-            new CardData("Conveyor", "고블린의 돌진 가속", "발판 위에서 전방으로 빠르게 가속하며 달림 도약 거리를 늘립니다.", E_CardEffect.Conveyor, icon: LoadCardIcon("Conveyor")),
+            new CardData("Conveyor", "고블린의 돌진 가속", "레일 위를 미끄러져 가다 끝단에서 [점프]하면 속도를 이어받아 크게 도약합니다.", E_CardEffect.Conveyor, icon: LoadCardIcon("Conveyor")),
             new CardData("Float", "유령의 공중 부유", "발판이 공중으로 떠올라 높은 곳으로 인도합니다.", E_CardEffect.Float, icon: LoadCardIcon("Float")),
             new CardData("Teleport", "그림자 마귀의 공간 도약", "밟는 순간 다음 발판으로 즉시 순간이동합니다.", E_CardEffect.Teleport, icon: LoadCardIcon("Teleport")),
             new CardData("SuperBounce", "킹 슬라임의 대도약", "밟으면 초고공으로 로켓 점프해 높은 절벽을 직접 조종해 넘습니다.", E_CardEffect.SuperBounce, icon: LoadCardIcon("SuperBounce")),
@@ -270,9 +270,9 @@ public class CardData
             new CardData("Bridge", "대지 정령의 징검다리", "다음 발판 방향 간격과 높이에 맞춰 디딤돌 계단을 생성합니다.", E_CardEffect.Bridge, icon: LoadCardIcon("Bridge")),
             new CardData("Updraft", "하피의 돌개바람 기류", "바람 기둥으로 솟구친 뒤 공중 활공 바람을 타고 멀리 날아갑니다.", E_CardEffect.Updraft, icon: LoadCardIcon("Updraft")),
             new CardData("VineZip", "요정의 덩굴 매달리기", "점프해 덩굴을 잡고 앞뒤로 흔들어 반동을 모은 뒤, 점프 타이밍에 맞춰 날아갑니다.", E_CardEffect.VineZip, icon: LoadCardIcon("VineZip")),
-            new CardData("SporeFloat", "빛버섯의 포자 계단", "높은 곳 방향으로 밟고 올라갈 수 있는 빛버섯 발판 3개를 공중에 피워 올립니다.", E_CardEffect.SporeFloat, icon: LoadCardIcon("SporeFloat")),
-            new CardData("PurifyWind", "숲정령의 정화 순풍", "주변 함정·가시·돌풍을 정화하고 순풍 버프로 이동 속도·도약력을 높입니다.", E_CardEffect.PurifyWind, icon: LoadCardIcon("PurifyWind")),
-            new CardData("AmberShield", "고대 호박 돌진방패", "호박 방패로 피격 1회를 방어하며 이동 속도와 도약력이 크게 증가합니다.", E_CardEffect.AmberShield, icon: LoadCardIcon("AmberShield"))
+            new CardData("SporeFloat", "빛버섯의 포자 계단", "버섯을 밟으면 다음 빛버섯으로 튕겨 오르고, 마지막 버섯에서 다음 발판까지 도약합니다. 이동 방향으로 다음 버섯 위치를 조금 옮길 수 있습니다.", E_CardEffect.SporeFloat, icon: LoadCardIcon("SporeFloat")),
+            new CardData("PurifyWind", "숲정령의 정화 순풍", "밟으면 주변 함정을 정화하고, 공중에서 [점프]를 누르면 에어 대시로 나아가며 함정을 정화합니다.", E_CardEffect.PurifyWind, icon: LoadCardIcon("PurifyWind")),
+            new CardData("AmberShield", "고대 호박 돌진방패", "호박 방패로 피격 1회를 막고, 공중에서 [점프]로 돌진하다 함정에 부딪치면 패링 도약합니다.", E_CardEffect.AmberShield, icon: LoadCardIcon("AmberShield"))
         };
     }
 }

@@ -43,6 +43,71 @@ public class PuzzleInteractableObject : MonoBehaviour
     private float _catapultCooldown = 0f;
     private float _bounceCooldown = 0f;
 
+    // Phase 1 능동 조작 상태 (Jump 차지, SuperBounce 방향 슬링, Catapult 조준 발사, Teleport 그림자 치환)
+    private static PuzzleInteractableObject _activeInteractivePlatform;
+    private bool _isBounceCharging = false;
+    private float _bounceChargeTimer = 0f;
+    private Vector3 _slimeAimDir = Vector3.forward;
+    private bool _isCatapultAiming = false;
+    private float _catapultAimTimer = 0f;
+    private bool _isShadowActive = false;
+    private float _shadowTimer = 0f;
+    private Vector3 _shadowPos;
+    private Vector3 _shadowVel;
+    private bool _shadowLanded = false;
+    private GameObject _shadowCloneObj;
+
+    public static bool TryHandleActiveTraitJumpInput(HPlatformerPlayer player)
+    {
+        var active = _activeInteractivePlatform;
+        if (active == null || !active.isActiveAndEnabled || player == null)
+            return false;
+
+        switch (active._currentTrait)
+        {
+            case E_CardEffect.Teleport:
+                if (active._isShadowActive)
+                {
+                    active.ExecuteShadowSwap(player);
+                    return true;
+                }
+                break;
+
+            case E_CardEffect.Catapult:
+                if (active._isCatapultAiming && player.GetCurrentStandingPlatform() == active)
+                {
+                    active.FireAimedCatapult(player);
+                    return true;
+                }
+                break;
+
+            case E_CardEffect.SuperBounce:
+                if (active._isBounceCharging && player.GetCurrentStandingPlatform() == active)
+                {
+                    active.FireSlimeSling(player);
+                    return true;
+                }
+                break;
+
+            case E_CardEffect.Jump:
+                if (active._isBounceCharging && player.GetCurrentStandingPlatform() == active)
+                {
+                    active.FireJumpCharge(player, fromManualJump: true);
+                    return true;
+                }
+                break;
+
+            case E_CardEffect.Conveyor:
+                if (player.GetCurrentStandingPlatform() == active && active.IsPlayerNearConveyorEnd(player))
+                {
+                    active.FireConveyorEndJump(player);
+                    return true;
+                }
+                break;
+        }
+        return false;
+    }
+
     [Header("[시각 피드백 색상]")]
     public Color normalColor = Color.white;
     public Color hoverValidColor = new Color(1.0f, 1.0f, 0.3f, 1.0f);
@@ -96,6 +161,14 @@ public class PuzzleInteractableObject : MonoBehaviour
     private readonly List<IForestPurifiable> _purifiedHazards = new List<IForestPurifiable>();
     private float _purifyBoostCooldown = 0f;
     private float _amberStepCooldown = 0f;
+    // 서 있는 동안 반복 발동하지 않도록 발판에 올라설 때 1회만 발동 (발판을 떠나면 해제)
+    private bool _isForestStepLatched = false;
+    private float _floatFuel = 4.0f;
+    private float _floatIdleReturnTimer = 0f;
+    private bool _isFloatPilotActive = false;
+    private int _scaleExtensionCount = 0;
+    private float _scaleExtendCooldown = 0f;
+    private readonly List<GameObject> _spawnedScaleSlabs = new List<GameObject>();
     private Transform _catapultCradle = null;
     private readonly List<Transform> _catapultPistons = new List<Transform>();
     private readonly List<Renderer> _catapultChevronRenderers = new List<Renderer>();
@@ -457,6 +530,8 @@ public class PuzzleInteractableObject : MonoBehaviour
             _catapultCooldown -= Time.deltaTime;
         if (_bounceCooldown > 0f)
             _bounceCooldown -= Time.deltaTime;
+        if (_scaleExtendCooldown > 0f)
+            _scaleExtendCooldown -= Time.deltaTime;
 
         UpdateActiveTraitBehavior();
     }
@@ -701,74 +776,138 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (_currentTrait)
         {
             case E_CardEffect.Float:
-                // 상하 왕복 이동 엘리베이터: 다음 발판 높이에 맞춰 자동 상승 높이 스마트 보정
+            {
                 float effectiveFloatHeight = floatHeight;
                 if (FindNextCourseTarget(out Vector3 nextFloatTarget, out _))
                 {
                     float deltaY = nextFloatTarget.y - _basePosition.y;
                     if (deltaY > 1.0f)
+                        effectiveFloatHeight = Mathf.Max(floatHeight, deltaY + 0.6f);
+                }
+
+                float dt = Time.deltaTime;
+                if (ridingPlayer != null && ridingPlayer.IsGrounded)
+                {
+                    if (!_isFloatPilotActive)
                     {
-                        effectiveFloatHeight = Mathf.Max(floatHeight, deltaY + 0.8f);
+                        _isFloatPilotActive = true;
+                        _floatIdleReturnTimer = 0f;
+                        ridingPlayer.TriggerFloatingBonusText("<color=#D8B4FE>이동키로 유령 발판 직접 조종!</color>");
                     }
-                }
+                    _floatIdleReturnTimer = 0f;
 
-                float floatCycleTime = effectiveFloatHeight / Mathf.Max(floatSpeed, 0.5f);
-                float totalFloatCycle = (floatCycleTime + 1.2f) * 2f; // 상단/하단 각 1.2초 정지 대기
-                _floatCycleTimer = (_floatCycleTimer + Time.deltaTime) % totalFloatCycle;
+                    Vector3 prevPos = transform.position;
+                    Vector3 nextPos = prevPos;
+                    if (_floatFuel > 0f)
+                    {
+                        _floatFuel = Mathf.Max(0f, _floatFuel - dt);
+                        Vector3 moveDir = ridingPlayer.GetInputMoveDirection();
+                        if (moveDir.sqrMagnitude > 0.04f)
+                        {
+                            Vector3 horizStep = moveDir.normalized * (5.8f * dt);
+                            Vector3 flatOffset = new Vector3((nextPos.x + horizStep.x) - _basePosition.x, 0f, (nextPos.z + horizStep.z) - _basePosition.z);
+                            flatOffset = Vector3.ClampMagnitude(flatOffset, 11.5f);
+                            nextPos.x = _basePosition.x + flatOffset.x;
+                            nextPos.z = _basePosition.z + flatOffset.z;
+                        }
+                        float targetY = _basePosition.y + effectiveFloatHeight;
+                        nextPos.y = Mathf.MoveTowards(nextPos.y, targetY, 2.8f * dt);
+                    }
+                    else
+                    {
+                        // 연료 소진 시 천천히 하강하며 깜빡임
+                        nextPos.y = Mathf.MoveTowards(nextPos.y, _basePosition.y, 2.2f * dt);
+                    }
 
-                float floatProgress;
-                if (_floatCycleTimer < floatCycleTime)
-                {
-                    floatProgress = Mathf.SmoothStep(0f, 1f, _floatCycleTimer / floatCycleTime);
-                }
-                else if (_floatCycleTimer < floatCycleTime + 1.2f)
-                {
-                    floatProgress = 1.0f;
-                }
-                else if (_floatCycleTimer < floatCycleTime * 2f + 1.2f)
-                {
-                    float returnTime = _floatCycleTimer - (floatCycleTime + 1.2f);
-                    floatProgress = Mathf.SmoothStep(1f, 0f, returnTime / floatCycleTime);
+                    transform.position = nextPos;
+                    Vector3 delta = nextPos - prevPos;
+                    if (Mathf.Abs(delta.x) > 0.0001f || Mathf.Abs(delta.z) > 0.0001f)
+                    {
+                        ridingPlayer.ApplyExternalMotion(new Vector3(delta.x, 0f, delta.z));
+                    }
+                    Collider floatCol = GetComponent<Collider>();
+                    float topY = floatCol != null ? floatCol.bounds.max.y : nextPos.y;
+                    ridingPlayer.StickFeetToSurface(topY);
                 }
                 else
                 {
-                    floatProgress = 0f;
-                }
-
-                Vector3 targetFloatPos = _basePosition + Vector3.up * (effectiveFloatHeight * floatProgress);
-                transform.position = targetFloatPos;
-                if (ridingPlayer != null && ridingPlayer.IsGrounded)
-                {
-                    Collider floatCol = GetComponent<Collider>();
-                    float topY = floatCol != null ? floatCol.bounds.max.y : targetFloatPos.y;
-                    // 상승 중 발판이 몸통을 파고들면 점프가 천장 충돌로 취소된다. 발바닥을 윗면에 붙인다.
-                    ridingPlayer.StickFeetToSurface(topY);
+                    _isFloatPilotActive = false;
+                    _floatIdleReturnTimer += dt;
+                    if (_floatIdleReturnTimer >= 1.5f)
+                    {
+                        transform.position = Vector3.MoveTowards(transform.position, _basePosition, 4.5f * dt);
+                        if ((transform.position - _basePosition).sqrMagnitude < 0.01f)
+                        {
+                            transform.position = _basePosition;
+                            _floatFuel = 4.0f;
+                        }
+                    }
                 }
                 break;
+            }
 
             case E_CardEffect.Jump:
             case E_CardEffect.SuperBounce:
-                if (_squashTimer > 0f)
+                if (ridingPlayer != null && _bounceCooldown <= 0f)
                 {
-                    _squashTimer -= Time.deltaTime * 4.5f;
-                    float squash = Mathf.Sin(_squashTimer * Mathf.PI) * visualSquashAmount;
-                    transform.localScale = new Vector3(
-                        _initialScale.x * (1f + squash * 0.55f),
-                        _initialScale.y * Mathf.Max(0.15f, 1f - squash),
-                        _initialScale.z * (1f + squash * 0.55f)
-                    );
+                    if (!_isBounceCharging)
+                    {
+                        _isBounceCharging = true;
+                        _bounceChargeTimer = 0f;
+                        _activeInteractivePlatform = this;
+                        Vector3 fwd = ridingPlayer.GetInputMoveDirection();
+                        _slimeAimDir = fwd.sqrMagnitude > 0.01f ? fwd.normalized : GetCourseForwardDirection();
+                    }
+                    _bounceChargeTimer += Time.deltaTime;
+
+                    float maxCharge = (_currentTrait == E_CardEffect.SuperBounce) ? 0.45f : 0.35f;
+                    float chargeT = Mathf.Clamp01(_bounceChargeTimer / maxCharge);
+                    float compressY = Mathf.Lerp(1.0f, 0.54f, chargeT);
+                    float expandXZ = Mathf.Lerp(1.0f, 1.24f, chargeT);
+                    transform.localScale = new Vector3(_initialScale.x * expandXZ, _initialScale.y * compressY, _initialScale.z * expandXZ);
+
+                    if (_currentTrait == E_CardEffect.SuperBounce)
+                    {
+                        Vector3 inputDir = ridingPlayer.GetInputMoveDirection();
+                        if (inputDir.sqrMagnitude > 0.04f)
+                            _slimeAimDir = Vector3.Slerp(_slimeAimDir, inputDir.normalized, Time.deltaTime * 10f);
+                        Vector3 tiltAxis = Vector3.Cross(Vector3.up, _slimeAimDir);
+                        if (tiltAxis.sqrMagnitude > 0.001f)
+                            transform.rotation = _initialRotation * Quaternion.AngleAxis(10f * chargeT, tiltAxis.normalized);
+                    }
+
+                    if (_bounceChargeTimer >= maxCharge)
+                    {
+                        if (_currentTrait == E_CardEffect.SuperBounce)
+                            FireSlimeSling(ridingPlayer);
+                        else
+                            FireJumpCharge(ridingPlayer, fromManualJump: false);
+                    }
                 }
                 else
                 {
-                    // 볼륨 보존형 젤리 미세 호흡 (X/Z가 늘어날 때 Y는 살짝 낮아짐)
-                    float breathXZ = 1f + Mathf.Sin(Time.time * 3.2f) * 0.035f;
-                    float breathY = 1f - Mathf.Sin(Time.time * 3.2f) * 0.025f;
-                    transform.localScale = new Vector3(_initialScale.x * breathXZ, _initialScale.y * breathY, _initialScale.z * breathXZ);
-                }
-                // 발판 위에 서 있는 플레이어에게 지속 바운스 제공
-                if (ridingPlayer != null && _squashTimer <= 0.1f)
-                {
-                    TriggerTraitInteraction(ridingPlayer);
+                    if (_isBounceCharging)
+                    {
+                        _isBounceCharging = false;
+                        _bounceChargeTimer = 0f;
+                        transform.rotation = _initialRotation;
+                    }
+                    if (_squashTimer > 0f)
+                    {
+                        _squashTimer -= Time.deltaTime * 4.5f;
+                        float squash = Mathf.Sin(_squashTimer * Mathf.PI) * visualSquashAmount;
+                        transform.localScale = new Vector3(
+                            _initialScale.x * (1f + squash * 0.55f),
+                            _initialScale.y * Mathf.Max(0.15f, 1f - squash),
+                            _initialScale.z * (1f + squash * 0.55f)
+                        );
+                    }
+                    else
+                    {
+                        float breathXZ = 1f + Mathf.Sin(Time.time * 3.2f) * 0.035f;
+                        float breathY = 1f - Mathf.Sin(Time.time * 3.2f) * 0.025f;
+                        transform.localScale = new Vector3(_initialScale.x * breathXZ, _initialScale.y * breathY, _initialScale.z * breathXZ);
+                    }
                 }
                 break;
 
@@ -796,21 +935,51 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.Conveyor:
                 // 추진력은 HPlatformerPlayer.HandleMovement에서 standing platform 기준으로 합산 적용.
                 // CharacterController.Move를 이중 호출하면 접지/탑승 감지가 끊겨 부스터가 먹통이 됨.
+                // 끝단 점프 입력 라우팅을 위해 탑승 중에는 활성 발판으로 등록.
+                if (ridingPlayer != null)
+                    _activeInteractivePlatform = this;
                 break;
 
             case E_CardEffect.Teleport:
-                if (ridingPlayer != null && _teleportCooldown <= 0f)
+                if (_isShadowActive)
+                {
+                    UpdateShadowCloneFlight(Time.deltaTime);
+                }
+                else if (ridingPlayer != null && _teleportCooldown <= 0f)
                 {
                     TriggerTraitInteraction(ridingPlayer);
                 }
                 break;
 
             case E_CardEffect.Catapult:
-                UpdateCatapultVisual(Time.deltaTime);
                 if (ridingPlayer != null && _catapultCooldown <= 0f)
                 {
-                    TriggerTraitInteraction(ridingPlayer);
+                    if (!_isCatapultAiming)
+                    {
+                        _isCatapultAiming = true;
+                        _catapultAimTimer = 0f;
+                        _activeInteractivePlatform = this;
+                        ridingPlayer.TriggerFloatingBonusText("<color=#FDBA74>좌우로 조준 후 [점프]로 발사!</color>");
+                    }
+                    _catapultAimTimer += Time.deltaTime;
+                    Vector3 aimInput = ridingPlayer.GetInputMoveDirection();
+                    Vector3 curFwd = _catapultLaunchDir.sqrMagnitude > 0.01f ? _catapultLaunchDir.normalized : GetCourseForwardDirection();
+                    Vector3 curRight = Vector3.Cross(Vector3.up, curFwd).normalized;
+                    float sideInput = aimInput.sqrMagnitude > 0.04f ? Vector3.Dot(aimInput.normalized, curRight) : 0f;
+                    if (Mathf.Abs(sideInput) > 0.08f)
+                    {
+                        _catapultLaunchDir = (Quaternion.AngleAxis(sideInput * 95f * Time.deltaTime, Vector3.up) * curFwd).normalized;
+                        if (_spawnedCatapultRig != null)
+                        {
+                            _spawnedCatapultRig.transform.rotation = Quaternion.LookRotation(_catapultLaunchDir, Vector3.up);
+                        }
+                    }
                 }
+                else if (_isCatapultAiming)
+                {
+                    _isCatapultAiming = false;
+                }
+                UpdateCatapultVisual(Time.deltaTime);
                 break;
 
             case E_CardEffect.Magnet:
@@ -832,18 +1001,14 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.AmberShield:
                 if (_amberStepCooldown > 0f) _amberStepCooldown -= Time.deltaTime;
-                if (ridingPlayer != null && _amberStepCooldown <= 0f)
-                {
-                    TriggerTraitInteraction(ridingPlayer);
-                }
+                if (ridingPlayer == null) _isForestStepLatched = false;
+                else TriggerTraitInteraction(ridingPlayer);
                 break;
 
             case E_CardEffect.PurifyWind:
                 if (_purifyBoostCooldown > 0f) _purifyBoostCooldown -= Time.deltaTime;
-                if (ridingPlayer != null && _purifyBoostCooldown <= 0f)
-                {
-                    TriggerTraitInteraction(ridingPlayer);
-                }
+                if (ridingPlayer == null) _isForestStepLatched = false;
+                else TriggerTraitInteraction(ridingPlayer);
                 break;
         }
     }
@@ -1104,7 +1269,9 @@ public class PuzzleInteractableObject : MonoBehaviour
         switch (trait)
         {
             case E_CardEffect.Scale:
-                _targetScale = CalculateSafeScaleLimit(_initialScale, scaleMultiplier, 0.10f);
+                _targetScale = CalculateSafeScaleLimit(_initialScale, new Vector3(1.35f, 1.0f, 1.35f), 0.10f);
+                _scaleExtensionCount = 0;
+                _scaleExtendCooldown = 0f;
                 break;
 
             case E_CardEffect.Rotate:
@@ -1113,6 +1280,9 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.Float:
                 _floatCycleTimer = 0f;
+                _floatFuel = 4.0f;
+                _floatIdleReturnTimer = 0f;
+                _isFloatPilotActive = false;
                 break;
 
             case E_CardEffect.Jump:
@@ -1162,6 +1332,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.PurifyWind:
                 _purifyBoostCooldown = 0f;
+                _isForestStepLatched = false;
                 PurifyNearbyHazards(playVfx: true);
                 SpawnPurifyWindVisuals();
                 break;
@@ -1172,6 +1343,7 @@ public class PuzzleInteractableObject : MonoBehaviour
 
             case E_CardEffect.AmberShield:
                 _amberStepCooldown = 0f;
+                _isForestStepLatched = false;
                 SpawnAmberShieldVisuals();
                 break;
         }
@@ -1297,6 +1469,13 @@ public class PuzzleInteractableObject : MonoBehaviour
         _bounceCooldown = 0f;
         _purifyBoostCooldown = 0f;
         _amberStepCooldown = 0f;
+        _isBounceCharging = false;
+        _bounceChargeTimer = 0f;
+        _isCatapultAiming = false;
+        _catapultAimTimer = 0f;
+        ClearShadowClone();
+        if (_activeInteractivePlatform == this)
+            _activeInteractivePlatform = null;
         _isHovered = false;
         _hoveredCard = null;
         _conveyorTargetPlatform = null;
@@ -1366,90 +1545,43 @@ public class PuzzleInteractableObject : MonoBehaviour
             case E_CardEffect.SuperBounce:
             case E_CardEffect.Jump:
             {
-                if (_bounceCooldown > 0f)
-                    break;
-                _bounceCooldown = 0.5f;
-                _squashTimer = 1.0f;
-
-                bool isSuper = (_currentTrait == E_CardEffect.SuperBounce);
-
-                if (isSuper)
+                if (_bounceCooldown <= 0f && !_isBounceCharging)
                 {
-                    if (HSoundMng.HasClip("Platform_SuperBounce"))
-                    {
-                        HSoundMng.PlayEffect("Platform_SuperBounce");
-                    }
-                    if (HQuarterViewCamera.I != null)
-                    {
-                        HQuarterViewCamera.I.TriggerFovPunch(4.5f);
-                        HQuarterViewCamera.I.TriggerShake(0.15f, 0.16f);
-                    }
-                    HVfxManager.PlayBounceVfx(footPos, isSuper: true);
+                    _isBounceCharging = true;
+                    _bounceChargeTimer = 0f;
+                    _activeInteractivePlatform = this;
+                    Vector3 fwd = player.GetInputMoveDirection();
+                    _slimeAimDir = fwd.sqrMagnitude > 0.01f ? fwd.normalized : GetCourseForwardDirection();
+                    if (_currentTrait == E_CardEffect.Jump)
+                        player.TriggerFloatingBonusText("<color=#6EE7B7>눌리는 타이밍에 맞춰 [점프]!</color>");
+                    else
+                        player.TriggerFloatingBonusText("<color=#FCD34D>방향 조준 후 [점프] 슬링!</color>");
                 }
-                else
-                {
-                    if (HSoundMng.HasClip("Platform_Bounce"))
-                    {
-                        HSoundMng.PlayEffect("Platform_Bounce");
-                    }
-                    if (HQuarterViewCamera.I != null)
-                    {
-                        HQuarterViewCamera.I.TriggerFovPunch(3.0f);
-                        HQuarterViewCamera.I.TriggerShake(0.09f, 0.12f);
-                    }
-                    HVfxManager.PlayBounceVfx(footPos, isSuper: false);
-                }
-
-                // 순수 수직 탄성 도약 + 공중 100% 자유 조향 (자동 발판 유도/배달 없음)
-                player.ClearSmartLandingTarget();
-                float bounceForce = isSuper
-                    ? Mathf.Max(playerSuperBounceForce, 23.5f)
-                    : Mathf.Max(playerBounceForce, 18.5f);
-                player.LaunchUpward(bounceForce);
                 break;
             }
 
             case E_CardEffect.Teleport:
-                if (_teleportCooldown <= 0f)
+                if (_teleportCooldown <= 0f && !_isShadowActive)
                 {
-                    _teleportCooldown = 1.5f;
-                    Vector3 fromPos = player.transform.position;
-                    Vector3 dest = GetSmartTeleportDestination(player);
-                    if (HSoundMng.HasClip("Platform_Teleport"))
-                    {
-                        HSoundMng.PlayEffect("Platform_Teleport");
-                    }
-                    if (HQuarterViewCamera.I != null)
-                    {
-                        HQuarterViewCamera.I.TriggerFovPunch(4.0f);
-                        HQuarterViewCamera.I.TriggerShake(0.12f, 0.14f);
-                    }
-                    HVfxManager.PlayTeleportVfx(fromPos, dest);
-                    player.TeleportTo(dest);
+                    StartShadowCloneThrow(player);
                 }
                 break;
 
             case E_CardEffect.Catapult:
-                if (_catapultCooldown <= 0f)
+                if (_catapultCooldown <= 0f && !_isCatapultAiming)
                 {
-                    _catapultCooldown = 0.85f;
-                    _squashTimer = 1.0f;
+                    _isCatapultAiming = true;
+                    _catapultAimTimer = 0f;
+                    _activeInteractivePlatform = this;
+                    player.TriggerFloatingBonusText("<color=#FDBA74>좌우로 조준 후 [점프]로 발사!</color>");
+                }
+                break;
 
-                    Vector3 launchDir = _catapultLaunchDir.sqrMagnitude > 0.01f
-                        ? _catapultLaunchDir.normalized
-                        : GetCourseForwardDirection();
-                    float speed = Mathf.Max(catapultForwardSpeed, 14.0f);
-                    float upForce = Mathf.Max(catapultUpwardForce, 18.2f);
-
-                    if (HQuarterViewCamera.I != null)
-                    {
-                        HQuarterViewCamera.I.TriggerFovPunch(5.5f);
-                        HQuarterViewCamera.I.TriggerShake(0.18f, 0.20f);
-                    }
-                    HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
-                    HVfxManager.PlayCatapultLaunchVfx(player.transform.position, launchDir, player);
-                    player.ClearSmartLandingTarget();
-                    player.LaunchInDirection(launchDir, speed, upForce, 0.12f);
+            case E_CardEffect.Scale:
+                if (_scaleExtendCooldown <= 0f && _scaleExtensionCount < 2)
+                {
+                    _scaleExtendCooldown = 0.55f;
+                    SpawnNextScaleSlab(player);
                 }
                 break;
 
@@ -1462,31 +1594,34 @@ public class PuzzleInteractableObject : MonoBehaviour
                 break;
 
             case E_CardEffect.AmberShield:
-                player.ActivateAmberShield(10.0f);
-                if (_amberStepCooldown <= 0f)
+                if (!_isForestStepLatched && _amberStepCooldown <= 0f)
                 {
+                    _isForestStepLatched = true;
                     _amberStepCooldown = 0.90f;
+                    player.ActivateAmberShield(10.0f);
                     player.ClearSmartLandingTarget();
-                    player.ActivateAmberChargeInvuln(1.0f);
+                    player.GrantAmberCharge(10.0f);
                     PurifyNearbyHazards(playVfx: true, maxRangeOverride: 5.5f);
                     HVfxManager.PlayCardInstallVfx(footPos + Vector3.up * 0.35f, E_CardEffect.AmberShield);
                     if (HSoundMng.HasClip(SoundClipNames.CatapultLaunch))
                         HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
-                    player.TriggerFloatingBonusText("<color=#FBBF24>호박 수호막 + 민첩 도약 강화!</color>");
+                    player.TriggerFloatingBonusText("<color=#FBBF24>호박 수호막! 공중 [점프]로 돌진</color>");
                 }
                 break;
 
             case E_CardEffect.PurifyWind:
-                if (_purifyBoostCooldown <= 0f)
+                if (!_isForestStepLatched && _purifyBoostCooldown <= 0f)
                 {
+                    _isForestStepLatched = true;
                     _purifyBoostCooldown = 0.90f;
                     player.ClearSmartLandingTarget();
                     PurifyNearbyHazards(playVfx: true, maxRangeOverride: 15.0f);
                     player.ActivatePurifyWindBuff(6.5f);
+                    player.GrantAirDash(6.5f, this);
                     HVfxManager.PlayCardInstallVfx(footPos + Vector3.up * 0.25f, E_CardEffect.PurifyWind);
                     if (HSoundMng.HasClip(SoundClipNames.PlayerJump))
                         HSoundMng.PlayEffect(SoundClipNames.PlayerJump);
-                    player.TriggerFloatingBonusText("<color=#86EFAC>정화 완료 + 순풍 가속!</color>");
+                    player.TriggerFloatingBonusText("<color=#86EFAC>정화 완료! 공중 [점프]로 에어 대시</color>");
                 }
                 break;
 
@@ -1782,6 +1917,246 @@ public class PuzzleInteractableObject : MonoBehaviour
         return false;
     }
 
+    private void SpawnNextScaleSlab(HPlatformerPlayer player)
+    {
+        if (player == null || _scaleExtensionCount >= 2) return;
+        _scaleExtensionCount++;
+
+        Vector3 inputDir = player.GetInputMoveDirection();
+        Vector3 dir = inputDir.sqrMagnitude > 0.05f ? inputDir.normalized : GetCourseForwardDirection();
+        Collider col = GetComponent<Collider>();
+        Bounds b = col != null ? col.bounds : new Bounds(transform.position, transform.localScale);
+
+        float halfSpan = Mathf.Abs(dir.x) * b.extents.x + Mathf.Abs(dir.z) * b.extents.z;
+        float slabLen = 3.0f;
+        float advance = halfSpan + slabLen * 0.5f + (_scaleExtensionCount - 1) * (slabLen + 0.15f);
+        Vector3 slabPos = new Vector3(b.center.x, b.max.y - 0.18f, b.center.z) + dir * advance;
+
+        GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = $"ScaleSlab_{_scaleExtensionCount}_{gameObject.name}";
+        slab.transform.position = slabPos;
+        slab.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+        slab.transform.localScale = new Vector3(Mathf.Clamp(Mathf.Min(b.size.x, b.size.z), 1.8f, 3.0f), 0.36f, slabLen);
+        if (transform.parent != null)
+            slab.transform.SetParent(transform.parent, true);
+
+        var rend = slab.GetComponent<Renderer>();
+        if (rend != null)
+        {
+            Material mat = GetTraitMaterial(E_CardEffect.Scale);
+            if (mat != null) rend.sharedMaterial = mat;
+        }
+        _spawnedScaleSlabs.Add(slab);
+
+        PurifyNearbyHazards(playVfx: true);
+        if (HQuarterViewCamera.I != null)
+            HQuarterViewCamera.I.TriggerShake(0.14f, 0.15f);
+        HSoundMng.PlayEffect(SoundClipNames.BridgeSlam);
+        HVfxManager.SpawnParticleBurst(slabPos + Vector3.up * 0.2f, scaleColor, Color.white, count: 14, speedMin: 1.5f, speedMax: 4.0f, sizeMin: 0.18f, sizeMax: 0.35f, gravity: 0.4f, useStar: false);
+        player.TriggerFloatingBonusText($"<color=#FDBA74>지각 융기! ({_scaleExtensionCount}/2)</color>");
+    }
+
+    private void FireJumpCharge(HPlatformerPlayer player, bool fromManualJump)
+    {
+        if (player == null) return;
+        _isBounceCharging = false;
+        _bounceCooldown = 0.50f;
+        _squashTimer = 1.0f;
+        transform.rotation = _initialRotation;
+
+        bool isJustTiming = fromManualJump && _bounceChargeTimer >= 0.14f;
+        float baseForce = Mathf.Max(playerBounceForce, 18.5f);
+        float finalForce = isJustTiming ? baseForce * 1.22f : (fromManualJump ? baseForce * 1.05f : baseForce);
+
+        if (HSoundMng.HasClip("Platform_Bounce"))
+            HSoundMng.PlayEffect("Platform_Bounce");
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(isJustTiming ? 4.4f : 3.0f);
+            HQuarterViewCamera.I.TriggerShake(isJustTiming ? 0.13f : 0.09f, 0.12f);
+        }
+        HVfxManager.PlayBounceVfx(player.GetFootPosition(), isSuper: isJustTiming);
+        if (isJustTiming)
+            player.TriggerFloatingBonusText("<color=#6EE7B7>저스트 바운스!</color>");
+
+        player.ClearSmartLandingTarget();
+        player.LaunchUpward(finalForce);
+    }
+
+    private void FireSlimeSling(HPlatformerPlayer player)
+    {
+        if (player == null) return;
+        _isBounceCharging = false;
+        _bounceCooldown = 0.55f;
+        _squashTimer = 1.0f;
+        transform.rotation = _initialRotation;
+
+        Vector3 dir = _slimeAimDir.sqrMagnitude > 0.01f ? _slimeAimDir.normalized : GetCourseForwardDirection();
+        float upForce = Mathf.Max(playerSuperBounceForce, 21.5f);
+
+        if (HSoundMng.HasClip("Platform_SuperBounce"))
+            HSoundMng.PlayEffect("Platform_SuperBounce");
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(4.5f);
+            HQuarterViewCamera.I.TriggerShake(0.15f, 0.16f);
+        }
+        HVfxManager.PlayBounceVfx(player.GetFootPosition(), isSuper: true);
+        player.ClearSmartLandingTarget();
+        player.LaunchSlimeSling(dir, 9.5f, upForce);
+        player.TriggerFloatingBonusText("<color=#FCD34D>슬라임 슬링! 공중 [점프]로 급강하</color>");
+    }
+
+    private void FireAimedCatapult(HPlatformerPlayer player)
+    {
+        if (player == null) return;
+        _isCatapultAiming = false;
+        _catapultCooldown = 0.85f;
+        _squashTimer = 1.0f;
+
+        Vector3 launchDir = _catapultLaunchDir.sqrMagnitude > 0.01f
+            ? _catapultLaunchDir.normalized
+            : GetCourseForwardDirection();
+        float aimT = Mathf.PingPong(_catapultAimTimer * 1.15f, 1.0f);
+        float speed = Mathf.Lerp(17.5f, 9.5f, aimT);
+        float upForce = Mathf.Lerp(13.5f, 22.8f, aimT);
+
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(5.5f);
+            HQuarterViewCamera.I.TriggerShake(0.18f, 0.20f);
+        }
+        HSoundMng.PlayEffect(SoundClipNames.CatapultLaunch);
+        HVfxManager.PlayCatapultLaunchVfx(player.transform.position, launchDir, player);
+        player.ClearSmartLandingTarget();
+        player.LaunchInDirection(launchDir, speed, upForce, 0.12f);
+    }
+
+    private void StartShadowCloneThrow(HPlatformerPlayer player)
+    {
+        ClearShadowClone();
+        _isShadowActive = true;
+        _shadowTimer = 0f;
+        _shadowLanded = false;
+        _activeInteractivePlatform = this;
+
+        Vector3 inputDir = player.GetInputMoveDirection();
+        Vector3 dir = inputDir.sqrMagnitude > 0.05f ? inputDir.normalized : GetCourseForwardDirection();
+        _shadowPos = player.transform.position + Vector3.up * 0.65f;
+        _shadowVel = dir * 13.5f + Vector3.up * 7.5f;
+
+        var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        orb.name = "ShadowCloneOrb";
+        var col = orb.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        orb.transform.position = _shadowPos;
+        orb.transform.localScale = Vector3.one * 0.75f;
+        var rend = orb.GetComponent<Renderer>();
+        if (rend != null)
+        {
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            Color shadowCol = new Color(0.65f, 0.22f, 0.95f, 1.0f);
+            mat.color = shadowCol;
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", shadowCol * 2.4f);
+            }
+            rend.sharedMaterial = mat;
+        }
+        _shadowCloneObj = orb;
+
+        if (HSoundMng.HasClip("Platform_Teleport"))
+            HSoundMng.PlayEffect("Platform_Teleport");
+        player.TriggerFloatingBonusText("<color=#D8B4FE>원하는 타이밍에 [점프]로 그림자와 치환!</color>");
+    }
+
+    private void UpdateShadowCloneFlight(float dt)
+    {
+        if (!_isShadowActive) return;
+        _shadowTimer += dt;
+        var player = HPlatformerPlayer.I;
+        if (_shadowTimer >= 1.65f || player == null || player.IsDying)
+        {
+            ClearShadowClone();
+            _teleportCooldown = 0.6f;
+            return;
+        }
+
+        if (!_shadowLanded)
+        {
+            Vector3 steer = player.GetInputMoveDirection();
+            if (steer.sqrMagnitude > 0.04f)
+            {
+                Vector3 horiz = new Vector3(_shadowVel.x, 0f, _shadowVel.z);
+                float spd = Mathf.Max(horiz.magnitude, 10.0f);
+                Vector3 targetHoriz = steer.normalized * spd;
+                horiz = Vector3.Lerp(horiz, targetHoriz, dt * 4.5f);
+                _shadowVel.x = horiz.x;
+                _shadowVel.z = horiz.z;
+            }
+
+            _shadowVel.y -= 18.0f * dt;
+            Vector3 nextPos = _shadowPos + _shadowVel * dt;
+
+            if (_shadowVel.y <= 0f && Physics.Linecast(_shadowPos, nextPos + Vector3.down * 0.25f, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.normal.y >= 0.55f && hit.collider != null && !hit.collider.CompareTag("Player"))
+                {
+                    _shadowPos = hit.point + Vector3.up * 0.12f;
+                    _shadowVel = Vector3.zero;
+                    _shadowLanded = true;
+                }
+                else
+                {
+                    _shadowPos = nextPos;
+                }
+            }
+            else
+            {
+                _shadowPos = nextPos;
+            }
+        }
+
+        if (_shadowCloneObj != null)
+        {
+            _shadowCloneObj.transform.position = _shadowPos;
+            float pulse = 0.72f + Mathf.Sin(Time.time * 12f) * 0.12f;
+            _shadowCloneObj.transform.localScale = Vector3.one * pulse;
+        }
+    }
+
+    private void ExecuteShadowSwap(HPlatformerPlayer player)
+    {
+        if (player == null || !_isShadowActive) return;
+        Vector3 fromPos = player.transform.position;
+        Vector3 dest = _shadowLanded ? _shadowPos : (_shadowPos + Vector3.up * 0.1f);
+
+        if (HSoundMng.HasClip("Platform_Teleport"))
+            HSoundMng.PlayEffect("Platform_Teleport");
+        if (HQuarterViewCamera.I != null)
+        {
+            HQuarterViewCamera.I.TriggerFovPunch(4.0f);
+            HQuarterViewCamera.I.TriggerShake(0.12f, 0.14f);
+        }
+        HVfxManager.PlayTeleportVfx(fromPos, dest);
+        player.TeleportTo(dest, preserveAirGrace: !_shadowLanded);
+        ClearShadowClone();
+        _teleportCooldown = 1.2f;
+    }
+
+    private void ClearShadowClone()
+    {
+        _isShadowActive = false;
+        _shadowLanded = false;
+        _shadowTimer = 0f;
+        if (_shadowCloneObj != null)
+        {
+            Destroy(_shadowCloneObj);
+            _shadowCloneObj = null;
+        }
+    }
+
     /// <summary>
     /// 포탈 텔레포트 시 동일 스테이지의 바로 다음 발판 또는 골 제단으로 안전하게 순간이동 좌표를 산출합니다.
     /// </summary>
@@ -1966,6 +2341,39 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
     }
 
+    private const float ConveyorEndJumpWindow = 2.2f;
+
+    /// <summary>부스터 진행 방향 기준 발판 끝단까지 남은 거리가 ConveyorEndJumpWindow 이내인지 검사합니다.</summary>
+    private bool IsPlayerNearConveyorEnd(HPlatformerPlayer player)
+    {
+        Collider col = GetComponent<Collider>();
+        if (col == null) return false;
+
+        Vector3 dir = conveyorDirection;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f) return false;
+        dir.Normalize();
+
+        // shortcut: AABB 기준 반길이라 45도 회전된 발판에서는 끝단이 약간 어긋남, 회전 발판에 쓰게 되면 OBB로 교체
+        Bounds b = col.bounds;
+        float halfLen = Mathf.Abs(dir.x) * b.extents.x + Mathf.Abs(dir.z) * b.extents.z;
+        float remain = halfLen - Vector3.Dot(player.GetFootPosition() - b.center, dir);
+        return remain <= ConveyorEndJumpWindow;
+    }
+
+    /// <summary>레일 끝단에서 [점프]: 레일 속도를 이어받아 크게 도약합니다.</summary>
+    private void FireConveyorEndJump(HPlatformerPlayer player)
+    {
+        Vector3 dir = conveyorDirection;
+        dir.y = 0f;
+        player.ClearSmartLandingTarget();
+        player.LaunchDirectional(dir, Mathf.Max(conveyorSpeed, 14.5f) * 1.05f, player.GetJumpLaunchSpeed(1.35f), 0.5f);
+        HVfxManager.PlayCardInstallVfx(player.GetFootPosition() + Vector3.up * 0.3f, E_CardEffect.Conveyor);
+        if (HSoundMng.HasClip(SoundClipNames.PlayerJump))
+            HSoundMng.PlayEffect(SoundClipNames.PlayerJump);
+        player.TriggerFloatingBonusText("<color=#5EEAD4>끝단 점프!</color>");
+    }
+
     /// <summary>
     /// 부스터(Conveyor) 발판이 플레이어에게 매 프레임 가해야 할 월드 수평 속도(m/s).
     /// </summary>
@@ -2044,6 +2452,7 @@ public class PuzzleInteractableObject : MonoBehaviour
         Material bridgeMat = GetTraitMaterial(E_CardEffect.Bridge);
         if (bridgeMat == null && _renderer != null) bridgeMat = _renderer.sharedMaterial;
 
+        HDominoBridgeFallingBlock prevBlock = null;
         for (int i = 1; i <= stepCount; i++)
         {
             float t = (float)i / (stepCount + 1);
@@ -2056,7 +2465,12 @@ public class PuzzleInteractableObject : MonoBehaviour
             stepCube.transform.rotation = blockRot;
 
             var fallingBlock = stepCube.AddComponent<HDominoBridgeFallingBlock>();
-            fallingBlock.LaunchDrop(stepPos, blockSize, (i - 1) * 0.12f, bridgeMat, bridgeColor);
+            fallingBlock.LaunchDrop(stepPos, blockSize, (i - 1) * 0.12f, bridgeMat, bridgeColor, waitForWaveTrigger: i > 1);
+            if (prevBlock != null)
+            {
+                prevBlock.SetNextWaveBlock(fallingBlock, unitDir);
+            }
+            prevBlock = fallingBlock;
 
             _spawnedBridgeBlocks.Add(stepCube);
         }
@@ -2376,6 +2790,58 @@ public class PuzzleInteractableObject : MonoBehaviour
                 }
             }
         }
+
+        // 협곡 활공 경로에 공중 통과용 바람 가속 고리 2개 배치
+        if (FindNextCourseTarget(out Vector3 nextTarget, out _))
+        {
+            Vector3 startTop = new Vector3(b.center.x, b.max.y + effectiveH * 0.85f, b.center.z);
+            Vector3 endTop = new Vector3(nextTarget.x, Mathf.Max(nextTarget.y + 2.2f, startTop.y - 1.5f), nextTarget.z);
+            Vector3 flatCourse = new Vector3(endTop.x - startTop.x, 0f, endTop.z - startTop.z);
+            if (flatCourse.magnitude >= 3.2f)
+            {
+                Vector3 ringForward = flatCourse.normalized;
+                Quaternion ringRot = Quaternion.LookRotation(ringForward, Vector3.up);
+                for (int rIdx = 0; rIdx < 2; rIdx++)
+                {
+                    float rt = (rIdx == 0) ? 0.36f : 0.70f;
+                    Vector3 ringPos = Vector3.Lerp(startTop, endTop, rt);
+                    var boostRing = new GameObject($"UpdraftBoostRing_{rIdx}");
+                    boostRing.transform.SetParent(rig.transform, false);
+                    boostRing.transform.position = ringPos;
+                    boostRing.transform.rotation = ringRot;
+
+                    var trig = boostRing.AddComponent<SphereCollider>();
+                    trig.isTrigger = true;
+                    trig.radius = 2.0f;
+
+                    var ringVisual = CreateStaticRigPart(
+                        PrimitiveType.Cylinder,
+                        "BoostRingVisual",
+                        boostRing.transform,
+                        ringPos,
+                        ringRot * Quaternion.Euler(90f, 0f, 0f),
+                        new Vector3(2.4f, 0.08f, 2.4f),
+                        windMat);
+                    if (ringVisual != null)
+                    {
+                        var rr = ringVisual.GetComponent<Renderer>();
+                        if (rr != null)
+                        {
+                            var pb = SharedPropBlock;
+                            pb.Clear();
+                            Color boostCol = new Color(0.45f, 1.0f, 0.92f, 0.78f);
+                            pb.SetColor("_Color", boostCol);
+                            pb.SetColor("_BaseColor", boostCol);
+                            pb.SetColor("_EmissionColor", boostCol * 1.8f);
+                            rr.SetPropertyBlock(pb);
+                        }
+                    }
+
+                    var comp = boostRing.AddComponent<HUpdraftWindRing>();
+                    comp.Initialize(ringForward);
+                }
+            }
+        }
     }
 
     private void UpdateUpdraftVisual()
@@ -2600,11 +3066,18 @@ public class PuzzleInteractableObject : MonoBehaviour
             }
         }
 
-        // 2. 스프링 크래들 상하 물리 반동 애니메이션
+        // 2. 스프링 크래들 상하 물리 반동 & 조준 스윙 애니메이션
         if (_catapultCradle != null)
         {
             float targetCradleY = 0.18f;
-            if (_squashTimer > 0f)
+            float aimTiltDeg = 0f;
+            if (_isCatapultAiming)
+            {
+                float aimT = Mathf.PingPong(_catapultAimTimer * 1.15f, 1.0f);
+                targetCradleY = Mathf.Lerp(0.08f, 0.34f, aimT);
+                aimTiltDeg = Mathf.Lerp(-16f, 22f, aimT);
+            }
+            else if (_squashTimer > 0f)
             {
                 _squashTimer -= dt * 3.5f;
                 float p = Mathf.Clamp01(_squashTimer);
@@ -2628,6 +3101,7 @@ public class PuzzleInteractableObject : MonoBehaviour
             }
 
             _catapultCradle.localPosition = new Vector3(0f, targetCradleY, 0f);
+            _catapultCradle.localRotation = Quaternion.Euler(aimTiltDeg, 0f, 0f);
 
             // 4개 피스톤 실린더도 크래들 높이에 맞춰 정밀하게 압축/신장
             float pistonH = Mathf.Max(0.03f, targetCradleY * 0.45f);
@@ -2755,6 +3229,13 @@ public class PuzzleInteractableObject : MonoBehaviour
             _spawnedUpdraftRig = null;
         }
 
+        for (int i = 0; i < _spawnedScaleSlabs.Count; i++)
+        {
+            if (_spawnedScaleSlabs[i] != null)
+                Destroy(_spawnedScaleSlabs[i]);
+        }
+        _spawnedScaleSlabs.Clear();
+
         for (int i = 0; i < _purifiedHazards.Count; i++)
         {
             if (_purifiedHazards[i] != null)
@@ -2812,16 +3293,41 @@ public class PuzzleInteractableObject : MonoBehaviour
         }
         targetEdge.y = destBase.y;
 
-        float gapDist = Vector2.Distance(new Vector2(startEdge.x, startEdge.z), new Vector2(targetEdge.x, targetEdge.z));
-        // 좁은 간격은 정확히 블럭 사이 정중앙, 넓은 협곡 간격은 시작 블럭에서 점프 도달 거리(+2.65m)의 블럭 사이 허공에 배치
-        float hangAdvance = gapDist <= 5.5f ? Mathf.Max(1.10f, gapDist * 0.5f) : 2.65f;
-        Vector3 gapPos = startEdge + dir * hangAdvance;
+        Vector3 edgeDelta = targetEdge - startEdge;
+        edgeDelta.y = 0f;
+        float signedGap = Vector3.Dot(edgeDelta, dir);
+        float gapDist = Mathf.Max(0f, signedGap);
+        float heightDelta = destBase.y - startBase.y;
+        float climbLift = Mathf.Max(0f, heightDelta);
 
-        // 플레이어가 점프해 높은 허공에서 매달리도록 충분한 높이(+3.45m ~ +4.15m)로 배치
-        float heightBonus = Mathf.Clamp((destBase.y - startBase.y) * 0.28f, -0.15f, 0.70f);
+        // 평지·내리막은 블럭 사이 중앙(+2.65m 한도), 높은 발판 앞에서는 절벽 벽면과 최소 0.90m 간격을 확보해 오르는 중 벽 파고듦 방지
+        float hangAdvance;
+        if (climbLift > 0.35f && gapDist <= 5.5f)
+        {
+            hangAdvance = gapDist >= 1.75f
+                ? Mathf.Clamp(gapDist * 0.45f, 0.78f, gapDist - 0.90f)
+                : (signedGap - 0.90f);
+        }
+        else
+        {
+            hangAdvance = gapDist <= 5.5f ? Mathf.Max(1.10f, gapDist * 0.5f) : 2.65f;
+        }
+        Vector3 gapPos = startEdge + dir * hangAdvance;
+        Vector3 toTargetEdge = targetEdge - gapPos;
+        toTargetEdge.y = 0f;
+        float targetEdgeClearDist = Mathf.Max(0.45f, Vector3.Dot(toTargetEdge, dir));
+
+        // 잡기 시작 높이(+3.30m ~ +3.80m)는 출발 블럭에서 점프로 쉽게 잡히도록 유지하고, 목표 발판이 높으면 상단(+3.15m 손 위치 = 발 +0.29m)까지 감아 올림
+        float heightBonus = climbLift > 0.25f
+            ? Mathf.Clamp(climbLift * 0.12f, 0f, 0.35f)
+            : Mathf.Clamp(heightDelta * 0.28f, -0.15f, 0.35f);
         float gripRestY = startBase.y + 3.45f + heightBonus;
+        float climbTargetGripY = climbLift > 0.25f
+            ? Mathf.Max(gripRestY, destBase.y + 3.15f)
+            : gripRestY;
+        float hookY = Mathf.Max(gripRestY + 6.20f, climbTargetGripY + 4.30f);
         Vector3 gripRestPos = new Vector3(gapPos.x, gripRestY, gapPos.z);
-        Vector3 topHook = new Vector3(gapPos.x, gripRestY + 6.20f, gapPos.z);
+        Vector3 topHook = new Vector3(gapPos.x, hookY, gapPos.z);
 
         var root = new GameObject($"VineHangRig_{gameObject.name}");
         if (transform.parent != null)
@@ -2837,7 +3343,8 @@ public class PuzzleInteractableObject : MonoBehaviour
         Vector3 initialGripPos = topHook + Vector3.down * 0.55f;
         var ropeGo = CreateStaticRigPart(PrimitiveType.Cylinder, "HangingVineRope", root.transform, (topHook + initialGripPos) * 0.5f, Quaternion.identity, new Vector3(0.22f, 0.275f, 0.22f), vineMat);
 
-        var vineFlowerNodes = new Transform[4];
+        int flowerCount = Mathf.Clamp(Mathf.RoundToInt((topHook.y - gripRestPos.y) / 1.55f), 4, 8);
+        var vineFlowerNodes = new Transform[flowerCount];
         for (int i = 0; i < vineFlowerNodes.Length; i++)
         {
             vineFlowerNodes[i] = CreateVineFlowerCluster($"VineFlower_{i}", root.transform, initialGripPos, i * 95f, flowerRedMat, flowerYellowMat, leafMat);
@@ -2871,7 +3378,10 @@ public class PuzzleInteractableObject : MonoBehaviour
                 destBase + Vector3.up * 0.15f,
                 nextPlat,
                 ropeGo != null ? ropeGo.transform : null,
-                vineFlowerNodes);
+                vineFlowerNodes,
+                climbTargetGripY,
+                targetEdgeClearDist,
+                destBase.y);
         }
     }
 
@@ -3028,10 +3538,12 @@ public class PuzzleInteractableObject : MonoBehaviour
         CreateStaticRigPart(PrimitiveType.Sphere, "OriginSporeDecoL", cluster.transform, startBase + new Vector3(-rx, 0.08f, -rz * 0.5f), Quaternion.identity, new Vector3(0.42f, 0.22f, 0.42f), capMat);
         CreateStaticRigPart(PrimitiveType.Sphere, "OriginSporeDecoR", cluster.transform, startBase + new Vector3(rx, 0.08f, -rz * 0.5f), Quaternion.identity, new Vector3(0.36f, 0.18f, 0.36f), capMat);
 
-        // 공중에 밟고 오를 수 있는 탄성 빛버섯 발판 3개 생성
-        const int stepCount = 3;
+        // 릴레이 포자 버섯: 1번 버섯만 먼저 피어나고, 밟을 때마다 다음 버섯(마지막은 목표 발판)으로 포물선 도약시키며 다음 버섯을 피워 올림
         bool useSteepZigzag = gapDist < 4.5f && vertDiff > 1.8f;
+        // 간격이 좁은데 버섯을 3개 깔면 1m 간격 제자리 뛰기가 되므로 약 3m마다 1개만 배치
+        int stepCount = useSteepZigzag ? 3 : Mathf.Clamp(Mathf.RoundToInt(gapDist / 3.2f), 1, 3);
         float[] steepLateralOffsets = { 1.55f, -1.55f, 1.05f };
+        var plannedPositions = new Vector3[stepCount];
 
         for (int i = 1; i <= stepCount; i++)
         {
@@ -3041,34 +3553,62 @@ public class PuzzleInteractableObject : MonoBehaviour
             if (useSteepZigzag)
             {
                 stepPos += right * steepLateralOffsets[i - 1];
-                // 시작 발판과 너무 멀지 않으면서 천장 간섭 없이 계단식으로 올라감
                 stepPos.y = startEdge.y + vertDiff * (0.27f * i);
             }
             else
             {
                 stepPos.y = Mathf.Lerp(startEdge.y, targetEdge.y, t) + Mathf.Sin(t * Mathf.PI) * 0.35f;
             }
-
-            Vector3 stepSize = useSteepZigzag
-                ? new Vector3(1.85f, 0.36f, 1.85f)
-                : new Vector3(Mathf.Clamp(gapDist * 0.24f, 1.35f, 1.95f), 0.36f, Mathf.Clamp(gapDist * 0.24f, 1.35f, 1.95f));
-
-            var stepRoot = new GameObject($"SporeStepMushroom_{i}");
-            stepRoot.transform.SetParent(cluster.transform, false);
-            stepRoot.transform.position = stepPos;
-            stepRoot.transform.rotation = Quaternion.LookRotation(unitDir, Vector3.up);
-
-            // 캐릭터가 안정적으로 디딜 수 있는 평평한 BoxCollider (렌더러 없이 버섯 갓을 감쌈)
-            var box = stepRoot.AddComponent<BoxCollider>();
-            box.size = stepSize;
-            box.center = Vector3.zero;
-
-            var capGo = CreateStaticRigPart(PrimitiveType.Sphere, "MushroomCap", stepRoot.transform, stepPos + Vector3.up * 0.02f, Quaternion.identity, new Vector3(stepSize.x * 1.06f, 0.44f, stepSize.z * 1.06f), capMat);
-            CreateStaticRigPart(PrimitiveType.Cylinder, "MushroomStem", stepRoot.transform, stepPos + Vector3.down * 0.42f, Quaternion.identity, new Vector3(stepSize.x * 0.34f, 0.36f, stepSize.z * 0.34f), stemMat);
-
-            var mushroomComp = stepRoot.AddComponent<HSporeStepMushroom>();
-            mushroomComp.Initialize(capGo != null ? capGo.transform : stepRoot.transform, (i - 1) * 0.09f);
+            plannedPositions[i - 1] = stepPos;
         }
+
+        Vector3 firstStepSize = useSteepZigzag
+            ? new Vector3(1.85f, 0.36f, 1.85f)
+            : new Vector3(Mathf.Clamp(gapDist * 0.24f, 1.35f, 1.95f), 0.36f, Mathf.Clamp(gapDist * 0.24f, 1.35f, 1.95f));
+
+        SpawnSporeRelayStep(cluster.transform, plannedPositions, 0, firstStepSize, unitDir, capMat, stemMat, delay: 0f, finalLanding: targetBase);
+    }
+
+    public static HSporeStepMushroom SpawnSporeRelayStep(
+        Transform clusterParent,
+        Vector3[] plannedPositions,
+        int stepIndex,
+        Vector3 stepSize,
+        Vector3 unitDir,
+        Material capMat,
+        Material stemMat,
+        float delay,
+        Vector3 finalLanding)
+    {
+        if (clusterParent == null || plannedPositions == null || stepIndex < 0 || stepIndex >= plannedPositions.Length)
+            return null;
+
+        Vector3 stepPos = plannedPositions[stepIndex];
+        var stepRoot = new GameObject($"SporeStepMushroom_{stepIndex + 1}");
+        stepRoot.transform.SetParent(clusterParent, false);
+        stepRoot.transform.position = stepPos;
+        stepRoot.transform.rotation = Quaternion.LookRotation(unitDir, Vector3.up);
+
+        var box = stepRoot.AddComponent<BoxCollider>();
+        box.size = stepSize;
+        box.center = Vector3.zero;
+
+        var capGo = CreateStaticRigPart(PrimitiveType.Sphere, "MushroomCap", stepRoot.transform, stepPos + Vector3.up * 0.02f, Quaternion.identity, new Vector3(stepSize.x * 1.06f, 0.44f, stepSize.z * 1.06f), capMat);
+        CreateStaticRigPart(PrimitiveType.Cylinder, "MushroomStem", stepRoot.transform, stepPos + Vector3.down * 0.42f, Quaternion.identity, new Vector3(stepSize.x * 0.34f, 0.36f, stepSize.z * 0.34f), stemMat);
+
+        var mushroomComp = stepRoot.AddComponent<HSporeStepMushroom>();
+        mushroomComp.InitializeRelay(
+            capGo != null ? capGo.transform : stepRoot.transform,
+            delay,
+            clusterParent,
+            plannedPositions,
+            stepIndex,
+            stepSize,
+            unitDir,
+            capMat,
+            stemMat,
+            finalLanding);
+        return mushroomComp;
     }
 
     private void SpawnPurifyWindVisuals()
@@ -3119,6 +3659,26 @@ public class PuzzleInteractableObject : MonoBehaviour
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         return go;
+    }
+
+    /// <summary>플레이어 위치 주변 함정을 정화합니다 (에어 대시용). 정화된 함정은 이 발판의 특성이 해제될 때 복구됩니다.</summary>
+    public void PurifyHazardsAround(Vector3 center, float radius)
+    {
+        var stageObjects = FindObjectsByType<HStageObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < stageObjects.Length; i++)
+        {
+            if (stageObjects[i] is IForestPurifiable purifiable && !purifiable.IsPurified)
+            {
+                Vector3 pos = stageObjects[i].transform.position;
+                float horizDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(center.x, center.z));
+                if (horizDist <= radius && Mathf.Abs(pos.y - center.y) <= 6f && purifiable.TryPurify(center))
+                {
+                    if (!_purifiedHazards.Contains(purifiable))
+                        _purifiedHazards.Add(purifiable);
+                    HVfxManager.PlayCardInstallVfx(pos + Vector3.up * 0.4f, E_CardEffect.PurifyWind);
+                }
+            }
+        }
     }
 
     private void PurifyNearbyHazards(bool playVfx, float maxRangeOverride = -1f)
@@ -3603,15 +4163,28 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
     private Vector3 _targetScale;
     private float _delayTimer;
     private bool _isLanded = false;
+    private bool _isWaitingForWave = false;
+    private bool _waveTriggered = false;
+    private bool _isSinking = false;
+    private float _sinkWaitTimer = 0f;
+    private float _respawnTimer = 0f;
     private float _fallVelocity = 0f;
     private const float GRAVITY = 85f;
     private Collider _collider;
+    private Renderer _renderer;
+    private HDominoBridgeFallingBlock _nextWaveBlock;
+    private Vector3 _baseStepDir = Vector3.forward;
 
-    public void LaunchDrop(Vector3 targetPos, Vector3 targetScale, float delay, Material mat, Color color)
+    public void LaunchDrop(Vector3 targetPos, Vector3 targetScale, float delay, Material mat, Color color, bool waitForWaveTrigger = false)
     {
         _targetPosition = targetPos;
         _targetScale = targetScale;
-        _delayTimer = delay;
+        _delayTimer = waitForWaveTrigger ? 0f : delay;
+        _isWaitingForWave = waitForWaveTrigger;
+        _waveTriggered = false;
+        _isSinking = false;
+        _sinkWaitTimer = 0f;
+        _respawnTimer = 0f;
 
         _collider = GetComponent<Collider>();
         if (_collider != null) _collider.enabled = false; // 낙하 중에는 플레이어 충돌 방해 방지
@@ -3620,30 +4193,112 @@ public class HDominoBridgeFallingBlock : MonoBehaviour
         transform.position = targetPos + Vector3.up * 14.0f;
         transform.localScale = targetScale;
 
-        var rend = GetComponent<Renderer>();
-        if (rend != null)
+        _renderer = GetComponent<Renderer>();
+        if (_renderer != null)
         {
             if (mat != null)
             {
-                rend.sharedMaterial = mat;
-                rend.SetPropertyBlock(null);
+                _renderer.sharedMaterial = mat;
+                _renderer.SetPropertyBlock(null);
             }
             else
             {
                 Material fallbackMat = Resources.Load<Material>("Materials/M_DungeonBrickPlatform");
-                if (fallbackMat != null) rend.sharedMaterial = fallbackMat;
+                if (fallbackMat != null) _renderer.sharedMaterial = fallbackMat;
                 var pb = PuzzleInteractableObject.SharedPropBlock;
                 pb.Clear();
                 pb.SetColor("_Color", color);
                 pb.SetColor("_BaseColor", color);
-                rend.SetPropertyBlock(pb);
+                _renderer.SetPropertyBlock(pb);
             }
+            if (waitForWaveTrigger)
+                _renderer.enabled = false;
         }
+    }
+
+    public void SetNextWaveBlock(HDominoBridgeFallingBlock nextBlock, Vector3 baseStepDir)
+    {
+        _nextWaveBlock = nextBlock;
+        _baseStepDir = baseStepDir.sqrMagnitude > 0.01f ? baseStepDir.normalized : Vector3.forward;
+    }
+
+    public void TriggerWaveDrop(Vector3 steerOffset)
+    {
+        if (!_isWaitingForWave) return;
+        _isWaitingForWave = false;
+        _isLanded = false;
+        _fallVelocity = 0f;
+        _targetPosition += steerOffset;
+        transform.position = _targetPosition + Vector3.up * 8.5f;
+        if (_renderer != null) _renderer.enabled = true;
     }
 
     private void Update()
     {
-        if (_isLanded) return;
+        if (_isWaitingForWave) return;
+
+        if (_isSinking)
+        {
+            transform.position -= Vector3.up * (9.0f * Time.deltaTime);
+            _respawnTimer += Time.deltaTime;
+            if (_respawnTimer >= 1.8f)
+            {
+                _isSinking = false;
+                _isLanded = false;
+                _waveTriggered = false;
+                _sinkWaitTimer = 0f;
+                _fallVelocity = 0f;
+                transform.position = _targetPosition + Vector3.up * 8.5f;
+                if (_renderer != null) _renderer.enabled = true;
+            }
+            return;
+        }
+
+        if (_isLanded)
+        {
+            var player = HPlatformerPlayer.I;
+            if (!_waveTriggered && player != null && player.IsGrounded && _collider != null)
+            {
+                Vector3 foot = player.GetFootPosition();
+                Bounds b = _collider.bounds;
+                bool onThis = foot.y >= b.max.y - 0.25f && foot.y <= b.max.y + 0.35f &&
+                    foot.x >= b.min.x - 0.35f && foot.x <= b.max.x + 0.35f &&
+                    foot.z >= b.min.z - 0.35f && foot.z <= b.max.z + 0.35f;
+                if (onThis)
+                {
+                    _waveTriggered = true;
+                    _sinkWaitTimer = 1.45f;
+                    if (_nextWaveBlock != null)
+                    {
+                        Vector3 inputDir = player.GetInputMoveDirection();
+                        Vector3 lateral = Vector3.zero;
+                        if (inputDir.sqrMagnitude > 0.05f)
+                        {
+                            Vector3 right = Vector3.Cross(Vector3.up, _baseStepDir).normalized;
+                            lateral = right * (Vector3.Dot(inputDir.normalized, right) * 0.75f);
+                        }
+                        _nextWaveBlock.TriggerWaveDrop(lateral);
+                    }
+                }
+            }
+
+            if (_waveTriggered && _nextWaveBlock != null)
+            {
+                _sinkWaitTimer -= Time.deltaTime;
+                if (_sinkWaitTimer <= 0.45f)
+                {
+                    float shake = Mathf.Sin(Time.time * 42f) * 0.05f;
+                    transform.position = _targetPosition + new Vector3(shake, 0f, 0f);
+                }
+                if (_sinkWaitTimer <= 0f)
+                {
+                    _isSinking = true;
+                    _respawnTimer = 0f;
+                    if (_collider != null) _collider.enabled = false;
+                }
+            }
+            return;
+        }
 
         if (_delayTimer > 0f)
         {
@@ -3745,6 +4400,11 @@ public class HForestVineGrip : MonoBehaviour
     // 진자 운동 물리 상태 (호의 중심: _topHookPos, +각도: 전방 _baseSwingForwardDir 방향)
     private Vector3 _baseSwingForwardDir = Vector3.forward;
     private float _ropeLength = 6.2f;
+    private float _baseRopeLength = 6.2f;
+    private float _climbTargetRopeLength = 6.2f;
+    private float _targetTopY = 0f;
+    private float _targetEdgeClearDist = 4.0f;
+    private Vector3 _coilStartPos;
     private float _swingAngle = 0f;
     private float _swingAngularVel = 0f;
     private float _swingYawAngle = 0f;
@@ -3759,16 +4419,22 @@ public class HForestVineGrip : MonoBehaviour
     private const float CoilDuration = 0.35f;
     private const float ApproachDropDuration = 0.40f;
 
-    private const float MaxSwingAngleRad = 52f * Mathf.Deg2Rad;
-    private const float MaxSwingYawRad = 32f * Mathf.Deg2Rad;
+    private const float MaxSwingAngleRad = 46f * Mathf.Deg2Rad;
+    private const float MaxSwingYawRad = 30f * Mathf.Deg2Rad;
     private const float PendulumGravity = 22.0f;
     private const float EffectivePendulumLen = 3.8f;
-    private const float PlayerPumpAccel = 6.2f;
-    private const float ResonantPumpBonus = 3.2f;
+    private const float PlayerPumpAccel = 5.0f;
+    private const float MaxSwingAngularSpeed = 2.35f;
+    private const float PlayerHandHeightOffset = 2.86f;
+    private const float VineClimbHoistSpeed = 4.2f;
+    private const float VineUnwindSpeed = 4.5f;
+    private const float PlayerGravity = 22.0f;
 
     public Vector3 SwingForwardDir => Quaternion.AngleAxis(_swingYawAngle * Mathf.Rad2Deg, Vector3.up) * _baseSwingForwardDir;
     public float SwingAngleRad => _swingAngle;
     public float SwingAngularVelocity => _swingAngularVel;
+    public bool HasClimbElevation => _climbTargetRopeLength < _baseRopeLength - 0.05f;
+    public bool IsClimbingUpward => HasClimbElevation && _ropeLength > _climbTargetRopeLength + 0.05f;
 
     /// <summary>
     /// 현재 스윙의 순수 전방 반동 강도(0~1)를 반환합니다. 정지·역스윙이면 0에 가깝고, 앞으로 강하게 박차고 나갈 때 1에 가까워집니다.
@@ -3812,13 +4478,17 @@ public class HForestVineGrip : MonoBehaviour
         Vector3 targetLandingPos,
         PuzzleInteractableObject targetPlatform,
         Transform ropeTransform,
-        Transform[] flowerNodes = null)
+        Transform[] flowerNodes = null,
+        float climbTargetGripY = float.NaN,
+        float targetEdgeClearDist = 4.0f,
+        float targetTopY = float.NaN)
     {
         _sourcePlatformCenter = sourcePlatformCenter;
         _sourceHalfSpan = Mathf.Max(1.0f, sourceHalfSpan);
         _topHookPos = topHookPos;
         _restGripPos = restGripPos;
         _coiledGripPos = topHookPos + Vector3.down * 0.55f;
+        _coilStartPos = _restGripPos;
         _targetLandingPos = targetLandingPos;
         _targetPlatform = targetPlatform;
         _ropeTransform = ropeTransform;
@@ -3827,6 +4497,11 @@ public class HForestVineGrip : MonoBehaviour
         _swayPhase = Mathf.Abs(_restGripPos.x + _restGripPos.z);
 
         _ropeLength = Mathf.Max(2.2f, (_topHookPos - _restGripPos).magnitude);
+        _baseRopeLength = _ropeLength;
+        float resolvedClimbY = float.IsNaN(climbTargetGripY) ? _restGripPos.y : climbTargetGripY;
+        _climbTargetRopeLength = Mathf.Clamp(_topHookPos.y - resolvedClimbY, 2.2f, _baseRopeLength);
+        _targetTopY = float.IsNaN(targetTopY) ? (_targetLandingPos.y - 0.15f) : targetTopY;
+        _targetEdgeClearDist = Mathf.Max(0.45f, targetEdgeClearDist);
         Vector3 toTarget = _targetLandingPos - _sourcePlatformCenter;
         toTarget.y = 0f;
         _baseSwingForwardDir = toTarget.sqrMagnitude > 0.01f ? toTarget.normalized : transform.forward;
@@ -3856,16 +4531,21 @@ public class HForestVineGrip : MonoBehaviour
         _swingYawAngle = 0f;
 
         float forwardSpeed = Vector3.Dot(playerHorizontalVelocity, _baseSwingForwardDir);
-        float entryAngVel = Mathf.Clamp(forwardSpeed / EffectivePendulumLen, -2.8f, 3.2f);
-        _swingAngularVel = Mathf.Clamp(_swingAngularVel * 0.35f + entryAngVel, -3.4f, 3.6f);
+        float entryAngVel = Mathf.Clamp(forwardSpeed / EffectivePendulumLen, -1.8f, 2.0f);
+        _swingAngularVel = Mathf.Clamp(_swingAngularVel * 0.35f + entryAngVel, -MaxSwingAngularSpeed, MaxSwingAngularSpeed);
     }
 
     /// <summary>
-    /// 매달린 동안 앞뒤 반동(forwardPump)과 좌우 조향(sidePump)으로 순수 진자 스윙 물리를 갱신합니다.
+    /// 매달린 동안 앞뒤 반동(forwardPump)과 좌우 조향(sidePump)으로 가속 배율 없는 일정 진자 스윙 물리를 갱신합니다.
     /// </summary>
     public void StepPlayerSwing(float forwardPump, float sidePump, float dt)
     {
         if (dt <= 0f) return;
+
+        if (HasClimbElevation && _ropeLength > _climbTargetRopeLength)
+        {
+            _ropeLength = Mathf.MoveTowards(_ropeLength, _climbTargetRopeLength, VineClimbHoistSpeed * dt);
+        }
 
         if (Mathf.Abs(sidePump) > 0.05f)
         {
@@ -3878,19 +4558,33 @@ public class HForestVineGrip : MonoBehaviour
 
         float gravTorque = -(PendulumGravity / EffectivePendulumLen) * Mathf.Sin(_swingAngle);
         float pumpTorque = forwardPump * PlayerPumpAccel;
-        if (Mathf.Abs(forwardPump) > 0.1f && Mathf.Abs(_swingAngularVel) > 0.08f && Mathf.Sign(forwardPump) == Mathf.Sign(_swingAngularVel))
-        {
-            pumpTorque += forwardPump * ResonantPumpBonus;
-        }
 
-        float damping = Mathf.Abs(forwardPump) > 0.1f ? 0.10f : 0.36f;
+        float damping = Mathf.Abs(forwardPump) > 0.1f ? 0.36f : 0.52f;
         _swingAngularVel += (gravTorque + pumpTorque - _swingAngularVel * damping) * dt;
-        _swingAngularVel = Mathf.Clamp(_swingAngularVel, -3.8f, 3.8f);
+        _swingAngularVel = Mathf.Clamp(_swingAngularVel, -MaxSwingAngularSpeed, MaxSwingAngularSpeed);
         _swingAngle += _swingAngularVel * dt;
 
-        if (_swingAngle > MaxSwingAngleRad)
+        // 높은 발판 절벽 아래를 오르는 동안에는 전방 스윙 각도를 벽 앞 여유 거리 내로 제한해 지형 관통 방지
+        float maxForwardAngle = MaxSwingAngleRad;
+        if (HasClimbElevation)
         {
-            _swingAngle = MaxSwingAngleRad;
+            float estGripY = _topHookPos.y - _ropeLength * Mathf.Cos(_swingAngle);
+            float estFootY = estGripY - PlayerHandHeightOffset;
+            if (estFootY < _targetTopY + 0.20f)
+            {
+                float safeForwardHoriz = Mathf.Max(0.18f, _targetEdgeClearDist - 0.48f);
+                float safeSin = Mathf.Clamp(safeForwardHoriz / Mathf.Max(0.5f, _ropeLength), 0f, 1f);
+                float cliffClearAngle = Mathf.Min(MaxSwingAngleRad, Mathf.Asin(safeSin));
+                float clearanceT = Mathf.Clamp01((estFootY - (_targetTopY - 0.35f)) / 0.55f);
+                maxForwardAngle = Mathf.Lerp(cliffClearAngle, MaxSwingAngleRad, clearanceT);
+            }
+        }
+
+        if (_swingAngle > maxForwardAngle)
+        {
+            _swingAngle = maxForwardAngle < MaxSwingAngleRad
+                ? Mathf.MoveTowards(_swingAngle, maxForwardAngle, 6.5f * dt)
+                : maxForwardAngle;
             if (_swingAngularVel > 0f) _swingAngularVel = 0f;
         }
         else if (_swingAngle < -MaxSwingAngleRad)
@@ -3903,7 +4597,7 @@ public class HForestVineGrip : MonoBehaviour
     }
 
     /// <summary>
-    /// 덩굴을 놓는 순간의 진자 각도·각속도와 조작 방향만으로 순수 물리 도약 속도를 산출합니다(자동 경로 찾기·목표 좌표 조준 없음).
+    /// 덩굴을 놓는 순간 속도 증가 버프 없이 기본 이동 속도 한도(8.5m/s) 내의 순수 이탈 도약 속도를 산출합니다.
     /// </summary>
     public void ComputePendulumReleaseVelocity(
         Vector3 moveInputDir,
@@ -3914,33 +4608,40 @@ public class HForestVineGrip : MonoBehaviour
     {
         Vector3 fwd = SwingForwardDir;
         Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
-        const float releaseRadius = 4.1f;
+        const float releaseRadius = 3.1f;
 
-        // 1) 순수 진자 끝점의 접선 속도 (각속도의 부호와 각도에 따라 전방·후방·정점이 그대로 갈림)
         float tangentialSpeed = _swingAngularVel * releaseRadius;
         float pendulumHorizAlongFwd = tangentialSpeed * Mathf.Cos(_swingAngle);
         float pendulumVert = tangentialSpeed * Mathf.Sin(_swingAngle);
 
-        isForwardSwing = _swingAngularVel > 0.25f;
-        isStrongRebound = _swingAngularVel >= 1.45f && _swingAngle >= -10f * Mathf.Deg2Rad && _swingAngle <= 40f * Mathf.Deg2Rad;
-
-        // 2) 앞으로 흔드는 중 점프 키를 찼을 때만 발차기 반동(+추력) 반영, 멈췄거나 뒤로 흔들 때는 추진력 없음
-        float kickNorm = _swingAngularVel > 0.20f ? Mathf.Clamp01(_swingAngularVel / 2.65f) : 0f;
-        float forwardSpeedAlongPlane = pendulumHorizAlongFwd + kickNorm * 3.8f;
-
-        // 3) 입력 방향 보정(좌우 미세 조향 및 약한 도약 방향 가감)
         moveInputDir.y = 0f;
         float inputFwd = moveInputDir.sqrMagnitude > 0.01f ? Vector3.Dot(moveInputDir.normalized, fwd) : 0f;
         float inputSide = moveInputDir.sqrMagnitude > 0.01f ? Vector3.Dot(moveInputDir.normalized, right) : 0f;
 
-        forwardSpeedAlongPlane += inputFwd * 2.4f;
-        float lateralSpeed = inputSide * 3.4f;
+        float currentFootY = transform.position.y - PlayerHandHeightOffset;
+        bool isClimbTopHop = HasClimbElevation && currentFootY >= _targetTopY - 0.45f && inputFwd > 0.20f && _swingAngularVel >= -0.35f;
+        isForwardSwing = _swingAngularVel > 0.20f || isClimbTopHop;
+        isStrongRebound = (_swingAngularVel >= 1.25f && _swingAngle >= -10f * Mathf.Deg2Rad && _swingAngle <= 40f * Mathf.Deg2Rad) || isClimbTopHop;
 
-        horizontalVelocity = fwd * forwardSpeedAlongPlane + right * lateralSpeed;
+        float minForwardSpeed = isClimbTopHop && _swingAngularVel <= 0.20f ? 5.2f : 4.2f;
+        float forwardSpeedAlongPlane = isForwardSwing
+            ? Mathf.Clamp(pendulumHorizAlongFwd + Mathf.Max(0f, inputFwd) * 1.4f, minForwardSpeed, 8.5f)
+            : Mathf.Clamp(pendulumHorizAlongFwd + inputFwd * 1.5f, -3.5f, 4.5f);
+        float lateralSpeed = inputSide * 2.8f;
 
-        // 상향 속도: 스윙 상승 구간에서 놓을수록 높고, 정지/역스윙에서 놓으면 짧게 떨어짐
-        float baseJumpOff = isForwardSwing ? Mathf.Lerp(6.2f, 9.2f, kickNorm) : 5.4f;
-        upwardVelocity = Mathf.Clamp(baseJumpOff + Mathf.Max(-1.2f, pendulumVert), 4.6f, 12.8f);
+        horizontalVelocity = Vector3.ClampMagnitude(fwd * forwardSpeedAlongPlane + right * lateralSpeed, 8.5f);
+
+        float swingProgress = isForwardSwing ? Mathf.Clamp01(Mathf.Max(_swingAngularVel, isClimbTopHop ? 1.4f : 0f) / 2.2f) : 0f;
+        float baseJumpOff = isForwardSwing ? Mathf.Lerp(7.2f, 8.8f, swingProgress) : 5.4f;
+        upwardVelocity = Mathf.Clamp(baseJumpOff + Mathf.Clamp(pendulumVert * 0.45f, -0.8f, 1.4f), 4.8f, 10.2f);
+
+        // 목표 블럭 상단보다 약간 낮은 위치에서 전방 점프 시 수평 가속 없이 수직 도약 높이만 보정해 턱 걸림 방지
+        float remainClimb = _targetTopY - currentFootY;
+        if (isForwardSwing && HasClimbElevation && remainClimb > 0.05f && remainClimb <= 2.6f)
+        {
+            float neededUpVel = Mathf.Sqrt(2f * PlayerGravity * (remainClimb + 0.95f));
+            upwardVelocity = Mathf.Max(upwardVelocity, Mathf.Clamp(neededUpVel, 7.2f, 12.6f));
+        }
     }
 
     /// <summary>
@@ -3960,6 +4661,7 @@ public class HForestVineGrip : MonoBehaviour
         _state = E_VineDropState.PreviewDrop;
         _stateTimer = 0f;
         _isGrabbable = false;
+        _ropeLength = _baseRopeLength;
         _swingAngle = 0f;
         _swingAngularVel = 0f;
         HVfxManager.PlayCardInstallVfx(_topHookPos, E_CardEffect.VineZip);
@@ -3970,6 +4672,7 @@ public class HForestVineGrip : MonoBehaviour
         _state = E_VineDropState.Dropping;
         _stateTimer = 0f;
         _isGrabbable = false;
+        _ropeLength = _baseRopeLength;
         _swingAngle = 0f;
         _swingAngularVel = 0f;
         if (playVfx)
@@ -4067,6 +4770,7 @@ public class HForestVineGrip : MonoBehaviour
                 }
                 else if (_stateTimer >= PreviewHoldDuration)
                 {
+                    _coilStartPos = transform.position;
                     _state = E_VineDropState.CoilingUp;
                     _stateTimer = 0f;
                     _isGrabbable = false;
@@ -4076,7 +4780,7 @@ public class HForestVineGrip : MonoBehaviour
             case E_VineDropState.CoilingUp:
             {
                 float t = Mathf.Clamp01(_stateTimer / CoilDuration);
-                targetPos = Vector3.Lerp(_restGripPos, _coiledGripPos, t);
+                targetPos = Vector3.Lerp(_coilStartPos, _coiledGripPos, t);
                 nodeScaleMult = Mathf.Lerp(1.0f, 0.58f, t);
                 _isGrabbable = false;
                 _swingAngle = Mathf.Lerp(_swingAngle, 0f, dt * 8f);
@@ -4141,7 +4845,11 @@ public class HForestVineGrip : MonoBehaviour
                 else
                 {
                     _isPlayerControllingSwing = false;
-                    // 대기·분리 후에는 자연스러운 산들바람 진자 운동 + 잔여 반동 서서히 감쇠
+                    // 분리·낙하 후에는 가속 없이 일정 속도로 기본 매달림 길이로 복귀하며 산들바람 진자 운동 유지
+                    if (_ropeLength < _baseRopeLength - 0.01f)
+                    {
+                        _ropeLength = Mathf.MoveTowards(_ropeLength, _baseRopeLength, VineUnwindSpeed * dt);
+                    }
                     float gravTorque = -(PendulumGravity / EffectivePendulumLen) * Mathf.Sin(_swingAngle);
                     float breezeTorque = Mathf.Sin(Time.time * 1.95f + _swayPhase) * 0.42f;
                     _swingAngularVel += (gravTorque + breezeTorque - _swingAngularVel * 0.72f) * dt;
@@ -4153,6 +4861,7 @@ public class HForestVineGrip : MonoBehaviour
                 if (ShouldResetToCoiled(player))
                 {
                     _isPlayerControllingSwing = false;
+                    _coilStartPos = transform.position;
                     _state = E_VineDropState.CoilingUp;
                     _stateTimer = 0f;
                     _isGrabbable = false;
@@ -4219,6 +4928,17 @@ public class HSporeStepMushroom : MonoBehaviour
     private float _bloomElapsed;
     private bool _wasPlayerOnCap;
     private float _squashTimer;
+    private float _bounceCooldown;
+
+    private Transform _clusterParent;
+    private Vector3[] _plannedPositions;
+    private int _stepIndex;
+    private Vector3 _stepSize;
+    private Vector3 _unitDir;
+    private Material _capMat;
+    private Material _stemMat;
+    private bool _hasSpawnedNext;
+    private Vector3 _finalLanding;
 
     private const float BloomDuration = 0.24f;
 
@@ -4232,9 +4952,36 @@ public class HSporeStepMushroom : MonoBehaviour
         transform.localScale = Vector3.zero;
     }
 
+    public void InitializeRelay(
+        Transform capTransform,
+        float delay,
+        Transform clusterParent,
+        Vector3[] plannedPositions,
+        int stepIndex,
+        Vector3 stepSize,
+        Vector3 unitDir,
+        Material capMat,
+        Material stemMat,
+        Vector3 finalLanding)
+    {
+        Initialize(capTransform, delay);
+        _finalLanding = finalLanding;
+        _clusterParent = clusterParent;
+        _plannedPositions = plannedPositions;
+        _stepIndex = stepIndex;
+        _stepSize = stepSize;
+        _unitDir = unitDir;
+        _capMat = capMat;
+        _stemMat = stemMat;
+        _hasSpawnedNext = false;
+    }
+
     private void Update()
     {
         float dt = Time.deltaTime;
+        if (_bounceCooldown > 0f)
+            _bounceCooldown -= dt;
+
         if (_delayTimer > 0f)
         {
             _delayTimer -= dt;
@@ -4262,10 +5009,39 @@ public class HSporeStepMushroom : MonoBehaviour
                 foot.z >= b.min.z - 0.3f && foot.z <= b.max.z + 0.3f;
         }
 
-        if (isPlayerOnCap && !_wasPlayerOnCap)
+        if (isPlayerOnCap && !_wasPlayerOnCap && _bounceCooldown <= 0f)
         {
-            _squashTimer = 0.22f;
+            _bounceCooldown = 0.45f;
+            _squashTimer = 0.24f;
             HVfxManager.PlayCardInstallVfx(transform.position + Vector3.up * 0.15f, E_CardEffect.SporeFloat);
+            if (HSoundMng.HasClip("Platform_Bounce"))
+                HSoundMng.PlayEffect("Platform_Bounce");
+
+            // 다음 릴레이 버섯을 피워 올리고, 그 버섯(마지막이면 목표 발판) 위로 포물선 도약
+            if (player != null)
+            {
+                player.ClearSmartLandingTarget();
+                bool hasNextStep = _plannedPositions != null && _stepIndex + 1 < _plannedPositions.Length;
+
+                if (!_hasSpawnedNext && hasNextStep && _clusterParent != null)
+                {
+                    _hasSpawnedNext = true;
+                    Vector3 inputDir = player.GetInputMoveDirection();
+                    if (inputDir.sqrMagnitude > 0.05f)
+                    {
+                        Vector3 right = Vector3.Cross(Vector3.up, _unitDir).normalized;
+                        float lateral = Vector3.Dot(inputDir.normalized, right) * 1.15f;
+                        _plannedPositions[_stepIndex + 1] += right * lateral;
+                    }
+                    PuzzleInteractableObject.SpawnSporeRelayStep(
+                        _clusterParent, _plannedPositions, _stepIndex + 1, _stepSize, _unitDir, _capMat, _stemMat, delay: 0.08f, finalLanding: _finalLanding);
+                }
+
+                Vector3 landing = hasNextStep
+                    ? _plannedPositions[_stepIndex + 1] + Vector3.up * (_stepSize.y * 0.5f)
+                    : _finalLanding;
+                LaunchPlayerToward(player, landing);
+            }
         }
         _wasPlayerOnCap = isPlayerOnCap;
 
@@ -4285,5 +5061,54 @@ public class HSporeStepMushroom : MonoBehaviour
             _capTransform.localScale = new Vector3(_baseCapScale.x * idle, _baseCapScale.y, _baseCapScale.z * idle);
         }
     }
+
+    /// <summary>발 위치에서 landing(발 착지 좌표)까지 정점이 1.3m 위인 포물선으로 도약시킵니다 (바운스 도약은 일반 중력만 적용됨).</summary>
+    private static void LaunchPlayerToward(HPlatformerPlayer player, Vector3 landing)
+    {
+        Vector3 foot = player.GetFootPosition();
+        float g = Mathf.Max(1f, Mathf.Abs(player.gravity));
+        float dy = landing.y - foot.y;
+        float apex = Mathf.Max(dy, 0f) + 1.3f;
+        float upSpeed = Mathf.Sqrt(2f * g * apex);
+        float flightTime = upSpeed / g + Mathf.Sqrt(2f * (apex - dy) / g);
+        Vector3 flat = landing - foot;
+        flat.y = 0f;
+        player.LaunchDirectional(flat, flat.magnitude / flightTime, upSpeed, flightTime);
+        player.SetSmartLandingTarget(null, landing);
+    }
 }
 
+
+/// <summary>
+/// 하피의 상승 기류(Updraft) 경로 상공에 배치되어 통과 시 고도 회복과 활공 추진을 부여하는 바람 고리입니다.
+/// </summary>
+public class HUpdraftWindRing : MonoBehaviour
+{
+    private Vector3 _forwardDir = Vector3.forward;
+    private float _cooldown = 0f;
+
+    public void Initialize(Vector3 forwardDir)
+    {
+        forwardDir.y = 0f;
+        _forwardDir = forwardDir.sqrMagnitude > 0.01f ? forwardDir.normalized : Vector3.forward;
+    }
+
+    private void Update()
+    {
+        if (_cooldown > 0f)
+            _cooldown -= Time.deltaTime;
+        transform.Rotate(Vector3.forward, 65f * Time.deltaTime, Space.Self);
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (_cooldown > 0f) return;
+        var player = other.GetComponent<HPlatformerPlayer>() ?? other.GetComponentInParent<HPlatformerPlayer>();
+        if (player == null || player.IsDying) return;
+
+        _cooldown = 1.6f;
+        player.BoostUpdraftRing(_forwardDir);
+        HSoundMng.PlayEffect(SoundClipNames.UpdraftWind);
+        HVfxManager.PlayCardInstallVfx(transform.position, E_CardEffect.Updraft);
+    }
+}
